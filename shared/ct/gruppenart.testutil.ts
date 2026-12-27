@@ -52,6 +52,8 @@ export class FalschesCt {
       },
     ],
   };
+  /** … mit `scope=internal`: die Rechte in Gruppen. */
+  gruppenrechte: unknown = { modules: [] };
   /** `assignment-summary` antwortet in unbekannter Gestalt (z. B. eine ältere ChurchTools-Version). */
   summaryKaputt = false;
   /** Der Datenspeicher der Erweiterung (Modul 13 „anmeldungen“, wie auf der Test-Instanz). */
@@ -79,6 +81,8 @@ export class FalschesCt {
     if (pfad === '/group/grouptypes') return JSON.parse(JSON.stringify(this.typen)) as T;
     if (pfad === '/permissions/definitions')
       return JSON.parse(JSON.stringify(this.definitionen)) as T;
+    if (pfad === '/permissions/definitions?scope=internal')
+      return JSON.parse(JSON.stringify(this.gruppenrechte)) as T;
     if (pfad === '/group/roles') return JSON.parse(JSON.stringify(this.rollen)) as T;
     if ((m = /^\/permissions\/group_type_role\/(\d+)$/.exec(pfad)))
       return JSON.parse(JSON.stringify(this.rechte.get(Number(m[1])) ?? [])) as T;

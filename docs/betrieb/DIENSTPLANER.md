@@ -69,7 +69,7 @@
 >   Am Handy stehen Ja · Vielleicht · Nein ausgeschrieben in voller Breite unter dem Termin. Eine Speichern-Leiste für beide Ansichten. Lesefehler und nicht lesbare Dokumente
 >   gelten als „Zusagen“ (nichts geht verloren); lassen sich die Termine der Zusagen nicht laden, stehen alle da. **Das gilt auch, wenn ChurchTools die Plätze nicht vollständig liefert:** Einem einfachen Mitglied gibt es zu einem Dienst nur die eigenen Einträge, wenn es die Dienstgruppe nicht sehen oder planen darf und sie nicht „für alle sichtbar“ ist (`ganzSichtbar`, dieselbe Regel wie in der Matrix) – dann ließe der Filter genau die Termine weg, an denen noch eine Antwort fehlt; deshalb stehen unter „Zusagen“ alle Termine, ohne Schild. Im **⋯** steht neben „Alle Einträge …“ auch **Hilfe**. „Abwesenheit ändern“ über „Alle Einträge“ hat „‹“ und „Abbrechen“ zurück zur Liste, das X schließt beide. Dieselbe Seite nutzt die Musik-App (Abwesenheiten) – dort bleibt
 >   „Termine | Einträge“ wie bisher (Option `ansichten` am gemeinsamen Baustein). Ja/Vielleicht liegen im Speicher „Antworten
->   <Dienstgruppe>“ (einmal „Einrichten“, Rechte setzt die Verwaltung). Die Adresse bleibt `#/abwesenheiten`.
+>   <Dienstgruppe>“ (anzulegen unter Einstellungen › Einrichtung). Die Adresse bleibt `#/abwesenheiten`.
 > - **Vertretung suchen** (E5c-6, 21.11.2026, seit dienstplan-v1.0.0): An einem **zugesagten** eigenen Dienst (Start, Dienste, Termin-Ansicht) steht neben
 >   „Tauschen“ der leise Knopf **„Vertretung suchen“**. Das Fenster zeigt, wer im Team den Dienst an **diesem Termin** machen kann (**Hat Ja gesagt** ·
 >   **Vielleicht** · **Ohne Antwort**), mit einem Haken je Person („Ja“ vorab) und einer freiwilligen Nachricht. **„Absagen und fragen“** speichert die
@@ -112,16 +112,16 @@ ChurchTools-App und zusätzlich im Dienstplaner.
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit
 deren Sitzung. **Ein eigenes Rechte-System gibt es nicht.**
 
-| Wer                                | Darf im Dienstplaner                   | Woher (ChurchTools)                                                                                |
-| ---------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| alle mit Zugang zur Erweiterung    | eigene Dienste und Gruppen sehen       | Erweiterung „Dienstplaner“ sehen                                                                   |
-| Planer einer Dienstgruppe          | diese Dienstgruppe planen              | Recht „Dienste einzelner Dienstkategorien bearbeiten“ (`edit servicegroup`) für diese Dienstgruppe |
-| Leitung der Gruppe eines Dienstes  | diesen Dienst planen                   | Rolle mit Leitung in der ChurchTools-Gruppe des Dienstes                                           |
-| Admin eines Termins                | an diesem Termin planen                | als Admin am Termin eingetragen                                                                    |
-| Ablauf-Pflege                      | Abläufe bearbeiten (ab E6)             | Recht „Ablauf bearbeiten“ für den Kalender oder Admin des Termins                                  |
-| Vorlagen-Pflege                    | Ablaufvorlagen bearbeiten (E10)        | Recht „Ablaufvorlagen bearbeiten“ (`edit agenda templates`) für den Kalender der Vorlage           |
-| Planer mit Entwürfen               | Entwürfe einer Gruppe eintragen        | Rechte auf die Kategorie „Dienstplaner: Entwürfe <Gruppe>“ (s. u.)                                 |
-| Admin („Berechtigungen verwalten“) | Erinnerungen in ChurchTools einrichten | Recht „Berechtigungen verwalten“ (`churchcore: administer persons`) – Schritt 13 unten             |
+| Wer                                | Darf im Dienstplaner                     | Woher (ChurchTools)                                                                                |
+| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| alle mit Zugang zur Erweiterung    | eigene Dienste und Gruppen sehen         | Erweiterung „Dienstplaner“ sehen                                                                   |
+| Planer einer Dienstgruppe          | diese Dienstgruppe planen                | Recht „Dienste einzelner Dienstkategorien bearbeiten“ (`edit servicegroup`) für diese Dienstgruppe |
+| Leitung der Gruppe eines Dienstes  | diesen Dienst planen                     | Rolle mit Leitung in der ChurchTools-Gruppe des Dienstes                                           |
+| Admin eines Termins                | an diesem Termin planen                  | als Admin am Termin eingetragen                                                                    |
+| Ablauf-Pflege                      | Abläufe bearbeiten (ab E6)               | Recht „Ablauf bearbeiten“ für den Kalender oder Admin des Termins                                  |
+| Vorlagen-Pflege                    | Ablaufvorlagen bearbeiten (E10)          | Recht „Ablaufvorlagen bearbeiten“ (`edit agenda templates`) für den Kalender der Vorlage           |
+| Planer mit Entwürfen               | Entwürfe einer Gruppe eintragen          | Rechte auf die Kategorie „Dienstplaner: Entwürfe <Gruppe>“ (s. u.)                                 |
+| Admin („Berechtigungen verwalten“) | Einrichtung, Erinnerungen in ChurchTools | Recht „Berechtigungen verwalten“ (`churchcore: administer persons`) – Schritt 13 unten             |
 
 **Dienstkategorie nicht „für alle sichtbar“ (z. B. „Jugend“):** Wer die Dienstgruppe nicht sehen darf, bekommt das Event aus dem
 Gemeindekalender von ChurchTools trotzdem, aber **ohne Plätze** (`eventServices: []`; gemessen 27.11.2026, Test-Instanz). Der Dienstplaner
@@ -139,6 +139,50 @@ Gemessen an der Test-Instanz (08. und 13.10.2026). Alle drei Wege gelten seit E3
 `darfDienstPlanen`). Der Reiter „Planen“ erscheint für globale Planer und Gruppenleitungen; wer nur Admin
 einzelner Termine ist, sieht das an diesen Terminen. Seit E4-4 wird im Dienstplaner auch eingeteilt – mit genau
 diesen Rechten; ChurchTools prüft sie beim Schreiben selbst noch einmal.
+
+### Geführt einrichten
+
+**Seit ER-3 (27.12.2026)** richtet der Dienstplaner sich selbst ein. Solange es noch keine seiner Ablagen gibt, sehen Admins auf der
+Startseite die Karte **„Dienstplaner einrichten“**; später steht alles unter **Einstellungen › Einrichtung**. Dafür brauchst du in
+ChurchTools zwei Rechte: **„Berechtigungen verwalten“** und bei der Erweiterung „Dienstplaner“ **„Kategorien erstellen“**.
+
+1. **Wofür plant ihr?** Dienstgruppen wählen. Je Dienstgruppe entstehen die Ablagen „Dienstplaner: Entwürfe …“ und
+   „Dienstplaner: Antworten …“, dazu einmal „Dienstplaner: Einstellungen“.
+2. **Wer macht mit?** Rollen je Gruppe. Auf Wunsch dürfen sie sich selbst in freie Dienste eintragen; das ist nie vorausgewählt, denn es
+   gilt dann auch in ChurchTools selbst.
+3. **Wer plant?** Vorgeschlagen sind die Rollen mit Leitung. Sie planen in ChurchTools schon ohne weiteres Recht; nur eine zusätzlich
+   gewählte Rolle ohne Leitung bekommt das Planungsrecht für diese Dienstgruppe.
+4. **Vorschau:** Jede Änderung steht einzeln da und lässt sich abwählen. Erst danach wird geschrieben und jeder Schritt nachgelesen.
+
+Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp. **Wer schon am Gruppentyp eingerichtet hat** (Schritte
+1 bis 5 und 11 unten), muss nichts ändern: Diese Rechte zählen mit. Entzogen wird nie etwas; ein zweiter Durchlauf ändert nichts.
+
+**Das setzt der Assistent** (✓ = der Punkt der Vorschau, der das Recht setzt; ein Test vergleicht die Tabelle mit dem Code):
+
+| Recht (Schlüssel)                                                   | Mitmachen | Selbst eintragen | Planen | Planungsrecht |
+| ------------------------------------------------------------------- | --------- | ---------------- | ------ | ------------- |
+| Erweiterung sehen (`view`)                                          | ✓         |                  |        |               |
+| Ablage sehen (`view custom category`)                               | ✓         |                  | ✓      |               |
+| Daten sehen (`view custom data`)                                    | ✓         |                  | ✓      |               |
+| Daten erstellen (`create custom data`)                              | ✓         |                  | ✓      |               |
+| Daten bearbeiten (`edit custom data`)                               | ✓         |                  | ✓      |               |
+| Daten löschen (`delete custom data`)                                | ✓         |                  | ✓      |               |
+| Dienste sehen (`+view service`)                                     | ✓         |                  |        |               |
+| Abwesenheit sehen (`+view absence`)                                 | ✓         |                  |        |               |
+| In freie Dienste eintragen (`+entry free`)                          |           | ✓                |        |               |
+| Dienste einzelner Dienstkategorien bearbeiten (`edit servicegroup`) |           |                  |        | ✓             |
+
+„Mitmachen“ gilt für die Ablage „Antworten“ der Dienstgruppe (dazu „Einstellungen“ nur sehen), „Planen“ für „Entwürfe“ (dazu
+„Einstellungen“: Daten erstellen und bearbeiten).
+
+**Voraussetzungen, die der Assistent nur prüft** (von Hand in ChurchTools unter Administration, Berechtigungen):
+
+- **„Events“ sehen** (`view`, Bereich Events): Ohne dieses Recht zeigt ChurchTools niemandem Termine, und „Planen“ bleibt trotz fertiger
+  Einrichtung leer. Am einfachsten bekommt es der Status eurer Mitglieder.
+- **Events von einzelnen Kalendern sehen** (`view events`): mindestens für den Kalender, in dem eure Termine stehen.
+- **Jemand muss planen können:** In der Gruppe eines Dienstes hat mindestens eine Person eine Rolle mit Leitung oder das Planungsrecht.
+
+Alles Weitere (Abläufe, Live-Verlauf, Erinnerungen, ProPresenter, Bühne; Schritte 7 bis 10 und 12 bis 16) richtest du noch von Hand ein.
 
 ### Rechte einrichten – was, warum, wie (Schritt für Schritt)
 
@@ -416,10 +460,8 @@ in den Einstellungen an ist, Verantwortliche und Leitungen der steuernden Dienst
 **Mails** („Erinnern“, „Vertretung suchen“) brauchen kein eigenes Recht: ChurchTools lässt jeden Personen zu einem
 Termin anschreiben, die er dort sehen darf; Absender ist die Person selbst.
 
-**Neue Dienstgruppe in ChurchTools:** zwei Ablagen „Dienstplaner: Antworten X“ und „Dienstplaner: Entwürfe X“ anlegen („Einrichten“ im Dienstplaner –
-nur wer Kategorien anlegen darf – oder per Schnittstelle), dann Schritt 2 und 3 für genau diese beiden Ablagen anhaken.
-Erst das Recht geben, dann einrichten: Sieht jemand eine vorhandene Ablage nur mangels Recht nicht, legt „Einrichten“ eine
-zweite an. Ein neues Team vom Typ Dienstbereich oder ein neuer Dienst in einer vorhandenen Dienstgruppe braucht nichts.
+**Neue Dienstgruppe in ChurchTools:** unter **Einstellungen › Einrichtung** bei „Ablagen“ auf „Ändern …“ tippen und die Dienstgruppe
+dazunehmen. Das legt ihre beiden Ablagen an und gibt den Rollen die Rechte darauf; von Hand sind es Schritt 2 und 3. Ein neues Team vom Typ Dienstbereich oder ein neuer Dienst in einer vorhandenen Dienstgruppe braucht nichts.
 
 **Prüfen, ob es wirkt** (Admin, nur lesen): `GET /permissions/origins/internal/persons/<Mitarbeiter-ID>` zeigt je Team die
 Gruppenrechte und woher sie kommen (Schritt 4–5); die Rechte auf die Ablagen zeigt `/permissions/group_type_role/<Rollen-ID>`.
@@ -428,13 +470,10 @@ Gruppenrechte und woher sie kommen (Schritt 4–5); die Rechte auf die Ablagen z
 in ChurchTools im Speicher des Dienstplaners, je Dienstgruppe in einer eigenen Kategorie „Dienstplaner: Entwürfe <Gruppe>“
 (Kürzel `dienstplaner-entwuerfe-<ID>`). So schützt ChurchTools die Gruppen voneinander.
 
-- **Einrichten:** Fehlt einer Gruppe die Kategorie, zeigt „Wer kann?“ den Knopf **„Einrichten“** – nur wer in
-  ChurchTools Kategorien anlegen darf. Wer sie anlegt, bekommt sofort alle Rechte darauf (gemessen).
-- **Freischalten:** Danach in ChurchTools für die anderen Planer dieser Gruppe die Rechte auf diese Kategorie
-  setzen: **Daten sehen** (Entwürfe ansehen) und **Daten anlegen, ändern, löschen** (eintragen). Ohne die drei
-  zum Ändern steht „ansehen, aber nicht ändern“ da.
-- **Vorsicht:** ChurchTools nimmt dasselbe Kürzel zweimal an (gemessen). Sieht jemand die Kategorie nur nicht,
-  weil ihm das Sehrecht fehlt, legt „Einrichten“ eine zweite an. Deshalb zuerst das Recht geben, nicht einrichten.
+- **Einrichten:** Fehlt einer Gruppe die Kategorie, führt „Wer kann?“ mit **„Zur Einrichtung“** nach Einstellungen › Einrichtung (nur wer in
+  ChurchTools Kategorien anlegen darf). Bis 27.12.2026 legte der Knopf die Kategorie selbst an.
+- **Vorsicht:** ChurchTools nimmt dasselbe Kürzel zweimal an (gemessen). Die Einrichtung legt deshalb nichts an, solange es Ablagen gibt,
+  die man selbst nicht sieht.
   Gibt es doch zwei, nehmen alle Geräte die mit der kleinsten Nummer.
 
 **Senden** (E4-4, 15.10.2026): „Ansehen und senden“ zeigt alle gültigen Entwürfe im geladenen Zeitraum, wo man

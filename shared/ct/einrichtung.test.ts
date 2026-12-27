@@ -386,3 +386,71 @@ describe('Anzeige', () => {
     ]);
   });
 });
+
+describe('Rechte außerhalb der Erweiterung', () => {
+  const fremd = (schluessel: string, dataId: number | null, gruppenrecht?: true): Punkt => ({
+    art: 'rechte',
+    id: schluessel,
+    titel: schluessel,
+    ziel: { art: 'status', id: 3 },
+    rechte: [
+      { modul: 'churchservice', schluessel, text: `Recht ${schluessel}`, dataId, gruppenrecht },
+    ],
+  });
+  const gelesen: string[] = [];
+  beforeEach(() => {
+    const d = ct.definitionen as { modules: unknown[] };
+    d.modules.push({
+      key: 'churchservice',
+      permissions: [{ authId: 305, key: 'edit servicegroup' }],
+    });
+    ct.gruppenrechte = {
+      modules: [{ key: 'churchservice', permissions: [{ authId: 10301, key: '+view service' }] }],
+    };
+    gelesen.length = 0;
+    const echt = ct.holen;
+    ct.holen = <T>(q: string) => {
+      gelesen.push(q);
+      return echt<T>(q);
+    };
+  });
+
+  it('gesetzt mit eigener Nummer und Auswahl, nachgelesen, beim zweiten Mal nichts', async () => {
+    const punkte = [fremd('edit servicegroup', 4), fremd('+view service', null, true)];
+    expect(await staende(punkte)).toEqual(['fehlt', 'fehlt']);
+    await los(punkte);
+    expect(ct.aufrufe.map((a) => a.json)).toEqual([
+      { authId: 305, dataId: [4] },
+      { authId: 10301 },
+    ]);
+    expect(await staende(punkte)).toEqual(['ok', 'ok']);
+    ct.aufrufe = [];
+    await los(punkte);
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('für eine andere Auswahl vorhanden: fehlt trotzdem; „Alle“ zählt', async () => {
+    ct.rechteAn.set('status:3', [{ authId: 305, dataId: 9 }]);
+    expect(await staende([fremd('edit servicegroup', 4)])).toEqual(['fehlt']);
+    ct.rechteAn.set('status:3', [{ authId: 305, dataId: -1 }]);
+    expect(await staende([fremd('edit servicegroup', 4)])).toEqual(['ok']);
+  });
+
+  it('unbekanntes Recht: nur dieser Punkt „nicht prüfbar“', async () => {
+    expect(await staende([fremd('gibt es nicht', 4), rechtePunkt])).toEqual([
+      'nichtPruefbar',
+      'fehlt',
+    ]);
+  });
+
+  it('die Gruppenrechte werden nur gelesen, wenn ein Punkt sie braucht – und dann einmal', async () => {
+    const intern = () => gelesen.filter((q) => q.includes('scope=internal')).length;
+    await pruefen([fremd('edit servicegroup', 4)]);
+    expect(intern()).toBe(0);
+    await pruefen([
+      fremd('+view service', null, true),
+      { ...fremd('+view service', null, true), id: 'zweiter' },
+    ]);
+    expect(intern()).toBe(1);
+  });
+});

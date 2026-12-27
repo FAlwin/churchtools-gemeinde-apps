@@ -20,6 +20,8 @@ import {
   getLiedansicht,
   getLiveMitschalten,
   setLiveMitschalten,
+  getAblaufImLiedblatt,
+  setAblaufImLiedblatt,
   setDoppeltippSchliesst,
   setLiedansicht,
   setTeilFuerTeil,
@@ -110,6 +112,7 @@ export function Settings({
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
   const [liveMitschalten, setLiveMitschaltenState] = useState(getLiveMitschalten);
+  const [ablaufImBlatt, setAblaufImBlattState] = useState(getAblaufImLiedblatt);
   // Abonniert: Der Vorschlag „Schneller zurück“ kann ihn einschalten, während die Einstellungen offen sind.
   const doppeltipp = useSyncExternalStore(
     doppeltippAbonnieren,
@@ -200,6 +203,16 @@ export function Settings({
             „Scrollen“ geht Teil für Teil: Jeder Klick oder Tritt bringt den nächsten Teil nach
             oben. Gilt nur für dieses Gerät.
           </p>
+          <SchalterZeile
+            label="Ablauf im Liedblatt"
+            neu
+            hinweis="Zeigt den Ablauf beim Spielen: am Handy unten zum Durchwischen, am iPad über „Ablauf“ oben links. Ein Tipp auf ein Lied öffnet es. Gilt nur für dieses Gerät."
+            an={ablaufImBlatt}
+            onUmschalten={() => {
+              setAblaufImBlattState(!ablaufImBlatt);
+              setAblaufImLiedblatt(!ablaufImBlatt);
+            }}
+          />
           {/* LK2: erst damit gibt es am Blatt den Knopf „Live“ – und nur für alle, die Live steuern dürfen. */}
           <SchalterZeile
             label="Live mitschalten"

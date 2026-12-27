@@ -12,6 +12,20 @@ export interface BlattStelle {
   aktiv: number;
 }
 
+/**
+ * **Wo das Blatt eines Ablaufpunkts steht** – ist es schon zu sehen, bleibt das Blatt stehen und es wird nur gewählt. Über die
+ * Punkt-ID, nie über das Lied: Dasselbe Lied kann zweimal im Ablauf stehen. `null`: Der Punkt hat keine Seite.
+ */
+export function stelleFuer(lage: BlattLage, id: number, scrollen: boolean): BlattStelle | null {
+  const { links, aktiv, maxLinks, punktJeSeite } = lage;
+  if (punktJeSeite[aktiv] === id) return { links, aktiv };
+  if (!scrollen && punktJeSeite[links] === id) return { links, aktiv: links };
+  if (!scrollen && maxLinks < punktJeSeite.length - 1 && punktJeSeite[links + 1] === id)
+    return { links, aktiv: links + 1 };
+  const p = punktJeSeite.indexOf(id);
+  return p < 0 ? null : { links: Math.min(p, maxLinks), aktiv: p };
+}
+
 export interface BlattLage extends BlattStelle {
   /** Letzte linke Seite – im Querformat die vorletzte. */
   maxLinks: number;
@@ -26,7 +40,8 @@ export interface WeiterSchritt {
 }
 
 /** Wie der Punkt heißt: bei Liedern das Lied – die Punkte selbst heißen oft nur „Lied“. */
-export const punktName = (p: LivePunkt): string => p.liedName || p.title;
+export const punktName = (p: Pick<LivePunkt, 'title' | 'liedName'>): string =>
+  p.liedName || p.title;
 
 /**
  * **Ein „Weiter“ beim Blättern.** `null` = es gibt nichts zu tun (Ende, und Live geht auch nicht weiter).

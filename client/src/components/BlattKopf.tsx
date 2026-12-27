@@ -67,8 +67,6 @@ export interface BlattKopfLive {
   onUmschalten: () => void;
   /** Beim Scrollen: „Live weiter: <nächster Punkt>“. `null` = gerade nicht (Band übernimmt, letzter Punkt). */
   weiter: { name: string; onClick: () => void } | null;
-  /** Der Ablauf von links (nur breit, beim Blättern). */
-  onAblauf?: () => void;
 }
 
 interface BlattKopfProps {
@@ -119,6 +117,8 @@ interface BlattKopfProps {
   vollbildAn?: boolean;
   onVollbild?: () => void;
   live?: BlattKopfLive;
+  /** Der Ablauf von links (nur breit) – bei „Live“ oder mit „Ablauf im Liedblatt“. */
+  onAblauf?: () => void;
   /** Meldet den gemessenen Aufbau – die Fußleiste richtet sich bei „Live“ danach. */
   onAufbau?: (aufbau: KopfAufbau) => void;
 }
@@ -170,6 +170,7 @@ export function BlattKopf({
   vollbildAn = false,
   onVollbild,
   live,
+  onAblauf,
   onAufbau,
 }: BlattKopfProps) {
   const kopfRef = useRef<HTMLDivElement>(null);
@@ -435,7 +436,7 @@ export function BlattKopf({
       <div className={styles.karte}>
         {!ohneTitelzeile && (
           <div className={styles.titelZeile}>
-            {live?.onAblauf ? (
+            {onAblauf ? (
               <>
                 {/* „Ablauf“ öffnet jetzt das Menü – der Weg zurück ist dann nur der Pfeil. */}
                 <KopfKnopf
@@ -445,11 +446,11 @@ export function BlattKopf({
                   symbol={<Icon name="pfeil-links" size={17} stroke={2.2} />}
                 />
                 <KopfKnopf
-                  onClick={live.onAblauf}
+                  onClick={onAblauf}
                   label="Ablauf"
                   title="Ablauf zeigen"
                   symbol={<Icon name="liste" size={17} stroke={2} />}
-                  dataTour="live-ablauf"
+                  dataTour={live?.an ? 'live-ablauf' : undefined}
                 />
               </>
             ) : (

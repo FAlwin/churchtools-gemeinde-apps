@@ -20,7 +20,7 @@ interface ChartFooterProps {
   atEnd: boolean;
   onPrev: () => void;
   onNext: () => void;
-  /** Statt „Nächstes Lied“: bei „Live“ der Ablauf zum Durchwischen (Handy) oder „Danach: …“ (iPad, LK2). */
+  /** Statt „Nächstes Lied“: der Ablauf zum Durchwischen (Handy) oder bei „Live“ „Danach: …“ (iPad, LK2). */
   mitte?: ReactNode;
 }
 

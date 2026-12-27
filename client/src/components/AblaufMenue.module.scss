@@ -1,0 +1,36 @@
+// ── Ablauf von links ──
+.zeile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: calc(var(--knopf-hoehe) + 14px);
+  border-bottom: 1px solid var(--hair);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+.zeileMarkiert {
+  background: color-mix(in srgb, var(--red) 8%, transparent);
+}
+.zeileText {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  color: var(--text2);
+  overflow-wrap: anywhere;
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 400;
+  }
+}
+.zeileLied {
+  color: var(--text);
+  font-weight: 700;
+}
+.zeileOffen {
+  color: var(--blue-ink);
+}

@@ -8,7 +8,7 @@ import {
 } from 'react';
 import type { LivePunkt } from '@shared/ct/liveAgenda';
 import { liveSchalten, liveStand, liveTermin } from '../services/liveMitschalten';
-import { liedZuLive, liveBand, weiterSchritt, type BlattStelle } from '../utils/liveBlatt';
+import { liedZuLive, liveBand, stelleFuer, weiterSchritt } from '../utils/liveBlatt';
 import { liveSteuerungFuer, type LiveDienst, type LiveZustand } from '../utils/liveSteuerung';
 import { useLatestRef } from './useLatestRef';
 
@@ -96,17 +96,8 @@ export function useLiveBlatt({
   const lage = { links: pageIdx, aktiv: activeIdx, maxLinks: maxLeft, punktJeSeite };
   const sicht = zustand.an ? (steuerung?.sicht() ?? null) : null;
 
-  /** Wo das Blatt dieses Punkts steht – ist es schon zu sehen, bleibt es stehen und wird nur gewählt. */
-  const stelleFuer = (id: number): BlattStelle | null => {
-    if (punktJeSeite[activeIdx] === id) return { links: pageIdx, aktiv: activeIdx };
-    if (!scrollen && punktJeSeite[pageIdx] === id) return { links: pageIdx, aktiv: pageIdx };
-    if (!scrollen && maxLeft < owners.length - 1 && punktJeSeite[pageIdx + 1] === id)
-      return { links: pageIdx, aktiv: pageIdx + 1 };
-    const p = punktJeSeite.indexOf(id);
-    return p < 0 ? null : { links: Math.min(p, maxLeft), aktiv: p };
-  };
   const zeige = (id: number | null, mensch = true) => {
-    const s = id === null ? null : stelleFuer(id);
+    const s = id === null ? null : stelleFuer(lage, id, scrollen);
     if (s && (s.links !== pageIdx || s.aktiv !== activeIdx)) zeigeStelle(s.links, s.aktiv, mensch);
   };
 
@@ -118,7 +109,7 @@ export function useLiveBlatt({
       zeigen === 'passend'
         ? liedZuLive(liste, { art: 'laeuft', jetzt: ziel, dazu: [ziel.id], weiter: null }, mitBlatt)
         : zeigen;
-    const nachher = id === false || id === null ? null : stelleFuer(id);
+    const nachher = id === false || id === null ? null : stelleFuer(lage, id, scrollen);
     const bewegt =
       nachher !== null && (nachher.links !== vorher.links || nachher.aktiv !== vorher.aktiv);
     steuerung.schalte(ziel, bewegt ? { vorher, nachher } : null);

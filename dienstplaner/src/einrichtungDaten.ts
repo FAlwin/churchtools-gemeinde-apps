@@ -44,6 +44,7 @@ import {
   punkteAus,
   vorschlagFuer,
   type Auswahl,
+  type GruppenWahl,
   type MitgliedRoh,
   type Namen,
   type Rolle,
@@ -222,6 +223,12 @@ export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
     vorschlagFuer(d.id, d.gruppen, (g) => gruppen.get(g)?.rollen ?? []);
   // Es gelten die Gruppen von heute: Kommt nach dem Speichern eine dazu, steht sie mit dem Vorschlag da und ist in der
   // Prüfliste offen – ihre Rechte hängen an ihr selbst, niemand sonst gäbe sie ihr. Gespeichertes gilt, auch bewusst leeres.
+  // Eine gelöschte Rolle fällt heraus (nur, wenn die Rollen lesbar sind) – im Assistenten ließe sie sich nicht abwählen.
+  const ohneGeloeschte = (g: GruppenWahl): GruppenWahl => {
+    const da = gruppen.get(g.id)?.rollen ?? [];
+    const gibtEs = (id: number) => da.length === 0 || da.some((r) => r.id === id);
+    return { ...g, mitarbeit: g.mitarbeit.filter(gibtEs), planer: g.planer.filter(gibtEs) };
+  };
   const auswahl: Auswahl | null = gemerkt && {
     ...gemerkt,
     dienstgruppen: dienstgruppen.flatMap((d) => {
@@ -230,7 +237,9 @@ export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
       return [
         {
           id: d.id,
-          gruppen: vorschlag(d).gruppen.map((g) => alt.gruppen.find((x) => x.id === g.id) ?? g),
+          gruppen: vorschlag(d).gruppen.map((g) =>
+            ohneGeloeschte(alt.gruppen.find((x) => x.id === g.id) ?? g),
+          ),
         },
       ];
     }),

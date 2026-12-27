@@ -240,13 +240,25 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     expect(await offene()).toMatchObject(nichtPruefbar);
   });
 
-  it('eine gewählte Rolle gibt es nicht mehr: „nicht prüfbar“, kein stilles „in Ordnung“', async () => {
+  it('nur eine von zwei Gruppen lesbar: ebenfalls „nicht prüfbar“', async () => {
     await demo('einrichten');
-    await lauf(mitGruppe({ mitarbeit: [799], planer: [] }));
+    technikGruppen([7, 9]);
+    anders = { '/api/groups/9/roles': () => new Response('{}', { status: 403 }) };
+    await lauf(mitGruppe({ mitarbeit: [716], planer: [] }));
     expect(await offene()).toMatchObject({
       'grundrecht:events': 'nichtPruefbar',
       'grundrecht:kalender': 'nichtPruefbar',
     });
+  });
+
+  it('eine gewählte Rolle gibt es nicht mehr: Sie fällt aus der Auswahl, statt für immer offen zu bleiben', async () => {
+    await demo('einrichten');
+    await lauf(mitGruppe({ mitarbeit: [715, 719], planer: [719] }));
+    anders = {
+      '/api/groups/7/roles': (d) => (d as { id: number }[]).filter((r) => r.id !== 719),
+    };
+    expect(await technik()).toMatchObject([{ mitarbeit: [715], planer: [] }]);
+    expect(Object.keys(await offene()).filter((id) => id.endsWith('719'))).toEqual([]);
   });
 
   it('Planungsrecht abgewählt: die Rolle belegt nicht, dass jemand planen kann', async () => {

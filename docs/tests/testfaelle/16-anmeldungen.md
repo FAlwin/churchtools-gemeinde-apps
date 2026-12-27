@@ -499,7 +499,7 @@ sieht das fehlende Recht in der Prüfliste und setzt es nach der Vorschau.
 2. Als Admin die Erweiterung öffnen, kurz warten und in ChurchTools (Administration → Berechtigungen) nachsehen: Die Rechte
    des Kontos sind **unverändert**.
 3. Als Admin **Einstellungen → Einrichtung**: Unter „Wer arbeitet mit den Anmeldungen?“ steht das Konto (oder seine Rolle) mit
-   „fehlt“; **Genau** nennt die einzelnen Rechte.
+   „Es fehlt: …“ und den einzelnen Rechten.
 4. **Beheben …** → Vorschau → speichern. Als Nicht-Admin neu laden: Die Startseite ist da.
 5. Ein Recht, das die Rolle schon hatte (z. B. Daten ändern), ist noch da.
 
@@ -508,7 +508,7 @@ sieht das fehlende Recht in der Prüfliste und setzt es nach der Vorschau.
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/einrichtungSoll.ts`, `anmeldungen/src/einrichtungDaten.ts`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/gemeinde.ts`, `anmeldungen/src/App.tsx`
 - **Automatisiert:** ja – `einrichtungSoll.test.ts` (Umfang je Träger, nur ergänzen, genau das fehlende Recht), `einrichtungDaten.test.ts` (Laden und Prüfen schreiben nichts, Bestand ohne Auswahl), `gemeinde.test.ts` (Speichern legt nichts an), `App.test.tsx` (Sätze je Recht). Von Hand bleibt der Blick auf die echten Rechte in ChurchTools
-- **Historie:** 11.12.2026 (stilles Nachziehen, gemessen in der Test-Instanz); 26.12.2026 umgeschrieben mit ER-6a (Entscheidung Alwin: kein stilles Setzen mehr)
+- **Historie:** 11.12.2026 (stilles Nachziehen, gemessen in der Test-Instanz); 26.12.2026 umgeschrieben mit ER-6a (Entscheidung Alwin: kein stilles Setzen mehr); 27.12.2026 in der Test-Instanz bestanden (Wegwerf-Erweiterung)
 
 </details>
 
@@ -738,10 +738,11 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 
 1. Mit dem zweiten Konto öffnen: „Noch nicht bereit“ mit einem klaren Satz. Hat ein Konto nur **eines** der zwei Rechte, nennt die
    Seite beide und zeigt, welches fehlt.
-2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Ohne Auswahl geht es nicht weiter.
+2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Unter der Auswahl steht, wer die Anmeldungen schon heute sieht
+   (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
 3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**.
-4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und der Gruppentyp stehen da; „Genau“ klappt die einzelnen
-   Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
+4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
+   stehen da; „Genau“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
 5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
 6. **Einstellungen → Einrichtung:** alles eingerichtet; beim Formular stehen Adresse, Seite und erlaubte Herkunft.
 7. In ChurchTools der gewählten Rolle **ein** Recht nehmen (z. B. „Daten in Kategorie bearbeiten“ an den Vorlagen), Prüfliste neu
@@ -754,6 +755,6 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 - **Priorität:** hoch
 - **Betrifft:** `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/VorgabenFelder.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/GemeindeFenster.tsx`, `anmeldungen/src/einrichtungDaten.ts`, `shared/anmeldung/einrichtungSoll.ts`, `shared/ct/einrichtung.ts`, `ui/einrichtung/Pruefliste.tsx`
 - **Automatisiert:** ja für die Regeln – `einrichtungSoll.test.ts` (Umfang, zweiter Lauf, Wächter gegen die Rechte-Tabelle der Anleitung), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, Abbruch, Aussetzer, abgewählt), `App.test.tsx`, `GemeindeFenster.test.tsx`, `einrichtung.test.ts`, `Pruefung.test.tsx`, `Pruefliste.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
-- **Historie:** neu mit ER-6a (26.12.2026); in der Demo durchgeklickt, in der Test-Instanz noch nicht
+- **Historie:** neu mit ER-6a (26.12.2026); 27.12.2026 in der Test-Instanz bestanden (Wegwerf-Erweiterung, Rolle ohne Status; den Gruppentyp gab es dort schon)
 
 </details>

@@ -1,12 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
-import { punktZeilen, rechtText } from '@shared/ct/einrichtung';
+import { istVonHand, punktZeilen, rechtText } from '@shared/ct/einrichtung';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { TextKnopf } from '../bedienung/TextKnopf';
 import { useLaden } from '../ct/useLaden';
 import type { Fehlermeldung } from '../ct/fehlerMeldung';
 import { FensterKnopf } from '../fenster/FensterKnopf';
 import { Sheet } from '../fenster/Sheet';
+import { Details } from './Details';
 import { StandZeichen } from './StandZeichen';
 import { WahlZeile } from './WahlZeile';
 import styles from './Einrichtung.module.scss';
@@ -52,6 +53,8 @@ interface Auftrag {
   abgewaehlt: string[];
   /** Titel der Punkte, die sich nicht prüfen ließen und darum liegen bleiben. */
   unklar: string[];
+  /** Bleibt für Menschen: was die App nur prüfen kann. */
+  vonHand: Befund[];
 }
 
 type Phase =
@@ -59,7 +62,7 @@ type Phase =
   | { art: 'vorschau' }
   | { art: 'laeuft'; auftrag: Auftrag }
   | { art: 'angehalten'; auftrag: Auftrag; meldung: Fehlermeldung }
-  | { art: 'fertig'; zahl: number; unklar: string[] };
+  | { art: 'fertig'; zahl: number; unklar: string[]; vonHand: Befund[] };
 
 const punkteText = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
 
@@ -108,8 +111,11 @@ export function EinrichtungsFenster({
   // Eine Antwort von vorher zählt nicht (Zurück und wieder Weiter).
   const geprueft = stand.art === 'fertig' && stand.daten.nr === nr ? stand.daten : null;
   const befunde = geprueft?.befunde ?? [];
-  const zeigen = befunde.filter((b) => b.stand.art === 'fehlt' || b.stand.art === 'weggelassen');
-  const unklar = befunde.filter((b) => b.stand.art === 'nichtPruefbar');
+  // Was die App nur prüfen kann: ohne Häkchen, nicht mitgezählt – sonst käme man nie bei „fertig“ an.
+  const vonHand = befunde.filter((b) => istVonHand(b.punkt) && b.stand.art !== 'ok');
+  const machbar = befunde.filter((b) => !istVonHand(b.punkt));
+  const zeigen = machbar.filter((b) => b.stand.art === 'fehlt' || b.stand.art === 'weggelassen');
+  const unklar = machbar.filter((b) => b.stand.art === 'nichtPruefbar');
   /** Nichts zu tun, aber auch nicht alles geprüft – dann ist „Fertig“ falsch, nur „Erneut prüfen“ führt weiter. */
   const nurUnklar = zeigen.length === 0 && unklar.length > 0;
   const versteckt = unklar.some((b) => b.stand.art === 'nichtPruefbar' && b.stand.versteckt);
@@ -134,7 +140,12 @@ export function EinrichtungsFenster({
         (id) => setFertigIds((alt) => new Set(alt).add(id)),
         auftrag.unklar.length === 0,
       );
-      setPhase({ art: 'fertig', zahl: auftrag.punkte.length, unklar: auftrag.unklar });
+      setPhase({
+        art: 'fertig',
+        zahl: auftrag.punkte.length,
+        unklar: auftrag.unklar,
+        vonHand: auftrag.vonHand,
+      });
     } catch (e) {
       setPhase({ art: 'angehalten', auftrag, meldung: meldung(e) });
     } finally {
@@ -279,7 +290,14 @@ export function EinrichtungsFenster({
             {unklar.length > 0 && !nurUnklar && (
               <TextKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</TextKnopf>
             )}
-            {zeigen.length === 0 && !nurUnklar && <p>Alles ist schon eingerichtet.</p>}
+            {zeigen.length === 0 && !nurUnklar && (
+              <p>
+                {vonHand.length > 0
+                  ? 'Was die App einrichten kann, ist schon eingerichtet.'
+                  : 'Alles ist schon eingerichtet.'}
+              </p>
+            )}
+            <VonHand befunde={vonHand} ablagen={ablagen} />
           </>
         )}
       </>
@@ -297,6 +315,7 @@ export function EinrichtungsFenster({
                 punkte: gewaehlt.map((b) => b.punkt),
                 abgewaehlt: zeigen.filter((b) => !an(b)).map((b) => b.punkt.id),
                 unklar: unklar.map((b) => b.punkt.titel),
+                vonHand,
               })
             }
           >
@@ -369,6 +388,7 @@ export function EinrichtungsFenster({
             : `${punkteText(phase.zahl)} ${phase.zahl === 1 ? 'ist' : 'sind'} eingerichtet und in ChurchTools nachgeprüft.`}{' '}
           Den Stand findest du später unter Einstellungen, Einrichtung.
         </p>
+        <VonHand befunde={phase.vonHand} ablagen={ablagen} />
       </>
     );
     knoepfe = <FensterKnopf onClick={onFertig}>{fertigKnopf}</FensterKnopf>;
@@ -394,5 +414,36 @@ export function EinrichtungsFenster({
     >
       <div className={styles.inhalt}>{inhalt}</div>
     </Sheet>
+  );
+}
+
+/** Was die App nur prüfen kann: gehört gesagt, hält die Einrichtung aber nicht auf. */
+function VonHand({
+  befunde,
+  ablagen,
+}: {
+  befunde: readonly Befund[];
+  ablagen: readonly KategorieAngabe[];
+}) {
+  if (befunde.length === 0) return null;
+  return (
+    <section aria-label="Das bleibt für dich">
+      <h4 className={styles.unterkopf}>Das bleibt für dich</h4>
+      <p className={styles.leise}>Das kann die App nur prüfen, nicht ändern.</p>
+      <ul className={styles.liste}>
+        {befunde.map((b) => (
+          <li key={b.punkt.id}>
+            <div className={styles.zeile}>
+              <StandZeichen stand={b.stand.art === 'fehlt' ? 'warn' : 'unklar'} />
+              <span className={styles.wahlText}>
+                <b>{b.punkt.titel}</b>
+                <small>{b.stand.art === 'fehlt' ? 'fehlt' : 'nicht prüfbar'}</small>
+              </span>
+            </div>
+            <Details punkt={b.punkt} ablagen={ablagen} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

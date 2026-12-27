@@ -1,0 +1,61 @@
+@use '@ui/design/mixins' as m;
+
+// Einrichtung (ER-3): Fragen des Assistenten und die Karten drumherum.
+.gruppe {
+  min-width: 0;
+  margin: 0;
+  padding: 8px 12px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-ctrl);
+
+  legend {
+    padding: 0 4px;
+    font-weight: 700;
+  }
+}
+
+.hinweis {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--text2);
+}
+
+.trenner {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.karte {
+  @include m.card-list;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.rechte {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+}

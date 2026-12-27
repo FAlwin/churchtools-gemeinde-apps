@@ -24,6 +24,7 @@ import { ladeLiveLaeuft } from './ladeLive';
 import { liveKnopfOffen } from './liveFenster';
 import { LivePunkt } from './LivePunkt';
 import { keineTermineText } from './keineTermine';
+import { EinrichtungsKarte, type EinrichtungProps } from './Einrichtung';
 import { NochKeineDienste } from './NichtsZuPlanen';
 import { useMusikApp } from './useMusikApp';
 import { Plakette } from './Plakette';
@@ -73,6 +74,8 @@ interface Props {
   vertretung?: VertretungZugriff;
   /** Zeitzone der Gemeinde – für die Tage der Tausch-Anfragen. */
   zeitzone?: string;
+  /** Die Karte „Dienstplaner einrichten“ für Admins (ER-3) – ohne: keine. */
+  einrichtung?: EinrichtungProps;
   /**
    * Die Zeile „Abfrage …“ in der Karte „Planen“ öffnet das Fenster „Abfrage“ (R-3) – dafür braucht es dieselben Lader wie in
    * Planen. Ohne: keine Zeile (die Karte für Mitarbeitende gibt es trotzdem).
@@ -133,6 +136,7 @@ export function Startseite({
   vertretung,
   zeitzone = gemeindeZeitzone(),
   abfrage,
+  einrichtung,
 }: Props) {
   const planbar = planbareDienstgruppen(start);
   // Nur bei Admins sicher: Allen anderen kann auch die Sicht auf die Dienste fehlen.
@@ -162,6 +166,7 @@ export function Startseite({
           <FehlerKasten fehler={termine.fehler} onNochmal={onNochmal} />
         )}
         {nichtsAngelegt && <NochKeineDienste />}
+        {einrichtung && start.verwalten === true && <EinrichtungsKarte {...einrichtung} />}
         {termine?.art === 'fertig' &&
           !nichtsAngelegt &&
           (u.naechster ? (

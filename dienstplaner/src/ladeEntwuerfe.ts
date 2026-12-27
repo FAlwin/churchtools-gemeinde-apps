@@ -6,12 +6,7 @@
  * Kategorien, dann je sichtbarer Schublade ihre Werte. Nie aus einem Zwischenspeicher – vor dem Speichern
  * liest der Kern ohnehin frisch.
  */
-import {
-  kategorieAusListe,
-  kategorienLesen,
-  kategorieSicherstellen,
-  modulSuchen,
-} from '@shared/ct/modulDaten';
+import { kategorieAusListe, kategorienLesen, modulSuchen } from '@shared/ct/modulDaten';
 import { merkeVersprechen } from '@shared/ct/versprechenMerker';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
 import {
@@ -243,19 +238,6 @@ export function sendeEntwuerfe(
   return sende(eintraege, { dienst: dienstPort, entwurf: port, modul: daten.modul }, melde);
 }
 
-const VERWEIGERT_ANLEGEN =
-  'ChurchTools erlaubt dir nicht, Kategorien anzulegen. Das kann die Gemeinde-Verwaltung einrichten.';
-
-/**
- * Die Schublade einer Gruppe einrichten (Alwin, 14.10.2026: per Knopf, nur wer Kategorien anlegen darf).
- * Wer sie anlegt, bekommt sofort alle Rechte darauf (gemessen) – danach neu laden. `kategorieSicherstellen`
- * legt nur an, wenn es sie (sichtbar) noch nicht gibt, und sieht danach nach, ob sie dasteht.
- */
-export async function richteSchubladeEin(gruppe: Dienstgruppe): Promise<number> {
-  const modul = await modulId();
-  return kategorieSicherstellen(port, modul, schublade(gruppe), VERWEIGERT_ANLEGEN);
-}
-
 /**
  * Was „Planen“ zum Eintragen braucht – die App reicht es herein (Tests reichen eine Attrappe). Ohne
  * Anschluss bleibt „Wer kann?“ nur zum Ansehen.
@@ -275,7 +257,6 @@ export interface EntwurfAnschluss {
     ort: PlatzOrt,
     erwartet: number,
   ): Promise<EntwurfErgebnis>;
-  einrichten(gruppe: Dienstgruppe): Promise<void>;
   /**
    * Die Personenliste einer Dienstgruppe ändern (PL-2: Reihenfolge, Tags, Pause) – im Kern `personenlisteSpeichern`; `erwartet`
    * ist die Version, die der Planer gesehen hat (`null`: es gab keine Liste).
@@ -340,9 +321,6 @@ export function entwurfAnschluss(start: Start, gruppen: () => Dienstgruppe[]): E
     anzahl: (eventId, serviceId, gesehen, neu) =>
       anzahlMitEntwuerfen(start, eventId, serviceId, gesehen, neu),
     vorlieben: { lesen: ladeVorliebe, speichern: speichereVorliebe },
-    einrichten: async (gruppe) => {
-      await richteSchubladeEin(gruppe);
-    },
   };
 }
 

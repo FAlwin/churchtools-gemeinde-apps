@@ -15,6 +15,7 @@
  * **Meine Anzeige (L4-5):** Reiter „Einstellungen“ → sechs Haken; gespeichert wird in einer Personen-Datei (hier im Speicher, `personenDateiDemo`).
  * Wird nie mitgebaut (siehe `main.tsx`).
  */
+import { einrichtungDemo, istEinrichtenDemo } from './demoEinrichtung';
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
@@ -1442,6 +1443,8 @@ function speicherDemo(fall: string) {
     ],
   ]);
   if (pp.kategorie) werte.set(pp.kategorie.id, pp.werte);
+  // `?demo=einrichten`: noch keine Ablage da.
+  if (istEinrichtenDemo(fall)) kategorien.splice(0);
   let naechste = 500;
   const ids = () => kategorien.map((k) => k.id);
   const rechte = () =>
@@ -1642,6 +1645,7 @@ export function demoStarten(fall: string): void {
   document.body.style.cssText = 'margin: 0; height: 100vh;';
   const antworten = daten(fall);
   const speicher = speicherDemo(fall);
+  const einrichtung = einrichtungDemo(fall);
   const ablaeufe = [
     ablaufDemo(fall),
     ablaufDemo(fall, 103, 11, ABLAUF_103, 80),
@@ -1665,6 +1669,7 @@ export function demoStarten(fall: string): void {
     const rumpf = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
     const s =
       speicher.anfrage(methode, url.pathname, rumpf) ??
+      einrichtung(methode, url.pathname, rumpf, url.searchParams) ??
       ablaeufe.reduce<ReturnType<(typeof ablaeufe)[number]['anfrage']>>(
         (r, a) => r ?? a.anfrage(methode, url.pathname, rumpf, url.searchParams),
         null,

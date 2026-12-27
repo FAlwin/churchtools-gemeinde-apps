@@ -336,14 +336,26 @@ describe('ProPresenter und Bildschirme', () => {
 });
 
 describe('sichtbareBereiche', () => {
-  const alle = { darfAendern: true, dienstgruppen: true, zauber: true, propresenter: true };
+  const alle = {
+    darfAendern: true,
+    dienstgruppen: true,
+    zauber: true,
+    propresenter: true,
+    einrichtung: true,
+  };
 
   it('Planer sehen alle – in der Reihenfolge von EINSTELLUNGEN_BEREICHE', () => {
     expect(sichtbareBereiche(alle)).toEqual([...EINSTELLUNGEN_BEREICHE]);
   });
 
   it('Mitglieder: Meine Anzeige und Live-Ansicht, dazu ProPresenter, wenn es Rechner gibt', () => {
-    const m = { darfAendern: false, dienstgruppen: false, zauber: false, propresenter: false };
+    const m = {
+      darfAendern: false,
+      dienstgruppen: false,
+      zauber: false,
+      propresenter: false,
+      einrichtung: false,
+    };
     expect(sichtbareBereiche(m)).toEqual(['anzeige', 'live']);
     expect(sichtbareBereiche({ ...m, propresenter: true })).toEqual([
       'anzeige',

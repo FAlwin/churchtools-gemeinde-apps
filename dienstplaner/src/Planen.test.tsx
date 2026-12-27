@@ -17,7 +17,7 @@ import type { Entwurf, EntwurfEingabe, EntwurfErgebnis } from '@shared/dienstpla
 import type { SendeErgebnis } from '@shared/dienstplan/senden';
 import type { TerminStand } from './terminStand';
 import type { EntwuerfeDaten, EntwurfAnschluss, Schublade } from './ladeEntwuerfe';
-import { ALWIN, TECHNIK, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
+import { ALWIN, daten, entwurf, gesendet, nachgebaut } from './entwurfAnschluss.testutil';
 import { Planen } from './Planen';
 import { keineRegel } from './zielLage.testutil';
 import type { TermineZustand } from './Termine';
@@ -766,7 +766,6 @@ describe('Planen – freien Platz antippen → „Wer kann?“ (E4-2)', () => {
           laden: () => new Promise<never>(() => {}),
           speichern: vi.fn(),
           entfernen: vi.fn(),
-          einrichten: vi.fn(),
           personenliste: vi.fn(),
           sperren: vi.fn(),
           senden: vi.fn(),
@@ -1260,18 +1259,17 @@ describe('Planen – Entwürfe (E4-3-2)', () => {
     expect(entwuerfeInMatrix()).toEqual(['Entwurf von Spike – noch nicht gesendet: MaxGastSpike']);
   });
 
-  it('Schublade einrichtbar: „Einrichten“ legt sie für DIESE Gruppe an und lädt danach neu', async () => {
+  it('Schublade einrichtbar: legt nichts selbst an, sondern führt zur Einrichtung (ER-3)', async () => {
     laden.mockResolvedValue([]);
-    const a = zeige4({
+    zeige4({
       laden: vi.fn(() => Promise.resolve(daten([], { kategorie: null, stand: 'einrichtbar' }))),
     });
-    await waitFor(() => expect(a.laden).toHaveBeenCalledTimes(1));
     fireEvent.click(
       await within(zeileVon('Ton')).findByRole('button', { name: /frei – Wer kann/ }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Einrichten' }));
-    await waitFor(() => expect(a.laden).toHaveBeenCalledTimes(2));
-    expect(a.einrichten).toHaveBeenCalledWith(TECHNIK);
+    fireEvent.click(await screen.findByRole('button', { name: 'Zur Einrichtung' }));
+    expect(window.location.hash).toBe('#/einstellungen/einrichtung');
+    window.location.hash = '';
   });
 
   it('fehlt / nur lesen / Laden gescheitert → eigener Text, keine Knöpfe an den Personen; „Erneut versuchen“ lädt neu', async () => {

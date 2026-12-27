@@ -10,7 +10,6 @@ import {
   entferneEntwurf,
   entwurfAnschluss,
   ladeEntwuerfe,
-  richteSchubladeEin,
   sendeEntwuerfe,
 } from './ladeEntwuerfe';
 
@@ -192,38 +191,6 @@ describe('ladeEntwuerfe', () => {
     const d = await ladeEntwuerfe([TECHNIK]);
     expect(d.schubladen.get(3)?.stand).toBe('fehlt');
     expect(d.entwuerfe.size).toBe(0);
-  });
-});
-
-describe('richteSchubladeEin', () => {
-  it('legt die Kategorie mit Kürzel und Namen der Gruppe an und sieht danach nach', async () => {
-    let liste: { id: number; shorty: string }[] = [];
-    const spy = ct({
-      ...GRUND,
-      'GET /api/csrftoken': () => json(200, { data: 'tok' }),
-      'GET /api/custommodules/16/customdatacategories': () => json(200, { data: liste }),
-      'POST /api/custommodules/16/customdatacategories': (init) => {
-        const b = JSON.parse(String(init?.body)) as { shorty: string; name: string };
-        expect(b).toMatchObject({
-          shorty: 'dienstplaner-entwuerfe-3',
-          name: 'Dienstplaner: Entwürfe Technik',
-        });
-        liste = [{ id: 40, shorty: b.shorty }];
-        return json(201, { data: { id: 40 } });
-      },
-    });
-    expect(await richteSchubladeEin(TECHNIK)).toBe(40);
-    expect(spy.mock.calls.filter((c) => c[1]?.method === 'POST')).toHaveLength(1);
-  });
-
-  it('ChurchTools sagt „angelegt“, nachgelesen fehlt sie → Fehler statt Erfolg', async () => {
-    ct({
-      ...GRUND,
-      'GET /api/csrftoken': () => json(200, { data: 'tok' }),
-      'GET /api/custommodules/16/customdatacategories': () => json(200, { data: [] }),
-      'POST /api/custommodules/16/customdatacategories': () => json(201, { data: { id: 40 } }),
-    });
-    await expect(richteSchubladeEin(TECHNIK)).rejects.toMatchObject({ status: 502 });
   });
 });
 

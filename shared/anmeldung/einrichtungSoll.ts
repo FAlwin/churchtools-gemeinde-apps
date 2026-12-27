@@ -181,22 +181,6 @@ export function abschnittVon(p: Punkt): Abschnitt {
   return p.id === GRUPPENART_PUNKT ? 'gruppenart' : 'formular';
 }
 
-/**
- * Was nach einem Lauf als weggelassen gemerkt bleibt: das jetzt Abgewählte und früher Weggelassenes, das jetzt nicht
- * eingerichtet wird. Was es nicht mehr gibt (`bekannt`), fällt heraus – außer die Träger ließen sich nicht lesen (`null`).
- */
-export function weggelassenNach(
-  frueher: readonly string[],
-  abgewaehlt: readonly string[],
-  eingerichtet: readonly string[],
-  bekannt: readonly string[] | null,
-): string[] {
-  const bleibt = frueher.filter(
-    (id) => !eingerichtet.includes(id) && (bekannt === null || bekannt.includes(id)),
-  );
-  return [...new Set([...bleibt, ...abgewaehlt])];
-}
-
 // ── Wer darf einrichten? ───────────────────────────────────────────────────────────────────────────────────────
 
 /** Welche der drei Ablagen man sieht und welche Rechte zum Einrichten man selbst hat. */

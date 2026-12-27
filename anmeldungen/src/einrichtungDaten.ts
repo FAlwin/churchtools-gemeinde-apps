@@ -13,6 +13,7 @@ import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
 import {
   einrichtungAusfuehren,
   einrichtungPruefen,
+  weggelassenNach,
   type Befund,
   type EigenerPunkt,
   type Punkt,
@@ -45,7 +46,6 @@ import {
   gruppenAusSummary,
   punkteAus,
   vorschlag,
-  weggelassenNach,
   type Auswahl,
   type EinrichtungsLage,
   type GruppenWahl,

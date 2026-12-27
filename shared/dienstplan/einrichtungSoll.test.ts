@@ -9,6 +9,7 @@ import {
   erstEinrichtung,
   fremdeAblage,
   personenIn,
+  planungsrechtId,
   punkteAus,
   vorschlagFuer,
   type Auswahl,
@@ -99,7 +100,7 @@ describe('Auswahl', () => {
 describe('Punkte', () => {
   it('Planungsrecht nur für Rollen ohne Leitung; Selbst-Eintragen nur für die, die mitmachen', () => {
     const ids = punkteAus(AUSWAHL, NAMEN).map((p) => p.id);
-    expect(ids.filter((i) => i.startsWith('planungsrecht'))).toEqual(['planungsrecht:73']);
+    expect(ids.filter((i) => i.startsWith('planungsrecht'))).toEqual([planungsrechtId(73)]);
     expect(ids.filter((i) => i.startsWith('frei'))).toEqual(['frei:72']);
     // Wer plant, macht auch mit.
     expect(ids.filter((i) => i.startsWith('mitmachen'))).toEqual([

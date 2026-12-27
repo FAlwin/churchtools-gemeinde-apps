@@ -298,6 +298,8 @@ export const personenIn = (
 
 export const EVENTS_PUNKT = 'grundrecht:events';
 export const KALENDER_PUNKT = 'grundrecht:kalender';
+/** Der Punkt, der einer Rolle ohne Leitung das Planungsrecht gibt. */
+export const planungsrechtId = (rolle: number): string => `planungsrecht:${rolle}`;
 export const leitungPunktId = (dienstgruppe: number): string => `leitung:${dienstgruppe}`;
 
 /** Die Abschnitte der Prüfliste. */

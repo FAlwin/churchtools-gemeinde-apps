@@ -17,6 +17,8 @@ import { ladeStart, type Start } from './start';
 let schreibend: { was: string; json: Record<string, unknown> }[];
 let start: Start;
 const echt = window.fetch;
+/** Antworten, die ein Test anders haben will (`Response`) oder verändert (Funktion auf `data`). */
+let anders: Record<string, (data: unknown) => unknown> = {};
 async function demo(fall: string) {
   vi.resetModules();
   const { demoStarten } = await import('./demo');
@@ -33,12 +35,18 @@ async function demo(fall: string) {
           unknown
         >,
       });
-    return innen(url.href, init);
+    const f = m === 'GET' ? anders[url.pathname] : undefined;
+    if (!f) return innen(url.href, init);
+    return innen(url.href, init).then(async (r) => {
+      const neu = f(((await r.json()) as { data: unknown }).data);
+      return neu instanceof Response ? neu : new Response(JSON.stringify({ data: neu }));
+    });
   };
   start = await ladeStart();
 }
 beforeEach(() => {
   schreibend = [];
+  anders = {};
   _vergissCsrf();
   _bremseLoesen();
   _vergissModul();
@@ -176,6 +184,106 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     await lauf(nurTechnik, ['mitmachen:719']);
     expect((await offene())['mitmachen:719']).toBe('weggelassen');
     expect(schreibend.some((x) => x.was.endsWith('/719'))).toBe(false);
+  });
+
+  /** Dem Dienst „Ton“ (6) werden andere Gruppen zugeordnet. */
+  const technikGruppen = (gruppenIds: number[]) => {
+    start = {
+      ...start,
+      dienste: new Map(
+        [...start.dienste].map(([id, d]) => [
+          id,
+          d.dienstgruppeId === 3 ? { ...d, gruppenIds } : d,
+        ]),
+      ),
+    };
+  };
+  const technik = async () => (await ladeStand(start)).auswahl.dienstgruppen[0].gruppen;
+
+  it('eine Gruppe kommt nach dem Speichern dazu: steht mit dem Vorschlag da und ist offen', async () => {
+    await demo('einrichten');
+    await lauf(nurTechnik);
+    technikGruppen([7, 9]);
+    expect((await technik()).map((g) => g.id)).toEqual([7, 9]);
+    expect(await offene()).toMatchObject({ 'mitmachen:915': 'fehlt', 'planen:916': 'fehlt' });
+  });
+
+  it('erst ohne Gruppe gespeichert, dann eine zugeordnet: Rollen lassen sich wählen', async () => {
+    await demo('einrichten');
+    technikGruppen([]);
+    await lauf(nurTechnik);
+    expect(await technik()).toEqual([]);
+    technikGruppen([7]);
+    expect((await technik())[0].mitarbeit).toEqual([716, 717, 715, 719]);
+  });
+
+  it('bewusst leer gewählte Rollen bleiben leer', async () => {
+    await demo('einrichten');
+    await lauf(mitGruppe({ mitarbeit: [], planer: [] }));
+    expect(await technik()).toEqual([{ id: 7, mitarbeit: [], planer: [], frei: false }]);
+  });
+
+  const PRUEFPUNKTE = ['leitung:3', 'grundrecht:events', 'grundrecht:kalender'];
+  const nichtPruefbar = Object.fromEntries(PRUEFPUNKTE.map((p) => [p, 'nichtPruefbar']));
+
+  it('Rollen nicht lesbar (403): „nicht prüfbar“, weder „in Ordnung“ noch „fehlt“', async () => {
+    await demo('einrichten');
+    await lauf(nurTechnik);
+    anders = {
+      '/api/groups/7/roles': () => new Response('{}', { status: 403 }),
+      // Sonst belegte Alwins eigenes Planungsrecht schon, dass jemand plant.
+      '/api/permissions/global/auths/305/persons': () => ({
+        authId: 305,
+        selections: [{ dataId: 3, personIds: [] }],
+      }),
+    };
+    expect(await offene()).toMatchObject(nichtPruefbar);
+  });
+
+  it('eine gewählte Rolle gibt es nicht mehr: „nicht prüfbar“, kein stilles „in Ordnung“', async () => {
+    await demo('einrichten');
+    await lauf(mitGruppe({ mitarbeit: [799], planer: [] }));
+    expect(await offene()).toMatchObject({
+      'grundrecht:events': 'nichtPruefbar',
+      'grundrecht:kalender': 'nichtPruefbar',
+    });
+  });
+
+  it('Planungsrecht abgewählt: die Rolle belegt nicht, dass jemand planen kann', async () => {
+    await demo('einrichten');
+    anders = {
+      '/api/permissions/global/auths/305/persons': () => ({
+        authId: 305,
+        selections: [{ dataId: 3, personIds: [] }],
+      }),
+    };
+    const mitarbeiterPlanen = mitGruppe({ planer: [715] });
+    await lauf(mitarbeiterPlanen, ['planungsrecht:715']);
+    expect((await offene())['leitung:3']).toBe('fehlt');
+    await lauf((a) => ({ ...a, weggelassen: [] }));
+    expect((await offene())['leitung:3']).toBeUndefined();
+  });
+
+  it('Ablagen da, aber für einen selbst nicht zu sehen: keine Einladung', async () => {
+    await demo('einrichten');
+    anders = {
+      '/api/permissions/definitions': (d) => ({
+        modules: (d as { modules: { key: string; permissions: object[] }[] }).modules.map((m) =>
+          m.key === 'dienstplaner'
+            ? {
+                ...m,
+                permissions: m.permissions.map((p) => ({
+                  ...p,
+                  selections: [
+                    { dataId: 77, kind: 'value', name: 'Dienstplaner: Entwürfe Technik' },
+                  ],
+                })),
+              }
+            : m,
+        ),
+      }),
+    };
+    expect(await ladeErstEinrichtung()).toBeNull();
   });
 
   it('nur geprüft: niemand kann „Programm“ planen; wem „Events“ fehlt, steht mit Rolle und Zahl da', async () => {

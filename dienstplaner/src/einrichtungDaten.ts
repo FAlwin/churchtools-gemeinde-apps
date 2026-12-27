@@ -13,6 +13,7 @@ import { ctId } from '@shared/ct/ctId';
 import {
   einrichtungAusfuehren,
   einrichtungPruefen,
+  modulLageLesen,
   weggelassenNach,
   type Befund,
   type EigenerPunkt,
@@ -39,6 +40,7 @@ import {
   KALENDER_PUNKT,
   leitungPunktId,
   personenIn,
+  planungsrechtId,
   punkteAus,
   vorschlagFuer,
   type Auswahl,
@@ -136,7 +138,14 @@ export async function ladeErstEinrichtung(): Promise<ReturnType<typeof erstEinri
   const auswahl = kuerzel.includes(EINSTELLUNGEN_KATEGORIE.kuerzel)
     ? gespeicherte(await auswahlLesen())
     : null;
-  return erstEinrichtung(kuerzel, auswahl);
+  const lage = erstEinrichtung(kuerzel, auswahl);
+  // „Nichts zu sehen“ ist nicht „nichts da“: Gibt es Ablagen, die man selbst nicht sieht, wird nicht eingeladen.
+  if (
+    lage === 'neu' &&
+    (await modulLageLesen(ct(), port, await modulId(), fremdeAblage)).versteckte
+  )
+    return null;
+  return lage;
 }
 
 // ── Gruppen, Rollen, Mitglieder ────────────────────────────────────────────────────────────────────────────────
@@ -148,7 +157,10 @@ interface GruppenDaten {
   typRolle: Map<number, number>;
 }
 
-/** Gibt es die Gruppe nicht mehr (oder nicht für einen selbst), hat sie keine Rollen; Aussetzer werfen. */
+/**
+ * Gibt es die Gruppe nicht mehr (oder nicht für einen selbst), ist die Liste leer, damit der Assistent sich öffnen lässt – die
+ * Prüfpunkte werten das als „nicht prüfbar“. Aussetzer werfen.
+ */
 async function rollenRoh(gruppe: number): Promise<RolleRoh[]> {
   try {
     const roh = await ct().holen<unknown>(`/groups/${gruppe}/roles`);
@@ -204,13 +216,25 @@ export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
     auswahlLesen(),
     modulId().then((m) => kategorienLesen(port, m)),
   ]);
-  const auswahl = gespeicherte(stand);
-  const gruppen = await ladeGruppen([
-    ...new Set([
-      ...dienstgruppen.flatMap((d) => d.gruppen),
-      ...(auswahl?.dienstgruppen ?? []).flatMap((d) => d.gruppen.map((g) => g.id)),
-    ]),
-  ]);
+  const gemerkt = gespeicherte(stand);
+  const gruppen = await ladeGruppen([...new Set([...dienstgruppen.flatMap((d) => d.gruppen)])]);
+  const vorschlag = (d: (typeof dienstgruppen)[number]) =>
+    vorschlagFuer(d.id, d.gruppen, (g) => gruppen.get(g)?.rollen ?? []);
+  // Es gelten die Gruppen von heute: Kommt nach dem Speichern eine dazu, steht sie mit dem Vorschlag da und ist in der
+  // Prüfliste offen – ihre Rechte hängen an ihr selbst, niemand sonst gäbe sie ihr. Gespeichertes gilt, auch bewusst leeres.
+  const auswahl: Auswahl | null = gemerkt && {
+    ...gemerkt,
+    dienstgruppen: dienstgruppen.flatMap((d) => {
+      const alt = gemerkt.dienstgruppen.find((x) => x.id === d.id);
+      if (!alt) return [];
+      return [
+        {
+          id: d.id,
+          gruppen: vorschlag(d).gruppen.map((g) => alt.gruppen.find((x) => x.id === g.id) ?? g),
+        },
+      ];
+    }),
+  };
   // Ohne gespeicherte Auswahl zählt, was es schon gibt; ganz am Anfang sind es alle Dienstgruppen.
   const vorhanden = gruppenMitAblage(dienstgruppen, new Set(kategorien.map((k) => k.shorty)));
   const anfang = dienstgruppen.filter((d) => !vorhanden.length || vorhanden.includes(d.id));
@@ -218,9 +242,7 @@ export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
     dienstgruppen,
     gruppen,
     auswahl: auswahl ?? {
-      dienstgruppen: anfang.map((d) =>
-        vorschlagFuer(d.id, d.gruppen, (g) => gruppen.get(g)?.rollen ?? []),
-      ),
+      dienstgruppen: anfang.map(vorschlag),
       weggelassen: [],
       fertig: false,
     },
@@ -305,12 +327,13 @@ const nurPruefen = (
 export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunkt[] {
   const q = pruefQuelle();
   const namen = namenAus(s);
+  /** Wer in diesen Rollen ist. Wirft, wenn sich eine nicht zuordnen lässt – sonst sähe „nicht lesbar“ wie „niemand“ aus. */
   const inRollen = async (gruppe: number, rollen: readonly number[]) => {
-    const typ = s.gruppen.get(gruppe)?.typRolle;
-    return personenIn(
-      await q.mitglieder(gruppe),
-      new Set(rollen.flatMap((r) => typ?.get(r) ?? [])),
-    );
+    const g = s.gruppen.get(gruppe);
+    const typ = rollen.map((r) => g?.typRolle.get(r));
+    if (!g?.rollen.length || typ.includes(undefined))
+      throw unlesbar(`Die Rollen der Gruppe „${namen.gruppe(gruppe)}“`);
+    return personenIn(await q.mitglieder(gruppe), new Set(typ.filter((t) => t !== undefined)));
   };
 
   const leitungen = auswahl.dienstgruppen.map((d) => {
@@ -333,10 +356,22 @@ export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunk
         if (erste === undefined)
           return 'Keinem Dienst ist eine Gruppe zugeordnet. Trag sie beim Dienst in ChurchTools ein.';
         const alle = new Set<number>();
+        let offen: GruppenartFehler | null = null;
         for (const g of d.gruppen) {
           const rollen = s.gruppen.get(g.id)?.rollen ?? [];
-          const planend = [...g.planer, ...rollen.filter((r) => r.leitung).map((r) => r.id)];
-          if ((await inRollen(g.id, planend)).length > 0) return true;
+          // Eine Rolle ohne Leitung plant erst mit dem Planungsrecht – wurde das abgewählt, zählt sie nicht.
+          const planend = [
+            ...g.planer.filter((r) => !auswahl.weggelassen.includes(planungsrechtId(r))),
+            ...rollen.filter((r) => r.leitung).map((r) => r.id),
+          ];
+          try {
+            if ((await inRollen(g.id, planend)).length > 0) return true;
+          } catch (e) {
+            // Eine andere Gruppe kann es noch belegen; sonst bleibt es „nicht prüfbar“.
+            if (!(e instanceof GruppenartFehler)) throw e;
+            offen = e;
+            continue;
+          }
           for (const p of await inRollen(
             g.id,
             rollen.map((r) => r.id),
@@ -346,6 +381,7 @@ export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunk
         // Von Hand eingerichtet: Jemand aus dem Team hat das Planungsrecht schon.
         const { authId } = await q.rechtNummer(PLANER_RECHT);
         if ((await q.personenMit(authId, d.id)).some((p) => alle.has(p))) return true;
+        if (offen) throw offen;
         return 'Gib in der Gruppe jemandem eine Rolle mit Leitung, oder wähle unter „Wer plant?“ eine weitere Rolle.';
       },
     );
@@ -354,17 +390,34 @@ export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunk
   /** Je gewählter Rolle: wie viele ihrer Personen nicht unter `erlaubt` sind. */
   const wemFehlt = async (erlaubt: ReadonlySet<number>): Promise<true | string> => {
     const luecken = new Set<string>();
+    let offen: GruppenartFehler | null = null;
+    let geprueft = 0;
     for (const d of auswahl.dienstgruppen)
-      for (const g of d.gruppen)
+      for (const g of d.gruppen) {
+        if (!s.gruppen.get(g.id)?.rollen.length)
+          offen = unlesbar(`Die Rollen der Gruppe „${namen.gruppe(g.id)}“`);
         for (const rolle of new Set([...g.mitarbeit, ...g.planer])) {
-          const personen = await inRollen(g.id, [rolle]);
+          let personen: number[];
+          try {
+            personen = await inRollen(g.id, [rolle]);
+          } catch (e) {
+            if (!(e instanceof GruppenartFehler)) throw e;
+            offen = e;
+            continue;
+          }
+          geprueft++;
           const ohne = personen.filter((p) => !erlaubt.has(p)).length;
           if (ohne > 0)
             luecken.add(
               `„${namen.rolle(g.id, rolle)?.name ?? `Rolle ${rolle}`}“ in „${namen.gruppe(g.id)}“ (${ohne} von ${personen.length} Personen)`,
             );
         }
-    return luecken.size === 0 || `Es fehlt bei: ${[...luecken].join(', ')}`;
+      }
+    if (luecken.size > 0) return `Es fehlt bei: ${[...luecken].join(', ')}`;
+    if (offen) throw offen;
+    // Ohne eine einzige gewählte Rolle ist nichts belegt.
+    if (geprueft === 0) throw unlesbar('Wer mitmacht');
+    return true;
   };
   const link = { text: 'ChurchTools öffnen', adresse: ctBasis() };
   return [

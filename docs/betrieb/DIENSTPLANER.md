@@ -461,7 +461,9 @@ in den Einstellungen an ist, Verantwortliche und Leitungen der steuernden Dienst
 Termin anschreiben, die er dort sehen darf; Absender ist die Person selbst.
 
 **Neue Dienstgruppe in ChurchTools:** unter **Einstellungen › Einrichtung** bei „Ablagen“ auf „Ändern …“ tippen und die Dienstgruppe
-dazunehmen. Das legt ihre beiden Ablagen an und gibt den Rollen die Rechte darauf; von Hand sind es Schritt 2 und 3. Ein neues Team vom Typ Dienstbereich oder ein neuer Dienst in einer vorhandenen Dienstgruppe braucht nichts.
+dazunehmen. Das legt ihre beiden Ablagen an und gibt den Rollen die Rechte darauf; von Hand sind es Schritt 2 und 3. Ein neuer Dienst mit einer schon eingerichteten Gruppe braucht nichts. Bekommt
+ein Dienst eine **neue Gruppe**, steht sie in der Prüfliste als offen (die Rechte gelten je Gruppe). Nur wer am Gruppentyp eingerichtet hat,
+muss dafür nichts tun.
 
 **Prüfen, ob es wirkt** (Admin, nur lesen): `GET /permissions/origins/internal/persons/<Mitarbeiter-ID>` zeigt je Team die
 Gruppenrechte und woher sie kommen (Schritt 4–5); die Rechte auf die Ablagen zeigt `/permissions/group_type_role/<Rollen-ID>`.

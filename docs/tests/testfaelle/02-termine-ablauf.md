@@ -2518,7 +2518,8 @@ Dienstgruppe ohne Ablagen mit einer eigenen Test-Gruppe. Ohne Test-Instanz in de
 6. Noch einmal durchlaufen: „Was die App einrichten kann, ist schon eingerichtet.“
 7. Fehlt jemandem „Events sehen“, steht es unter „Termine sehen“ mit Rolle und Zahl der Personen.
 8. In „Wer kann?“ einer Dienstgruppe ohne Ablage: **„Zur Einrichtung“** führt hierher.
-9. Mit einem Konto ohne „Berechtigungen verwalten“: kein Bereich „Einrichtung“, keine Karte auf der Startseite.
+9. Mit einem Konto ohne „Berechtigungen verwalten“: keine Karte auf der Startseite. Der Bereich „Einrichtung“ fehlt; darf das Konto Kategorien
+   erstellen, steht dort „Dir fehlt noch ein Recht“.
 
 <details><summary>Technisches</summary>
 

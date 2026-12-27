@@ -7,3 +7,7 @@
 ### Geändert (Dienstplaner)
 
 - **„Einrichten“** in „Wer kann?“ und „Verfügbarkeit“ führt jetzt zur Einrichtung, statt selbst eine Ablage anzulegen.
+
+### Geändert (Anmeldungen + Gemeinde-Stream)
+
+- **Einrichtung prüfen:** Fehlt einer Rolle alles, steht dort kurz „fehlt“ statt einer langen Aufzählung. Was genau, zeigt das Aufklappen.

@@ -4,6 +4,7 @@ import { einrichtungsMeldung } from '@ui/einrichtung/meldung';
 import { WahlZeile } from '@ui/einrichtung/WahlZeile';
 import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { Sheet } from '@ui/fenster/Sheet';
+import { dienstgruppenKacheln } from '@shared/dienstplan/einrichtungKacheln';
 import {
   ablagenFuer,
   FREI_WARNUNG,
@@ -23,10 +24,8 @@ import {
 import type { Start } from './start';
 import styles from './Einrichtung.module.scss';
 
-/** Die Fragen des Assistenten – die Prüfliste springt mit „Ändern …“ dorthin. */
+/** Die erste Frage des Assistenten – dort beginnt auch „Ändern …“ in der Prüfliste. */
 export const FRAGE_DIENSTGRUPPEN = 0;
-export const FRAGE_MITMACHEN = 1;
-export const FRAGE_PLANEN = 2;
 
 interface Props {
   start: Start;
@@ -221,6 +220,7 @@ function Fragen({
       startSchritt={schritt ?? 0}
       punkte={punkte}
       ablagen={ablagenFuer(wahl.map((d) => ({ id: d.id, name: namen.dienstgruppe(d.id) })))}
+      kacheln={dienstgruppenKacheln(auswahl, namen)}
       pruefen={(p, lauf) => pruefen(p, daten.auswahl.weggelassen, lauf)}
       ausfuehren={(p, abgewaehlt, fertig, vollstaendig, lauf) =>
         einrichten({

@@ -208,7 +208,7 @@ export interface Namen {
 }
 
 /** Eine Rolle bekommt ihre Rechte einmal, auch wenn ihre Gruppe mehrere Dienstgruppen besetzt. */
-interface RollenLage {
+export interface RollenLage {
   gruppe: number;
   rolle: number;
   mitarbeit: MitName[];
@@ -216,7 +216,7 @@ interface RollenLage {
   frei: boolean;
 }
 
-function rollenLagen(a: Auswahl, namen: Namen): RollenLage[] {
+export function rollenLagen(a: Auswahl, namen: Namen): RollenLage[] {
   const je = new Map<number, RollenLage>();
   for (const d of a.dienstgruppen) {
     const dienstgruppe = { id: d.id, name: namen.dienstgruppe(d.id) };
@@ -314,15 +314,6 @@ export const KALENDER_PUNKT = 'grundrecht:kalender';
 /** Der Punkt, der einer Rolle ohne Leitung das Planungsrecht gibt. */
 export const planungsrechtId = (rolle: number): string => `planungsrecht:${rolle}`;
 export const leitungPunktId = (dienstgruppe: number): string => `leitung:${dienstgruppe}`;
-
-/** Die Abschnitte der Prüfliste. */
-export type Abschnitt = 'ablagen' | 'mitmachen' | 'planen' | 'termine';
-
-export function abschnittVon(p: Punkt): Abschnitt {
-  if (p.art === 'ablage') return 'ablagen';
-  if (p.id === EVENTS_PUNKT || p.id === KALENDER_PUNKT) return 'termine';
-  return /^(planen|planungsrecht|leitung):/.test(p.id) ? 'planen' : 'mitmachen';
-}
 
 /**
  * **Soll der Admin auf der Startseite zum Einrichten eingeladen werden?** Nur, wenn es noch keine Ablage gibt oder ein Lauf

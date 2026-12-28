@@ -15,7 +15,7 @@
  * **Meine Anzeige (L4-5):** Reiter „Einstellungen“ → sechs Haken; gespeichert wird in einer Personen-Datei (hier im Speicher, `personenDateiDemo`).
  * Wird nie mitgebaut (siehe `main.tsx`).
  */
-import { einrichtungDemo, istEinrichtenDemo } from './demoEinrichtung';
+import { einrichtungDemo, grosseAblagen, grosseDaten, istEinrichtenDemo } from './demoEinrichtung';
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
@@ -537,7 +537,7 @@ function daten(fall: string): Record<string, unknown> {
     '/api/services': { data: [] },
     '/api/servicegroups': { data: [] },
   };
-  return { ...grundDaten(fall), ...leer };
+  return { ...grundDaten(fall), ...leer, ...grosseDaten(fall) };
 }
 
 function grundDaten(fall: string): Record<string, unknown> {
@@ -1443,8 +1443,11 @@ function speicherDemo(fall: string) {
     ],
   ]);
   if (pp.kategorie) werte.set(pp.kategorie.id, pp.werte);
-  // `?demo=einrichten`: noch keine Ablage da.
-  if (istEinrichtenDemo(fall)) kategorien.splice(0);
+  // `?demo=einrichten…`: noch keine Ablage da, oder die der großen Gemeinde.
+  if (istEinrichtenDemo(fall)) {
+    kategorien.splice(0, kategorien.length, ...grosseAblagen(fall));
+    for (const k of kategorien) werte.set(k.id, []);
+  }
   let naechste = 500;
   const ids = () => kategorien.map((k) => k.id);
   const rechte = () =>

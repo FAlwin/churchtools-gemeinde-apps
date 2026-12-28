@@ -1,59 +1,18 @@
 import { useState } from 'react';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { useLaden } from '@ui/ct/useLaden';
-import { Pruefliste, type PruefAbschnitt } from '@ui/einrichtung/Pruefliste';
+import { Pruefliste } from '@ui/einrichtung/Pruefliste';
 import { StandZeichen } from '@ui/einrichtung/StandZeichen';
 import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { useLauf } from '@ui/einrichtung/useLauf';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
-import {
-  ablagenFuer,
-  abschnittVon,
-  DIENSTPLANER_ANLEITUNG,
-  type Abschnitt,
-} from '@shared/dienstplan/einrichtungSoll';
-import {
-  EinrichtungsAssistent,
-  FRAGE_DIENSTGRUPPEN,
-  FRAGE_MITMACHEN,
-  FRAGE_PLANEN,
-} from './EinrichtungsAssistent';
+import { dienstgruppenKacheln } from '@shared/dienstplan/einrichtungKacheln';
+import { ablagenFuer, DIENSTPLANER_ANLEITUNG } from '@shared/dienstplan/einrichtungSoll';
+import { EinrichtungsAssistent, FRAGE_DIENSTGRUPPEN } from './EinrichtungsAssistent';
 import { ladeErstEinrichtung, ladePruefung } from './einrichtungDaten';
 import { NochKeineDienste } from './NichtsZuPlanen';
 import { ohneDienste, type Start } from './start';
 import styles from './Einrichtung.module.scss';
-
-const ABSCHNITTE: {
-  id: Abschnitt;
-  titel: string;
-  text: string;
-  frage?: number;
-  anleitung?: string;
-}[] = [
-  {
-    id: 'ablagen',
-    titel: 'Ablagen',
-    text: 'Hier speichert der Dienstplaner Entwürfe, Antworten und Einstellungen in ChurchTools.',
-    frage: FRAGE_DIENSTGRUPPEN,
-  },
-  {
-    id: 'mitmachen',
-    titel: 'Wer macht mit?',
-    text: 'Diese Rollen sehen ihre Dienste und antworten unter „Verfügbarkeit“.',
-    frage: FRAGE_MITMACHEN,
-  },
-  {
-    id: 'planen',
-    titel: 'Wer plant?',
-    text: 'Diese Rollen sehen auch die Entwürfe und die Personenliste.',
-    frage: FRAGE_PLANEN,
-  },
-  {
-    id: 'termine',
-    titel: 'Termine sehen',
-    text: 'Das prüft die App nur. Ändern musst du es in ChurchTools.',
-    anleitung: `${DIENSTPLANER_ANLEITUNG}#geführt-einrichten`,
-  },
-];
 
 /** Was die App dazu gibt – für die Karte auf der Startseite und die Seite in den Einstellungen dasselbe. */
 export interface EinrichtungProps {
@@ -145,14 +104,18 @@ function PrueflisteMit({
   onNeu: () => void;
   onAssistent: (schritt: number | null) => void;
 }) {
-  const abschnitte: PruefAbschnitt[] = ABSCHNITTE.map(({ frage, ...a }) => ({
-    ...a,
-    befunde: befunde.filter((b) => abschnittVon(b.punkt) === a.id),
-    onAendern: frage === undefined ? undefined : () => onAssistent(frage),
-  }));
   return (
     <Pruefliste
-      abschnitte={abschnitte}
+      kacheln={dienstgruppenKacheln(auswahl, namen)}
+      abschnitte={[
+        {
+          id: 'alle',
+          titel: 'Für alle Dienstgruppen',
+          text: 'Die gemeinsamen Ablagen richtet die App ein. Ob alle die Termine sehen, prüft sie nur; ändern musst du das in ChurchTools.',
+          befunde,
+          anleitung: `${DIENSTPLANER_ANLEITUNG}#geführt-einrichten`,
+        },
+      ]}
       ablagen={ablagenFuer(
         auswahl.dienstgruppen.map((d) => ({ id: d.id, name: namen.dienstgruppe(d.id) })),
       )}
@@ -160,10 +123,16 @@ function PrueflisteMit({
       onBeheben={() => onAssistent(nieFertig ? FRAGE_DIENSTGRUPPEN : null)}
       onNeu={onNeu}
     >
+      <div>
+        <TextKnopf onClick={() => onAssistent(FRAGE_DIENSTGRUPPEN)}>
+          Wer macht mit, wer plant? Ändern …
+        </TextKnopf>
+      </div>
       {ohneAuswahl && (
         <p className={styles.hinweis}>
           Es ist noch keine Auswahl gespeichert. Geprüft wird ein Vorschlag: Alle Rollen machen mit,
-          die Leitungen planen. Mit „Ändern …“ legst du fest, wer wirklich dazugehören soll.
+          die Leitungen planen. Mit „Wer macht mit, wer plant?“ legst du fest, wer wirklich
+          dazugehören soll.
         </p>
       )}
     </Pruefliste>

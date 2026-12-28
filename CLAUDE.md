@@ -1149,6 +1149,12 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
+- **`dienstplan-v2.11.0` (28.12.2026) = Einrichtung einfacher (#1485/#1486/#1487).** Alwins Funde aus dem ersten echten Lauf (154 Punkte, mittendrin
+  angehalten). **Warten:** `shared/ct/lauf.ts` – wiederholt wird immer ein ganzer Schritt, der zuerst nachliest, nie blind ein Schreibaufruf; gilt für
+  alle Apps mit Einrichtung. Mehrere Ablagen in einem Aufruf nur bei Status und Gruppenrolle (nur dort gemessen). **„Live-Verlauf“** gehört zum Soll
+  „Mitmachen“. **Kacheln je Dienstgruppe** (Alwins Wahl B): Regeln `shared/ct/einrichtungKacheln.ts`, freiwillige Angabe `kacheln`; gewählt, gezählt und
+  geschrieben wird weiter der einzelne Punkt. In der Test-Instanz abgenommen (ZIP `test-28.12kacheln`). Nicht geprüft: eine echte Bremse von
+  ChurchTools. Keine Tour (der Dienstplaner hat keine).
 - **`dienstplan-v2.10.0` (28.12.2026) = geführt einrichten (ER-3, #1474/#1476).** Assistent mit Vorschau und Prüfliste, Rechte an den
   **Rollen je Gruppe** (Soll `shared/dienstplan/einrichtungSoll.ts`, Leitungen planen ohne neues Recht, „Planungsrecht“ nur für eigens gewählte
   Rollen), klare Sätze statt leerem „Planen“. Rechte am Gruppentyp zählen mit; `+see group` gehört dazu, sonst nennt ChurchTools die eigene Gruppe

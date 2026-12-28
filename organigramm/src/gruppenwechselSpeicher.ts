@@ -17,14 +17,8 @@ import {
   type SpeicherErgebnis,
   type SpeicherGrund,
 } from '@shared/ct/versionierterWert';
+import { GW_KATEGORIE } from '@shared/organigramm/ablagen';
 import { dokumentGenau, modulId, port } from './speicher';
-
-export const GW_KATEGORIE = {
-  kuerzel: 'gruppenwechsel',
-  name: 'Gruppenwechsel',
-  beschreibung:
-    'Angelegt von der Erweiterung „Organigramm“ – lesen: alle mit dem Reiter „Kinder & Jugend“; ändern: Admins.',
-};
 
 /**
  * Was beim Lesen der Einrichtung herauskommt (O9-5c) – vier Fälle, die nie ineinander übergehen dürfen:

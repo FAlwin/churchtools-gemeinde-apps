@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
@@ -10,6 +11,7 @@ import { STUFE_WAHL } from './stufeTexte';
 import { planFehlerText, type Gespeichertes } from './planTexte';
 import type { Start } from './start';
 import { VerborgeneGruppe } from './VerborgeneGruppe';
+import { ZugangEinrichtung } from './ZugangEinrichtung';
 import fenster from './GruppenFenster.module.scss';
 import styles from './EinstellungenFenster.module.scss';
 
@@ -28,6 +30,11 @@ interface Props {
   /** Nach dem Speichern – oder bei einem Konflikt mit dem, was jetzt dasteht. */
   onStand: (stand: Versioniert<Sichtbarkeit> | null) => void;
   onSchliessen: () => void;
+  /**
+   * Zeigt unten „Einrichtung“ (ER-5b) – nur mit „Berechtigungen verwalten“. Läuft, wenn dort etwas geschrieben wurde. Die Häkchen
+   * dieses Fensters bleiben dabei stehen.
+   */
+  onEinrichtungGeschrieben?: () => void;
 }
 
 /**
@@ -36,7 +43,14 @@ interface Props {
  * PDF. Eine ausgeblendete Gruppe nimmt ihre Untergruppen mit (die stehen dann ausgegraut da). Hat inzwischen ein anderer gespeichert, wird nichts
  * überschrieben: Das Fenster zeigt dann dessen Stand.
  */
-export function EinstellungenFenster({ start, stand, onStand, onSchliessen }: Props) {
+export function EinstellungenFenster({
+  start,
+  stand,
+  onStand,
+  onSchliessen,
+  onEinrichtungGeschrieben,
+}: Props) {
+  const [einrichtung, setEinrichtung] = useState(false);
   const anfang = stand?.inhalt ?? ALLES_SICHTBAR;
   const [typen, setTypen] = useState(() => new Set(anfang.typen));
   const [gruppen, setGruppen] = useState(() => new Set(anfang.gruppen));
@@ -164,6 +178,15 @@ export function EinstellungenFenster({ start, stand, onStand, onSchliessen }: Pr
     }
   };
 
+  if (einrichtung && onEinrichtungGeschrieben)
+    return (
+      <ZugangEinrichtung
+        zurueck={() => setEinrichtung(false)}
+        onGeschrieben={onEinrichtungGeschrieben}
+        onSchliessen={onSchliessen}
+      />
+    );
+
   return (
     <Sheet
       title="Was das Organigramm zeigt"
@@ -180,8 +203,11 @@ export function EinstellungenFenster({ start, stand, onStand, onSchliessen }: Pr
       <p className={fenster.leise}>
         Gilt für <b>alle</b>, die das Organigramm öffnen – im Reiter, in der Präsentation und in der
         PDF. Ausgeblendet heißt nur: hier nicht zu sehen; in ChurchTools bleibt alles, wie es ist.
-        Damit alle es sehen, braucht die Kategorie „Was das Organigramm zeigt“ der Erweiterung in
-        ChurchTools Leserecht für sie.
+        Damit es bei allen gilt, brauchen sie in ChurchTools an der Kategorie „Was das Organigramm
+        zeigt“ zwei Rechte: „Kategorien sehen“ und „Daten sehen“.{' '}
+        {onEinrichtungGeschrieben
+          ? 'Ob sie da sind, steht unten unter „Einrichtung“.'
+          : 'Setzen kann sie, wer „Berechtigungen verwalten“ darf, hier unter „Einrichtung“.'}
       </p>
       <div className={fenster.abschnitt}>
         <h3>Gruppentypen</h3>
@@ -251,12 +277,24 @@ export function EinstellungenFenster({ start, stand, onStand, onSchliessen }: Pr
         {personen !== 'alle' && (
           <p className={styles.warnung} role="note">
             Die Regel greift nur bei Personen, die die Kategorie „Was das Organigramm zeigt“ lesen
-            dürfen. Wem in ChurchTools dieses Recht fehlt, sieht weiter alle Namen. Also allen, die
-            das Organigramm öffnen, dort „Daten sehen“ geben (Anleitung: „Was die Erweiterung
-            speichert“).
+            dürfen. Wem in ChurchTools dieses Recht fehlt, sieht weiter alle Namen. Also brauchen
+            alle, die das Organigramm öffnen, dort „Kategorien sehen“ und „Daten sehen“ (Anleitung:
+            „Rechte an der Erweiterung“).
           </p>
         )}
       </div>
+      {onEinrichtungGeschrieben && (
+        <KlickZeile
+          className={styles.zurEinrichtung}
+          pfeil="weiter"
+          onClick={() => setEinrichtung(true)}
+        >
+          <span>
+            Einrichtung
+            <small>Wer das Organigramm öffnen darf, Ablage und Rechte prüfen</small>
+          </span>
+        </KlickZeile>
+      )}
       {problem && (
         <p className={fenster.fehler} role="alert">
           {problem}

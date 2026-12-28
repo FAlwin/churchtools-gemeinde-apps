@@ -173,3 +173,37 @@
 .punkt .zeile {
   align-items: center;
 }
+
+/* „Wer bekommt Zugriff?“ – je Status, Gruppe oder Gruppentyp ein Block. */
+.wahlGruppe {
+  margin: 0 0 4px;
+  padding: 0;
+  border: none;
+
+  legend {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+}
+
+.dazu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+
+  > span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text2);
+  }
+
+  select {
+    @include m.eingabefeld;
+    height: 42px;
+    padding: 0 12px;
+    font-size: 15px;
+    width: 100%;
+  }
+}

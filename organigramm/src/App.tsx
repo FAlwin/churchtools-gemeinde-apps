@@ -59,6 +59,10 @@ import { useGewollt } from './useGewollt';
 import { EinstellungenFenster } from './EinstellungenFenster';
 import { ALLES_SICHTBAR, type Sichtbarkeit } from '@shared/organigramm/sichtbarkeit';
 import type { Versioniert } from '@shared/ct/versionierterWert';
+import type { ZugangLage } from '@shared/organigramm/zugangSoll';
+import { ladeZugangLage } from './zugangDaten';
+import { ZugangEinrichtung } from './ZugangEinrichtung';
+import { ZugangHinweis } from './ZugangHinweis';
 import { PdfFenster } from './PdfFenster';
 import { KinderJugend } from './KinderJugend';
 import { ladeEinrichtung, type EinrichtungLesen } from './gruppenwechselSpeicher';
@@ -127,6 +131,9 @@ export function App() {
   // Was das Organigramm für alle zeigt (O7b-7) – von Gruppen-Admins eingestellt, im Speicher der Erweiterung.
   const [zentral, setZentral] = useState<ZentralStand>({ art: 'laedt' });
   const [einstellungenOffen, setEinstellungenOffen] = useState(false);
+  // Die geführte Einrichtung (ER-5b): Ist die Ablage da? Nur für Leute gefragt, die einrichten könnten; `null` = nichts zu sagen.
+  const [zugangLage, setZugangLage] = useState<ZugangLage | null>(null);
+  const [einrichtenOffen, setEinrichtenOffen] = useState(false);
   const [praesentiert, setPraesentiert] = useState(false);
   // Präsentation „Neue Gliederung | Heute“ (O7-4): der Plan, frisch beim Öffnen gelesen – nur für Gruppen-Admins.
   const [praesPlan, setPraesPlan] = useState<PlanAenderungen | null>(null);
@@ -200,6 +207,19 @@ export function App() {
     [],
   );
 
+  // Läuft neben dem Baum und hält ihn nie auf. Lässt es sich nicht lesen, steht kein Hinweis da – nie „nicht eingerichtet“.
+  const zugangLageLaden = useCallback(
+    (s: Start) => {
+      const darf = { darfAnlegen: s.ablagenAnlegen, verwalten: s.rechte.rechteVerwalten };
+      if (!darf.darfAnlegen && !darf.verwalten) return setZugangLage(null);
+      ladeZugangLage(darf).then(setZugangLage, (e: unknown) => {
+        setZugangLage(null);
+        if (e instanceof ApiError && e.status === 401) abgemeldetOderFehler(e);
+      });
+    },
+    [abgemeldetOderFehler],
+  );
+
   const laden = useCallback(() => {
     setZustand({ art: 'laedt' });
     // Beides zugleich – und erst zeigen, wenn auch feststeht, was für alle ausgeblendet ist: sonst blitzten diese
@@ -212,8 +232,9 @@ export function App() {
       ladeMitglieder(s.gruppen.map((g) => g.id)).then(setMitglieder, abgemeldetOderFehler);
       einsaetzeLaden();
       void einrichtungHolen();
+      zugangLageLaden(s);
     }, abgemeldetOderFehler);
-  }, [abgemeldetOderFehler, einsaetzeLaden, einrichtungHolen, zentralLaden]);
+  }, [abgemeldetOderFehler, einsaetzeLaden, einrichtungHolen, zentralLaden, zugangLageLaden]);
 
   useEffect(laden, [laden]);
 
@@ -256,6 +277,12 @@ export function App() {
     void strukturNeu();
     void einrichtungHolen();
   }, [strukturNeu, einrichtungHolen]);
+
+  // Nach der geführten Einrichtung (ER-5b): Der Hinweis verschwindet, und was für alle gilt, ist jetzt vielleicht zu lesen.
+  const nachZugang = () => {
+    if (start) zugangLageLaden(start);
+    void zentralLaden();
+  };
 
   // Nach einer Änderung an den Mitgliedern einer Gruppe (O6): nur diese Gruppe neu – über dieselbe Stelle wie das
   // Nachladen gescheiterter Gruppen. Vorübergehende Fehler landen als „nicht ladbar“ bei der Gruppe (wie in O2).
@@ -653,7 +680,8 @@ export function App() {
       handy={handy}
       // „Einstellungen“ ist der letzte Reiter (E24, B8b) – vorher ein Knopf im Kopf neben „Hallo …“, nur im Organigramm.
       einstellungen={
-        start?.rechte.gruppenVerwalten
+        // Wer nur „Berechtigungen verwalten“ hat, kommt hier zur Einrichtung – und nur dorthin (ER-5b).
+        admin || rechteVerwalten
           ? { onOeffnen: () => setEinstellungenOffen(true), offen: einstellungenOffen }
           : undefined
       }
@@ -661,6 +689,9 @@ export function App() {
       lupe={lupe}
       onNochmal={laden}
     >
+      {zugangLage && ansicht === 'organigramm' && (
+        <ZugangHinweis lage={zugangLage} onEinrichten={() => setEinrichtenOffen(true)} />
+      )}
       {start && ansicht === 'organigramm' && (
         <Organigramm
           start={start}
@@ -786,12 +817,26 @@ export function App() {
           zurueck={fensterZurueck}
         />
       )}
-      {start && einstellungenOffen && (
+      {start && einstellungenOffen && admin && (
         <EinstellungenFenster
           start={start}
           stand={zentral.art === 'da' ? zentral.stand : null}
           onStand={(stand) => setZentral({ art: 'da', stand })}
           onSchliessen={() => setEinstellungenOffen(false)}
+          onEinrichtungGeschrieben={rechteVerwalten ? nachZugang : undefined}
+        />
+      )}
+      {einstellungenOffen && !admin && rechteVerwalten && (
+        <ZugangEinrichtung
+          onGeschrieben={nachZugang}
+          onSchliessen={() => setEinstellungenOffen(false)}
+        />
+      )}
+      {einrichtenOffen && (
+        <ZugangEinrichtung
+          direkt
+          onGeschrieben={nachZugang}
+          onSchliessen={() => setEinrichtenOffen(false)}
         />
       )}
       {start && pdfOffen && (

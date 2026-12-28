@@ -6,7 +6,7 @@
  * den Fehlerfall beim Start, `?demo=konflikt` einen gleichzeitigen Plan-Schreiber (O7), `?demo=neu` den Gruppenwechsel „noch
  * nicht eingerichtet“ (Fenster „Einrichten“, O9-5c-2) und `?demo=fremd` eine Stufe mit fremder Regel (Stopp im Fenster).
  * Seit O9-5d spielen Einrichten, Stufen ändern, Wechseltage nachtragen und Rechte setzen **nur im Speicher der Demo**
- * (nichts geht nach außen): `?demo=rechte` lässt der Leiter-Rolle „Gruppeninfos sehen“ fehlen, `?demo=nachtragen` trägt die
+ * (nichts geht nach außen; die geführte Einrichtung, ER-5b, spielt `demoZugang.ts` – Fälle `zugang…` dort): `?demo=rechte` lässt der Leiter-Rolle „Gruppeninfos sehen“ fehlen, `?demo=nachtragen` trägt die
  * Regeln nur bis zum ersten Wechseljahr ein, `?demo=schreibfehler` lässt das erste Schreiben der Regeln mit 503 scheitern
  * („Nochmal versuchen“ klappt dann). Wird nie mitgebaut (siehe `main.tsx`). Keine echten Namen.
  *
@@ -25,6 +25,8 @@ import {
   wechseljahre,
 } from '@shared/organigramm/gruppenwechsel';
 import { heuteImKalender } from '@shared/ct/zeit';
+import { SICHTBAR_KATEGORIE } from '@shared/organigramm/ablagen';
+import { ZUGANG_NEU, zugangDemo } from './demoZugang';
 import { einrichtungAus, GW_ART } from '@shared/organigramm/gruppenwechselEinrichtung';
 
 const gruppe = (id: number, name: string, groupTypeId: number, color: string | null) => ({
@@ -565,6 +567,7 @@ function wechselDemo(method: string, pfad: string, body: unknown): Response | un
         .map((r) => ({
           id: 3000 + Number(r.id),
           groupTypeRoleId: r.id,
+          name: r.nameTranslated,
           type: r.isLeader === true ? 'leader' : 'participant',
           isDefault: r.isDefault === true,
           isHidden: false,
@@ -817,10 +820,12 @@ function daten(fall: string): Record<string, unknown> {
     '/api/events': { data: TERMINE },
     '/api/permissions/global': {
       data: {
-        churchcore: { 'administer persons': admin },
+        churchcore: { 'administer persons': admin && fall !== 'zugangnurkat' },
+        organigramm: { 'create custom category': admin && fall !== 'zugangrecht' },
         churchdb: admin
           ? {
-              'administer groups': true,
+              // `?demo=zugangohnegruppen`: „Berechtigungen verwalten“, aber nicht „Gruppen verwalten“.
+              'administer groups': fall !== 'zugangohnegruppen',
               'create groups of grouptype': [1, 2, 7, 9],
               'edit group': GRUPPEN.map((g) => g.id),
             }
@@ -838,6 +843,15 @@ export function demoStarten(fall: string): void {
   if (fall === 'neu') WERTE.splice(0, WERTE.length);
   demoAufbauen(fall);
   const antworten = daten(fall);
+  // Mit der Einrichtung fertig ist jeder Fall außer den eigenen – sonst stünde überall der Hinweis.
+  if (!ZUGANG_NEU.includes(fall))
+    KATEGORIEN.push({
+      id: 490,
+      shorty: SICHTBAR_KATEGORIE.kuerzel,
+      name: SICHTBAR_KATEGORIE.name,
+      customModuleId: MODUL,
+    });
+  const zugang = zugangDemo(fall, KATEGORIEN, DEMO);
   window.fetch = (input, init) => {
     const url = new URL(
       typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
@@ -856,6 +870,7 @@ export function demoStarten(fall: string): void {
     if (fall !== 'fehler') {
       const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : null;
       const s =
+        zugang(method, url.pathname, body, url.searchParams) ??
         struktur(method, url.pathname, body, url.searchParams) ??
         wechselDemo(method, url.pathname, body) ??
         erweiterung(fall, method, url.pathname, body);

@@ -316,6 +316,7 @@ function start(extra: Partial<Start> = {}): Start {
       [2, 'lime'],
       [9, 'teal'],
     ]),
+    ablagenAnlegen: false,
     typNamen: new Map([
       [2, 'Dienst'],
       [9, 'Verteiler'],

@@ -11,6 +11,13 @@ import { angemeldeteId } from '@ui/ct/ich';
 import { modulId, modulPort, versionPort } from '@ui/ct/modulPort';
 import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
 import {
+  ladePersonen,
+  ladeRollenJe,
+  oderLeer,
+  traegerOderNull,
+  traegerUnlesbar,
+} from '@ui/einrichtung/traeger';
+import {
   einrichtungAusfuehren,
   einrichtungPruefen,
   weggelassenNach,
@@ -19,20 +26,22 @@ import {
   type Punkt,
 } from '@shared/ct/einrichtung';
 import {
+  artRollenNamen,
+  zielName,
+  type Eintrag,
+  type NamenQuelle,
+  type NamenRoh,
+  type RollenJe,
+} from '@shared/ct/einrichtungAuswahl';
+import {
   GruppenartFehler,
   gruppenartAnlegen,
   gruppenartSuchen,
-  rechtTraegerAus,
   type RechtZiel,
 } from '@shared/ct/gruppenart';
 import { istDauerhaftLeer, kategorieAusListe, kategorienLesen } from '@shared/ct/modulDaten';
 import { modulRechteAus } from '@shared/ct/modulRechte';
-import {
-  darfVerwalten,
-  datenRechteNummernAus,
-  gruppenRollenAus,
-  rollenLesen,
-} from '@shared/ct/rollenRechte';
+import { darfVerwalten } from '@shared/ct/rollenRechte';
 import { OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
 import { dokumentLesen, dokumentSpeichern, type SpeicherGrund } from '@shared/ct/versionierterWert';
 import {
@@ -44,12 +53,10 @@ import {
   VORGABEN_PUNKT,
   auswahlAus,
   fremdeAblage,
-  gruppenAusSummary,
   punkteAus,
   vorschlag,
   type Auswahl,
   type EinrichtungsLage,
-  type GruppenWahl,
 } from '@shared/anmeldung/einrichtungSoll';
 import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
 import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
@@ -76,11 +83,6 @@ const ct = () =>
 const ANLEGEN_VERWEIGERT =
   'Ablagen anlegen darf in ChurchTools nur, wer bei der Erweiterung „Anmeldungen“ das Recht „Kategorien erstellen“ hat.';
 const SPEICHERN_VERWEIGERT = `Dir fehlt in ChurchTools das Recht, in „${EINSTELLUNGEN_KATEGORIE.name}“ zu speichern (Daten erstellen und bearbeiten).`;
-
-export interface Eintrag {
-  id: number;
-  name: string;
-}
 
 // ── Die Lage: Was gibt es, was darf ich? ───────────────────────────────────────────────────────────────────────
 
@@ -194,51 +196,12 @@ async function auswahlSpeichern(auswahl: Auswahl): Promise<void> {
 
 // ── Wer „Anmeldungen sehen“ heute hat ──────────────────────────────────────────────────────────────────────────
 
-interface Traeger {
-  ziele: RechtZiel[];
-  /** Zu welcher Gruppe die Gruppenrollen gehören. */
-  gruppen: GruppenWahl[];
-}
-
-/** Frisch gelesen; wirft, wenn es sich nicht lesen lässt – das ist nie „niemand“. */
-async function traegerLesen(): Promise<Traeger> {
-  const nummern = datenRechteNummernAus(
-    await ct().holen<unknown>('/permissions/definitions'),
-    modulPort.kuerzel() ?? '',
-  );
-  const summary =
-    nummern &&
-    (await ct().holen<unknown>(
-      `/permissions/global/auths/${nummern.modulSehen}/assignment-summary`,
-    ));
-  const ziele = rechtTraegerAus(summary);
-  if (!ziele)
-    throw new GruppenartFehler('unlesbar', 'Wer das Recht hat, ließ sich nicht lesen.', '');
-  return { ziele, gruppen: gruppenAusSummary(summary) };
-}
-
-/** Abgemeldet bleibt abgemeldet; alles andere heißt „nicht lesbar“. */
-async function traegerOderNull(): Promise<Traeger | null> {
-  try {
-    return await traegerLesen();
-  } catch (e) {
-    if (e instanceof ApiError && e.status === 401) throw e;
-    return null;
-  }
-}
-
 /** Steht in der Liste, wenn sich die heutigen Träger nicht lesen ließen – immer „nicht prüfbar“. */
-const traegerUnlesbar: EigenerPunkt = {
-  art: 'eigen',
+const ohneTraeger = traegerUnlesbar(ct, {
   id: TRAEGER_PUNKT,
   titel: 'Wer die Anmeldungen heute schon sieht',
   zeilen: ['Alle mit „Anmeldungen sehen“ brauchen auch die Rechte an den Ablagen.'],
-  stimmt: async () => {
-    await traegerLesen();
-    throw new GruppenartFehler('unlesbar', 'Bitte erneut prüfen.', '');
-  },
-  tun: () => Promise.resolve(),
-};
+});
 
 // ── Namen ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -262,78 +225,13 @@ export async function ladeGruppen(): Promise<Eintrag[]> {
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 }
 
-/** Die Rollen einer Gruppe. Gibt es sie nicht mehr (oder nicht für einen selbst), ist die Liste leer; Aussetzer werfen. */
-export async function ladeRollen(gruppe: number): Promise<Eintrag[]> {
-  try {
-    return gruppenRollenAus(await rollenLesen(modulPort, gruppe));
-  } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return [];
-    throw e;
-  }
-}
-
-/** Rollen je Gruppe. */
-export type RollenJe = Record<number, Eintrag[]>;
-
-export async function ladeRollenJe(gruppen: readonly number[]): Promise<RollenJe> {
-  const je: RollenJe = {};
-  for (const g of new Set(gruppen)) je[g] = await ladeRollen(g);
-  return je;
-}
-
-export interface NamenQuelle {
-  status: Eintrag[];
-  gruppen: Eintrag[];
-  rollen: RollenJe;
-  /** Gruppenart-Rollen: „„Leiter“ in jeder Gruppe der Art „Nachweis““. */
-  artRollen: Eintrag[];
-  personen: Eintrag[];
-  /** Welche Gruppenrolle zu welcher Gruppe gehört. */
-  gruppeJeRolle: GruppenWahl[];
-}
-
-/** Wie ein Ziel heißt. Was ChurchTools nicht (mehr) nennt, behält seine Nummer. */
-export function zielName(q: NamenQuelle, z: RechtZiel, auswahl: readonly GruppenWahl[]): string {
-  const von = (l: readonly Eintrag[]) => l.find((x) => x.id === z.id)?.name;
-  if (z.art === 'status') return `Status „${von(q.status) ?? z.id}“`;
-  if (z.art === 'person') return von(q.personen) ?? `Person ${z.id}`;
-  if (z.art === 'group_type_role') return von(q.artRollen) ?? `Gruppentyp-Rolle ${z.id}`;
-  const g = [...auswahl, ...q.gruppeJeRolle].find((x) => x.rollen.includes(z.id))?.id;
-  const rolle = g === undefined ? undefined : von(q.rollen[g] ?? []);
-  const gruppe = q.gruppen.find((x) => x.id === g)?.name;
-  return `„${rolle ?? `Rolle ${z.id}`}“ in „${gruppe ?? (g === undefined ? 'einer Gruppe' : `Gruppe ${g}`)}“`;
-}
-
-/** Namen sind Beiwerk: Lassen sie sich nicht lesen, steht die Nummer da. */
-const oderLeer = <T>(p: Promise<T[]>): Promise<T[]> => p.catch(() => []);
-
 async function ladeArtRollen(traeger: readonly RechtZiel[]): Promise<Eintrag[]> {
   if (!traeger.some((z) => z.art === 'group_type_role')) return [];
   const [rollen, arten] = await Promise.all([
-    gemerkt<{ id: number; name?: string; nameTranslated?: string; groupTypeId?: number }[]>(
-      '/group/roles',
-    ),
-    gemerkt<{ id: number; name: string; nameTranslated?: string }[]>('/group/grouptypes'),
+    gemerkt<(NamenRoh & { groupTypeId?: number })[]>('/group/roles'),
+    gemerkt<NamenRoh[]>('/group/grouptypes'),
   ]);
-  return rollen.map((r) => {
-    const art = arten.find((a) => a.id === r.groupTypeId);
-    return {
-      id: r.id,
-      name: `„${r.nameTranslated || r.name || `Rolle ${r.id}`}“ in jeder Gruppe vom Typ „${art?.nameTranslated || art?.name || r.groupTypeId}“`,
-    };
-  });
-}
-
-async function ladePersonen(traeger: readonly RechtZiel[]): Promise<Eintrag[]> {
-  const ids = traeger.filter((z) => z.art === 'person').map((z) => z.id);
-  if (!ids.length) return [];
-  const roh = await ctAlleSeiten<{ id: number; firstName?: string; lastName?: string }>(
-    `/persons?${ids.map((id) => `ids[]=${id}`).join('&')}`,
-  );
-  return roh.flatMap((p) => {
-    const name = [p.firstName, p.lastName].filter(Boolean).join(' ');
-    return name ? [{ id: p.id, name }] : [];
-  });
+  return artRollenNamen(rollen, arten);
 }
 
 // ── Eigene Punkte ──────────────────────────────────────────────────────────────────────────────────────────────
@@ -460,7 +358,7 @@ export async function ladeStand(): Promise<EinrichtungsStand> {
     stammdaten(),
     ladeGruppen(),
     auswahlLesen(),
-    traegerOderNull(),
+    traegerOderNull(ct()),
     gemeindeWert(),
   ]);
   const ziele = traeger?.ziele ?? [];
@@ -504,7 +402,7 @@ export function allePunkte(
       (z) => zielName(namen, z, auswahl.gruppen),
       s.namen.gruppeJeRolle,
     ),
-    ...(s.traeger === null ? [traegerUnlesbar] : []),
+    ...(s.traeger === null ? [ohneTraeger] : []),
     // Erst die Vorgaben: Darf jemand keine Gruppentypen anlegen, ist alles andere schon gespeichert.
     vorgabenPunkt(vorgaben, s.stammdaten),
     gruppenartPunkt(),

@@ -23,6 +23,8 @@ import { orgRechteAus, type OrgRechte } from '@shared/organigramm/rechte';
 import { rollenAus, type Rolle } from '@shared/organigramm/mitglieder';
 import { diensteAus, type Dienst } from '@shared/ct/dienste';
 import { meineGruppen } from '@shared/ct/gruppen';
+import { modulRechteAus } from '@shared/ct/modulRechte';
+import { port } from './speicher';
 
 export interface Start {
   ichId: number;
@@ -46,6 +48,8 @@ export interface Start {
    */
   dienste: Map<number, Dienst> | null;
   rechte: OrgRechte;
+  /** „Kategorien erstellen“ an dieser Erweiterung – nötig, um sie einzurichten (ER-5b). */
+  ablagenAnlegen: boolean;
   /** Die Gruppen, die man selbst LEITET (`isLeader`) – daraus der Sichtbereich für Personen und Hinweise (O3). */
   geleitet: number[];
 }
@@ -114,6 +118,7 @@ export async function ladeStart(): Promise<Start> {
       ? diensteAus(diensteRoh as Parameters<typeof diensteAus>[0])
       : null,
     rechte: orgRechteAus(rechteRoh, (status, meldung) => new ApiError(status, meldung)),
+    ablagenAnlegen: modulRechteAus(rechteRoh?.[port.kuerzel() ?? '']).anlegen,
     // Dieselbe Leitungs-Regel wie im Dienstplaner (`meineGruppen`: nur aktive Mitgliedschaften, `isLeader`).
     geleitet: meineGruppen(ich.mitgliedschaften, ich.rollen)
       .filter((g) => g.leitung)

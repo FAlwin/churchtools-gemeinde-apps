@@ -54,6 +54,7 @@ const START = {
   baum: baumAus(GRUPPEN, ELTERN),
   eltern: ELTERN,
   typFarben: new Map([[2, 'lime']]),
+  ablagenAnlegen: false,
   typNamen: new Map([
     [2, 'Dienst'],
     // nach Namen vor „Dienst“ – die Vorgabe für einen neuen Bereich ist aber der häufigste Typ

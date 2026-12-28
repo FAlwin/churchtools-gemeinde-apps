@@ -101,8 +101,8 @@ function Liste({ zeilen }: { zeilen: readonly FertigZeile[] }) {
 
 /**
  * **„Damit die Leitungen den Reiter sehen“** (O9-F12, Alwin 17.11.2026): Die Leserechte der Leitungen setzt „Einrichten“
- * NICHT – es sagt nur, was an welchen Rollen fehlt, und Alwin setzt es (wie die Rechte der Kategorie, O9-F5). Nur Text,
- * nichts wird gesetzt oder geprüft.
+ * NICHT – es sagt nur, was an welchen Rollen fehlt. Nur Text, nichts wird gesetzt oder geprüft. Zwei davon kann seit ER-5b die
+ * geführte Einrichtung unter „Einstellungen“ setzen (`ZugangEinrichtung`), die übrigen setzt ein Mensch in ChurchTools.
  */
 export function LeseRechte({ e }: { e: Pick<Einrichtung, 'einstellung'> & { bereich: string } }) {
   const s: GruppenwechselEinstellung = e.einstellung;
@@ -110,24 +110,32 @@ export function LeseRechte({ e }: { e: Pick<Einrichtung, 'einstellung'> & { bere
     <section className={styles.leseRechte} aria-label="Damit die Leitungen den Reiter sehen">
       <h4>Damit die Leitungen den Reiter sehen</h4>
       <p>
-        Das setzt „Einrichten“ nicht selbst. In ChurchTools brauchen die Leitungen diese Leserechte:
+        Das setzt „Einrichten“ nicht selbst. Die Leitungen brauchen Leserechte an diesen Rollen: die{' '}
+        <b>Leiter der Stufen-Gruppen</b> ({s.stufen.map((x) => x.name).join(', ')}) und die{' '}
+        <b>Leitung der Gruppe „{e.bereich}“</b>.
+      </p>
+      <p>
+        Unter <b>„Einstellungen“ → „Einrichtung“</b> setzt das Organigramm nach einer Vorschau, wenn
+        du dort diese Rollen auswählst:
       </p>
       <ul>
         <li>
           <b>„Organigramm“ sehen</b> (das Recht der Erweiterung selbst)
         </li>
         <li>
-          Die Kategorien <b>„Gruppenwechsel“</b> und <b>„Was das Organigramm zeigt“</b>:{' '}
-          <b>Kategorie sehen</b> und <b>Daten sehen</b>
+          Die Kategorie <b>„Was das Organigramm zeigt“</b>: <b>Kategorien sehen</b> und{' '}
+          <b>Daten sehen</b>
+        </li>
+      </ul>
+      <p>Das setzt du selbst in ChurchTools:</p>
+      <ul>
+        <li>
+          Die Kategorie <b>„Gruppenwechsel“</b>: <b>Kategorien sehen</b> und <b>Daten sehen</b>
         </li>
         <li>
           Den Kalender <b>„{s.ferienkalender}“</b> sehen (daraus kommen die Wechseltage)
         </li>
       </ul>
-      <p>
-        An diesen Rollen: die <b>Leiter der Stufen-Gruppen</b> (
-        {s.stufen.map((x) => x.name).join(', ')}) und die <b>Leitung der Gruppe „{e.bereich}“</b>.
-      </p>
     </section>
   );
 }

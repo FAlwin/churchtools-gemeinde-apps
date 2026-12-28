@@ -125,6 +125,7 @@ export const START = {
     [11, [BEREICH]],
     [12, [BEREICH]],
   ]),
+  ablagenAnlegen: false,
   typNamen: new Map([[20, 'Gruppenwechsel']]),
   rechte: rechte(true),
 } as unknown as Start;

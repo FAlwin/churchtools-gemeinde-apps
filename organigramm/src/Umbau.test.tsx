@@ -72,6 +72,7 @@ function startAusCt(): Start {
     baum: baumAus(gruppen, eltern),
     eltern,
     typFarben: new Map(),
+    ablagenAnlegen: false,
     typNamen: new Map([[2, 'Dienst']]),
     rollen: new Map(),
     dienste: null,

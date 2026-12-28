@@ -84,6 +84,7 @@ function zeige(p: {
   });
   return {
     schrittRef,
+    positionRef,
     deck: screen.getByTestId('scroll-deck'),
     /** Neuaufbau der Seiten (neue Leinwände, gleiche Maße) – wie nach neu geladenen Einstellungen. */
     neuAufbauen: () => rerender(deckMit([seite(), seite()])),
@@ -157,6 +158,73 @@ describe('ScrollDeck – Bedienung', () => {
     deck.scrollTop = 500;
     neuAufbauen();
     expect(deck.scrollTop).toBe(0);
+  });
+
+  it('wird das Lied in der Bildmitte kürzer, bleibt es dort – das nächste rückt nicht nach (28.12.2026)', () => {
+    // Zwei Seiten à 1000 px, Bildschirm 600. Man steht kurz vor dem Ende der ersten, dann schrumpft sie auf 700.
+    let erste = 1000;
+    const box = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box(this) === 1 ? erste : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.dataset.testid === 'scroll-inhalt') return erste + 1000;
+      return box(this) === 0 ? erste : 1000;
+    });
+    const d = zeige({});
+    Object.defineProperty(d.deck, 'clientHeight', { value: 600 });
+    d.positionRef.current = { seite: 0, versatz: 650, mitte: 0 };
+    erste = 700;
+    d.neuAufbauen();
+    // Ab 400 gälte die zweite Seite (700 − halbe Höhe); mit Reserve davor. Ohne Begrenzung stünde man bei 650.
+    expect(d.deck.scrollTop).toBe(376);
+  });
+
+  it('wird ein Lied darüber länger, rutscht es nicht wieder in die Mitte (28.12.2026)', () => {
+    // Oben steht noch der Rest der ersten Seite, in der Bildmitte die zweite. Dann wächst die erste von 600 auf 1000.
+    let erste = 600;
+    const box = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box(this) === 1 ? erste : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.dataset.testid === 'scroll-inhalt') return erste + 1000;
+      return box(this) === 0 ? erste : 1000;
+    });
+    const d = zeige({});
+    Object.defineProperty(d.deck, 'clientHeight', { value: 600 });
+    d.positionRef.current = { seite: 0, versatz: 500, mitte: 1 };
+    erste = 1000;
+    d.neuAufbauen();
+    // Bei 500 läge die Bildmitte (800) noch in der ersten Seite.
+    expect(d.deck.scrollTop).toBe(724);
+  });
+
+  it('passt die Bildmitte nach dem Neuaufbau noch, bleibt die Stelle unberührt – auch dicht an der Grenze', () => {
+    const box = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box(this) === 1 ? 1000 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.testid === 'scroll-inhalt' ? 2000 : 1000;
+    });
+    const d = zeige({});
+    Object.defineProperty(d.deck, 'clientHeight', { value: 600 });
+    d.positionRef.current = { seite: 0, versatz: 695, mitte: 0 };
+    d.neuAufbauen();
+    expect(d.deck.scrollTop).toBe(695);
   });
 
   it('ein Tipp aufs Blatt schaltet die Leisten', () => {

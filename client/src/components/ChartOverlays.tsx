@@ -22,7 +22,8 @@ export type ChartOverlay = 'key' | 'capo' | 'sec' | 'appearance' | 'stil' | 'men
  * Abschnitts-Transposition. Sie hier zu bündeln hält die Regel an EINER Stelle, dass immer nur
  * eines offen ist – vorher standen fünf `{overlay === '…' && …}`-Blöcke verstreut im JSX.
  *
- * Die Overlays schließen sich nach einer Auswahl selbst; das erledigt durchgehend `onClose`.
+ * Ob nach einer Auswahl geschlossen wird, entscheidet jedes Fenster selbst: Tonart schließt; Lied-Menü, Aussehen, Kapo
+ * und Abschnitte bleiben bei einer Umstellung offen (das Lied-Menü schließt nur, wenn etwas anderes aufgeht).
  */
 interface ChartOverlaysProps {
   overlay: ChartOverlay;

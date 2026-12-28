@@ -133,4 +133,32 @@ describe('Gemeinde-Stream einrichten', () => {
     expect(await screen.findByText('Die Einrichtung ist noch nicht fertig.')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Weiter einrichten' })).toBeTruthy();
   });
+
+  it('In einer Pause von ChurchTools geschlossen: Die Karte kommt danach von selbst wieder', async () => {
+    demoStarten('');
+    render(<App />);
+    fireEvent.click(await knopf('Einrichten'));
+    fireEvent.click(await knopf('Weiter'));
+    fireEvent.change(await screen.findByLabelText('Gruppe'), { target: { value: '7' } });
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Leiter' }));
+    fireEvent.click(await knopf('Weiter'));
+    fireEvent.click(await knopf('Weiter'));
+    const los = await knopf(/Punkte einrichten/);
+    vi.useFakeTimers();
+    const original = window.fetch;
+    window.fetch = (input, init) => {
+      if (init?.method !== 'PUT') return original(input, init);
+      window.fetch = original;
+      return Promise.resolve(new Response('', { status: 429, headers: { 'Retry-After': '20' } }));
+    };
+    fireEvent.click(los);
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(screen.getByText('ChurchTools macht kurz Pause.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fenster schließen' }));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(25_000));
+    vi.useRealTimers();
+    expect(screen.getByText('Die Einrichtung ist noch nicht fertig.')).toBeTruthy();
+  });
 });

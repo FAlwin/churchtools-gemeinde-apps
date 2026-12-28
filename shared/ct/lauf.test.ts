@@ -134,6 +134,9 @@ describe('laufMitWarten', () => {
     const e = verfolge(lauf().lesen(tun));
     await vi.advanceTimersByTimeAsync(4_000);
     expect(e.wert).toBe(2);
+    // Zu lange oder zu oft: lieber ein Fehler als ein halbes Ergebnis.
+    rest = LAENGSTE_PAUSE_MS + 1;
+    await expect(lauf().lesen(() => Promise.resolve('halb'))).rejects.toThrow();
     rest = 3_000;
     const einmal = vi.fn(() => Promise.resolve('fertig'));
     expect(await lauf().schritt(einmal)).toBe('fertig');
@@ -284,6 +287,20 @@ describe('Einrichtung mit Warten', () => {
       [1, 3],
       [2, 3],
     ]);
+  });
+
+  it('Prüfen bei einer Bremse ohne Ende: fünf Pausen insgesamt, nicht je Punkt', async () => {
+    const echt = ct.holen;
+    ct.holen = <T>(q: string) =>
+      q.startsWith('/permissions/status/') ? Promise.reject(fehler(429, 1_000)) : echt<T>(q);
+    const e = verfolge(pruefen());
+    await vi.advanceTimersByTimeAsync(MAX_BREMSEN * 2_000);
+    expect((e.wert as { stand: { art: string } }[]).map((b) => b.stand.art)).toEqual([
+      'fehlt',
+      'nichtPruefbar',
+      'nichtPruefbar',
+    ]);
+    expect(pausen.filter(Boolean)).toHaveLength(MAX_BREMSEN);
   });
 
   it('Prüfen bei einem Ausfall: einmal Geduld, dann ist der Rest „nicht prüfbar“', async () => {

@@ -6,10 +6,11 @@
  * **Regeln:**
  *  - Wiederholt wird immer ein **ganzer Schritt**, und der liest zuerst nach, was noch fehlt. Nie wird ein Schreibaufruf blind
  *    wiederholt.
- *  - **Bremse:** warten, bis die Frist um ist; höchstens `MAX_BREMSEN` Mal am selben Schritt, nie länger als
+ *  - **Bremse:** warten, bis die Frist um ist; höchstens `MAX_BREMSEN` Mal hintereinander, nie länger als
  *    `LAENGSTE_PAUSE_MS` am Stück.
- *  - **Störung** (502/503/504, Netz): `STOERUNG_PAUSEN_MS`, dann weiterwerfen. Sind sie einmal aufgebraucht, gibt es im selben Lauf
- *    keine weiteren – sonst wartete eine Prüfung mit 100 Punkten bei einem Ausfall 100 Mal.
+ *  - **Störung** (502/503/504, Netz): `STOERUNG_PAUSEN_MS`, dann weiterwerfen.
+ *  - **Einmal aufgebraucht, bleibt aufgebraucht** (Bremse wie Störung, für den ganzen Lauf) – sonst wartete eine Prüfung mit
+ *    100 Punkten bei einem Ausfall 100 Mal. Klappt es vorher, zählt es von vorn.
  *  - Alles andere (kein Recht, abgemeldet, nicht übernommen) wird sofort geworfen.
  *  - „Anhalten“ beendet auch das Warten (`Angehalten`). Ein laufender Aufruf wird nicht abgebrochen.
  */
@@ -83,12 +84,12 @@ export function laufMitWarten(o: {
   onFortschritt: (fertig: number, von: number) => void;
 }): Lauf {
   let stoerungen = 0;
+  let bremsen = 0;
   const pruefeHalt = () => {
     if (o.signal.aborted) throw new Angehalten();
   };
 
   async function mitWarten<T>(tun: () => Promise<T>, nurLesen: boolean): Promise<T> {
-    let bremsen = 0;
     /** Wartet und liefert `true` – oder `false`, wenn genug gewartet wurde. */
     const pausiert = async (h: Hindernis): Promise<boolean> => {
       let ms: number;
@@ -120,9 +121,14 @@ export function laufMitWarten(o: {
         throw e;
       }
       const restMs = nurLesen ? o.bremsRest() : 0;
-      if (restMs > 0 && (await pausiert({ art: 'bremse', restMs }))) continue;
-      // Geschafft: Die nächste Störung ist eine neue. Aufgebraucht bleibt aufgebraucht.
+      if (restMs > 0) {
+        if (await pausiert({ art: 'bremse', restMs })) continue;
+        // Nicht das halbe Ergebnis weitergeben. Die Meldung dazu macht `einordnen` aus der Restzeit.
+        throw new Error('ChurchTools nimmt gerade keine Anfragen an.');
+      }
+      // Geschafft: Das nächste Hindernis ist ein neues. Aufgebraucht bleibt aufgebraucht.
       if (stoerungen < STOERUNG_PAUSEN_MS.length) stoerungen = 0;
+      if (bremsen < MAX_BREMSEN) bremsen = 0;
       return wert;
     }
   }

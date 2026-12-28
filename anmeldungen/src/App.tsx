@@ -1,4 +1,6 @@
 import { useNeuAnlegen } from '@ui/bedienung/NeuAnlegen';
+import { useLauf } from '@ui/einrichtung/useLauf';
+import { Angehalten } from '@shared/ct/lauf';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
@@ -70,6 +72,37 @@ function ansichtAusAdresse(): Ansicht {
   return { art: 'start', hash: window.location.hash };
 }
 
+/** Alles für die Startseite, frisch gelesen – auch nach „Rückgängig“, Freigeben oder Einrichten (Fund 22). */
+async function startseiteLesen() {
+  gemerktVergessen();
+  const start = await ladeStart();
+  const teamIds = start.gruppen.map((g) => g.id);
+  // Erst die Gruppenart: Die Übersicht erkennt daran Veranstaltungen, deren Einstellungen in
+  // ChurchTools überschrieben wurden, und repariert sie (A5). Das Anlegen-Recht je Team läuft daneben
+  // (Fund 22: vorher davor, 0,8 s) – es fragt die Gruppenart nicht noch einmal (`gemerkt`).
+  const artId = await anmeldungsArt();
+  const gemeindeLesen = gemeindeEinstellungen();
+  const [anlegen, uebersicht, admin, gemeinde, nachweise, lage] = await Promise.all([
+    anlegenMoeglich(teamIds),
+    ladeUebersicht(start.gruppen, new Date(), artId),
+    istGruppenAdmin(),
+    gemeindeLesen,
+    // Der Einstieg „Nachweise“ (N1b): wirft nie – ist er nicht lesbar, fehlt nur die Karte.
+    nachweisEinstieg(new Set(start.gruppen.filter((g) => g.leitung).map((g) => g.id))),
+    ladeLage(async () => !(await gemeindeLesen).formularAdresse),
+  ]);
+  return {
+    start,
+    uebersicht,
+    anlegen,
+    admin,
+    lage,
+    nachweise,
+    formular: gemeinde.formularAdresse,
+    zahlarten: gemeinde.zahlarten,
+  };
+}
+
 export function App() {
   const [zustand, setZustand] = useState<Zustand>({ art: 'laedt' });
   const [ansicht, setAnsicht] = useState<Ansicht>(ansichtAusAdresse);
@@ -95,41 +128,23 @@ export function App() {
 
   const laden = useCallback(() => {
     setZustand({ art: 'laedt' });
-    // Neu laden heißt frisch fragen – auch nach „Rückgängig“, Freigeben oder Einrichten (Fund 22).
-    gemerktVergessen();
-    ladeStart()
-      .then(async (start) => {
-        const teamIds = start.gruppen.map((g) => g.id);
-        // Erst die Gruppenart: Die Übersicht erkennt daran Veranstaltungen, deren Einstellungen in
-        // ChurchTools überschrieben wurden, und repariert sie (A5). Das Anlegen-Recht je Team läuft daneben
-        // (Fund 22: vorher davor, 0,8 s) – es fragt die Gruppenart nicht noch einmal (`gemerkt`).
-        const artId = await anmeldungsArt();
-        const gemeindeLesen = gemeindeEinstellungen();
-        const [anlegen, uebersicht, admin, gemeinde, nachweise, lage] = await Promise.all([
-          anlegenMoeglich(teamIds),
-          ladeUebersicht(start.gruppen, new Date(), artId),
-          istGruppenAdmin(),
-          gemeindeLesen,
-          // Der Einstieg „Nachweise“ (N1b): wirft nie – ist er nicht lesbar, fehlt nur die Karte.
-          nachweisEinstieg(new Set(start.gruppen.filter((g) => g.leitung).map((g) => g.id))),
-          ladeLage(async () => !(await gemeindeLesen).formularAdresse),
-        ]);
-        return {
-          start,
-          uebersicht,
-          anlegen,
-          admin,
-          lage,
-          nachweise,
-          formular: gemeinde.formularAdresse,
-          zahlarten: gemeinde.zahlarten,
-        };
-      })
+    startseiteLesen().then(
+      (d) => setZustand({ art: 'fertig', ...d }),
+      (e: unknown) => setZustand(fehlerZustand(e)),
+    );
+  }, []);
+  const { starten } = useLauf();
+  /** Nach dem Assistenten: mit Geduld, falls ChurchTools gerade bremst; so lange bleibt die Seite stehen. */
+  const nachEinrichtung = () => {
+    starten()
+      .lesen(startseiteLesen)
       .then(
         (d) => setZustand({ art: 'fertig', ...d }),
-        (e: unknown) => setZustand(fehlerZustand(e)),
+        (e: unknown) => {
+          if (!(e instanceof Angehalten)) setZustand(fehlerZustand(e));
+        },
       );
-  }, []);
+  };
 
   useEffect(laden, [laden]);
 
@@ -344,7 +359,7 @@ export function App() {
           fertigKnopf={assistent.aendern ? 'Zur Prüfliste' : 'Weiter zur Adresse'}
           onSchliessen={(gelaufen) => {
             setAssistent(null);
-            if (gelaufen) laden();
+            if (gelaufen) nachEinrichtung();
           }}
           onFertig={() => {
             setEinstellungen(assistent.aendern ? 'pruefung' : 'formular');

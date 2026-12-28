@@ -116,13 +116,11 @@
   gap: 8px;
   padding: 6px 12px 6px;
   flex-shrink: 0;
-  // Eine feste Zeile. WICHTIG: KEIN overflow:hidden hier – das würde das nach unten aufklappende
-  // Format-Menü abschneiden. Die Akkorde stehen darunter in einer eigenen Leiste (`AkkordLeiste`, L5).
-  flex-wrap: nowrap;
-  // Am Handy reicht eine Zeile seit dem Schalter „ChordPro-Text“ (L3) nicht mehr – dort darf sie umbrechen.
-  @media (max-width: 479px) {
-    flex-wrap: wrap;
-  }
+  // Passt die Zeile nicht, bricht sie um – nach der Breite der TEXT-KARTE, nicht des Fensters (neben der Vorschau ist
+  // die Karte am iPad nur gut 400px breit, sonst ragten Rückgängig/Wiederholen hinaus). WICHTIG: KEIN overflow:hidden
+  // hier – das würde das nach unten aufklappende „Einfügen“-Menü abschneiden. Die Akkorde stehen darunter in einer
+  // eigenen Leiste (`AkkordLeiste`, L5).
+  flex-wrap: wrap;
 }
 // Schreibansicht (Tastatur offen): Format, Akkorde und Rückgängig in EINER Zeile, nichts bricht um.
 .schreiben {

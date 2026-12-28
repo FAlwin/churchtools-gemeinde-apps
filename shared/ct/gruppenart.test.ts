@@ -272,7 +272,7 @@ describe('rechteErgaenzenAn und ein Entzug', () => {
 
   it('jedesZiel: Ein Entzug hält die übrigen nicht auf, ein anderer Fehler schon', async () => {
     const getan: number[] = [];
-    const lauf = (fehler: unknown) =>
+    const lauf = (fehler: Error) =>
       jedesZiel([1, 2, 3], (z) => {
         if (z === 2) return Promise.reject(fehler);
         getan.push(z);

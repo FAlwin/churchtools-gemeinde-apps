@@ -9,6 +9,7 @@
 import { ctId } from '../ct/ctId';
 import type { Punkt, RechtSoll } from '../ct/einrichtung';
 import type { RechtZiel } from '../ct/gruppenart';
+import type { StatusEintrag } from '../ct/status';
 import type { Dokumentart } from '../ct/versionierterWert';
 import { KATEGORIE_EINSTELLUNGEN, KATEGORIE_ZUGANG, KATEGORIEN } from './einrichten';
 
@@ -63,32 +64,6 @@ export function auswahlAus(roh: unknown): Auswahl | null {
       : [],
     fertig: r.fertig === true,
   };
-}
-
-/** Ein Status aus `GET /statuses`, wie die Oberfläche ihn braucht. */
-export interface StatusEintrag {
-  id: number;
-  name: string;
-  /** „Mitglied“ in ChurchTools – die Vorbelegung bei „Wer darf zuhören?“. */
-  mitglied: boolean;
-}
-
-/** `name` ist oft nur ein Übersetzungsschlüssel („status.member“) – der Anzeigename steht in `nameTranslated`. */
-export function statusAus(roh: unknown): StatusEintrag[] {
-  return (Array.isArray(roh) ? roh : []).flatMap(
-    (s: { id?: unknown; name?: unknown; nameTranslated?: unknown; isMember?: unknown }) => {
-      const id = ctId(s?.id);
-      if (id === null) return [];
-      const name = [s.nameTranslated, s.name].find((t) => typeof t === 'string' && t !== '');
-      return [
-        {
-          id,
-          name: typeof name === 'string' ? name : `Status ${id}`,
-          mitglied: s.isMember === true,
-        },
-      ];
-    },
-  );
 }
 
 /**

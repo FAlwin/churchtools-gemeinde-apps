@@ -7,6 +7,7 @@ import { ApiError } from '@ui/ct/fehler';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { modulPort } from '@ui/ct/modulPort';
 import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
+import { statusAus, type StatusEintrag } from '@shared/ct/status';
 import {
   einrichtungAusfuehren,
   einrichtungPruefen,
@@ -27,11 +28,9 @@ import {
   AUSWAHL_DOKUMENT,
   auswahlAus,
   punkteAus,
-  statusAus,
   vorschlag,
   type Auswahl,
   type Namen,
-  type StatusEintrag,
 } from '@shared/gebetsabend/einrichtungSoll';
 import { speicherFehlerText } from '@shared/gebetsabend/technik';
 import { EINRICHTEN_VERWEIGERT } from './einrichten';

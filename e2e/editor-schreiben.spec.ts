@@ -206,3 +206,25 @@ test.describe('Handy', () => {
     expect(await leiste.evaluate((e) => e.scrollWidth > e.clientWidth)).toBe(true);
   });
 });
+
+// Die Schreibansicht bleibt EINZEILIG – auch dort, wo die Leiste sonst umbricht (28.12.2026).
+for (const width of [500, 768, 834]) {
+  test.describe(`Schreibansicht ${width}px`, () => {
+    test.use({ viewport: { width, height: 1024 } });
+
+    test('eine Zeile, beide Pfeile ganz in der Text-Karte', async ({ page }) => {
+      await inDenText(page);
+      await tastatur(page, TASTATUR);
+      await expect(page.getByLabel('Versionsname')).toBeHidden();
+      const einfuegen = (await page
+        .getByRole('button', { name: 'Einfügen', exact: true })
+        .boundingBox())!;
+      const karte = (await page.getByRole('region', { name: 'Text' }).boundingBox())!;
+      for (const name of ['Rückgängig', 'Wiederholen']) {
+        const k = (await page.getByRole('button', { name }).boundingBox())!;
+        expect(Math.abs(k.y - einfuegen.y)).toBeLessThan(4);
+        expect(k.x + k.width).toBeLessThanOrEqual(karte.x + karte.width);
+      }
+    });
+  });
+}

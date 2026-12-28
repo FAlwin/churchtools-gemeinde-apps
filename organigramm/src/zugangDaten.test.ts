@@ -49,6 +49,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Was ein Weg liefert, vor dem Ausliefern gefiltert – z. B. eine Ablage, die ChurchTools dieser Person nicht zeigt. */
+function ohne(pfadEnde: string, weg: (x: Record<string, unknown>) => boolean) {
+  const innen = window.fetch;
+  window.fetch = async (ziel, init) => {
+    const r = await innen(ziel, init);
+    const pfad = new URL(typeof ziel === 'string' ? ziel : (ziel as Request).url, 'https://ct.test')
+      .pathname;
+    if ((init?.method ?? 'GET') !== 'GET' || !pfad.endsWith(pfadEnde)) return r;
+    const { data } = (await r.json()) as { data: Record<string, unknown>[] };
+    return new Response(JSON.stringify({ data: data.filter((x) => !weg(x)) }));
+  };
+}
+
 const BEIDE = { darfAnlegen: true, verwalten: true };
 /** Die Rolle „Co-Leiter“ am Gruppentyp „Dienst“ in der Demo; in einer Gruppe heißt sie 3000 + diese Nummer. */
 const CO_LEITER = 17;
@@ -181,6 +194,46 @@ describe('Aussetzer: „nicht prüfbar“, nie „fehlt“, nichts geschrieben',
     expect((await ladeZugangPruefung()).befunde.map((b) => b.stand.art)).toEqual([
       'nichtPruefbar',
       'nichtPruefbar',
+    ]);
+  });
+
+  it('die Ablage ist nur versteckt: nicht prüfbar, und es entsteht keine zweite', async () => {
+    await demo('zugangfertig');
+    ohne('/customdatacategories', (k) => k.shorty === 'sichtbar');
+    expect((await ladeZugangLage(BEIDE)).ablage).toBe('unklar');
+    const { befunde, neu } = await ladeZugangPruefung();
+    expect(neu).toBe(false);
+    expect(befunde[0].stand.art).toBe('nichtPruefbar');
+    expect(befunde.map((b) => b.stand.art)).not.toContain('fehlt');
+    // Selbst mit allen Punkten aufgerufen (die Vorschau war älter), wird nichts angelegt.
+    await expect(
+      zugangEinrichten(zugangPunkte(await ladeZugangStand()), () => {}),
+    ).rejects.toThrow();
+    expect(schreibend).toEqual([]);
+  });
+});
+
+describe('Nur eine fremde Ablage ist versteckt', () => {
+  it('das hält die eigene Einrichtung nicht auf', async () => {
+    await demo('zugangneu');
+    ohne('/customdatacategories', (k) => k.shorty === 'gruppenwechsel');
+    expect((await ladeZugangLage(BEIDE)).ablage).toBe('fehlt');
+    await lauf(WAHL);
+    expect((await staende()).filter((x) => !x.endsWith(': ok'))).toEqual([]);
+  });
+});
+
+describe('Ein weggenommenes Recht', () => {
+  it('genannt wird genau dieses Recht an genau dieser Rolle', async () => {
+    await demo('zugangfertig');
+    // 2042 = „Daten sehen“ in der Demo.
+    ohne('/permissions/status/3', (r) => r.authId === 2042);
+    const offen = (await ladeZugangPruefung()).befunde.filter((b) => b.stand.art !== 'ok');
+    expect(offen.map((b) => [b.punkt.titel, b.stand])).toEqual([
+      [
+        'Rechte für Status „Mitglied“',
+        { art: 'fehlt', rechte: [{ recht: 'datenSehen', kategorie: 'sichtbar' }] },
+      ],
     ]);
   });
 });

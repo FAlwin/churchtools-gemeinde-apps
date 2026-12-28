@@ -329,7 +329,7 @@ describe('BlattKopf – kompakt (Handy)', () => {
   });
 });
 
-describe('BlattKopf – breit: Trennlinie, Fläche und knappe Beschriftung (Variante A)', () => {
+describe('BlattKopf – breit: Fläche und knappe Beschriftung (Variante A)', () => {
   /** Kopfbreite setzen; die Höhe bleibt die des Fensters (jsdom 768 → nicht flach). */
   const breite = (px: number) =>
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px);
@@ -380,24 +380,18 @@ describe('BlattKopf – breit: Trennlinie, Fläche und knappe Beschriftung (Vari
     for (const id of KNAPP_NUR_SYMBOL) expect(alle).toContain(id);
   });
 
-  it('breit: Trennlinie vor den Werkzeugen und gemeinsame Fläche; kompakt und flach: keine von beiden', () => {
+  it('gemeinsame Fläche nur breit; nirgends Trennstriche neben oder zwischen den Werkzeugen', () => {
     const { container, unmount } = zeige();
-    expect(container.querySelector('[class*="werkzeugTrenner"]')).not.toBeNull();
+    expect(container.querySelector('[class*="Trenner"]')).toBeNull();
     expect(
       (container.querySelector('[data-tour="chart-werkzeuge"]') as HTMLElement).className,
     ).toMatch(/knoepfeFlaeche/);
     unmount();
     breite(374);
     const k = zeige();
-    expect(k.container.querySelector('[class*="werkzeugTrenner"]')).toBeNull();
     expect(
       (k.container.querySelector('[data-tour="chart-werkzeuge"]') as HTMLElement).className,
     ).not.toMatch(/knoepfeFlaeche/);
-    k.unmount();
-    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(812);
-    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(390);
-    const f = zeige();
-    expect(f.container.querySelector('[class*="werkzeugTrenner"]')).toBeNull();
   });
 
   it('Handy: das Raster behält „Aussehen“ als Wort (die Kürzung gilt nur breit)', () => {

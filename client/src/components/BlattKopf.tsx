@@ -1,11 +1,4 @@
-import {
-  Fragment,
-  useLayoutEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { HeadInfoPart } from '../utils/activeSongView';
 import { LivePunktZeichen } from './LiveTeile';
 import { fokusLoesen } from '../utils/fokusLoesen';
@@ -240,7 +233,7 @@ export function BlattKopf({
   // Ohne Titelzeile (Zurück und Vollbild als Symbol in der Zeile der Leiste): kompakt und flach.
   const ohneTitelzeile = aufbau !== 'breit';
   const flach = aufbau === 'flach';
-  // Variante A: Nur im breiten Aufbau – Trennlinie, Fläche unter den Werkzeugen und (am iPad hochkant) knappe Beschriftung.
+  // Variante A: Nur im breiten Aufbau – Fläche unter den Werkzeugen und (am iPad hochkant) knappe Beschriftung.
   const breit = aufbau === 'breit';
   const werkzeugKnapp = breit && knapp;
 
@@ -378,19 +371,15 @@ export function BlattKopf({
       }
       data-tour="chart-werkzeuge"
     >
-      {werkzeuge.map((id, i) => {
+      {werkzeuge.map((id) => {
         const { label, kurz } = beschriftung(id);
         // Der Tempo-Knopf zeigt die Zahl statt seines Worts (Entwurf); sein Name bleibt „Tempo“.
         const zahl = id === 'tempo' && tempo !== null ? String(tempo) : null;
-        // Gruppen am iPad/Rechner: Zoom | Aussehen, Tempo | Anmerken.
-        const trennstrich =
-          breit && i > 0 && (werkzeuge[i - 1] === 'zoom' || id === 'anmerken') ? (
-            <span className={styles.gruppenTrenner} aria-hidden="true" />
-          ) : null;
         if (id === 'zoom')
           return <ZoomKnopf key={id} onClick={onResetZoom} kompakt={kompakt} breit={breit} />;
         const knopf = (
           <KopfKnopf
+            key={id}
             onClick={aktion[id]}
             // Knapp (iPad hochkant) zeigt „Aussehen“ nur „Aa“ – der volle Name bleibt im Tooltip.
             label={zahl ?? label}
@@ -411,28 +400,22 @@ export function BlattKopf({
             offen={offenesWerkzeug === id}
           />
         );
+        if (id !== 'anmerken' || !mitPfeil) return knopf;
+        // Zwei Knöpfe, die wie einer aussehen: „Anmerken“ malt sofort, der Pfeil öffnet „Notizen von …“.
         return (
-          <Fragment key={id}>
-            {trennstrich}
-            {id === 'anmerken' && mitPfeil ? (
-              // Zwei Knöpfe, die wie einer aussehen: „Anmerken“ malt sofort, der Pfeil öffnet „Notizen von …“.
-              <span className={styles.paar}>
-                {knopf}
-                <KopfKnopf
-                  onClick={onToggleTeamNotes}
-                  label={WERKZEUG_NAME.team}
-                  nurSymbol
-                  raster={kompakt}
-                  still={breit}
-                  menuOffen={offenesWerkzeug === 'team'}
-                  offen={offenesWerkzeug === 'team'}
-                  symbol={<Icon name="chev-down" size={kompakt ? 16 : 14} stroke={2.4} />}
-                />
-              </span>
-            ) : (
-              knopf
-            )}
-          </Fragment>
+          <span key={id} className={styles.paar}>
+            {knopf}
+            <KopfKnopf
+              onClick={onToggleTeamNotes}
+              label={WERKZEUG_NAME.team}
+              nurSymbol
+              raster={kompakt}
+              still={breit}
+              menuOffen={offenesWerkzeug === 'team'}
+              offen={offenesWerkzeug === 'team'}
+              symbol={<Icon name="chev-down" size={kompakt ? 16 : 14} stroke={2.4} />}
+            />
+          </span>
         );
       })}
       {kompakt && liveKnopf}
@@ -552,9 +535,6 @@ export function BlattKopf({
           )}
           {leiste}
           {kompakt && vollbild}
-          {breit && werkzeuge.length > 0 && (
-            <span className={styles.werkzeugTrenner} aria-hidden="true" />
-          )}
           {flach && liveWeiter}
           {knoepfe}
           {flach && liveKnopf}

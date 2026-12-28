@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from '@shared/types/index';
 import { speicherFehler } from '../utils/speicherFehler';
@@ -96,21 +97,23 @@ function zeige(
   const onLogout = vi.fn();
   const onReplayIntro = vi.fn();
   render(
-    <MitSeite
-      site={SITE}
-      siteGeladen={p.siteGeladen ?? true}
-      theme="light"
-      themePref="system"
-      setThemePref={vi.fn()}
-      wakePref={false}
-      onToggleWake={onToggleWake}
-      isAdmin={p.isAdmin ?? false}
-      canUseGlobalNotes={p.canUseGlobalNotes ?? false}
-      userName="Alwin Friesen"
-      onLogout={onLogout}
-      onReplayIntro={onReplayIntro}
-      {...p.alt}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <MitSeite
+        site={SITE}
+        siteGeladen={p.siteGeladen ?? true}
+        theme="light"
+        themePref="system"
+        setThemePref={vi.fn()}
+        wakePref={false}
+        onToggleWake={onToggleWake}
+        isAdmin={p.isAdmin ?? false}
+        canUseGlobalNotes={p.canUseGlobalNotes ?? false}
+        userName="Alwin Friesen"
+        onLogout={onLogout}
+        onReplayIntro={onReplayIntro}
+        {...p.alt}
+      />
+    </QueryClientProvider>,
   );
   return { onToggleWake, onLogout, onReplayIntro };
 }

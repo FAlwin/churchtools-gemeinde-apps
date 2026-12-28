@@ -38,6 +38,10 @@ interface Props {
   titel: string;
   /** Überschrift am Ende, z. B. „Gemeinde-Stream ist startklar“. */
   fertigTitel: string;
+  /** Wo die Prüfliste später steht. */
+  fertigWeg?: string;
+  /** Steht am Ende darunter, z. B. was die App nicht einrichtet. */
+  fertigZusatz?: ReactNode;
   /** Beschriftung des letzten Knopfs, z. B. „Übertragung öffnen“. */
   fertigKnopf: string;
   /** Leer = nur die Vorschau (Beheben). */
@@ -99,6 +103,8 @@ const punkteText = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
 export function EinrichtungsFenster({
   titel,
   fertigTitel,
+  fertigWeg = 'Einstellungen, Einrichtung',
+  fertigZusatz,
   fertigKnopf,
   schritte,
   startSchritt = 0,
@@ -447,7 +453,7 @@ export function EinrichtungsFenster({
         <KachelKopf uebersicht={kachelUebersicht(kacheln, jetzt)} />
         <p>
           {getan.length > 0 && 'Alles Eingerichtete ist in ChurchTools nachgeprüft. '}
-          Den Stand findest du später unter Einstellungen, Einrichtung.
+          Den Stand findest du später unter {fertigWeg}.
         </p>
         <Weggelassen befunde={jetzt} />
         <VonHand befunde={bleibt} ablagen={ablagen} />
@@ -460,9 +466,10 @@ export function EinrichtungsFenster({
           {getan.length === 0
             ? 'Deine Auswahl ist gespeichert.'
             : `${punkteText(getan.length)} ${getan.length === 1 ? 'ist' : 'sind'} eingerichtet und in ChurchTools nachgeprüft.`}{' '}
-          Den Stand findest du später unter Einstellungen, Einrichtung.
+          Den Stand findest du später unter {fertigWeg}.
         </p>
         <VonHand befunde={bleibt} ablagen={ablagen} />
+        {fertigZusatz}
       </>
     );
     knoepfe = <FensterKnopf onClick={onFertig}>{fertigKnopf}</FensterKnopf>;

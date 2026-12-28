@@ -11,7 +11,7 @@ import { EINSTELLUNGEN_KATEGORIE } from '../ct/einstellungen';
 import type { EigenerPunkt, FremdesRecht, JedesRecht, Punkt, RechtSoll } from '../ct/einrichtung';
 import type { RechtZiel } from '../ct/gruppenart';
 import type { KategorieAngabe } from '../ct/modulDaten';
-import type { RolleRoh } from '../ct/rollenRechte';
+import { gruppenRollenAus, type RolleRoh } from '../ct/rollenRechte';
 import type { StatusEintrag } from '../ct/status';
 import { TEILEN_KATEGORIE } from '../ct/teilen';
 import type { Dokumentart } from '../ct/versionierterWert';
@@ -19,19 +19,19 @@ import type { NoteRolePerm } from '../types/index';
 
 export const ABLAGEN: readonly KategorieAngabe[] = [EINSTELLUNGEN_KATEGORIE, TEILEN_KATEGORIE];
 
-const an = (k: KategorieAngabe, ...rechte: RechtSoll['recht'][]): RechtSoll[] =>
+const fuer = (k: KategorieAngabe, ...rechte: RechtSoll['recht'][]): RechtSoll[] =>
   rechte.map((recht) => ({ recht, kategorie: k.kuerzel }));
 
 /** Alle, die die App öffnen: die Einstellungen der Gemeinde lesen. */
 export const RECHTE_NUTZER: readonly RechtSoll[] = [
   { recht: 'modulSehen', kategorie: null },
-  ...an(EINSTELLUNGEN_KATEGORIE, 'kategorieSehen', 'datenSehen'),
+  ...fuer(EINSTELLUNGEN_KATEGORIE, 'kategorieSehen', 'datenSehen'),
 ];
 
 /** Wer Team-Notizen nutzt: dazu das eigene Teilen ein- und ausschalten. */
 export const RECHTE_MUSIKER: readonly RechtSoll[] = [
   ...RECHTE_NUTZER,
-  ...an(TEILEN_KATEGORIE, 'kategorieSehen', 'datenSehen', 'datenAnlegen', 'datenLoeschen'),
+  ...fuer(TEILEN_KATEGORIE, 'kategorieSehen', 'datenSehen', 'datenAnlegen', 'datenLoeschen'),
 ];
 
 /** Ablagen anlegen – ein Recht am ganzen Modul, darum mit dessen Kürzel (`musik-app`, in der Test-Instanz anders). */
@@ -45,7 +45,7 @@ export const ablagenAnlegen = (modul: string): FremdesRecht => ({
 /** Wer die App verwaltet: dazu die Einstellungen der Gemeinde ändern. */
 export const rechteVerwaltung = (modul: string): readonly JedesRecht[] => [
   ...RECHTE_MUSIKER,
-  ...an(EINSTELLUNGEN_KATEGORIE, 'datenAnlegen', 'datenAendern'),
+  ...fuer(EINSTELLUNGEN_KATEGORIE, 'datenAnlegen', 'datenAendern'),
   ablagenAnlegen(modul),
 ];
 
@@ -124,6 +124,19 @@ export function teamRollenAus(
   });
 }
 
+/** Eine Rolle zur Auswahl: `typRolle` kommt in die Einstellungen, der Name an die Oberfläche. */
+export interface RolleZurWahl {
+  typRolle: number;
+  name: string;
+}
+
+/** Die aktiven Rollen einer Gruppe zur Auswahl. */
+export const rollenZurWahl = (roh: readonly RolleRoh[]): RolleZurWahl[] =>
+  gruppenRollenAus(roh).flatMap(({ id, name }) => {
+    const typRolle = ctId(roh.find((r) => ctId(r.id) === id)?.groupTypeRoleId);
+    return typRolle === null ? [] : [{ typRolle, name }];
+  });
+
 // ── Die Punkte ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Die Namen zu den Nummern – Gelöschtes behält seine Nummer im Text. */
@@ -134,12 +147,8 @@ export interface Namen {
 }
 
 export interface Eingabe {
-  /** Kürzel, unter dem die Erweiterung läuft. */
-  modul: string;
   status: readonly number[];
   team: readonly TeamRolle[];
-  /** Wer die App verwaltet. */
-  verwaltung: readonly { ziel: RechtZiel; gruppe?: number; titel: string }[];
 }
 
 /** Die Abschnitte der Vorschau und der Prüfliste. */
@@ -159,7 +168,10 @@ const rolleWeg = (id: string, titel: string): EigenerPunkt => ({
   tun: () => Promise.resolve(),
 });
 
-/** Ablagen und Rechte. Den Punkt für die Wahl der Team-Gruppen gibt die App dazu (er schreibt ihre Einstellungen). */
+/**
+ * Ablagen und Rechte für alle, die die App nutzen. Dazu gibt die App zwei eigene Punkte: die Wahl der Team-Gruppen (sie steht
+ * in ihren Einstellungen) und den Zugang der Person, die einrichtet (`eigenerZugang.ts`).
+ */
 export function punkteAus(e: Eingabe, namen: Namen): Punkt[] {
   return [
     ...ABLAGEN.map(
@@ -175,6 +187,7 @@ export function punkteAus(e: Eingabe, namen: Namen): Punkt[] {
         art: 'rechte',
         id: `nutzer:status:${id}`,
         titel: `Status „${namen.status(id) ?? id}“`,
+        zweck: 'darf die App nutzen',
         ziel: { art: 'status', id },
         rechte: RECHTE_NUTZER,
       }),
@@ -187,20 +200,11 @@ export function punkteAus(e: Eingabe, namen: Namen): Punkt[] {
         art: 'rechte',
         id,
         titel,
+        zweck: 'darf Team-Notizen nutzen',
         ziel: { art: 'group_role', id: r.rolle },
         gruppe: r.gruppe,
         rechte: RECHTE_MUSIKER,
       };
     }),
-    ...e.verwaltung.map(
-      (v): Punkt => ({
-        art: 'rechte',
-        id: `verwaltung:${v.ziel.art}:${v.ziel.id}`,
-        titel: v.titel,
-        ziel: v.ziel,
-        ...(v.gruppe === undefined ? {} : { gruppe: v.gruppe }),
-        rechte: rechteVerwaltung(e.modul),
-      }),
-    ),
   ];
 }

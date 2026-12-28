@@ -150,15 +150,13 @@ const NAMEN = {
   rolle: (r: { typRolle: number }) => (r.typRolle === 8 ? 'Musiker' : null),
 };
 const eingabe = (teil: Partial<Eingabe> = {}): Eingabe => ({
-  modul: 'anmeldungen',
   status: [3],
   team: [{ gruppe: 9, typRolle: 8, rolle: 71 }],
-  verwaltung: [{ ziel: { art: 'person', id: 1 }, titel: 'Du selbst' }],
   ...teil,
 });
 
 describe('punkteAus', () => {
-  it('Ablagen, Nutzer, Team, Verwaltung – mit Namen; Unbekanntes behält die Nummer', () => {
+  it('Ablagen, Nutzer, Team – mit Namen; Unbekanntes behält die Nummer', () => {
     const p = punkteAus(
       eingabe({
         team: [
@@ -174,7 +172,6 @@ describe('punkteAus', () => {
       ['nutzer:status:3', 'nutzer', 'Status „Mitglied“'],
       ['team:9:8', 'team', '„Musiker“ in „Musikteam“'],
       ['team:5:99', 'team', '„Rolle 99“ in „Gruppe 5“'],
-      ['verwaltung:person:1', 'verwaltung', 'Du selbst'],
     ]);
     expect(p[3]).toMatchObject({ ziel: { art: 'group_role', id: 71 }, gruppe: 9 });
     expect(p[4]).toMatchObject({ art: 'eigen', vonHand: true });
@@ -218,7 +215,6 @@ describe('ein ganzer Lauf', () => {
     const musiker = [...nutzer, `2021:${t}`, `2025:${t}`, `2026:${t}`, `2028:${t}`];
     expect(zeilen('status:3')).toEqual([...nutzer].sort());
     expect(zeilen('group_role:71')).toEqual([...musiker].sort());
-    expect(zeilen('person:1')).toEqual([...musiker, `2026:${e}`, `2027:${e}`, '2022:null'].sort());
   });
 
   it('Rechte am Gruppentyp zählen mit: Die Rolle in der Gruppe bekommt nichts doppelt', async () => {

@@ -51,12 +51,23 @@ Status oder die Rollen einer Gruppe. ChurchTools zeigt hinter jedem Recht seinen
 danach könnt ihr suchen. **Diese Übersicht ist die eine Stelle für alle Rechte der Musik App**; braucht
 eine neue Funktion ein Recht, kommt es hier dazu (eine Prüfung in der CI achtet darauf).
 
-**Reihenfolge:**
+**So geht es am schnellsten:**
 
 1. Erweiterung hochladen, Kürzel genau `musik-app` (siehe oben).
-2. Als Admin in der App unter **Einstellungen → Verwaltung** eine Einstellung ändern (z. B. „Standard-Ansicht“) und bei **„Anmerkungen"** die Musikteam-Gruppe wählen. Dabei legt die App ihre zwei
-   Kategorien an: „Einstellungen der Musik App" und „Team-Notizen der Musik App".
-3. Erst jetzt die Rechte vergeben – vorher stehen die beiden Kategorien nicht zur Auswahl.
+2. Als Admin die App öffnen: **Einstellungen → Verwaltung → Einrichtung**. Dafür brauchst du in ChurchTools
+   „Berechtigungen verwalten“ und bei der Musik App „Kategorien erstellen“ – fehlt etwas davon, sagt die App es.
+3. Zwei Fragen beantworten: Wer nutzt die App (nach Status)? Wer nutzt Team-Notizen (Gruppen und Rollen)?
+4. In der Vorschau steht jede Änderung einzeln. Erst mit **Einrichten** legt die App ihre zwei Ablagen an
+   („Einstellungen der Musik App“ und „Team-Notizen der Musik App“) und vergibt die Rechte aus der Tabelle unten.
+   Sie nimmt nie ein Recht weg und nutzt nie „-- Alle --“.
+
+Danach zeigt dieselbe Stelle, ob noch alles stimmt, und behebt auf Wunsch, was fehlt. **Weitere Admins** öffnen die
+Seite einmal selbst und geben sich dort ihre Rechte. Wer schon von Hand eingerichtet hat, muss nichts ändern;
+**Auswahl festlegen** schaltet nur die Prüfung ein.
+
+**Von Hand** geht es auch: erst unter **Verwaltung** eine Einstellung ändern (dabei legt die App die Ablage „Einstellungen
+der Musik App“ an; „Team-Notizen der Musik App“ entsteht, sobald jemand mit dem Recht dazu zum ersten Mal teilt), dann die
+Rechte nach der Tabelle vergeben – vorher stehen die Ablagen nicht zur Auswahl.
 
 ### Rechte der Erweiterung „Musik App"
 
@@ -126,7 +137,8 @@ Gruppe zusätzlich Abläufe, Info-Spalten, „Song-Statistik sehen", die Team-No
 
 - **Lieder und Abläufe:** Ohne beide sagt die App nach ein paar Sekunden „Dir fehlen in ChurchTools die
   Rechte für Lieder und Abläufe" (#444).
-- **Gemeinde-Einstellungen:** keine Fehlermeldung – es gilt einfach die Vorgabe („Akkorde", keine Links).
+- **Gemeinde-Einstellungen:** keine Fehlermeldung – es gilt einfach die Vorgabe („Akkorde", keine Links). Admins sehen
+  dann unter **Einstellungen → Verwaltung** an der Zeile „Einrichtung“ ein rotes „offen“.
 - **Team-Notizen:** Ohne Mitgliedschaft in einer gewählten Gruppe (mit freigegebener Rolle) erscheinen
   sie gar nicht. Fehlen nur die Rechte an „Team-Notizen der Musik App", lässt sich „Meine Anmerkungen
   teilen" nicht einschalten (die App meldet, dass es nicht geklappt hat).

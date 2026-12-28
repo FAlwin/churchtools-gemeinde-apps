@@ -91,7 +91,11 @@ const DemoComp =
       ? React.lazy(() => import('./dev/DemoChart').then((m) => ({ default: m.DemoChart })))
       : demo === 'editor'
         ? React.lazy(() => import('./dev/DemoEditor').then((m) => ({ default: m.DemoEditor })))
-        : null;
+        : demo === 'einrichtung'
+          ? React.lazy(() =>
+              import('./dev/DemoEinrichtung').then((m) => ({ default: m.DemoEinrichtung })),
+            )
+          : null;
 
 const rootNode = DemoComp ? (
   <React.Suspense fallback={null}>

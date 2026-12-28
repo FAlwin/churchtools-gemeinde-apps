@@ -69,15 +69,23 @@ function unserWert(werte: Wert[]): Wert | null {
  */
 export async function gespeicherteEinstellungen(): Promise<Ablage['config'] | null> {
   try {
-    const modul = await modulId();
-    const kategorie = await kategorieSuchen(modul, KATEGORIE_KUERZEL);
-    if (kategorie === null) return null;
-    const wert = unserWert(await werteLesen(modul, kategorie));
-    return wert ? ablageAus(wert) : null;
+    return await einstellungenLesen();
   } catch (e) {
     if (istDauerhaftLeer(e)) return null;
     throw e;
   }
+}
+
+/**
+ * Dasselbe, aber **jeder** Lesefehler wirft, auch ein fehlendes Recht – für die Einrichtung, die danach schreibt: Aus „darf ich
+ * nicht lesen“ dürfen dort keine Vorgaben werden. `null` nur ohne Ablage oder ohne gespeicherten Wert.
+ */
+export async function einstellungenLesen(): Promise<Ablage['config'] | null> {
+  const modul = await modulId();
+  const kategorie = await kategorieSuchen(modul, KATEGORIE_KUERZEL);
+  if (kategorie === null) return null;
+  const wert = unserWert(await werteLesen(modul, kategorie));
+  return wert ? ablageAus(wert) : null;
 }
 
 /**

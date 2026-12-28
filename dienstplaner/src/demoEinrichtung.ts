@@ -3,6 +3,10 @@
  *
  * - `?demo` – von Hand eingerichtet: Alles hängt am Gruppentyp, niemand kann „Programm“ planen.
  * - `?demo=einrichten` – es gibt noch nichts; `?demo=einrichtenfehler` – dasselbe, und ChurchTools antwortet mittendrin einmal nicht.
+ * - `?demo=einrichtengross` – ganz neu mit 9 Dienstgruppen und 17 Gruppen; `Fürbitte` besetzt zwei davon.
+ * - `?demo=einrichtenluecke` – dieselbe Gemeinde, nur der Live-Verlauf fehlt überall.
+ * - `?demo=einrichteneinzeln` – dieselbe, einzelne Lücken und eine Rolle, die sich nicht prüfen lässt.
+ * - `?demo=einrichtenbereit` – dieselbe, alles da.
  * - `?demo=einrichtenbremse` – wie `einrichten`, aber ChurchTools bremst beim Prüfen und beim Speichern je einmal (429, 20 Sekunden).
  */
 interface Zeile {
@@ -11,7 +15,128 @@ interface Zeile {
 }
 
 export const istEinrichtenDemo = (fall: string): boolean =>
-  fall === 'einrichten' || fall === 'einrichtenfehler' || fall === 'einrichtenbremse';
+  fall === 'einrichten' ||
+  fall === 'einrichtenfehler' ||
+  fall === 'einrichtenbremse' ||
+  istGross(fall);
+
+const GROSS = ['einrichtengross', 'einrichtenluecke', 'einrichteneinzeln', 'einrichtenbereit'];
+const istGross = (fall: string): boolean => GROSS.includes(fall);
+/** 9 Dienstgruppen, 17 Gruppen. Alles erfunden; „Fürbitte“ gehört zu „Gebet“ und „Moderation“. */
+const GROSSE_GEMEINDE: [string, string[]][] = [
+  ['Technik', ['Ton', 'Kamera']],
+  ['Musik', ['Band', 'Chor']],
+  ['Moderation', ['Moderation', 'Lesung', 'Fürbitte']],
+  ['Kinder', ['Kinderstunde', 'Krabbelgruppe']],
+  ['Begrüßung', ['Türdienst', 'Parkplatz']],
+  ['Küche', ['Kaffee', 'Mittagessen']],
+  ['Deko', ['Blumen', 'Aufbau']],
+  ['Gebet', ['Gebetsteam', 'Fürbitte']],
+  ['Büro', ['Büro']],
+];
+const GROSSE_GRUPPEN = [...new Set(GROSSE_GEMEINDE.flatMap(([, g]) => g))].map((name, i) => ({
+  id: 60 + i,
+  name,
+}));
+const gruppeId = (name: string) => GROSSE_GRUPPEN.find((g) => g.name === name)!.id;
+
+/** Dienste, Dienstgruppen und Mitglieder der großen Gemeinde – ersetzt die der Standard-Demo. */
+export function grosseDaten(fall: string): Record<string, unknown> {
+  if (!istGross(fall)) return {};
+  return {
+    '/api/services': {
+      data: GROSSE_GEMEINDE.flatMap(([, gruppen], d) =>
+        gruppen.map((name, i) => ({
+          id: (d + 1) * 10 + i,
+          name,
+          serviceGroupId: d + 1,
+          groupIds: [gruppeId(name)],
+        })),
+      ),
+    },
+    '/api/servicegroups': {
+      data: GROSSE_GEMEINDE.map(([name], d) => ({
+        id: d + 1,
+        name,
+        nameTranslated: name,
+        sortKey: d,
+      })),
+    },
+    ...Object.fromEntries(
+      GROSSE_GRUPPEN.map((g) => [
+        `/api/groups/${g.id}/members`,
+        {
+          data: [16, 15].map((rolle, i) => ({
+            personId: [1, 19][i],
+            person: { title: ['Alwin', 'Spike'][i], domainIdentifier: String([1, 19][i]) },
+            groupTypeRoleId: rolle,
+            groupMemberStatus: 'active',
+          })),
+          meta: { pagination: { lastPage: 1 } },
+        },
+      ]),
+    ),
+  };
+}
+
+const EINSTELLUNGEN = 300;
+const VERLAUF = 301;
+const entwuerfe = (d: number) => 310 + d;
+const antworten = (d: number) => 330 + d;
+/** Die Ablagen, die es am Anfang schon gibt. */
+export function grosseAblagen(fall: string): { id: number; shorty: string; name: string }[] {
+  if (!istGross(fall) || fall === 'einrichtengross') return [];
+  return [
+    {
+      id: EINSTELLUNGEN,
+      shorty: 'dienstplaner-einstellungen',
+      name: 'Dienstplaner: Einstellungen',
+    },
+    ...(fall === 'einrichtenluecke'
+      ? []
+      : [{ id: VERLAUF, shorty: 'dienstplaner-live-verlauf', name: 'Dienstplaner: Live-Verlauf' }]),
+    ...GROSSE_GEMEINDE.flatMap(([name], i) => [
+      {
+        id: entwuerfe(i + 1),
+        shorty: `dienstplaner-entwuerfe-${i + 1}`,
+        name: `Dienstplaner: Entwürfe ${name}`,
+      },
+      {
+        id: antworten(i + 1),
+        shorty: `dienstplaner-antworten-${i + 1}`,
+        name: `Dienstplaner: Antworten ${name}`,
+      },
+    ]),
+  ];
+}
+/** Alle Rechte, wie der Assistent sie setzt – je Rolle der Gruppe, ohne die Lücken des Falls. */
+function grosseRechte(fall: string, rechte: Map<string, Zeile[]>) {
+  if (!istGross(fall) || fall === 'einrichtengross') return;
+  const an = (dataId: number, ...authIds: number[]) =>
+    authIds.map((authId) => ({ authId, dataId }));
+  for (const g of GROSSE_GRUPPEN)
+    for (const r of ROLLEN) {
+      const dgs = GROSSE_GEMEINDE.flatMap(([, gs], i) => (gs.includes(g.name) ? [i + 1] : []));
+      const wer = `${r.name}/${g.name}`;
+      const einzeln = fall === 'einrichteneinzeln';
+      rechte.set(`group_role/${g.id * 100 + r.typ}`, [
+        { authId: 2020, dataId: null },
+        { authId: 10102, dataId: 1 },
+        { authId: 10301, dataId: null },
+        { authId: 10321, dataId: null },
+        ...an(EINSTELLUNGEN, 2021, 2025, ...(r.isLeader ? [2026, 2027] : [])),
+        ...(fall === 'einrichtenluecke' ? [] : an(VERLAUF, 2021, 2025, 2026, 2027)),
+        ...dgs.flatMap((d) => [
+          ...(einzeln && wer === 'Mitarbeiter/Kamera'
+            ? []
+            : an(antworten(d), 2021, 2025, 2026, 2027, 2028)),
+          ...(r.isLeader && !(einzeln && wer === 'Co-Leiter/Chor')
+            ? an(entwuerfe(d), 2021, 2025, 2026, 2027, 2028)
+            : []),
+        ]),
+      ]);
+    }
+}
 
 const DATEN = [
   'view',
@@ -48,6 +173,7 @@ export function einrichtungDemo(fall: string) {
         { authId: 10301, dataId: null },
         { authId: 10321, dataId: null },
       ]);
+  grosseRechte(fall, rechte);
   let bisFehler = fall === 'einrichtenfehler' ? 4 : 0;
   /** Bei wie vielen Aufrufen an Gruppenrollen gebremst wird, je Methode. */
   const bremst: Record<string, number> = fall === 'einrichtenbremse' ? { GET: 8, PUT: 30 } : {};
@@ -99,6 +225,14 @@ export function einrichtungDemo(fall: string) {
     if (wer) {
       const data = suche.get('data_id');
       // David Penner (55) sieht noch keine Events; planen darf überall nur Alwin (1).
+      if (istGross(fall))
+        return {
+          status: 200,
+          data: {
+            authId: Number(wer[1]),
+            selections: [{ dataId: data === null ? null : Number(data), personIds: [1, 19] }],
+          },
+        };
       const personIds = wer[1] === '305' ? [1] : [1, 19, 46, 49, 52, ...(neu ? [] : [55])];
       return {
         status: 200,
@@ -112,6 +246,9 @@ export function einrichtungDemo(fall: string) {
     if (an) {
       if (bremst[methode] && --bremst[methode] === 0) return { status: 429, wartenS: 20 };
       const liste = rechte.get(an[1]) ?? [];
+      // Eine Rolle, zu der ChurchTools keine Auskunft gibt.
+      if (fall === 'einrichteneinzeln' && an[1] === `group_role/${gruppeId('Kaffee') * 100 + 19}`)
+        return { status: 403 };
       if (methode === 'GET') return { status: 200, data: liste };
       if (bisFehler > 0 && --bisFehler === 0) return { status: 503 };
       const r = rumpf as { authId: number; dataId?: number[] };
@@ -133,7 +270,10 @@ export function einrichtungDemo(fall: string) {
       };
     if (pfad === '/api/groups' && suche.has('ids[]')) {
       const ids = suche.getAll('ids[]').map(Number);
-      return { status: 200, data: GRUPPEN.filter((g) => ids.includes(g.id)) };
+      return {
+        status: 200,
+        data: [...GRUPPEN, ...GROSSE_GRUPPEN].filter((g) => ids.includes(g.id)),
+      };
     }
     return undefined;
   };

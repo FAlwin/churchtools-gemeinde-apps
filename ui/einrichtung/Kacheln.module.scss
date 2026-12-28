@@ -1,0 +1,100 @@
+@use '@ui/design/mixins' as m;
+
+// Kacheln der Einrichtung (Variante B, Entwurf „Einrichtung einfacher“).
+.raster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  // Die Einzelheiten stehen in voller Breite; die Kacheln dahinter rücken davor auf.
+  grid-auto-flow: dense;
+  gap: 8px;
+
+  @media (max-width: 480px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+}
+
+.kachel {
+  @include m.card-list;
+  box-sizing: border-box;
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 7px 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+button.kachel {
+  cursor: pointer;
+
+  @media (hover: hover) {
+    &:hover {
+      background: var(--surface3);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+}
+
+.wahl {
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--blue);
+  }
+}
+
+.leise {
+  opacity: 0.6;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  small {
+    font-size: 13px;
+    color: var(--text2);
+  }
+}
+
+.inhalt {
+  grid-column: 1 / -1;
+}
+
+.urteil {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+}
+
+.urteilText {
+  flex: 1 1 220px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 3px 0 0;
+    color: var(--text2);
+  }
+}

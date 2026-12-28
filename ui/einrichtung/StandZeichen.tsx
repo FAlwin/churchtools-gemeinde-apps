@@ -1,8 +1,9 @@
+import { Spinner } from '../bedienung/Spinner';
 import { Icon } from '../icons/icons';
 import styles from './StandZeichen.module.scss';
 
-/** Was ein Punkt gerade ist. `offen` = noch nicht dran (beim Einrichten). */
-export type Stand = 'ok' | 'warn' | 'fehler' | 'unklar' | 'weggelassen' | 'offen';
+/** Was ein Punkt gerade ist. `offen` = noch nicht dran, `laeuft` = gerade dran (beim Einrichten). */
+export type Stand = 'ok' | 'warn' | 'fehler' | 'unklar' | 'weggelassen' | 'offen' | 'laeuft';
 
 const WORT: Record<Stand, string> = {
   ok: 'in Ordnung',
@@ -11,6 +12,7 @@ const WORT: Record<Stand, string> = {
   unklar: 'nicht prüfbar',
   weggelassen: 'weggelassen',
   offen: 'noch offen',
+  laeuft: 'läuft gerade',
 };
 
 /**
@@ -30,6 +32,7 @@ export function StandZeichen({ stand, label }: { stand: Stand; label?: string })
       {stand === 'unklar' && '?'}
       {stand === 'weggelassen' && <Icon name="minus" size={14} />}
       {stand === 'offen' && '·'}
+      {stand === 'laeuft' && <Spinner />}
     </span>
   );
 }

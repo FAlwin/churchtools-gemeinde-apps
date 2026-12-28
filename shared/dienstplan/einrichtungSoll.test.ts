@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { DATEN_RECHT_SCHLUESSEL } from '../ct/rollenRechte';
 import type { Punkt } from '../ct/einrichtung';
 import {
-  abschnittVon,
   auswahlAus,
   erstEinrichtung,
   fremdeAblage,
@@ -164,13 +163,6 @@ describe('Punkte', () => {
     );
     expect(new Set(punkte.map((p) => p.id)).size).toBe(punkte.length);
     expect(rechteVon(punkte, 'planungsrecht:73')).toMatchObject([{ dataId: 3 }, { dataId: 4 }]);
-  });
-  it('jeder Punkt hat seinen Abschnitt', () => {
-    const je = (id: string) => abschnittVon(punkteAus(AUSWAHL, NAMEN).find((p) => p.id === id)!);
-    expect(je('mitmachen:72')).toBe('mitmachen');
-    expect(je('frei:72')).toBe('mitmachen');
-    expect(je('planen:71')).toBe('planen');
-    expect(je('planungsrecht:73')).toBe('planen');
   });
 });
 

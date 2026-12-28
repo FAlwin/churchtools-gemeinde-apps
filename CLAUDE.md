@@ -1113,6 +1113,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   mit ZIP `test-21.12`. README-Video neu (Skript kennt das Lied-Menü B3). Bekannt: Striche in der Luft zwischen zwei
   Teilen der Rolle gehen verloren (TF-CHART-25) – auch mit v2.47.0 noch. **Auf dem NAS seit 22.12.2026** (Bundle `v2.46.0`,
   `doppeltipp-schliesst` im `index`-Chunk).
+- **`anmeldung-v1.1.0` (27.12.2026) = geführt einrichten (ER-6a, #1472).** Assistent mit Vorschau und Prüfliste, kein
+  stilles Setzen mehr für Einstellungen, Vorlagen und Ansichten. „Anmelden“ nur mit genauerer Meldung bei fehlendem Recht,
+  Formular unverändert im Verhalten (kein neuer Upload). In der Test-Instanz abgenommen (TF-ANM-16/23). Nicht geprüft:
+  Gruppentyp anlegen mit nur den zwei Rechten. Nachweise richten sich beim Öffnen weiter still ein (spätere Scheibe). Keine
+  Tour, README-Video neu.
 - **`anmeldung-v1.0.0` (21.12.2026) = erste veröffentlichte Version der Anmeldungen.** Drei ZIPs an einem Release:
   Erweiterung `anmeldungen`, Seite `anmelden` (Paket L) und das öffentliche Formular für den eigenen Webspace. Vorher in
   der Test-Instanz abgenommen: Nutzertest in zwei Runden, Sicherheitsprüfung mit vier Funden (#1379 fremde Gruppe und

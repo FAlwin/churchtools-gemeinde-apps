@@ -25,6 +25,7 @@ import {
 } from '../utils/rolleSpeichern';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { PageDrawToolbar } from './PageDrawToolbar';
+import type { NotizenKnopf } from './DrawToolbar';
 import { PageTextLayer } from './PageTextLayer';
 import { LassoEbene, type Dazugeholt } from './LassoEbene';
 import type { Punkt, Rahmen } from '../utils/lasso';
@@ -73,6 +74,8 @@ interface RollenMalenProps {
    */
   beenden?: boolean;
   onBeendet?: () => void;
+  /** „Notizen von …“ in der Mal-Leiste. */
+  notizen?: NotizenKnopf;
   /** Name eines Teils (Original-Index) – für „Bei jedem Chorus zeigen“. */
   teilName?: (teil: number) => string | null;
 }
@@ -110,6 +113,7 @@ export function RollenMalen({
   beenden = false,
   onBeendet,
   teilName,
+  notizen,
 }: RollenMalenProps) {
   const annoRef = useRef<HTMLCanvasElement | null>(null);
   const layerRef = useRef<HTMLDivElement | null>(null);
@@ -388,6 +392,15 @@ export function RollenMalen({
               setTextStyle={text.setTextStyle}
               onClear={() => setLoeschenFragen(true)}
               wiederholung={wiederholung}
+              notizen={
+                notizen && {
+                  ...notizen,
+                  onOeffnen: (knopf) => {
+                    text.commitInlineText(0);
+                    notizen.onOeffnen(knopf);
+                  },
+                }
+              }
             />
             {loeschenFragen && (
               <ConfirmDialog

@@ -190,7 +190,7 @@ an derselben Stelle, in der Ansicht der teilenden Person. Wer nicht (mehr) teilt
    **Speichern**. Unter **Einstellungen** erscheint „Team-Notizen" mit „Meine Anmerkungen teilen".
 2. Als Musiker die Erweiterung öffnen, **Meine Anmerkungen teilen** einschalten, das Lied öffnen und
    etwas zeichnen.
-3. Als Admin dasselbe Lied öffnen → Knopf **Notizen von …** → den Musiker antippen: Seine Striche stehen
+3. Als Admin dasselbe Lied öffnen → **Pfeil neben „Anmerken“** → den Musiker antippen: Seine Striche stehen
    auf dem Blatt.
 4. Als Musiker das Teilen ausschalten. Als Admin das Lied neu öffnen → der Musiker steht nicht mehr unter
    „Notizen von …".

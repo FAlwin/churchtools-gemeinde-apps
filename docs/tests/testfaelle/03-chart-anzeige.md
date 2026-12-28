@@ -614,15 +614,14 @@ oben) und **Werkzeuge** (die Knöpfe Aussehen, Tempo, Anmerken). „Schritt 1 vo
 **Das brauchst du:** Ein iPad (quer und hochkant) oder einen Rechner; einen Termin mit mehreren Liedern.
 
 **Das muss passieren:** In der oberen Leiste des Liedblatts sieht man auf einen Blick, wo die Lieder enden und die
-Werkzeuge beginnen: Eine senkrechte Linie trennt beide, **Aussehen**, **Tempo**, **Notizen** und **Anmerken** sitzen
-gemeinsam auf einer leicht grauen Fläche. Am iPad hochkant stehen kurze Namen („Aa“, „Notizen“), damit mehr Lieder
-Platz haben. Am Handy ändert sich nichts.
+Werkzeuge beginnen: Eine senkrechte Linie trennt beide, **Zoom** (nur reingezoomt), **Aussehen**, **Tempo** und
+**Anmerken** (mit Pfeil) sitzen gemeinsam auf einer leicht grauen Fläche, mit Trennstrichen zwischen Zoom, Aussehen
+und Tempo sowie Anmerken. Am iPad hochkant steht nur ein kurzer Name („Aa“), damit mehr Lieder Platz haben.
 
 1. Termin öffnen → ein Lied antippen. Rechts von den Liedern steht die Trennlinie, dahinter die graue Fläche mit den
    Werkzeugen.
-2. iPad quer oder Rechner: Die Knöpfe tragen ihre vollen Namen („Aussehen“, „Notizen von …“).
-3. iPad hochkant: „Aa“ statt „Aussehen“, „Notizen“ statt „Notizen von …“; lange Drücken bzw. Maus darauf zeigt den
-   vollen Namen.
+2. iPad quer oder Rechner: Die Knöpfe tragen ihre vollen Namen („Aussehen“, „Anmerken“).
+3. iPad hochkant: „Aa“ statt „Aussehen“; lange Drücken bzw. Maus darauf zeigt den vollen Namen.
 4. Jedes Werkzeug antippen: Das Menü öffnet wie bisher direkt darunter.
 
 <details><summary>Technisches</summary>

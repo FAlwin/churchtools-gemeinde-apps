@@ -1,7 +1,7 @@
 import type { DrawTool } from '../types/index';
 import type { usePageDraw, TextStyle } from '../hooks/usePageDraw';
 import { textStyleOf } from '../utils/textObjStyle';
-import { DrawToolbar } from './DrawToolbar';
+import { DrawToolbar, type NotizenKnopf } from './DrawToolbar';
 
 type PageDraw = ReturnType<typeof usePageDraw>;
 
@@ -31,6 +31,7 @@ interface PageDrawToolbarProps {
   onClear: () => void;
   /** „Bei jeder Wiederholung“ der ausgewählten Notiz (OSN N3b), `null` = kein Knopf. */
   wiederholung?: { an: boolean; text: string } | null;
+  notizen?: NotizenKnopf;
 }
 
 /**
@@ -59,6 +60,7 @@ export function PageDrawToolbar({
   setTextStyle,
   onClear,
   wiederholung = null,
+  notizen,
 }: PageDrawToolbarProps) {
   const selected = activeDraw.texts.find((o) => o.id === activeDraw.selectedId) ?? null;
   /** Führt eine Aktion nur aus, wenn wirklich ein Text ausgewählt ist. */
@@ -69,6 +71,7 @@ export function PageDrawToolbar({
   return (
     <DrawToolbar
       colors={drawColors}
+      notizen={notizen}
       drawColor={drawColor}
       setDrawColor={setDrawColor}
       drawTool={drawTool}

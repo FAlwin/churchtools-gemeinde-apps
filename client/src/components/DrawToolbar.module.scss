@@ -311,6 +311,20 @@
   animation: fadeIn 0.15s ease both;
 }
 
+// Knapp eine Spalte (`leisteEng`): näher zusammen statt umbrechen.
+.toolbar[data-eng] {
+  gap: 2px;
+  padding: 6px 8px;
+
+  .toolsGroup {
+    gap: 3px;
+  }
+  .vsep,
+  .sep {
+    margin-block: 1px;
+  }
+}
+
 // ── #633: Mehrspaltig, wenn die Höhe nicht reicht (Handy quer) ──
 // Die Komponente misst die Malfläche und setzt `data-spalten` (2–4) samt `--spalten` und `--platz`.
 // Die Leiste wird dann ein Raster: Griff und Trenner entfallen (Verschieben lohnt nicht, die Leiste
@@ -359,4 +373,13 @@
     height: 24px;
     margin: 0 3px;
   }
+}
+
+// „Notizen von …“ unten in der Leiste (28.12.2026): kein Zeichenwerkzeug, darum blau wie ein Weg woandershin.
+.toolBtn.notizen {
+  color: var(--blue);
+}
+.toolBtn.notizenOffen {
+  background: var(--blue-soft);
+  border-color: var(--blue);
 }

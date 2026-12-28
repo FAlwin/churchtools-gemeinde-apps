@@ -24,3 +24,12 @@ export function leistenSpalten(hoehe: number): LeistenSpalten {
   if (hoehe >= 212) return 3;
   return 4;
 }
+
+/**
+ * Eine Spalte, aber eng: Mit „Notizen von …“ unten ist die Leiste 562 px hoch (gemessen 28.12.2026,
+ * ohne den Knopf 507). Darunter rücken die Knöpfe zusammen, damit das iPad quer (Malfläche gut
+ * 540 px) bei der einen Spalte bleibt.
+ */
+export function leisteEng(hoehe: number, mitNotizen: boolean): boolean {
+  return mitNotizen && leistenSpalten(hoehe) === 1 && hoehe < 580;
+}

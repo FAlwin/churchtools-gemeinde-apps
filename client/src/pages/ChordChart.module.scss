@@ -564,6 +564,18 @@
   font-size: 15px;
   cursor: pointer;
 }
+.pickIni {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 800;
+}
 .pickName {
   flex: 1;
   font-weight: 500;
@@ -694,20 +706,6 @@
   color: var(--text2);
   font-size: 13px;
 }
-.pickBack {
-  display: block;
-  width: 100%;
-  margin-top: 10px;
-  padding: 10px;
-  border-radius: var(--r-ctrl);
-  border: none;
-  background: none;
-  color: var(--blue);
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
 // Import-Vorschau: schwebende Leiste unten – Umschalter (Zusammenführen/Ersetzen) + Aktionen.
 // Das Chart darüber zeigt live das Ergebnis der gewählten Variante.
 .previewBar {

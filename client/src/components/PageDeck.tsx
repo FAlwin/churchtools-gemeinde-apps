@@ -49,6 +49,8 @@ import { eigenerSchluessel, joinKeys, splitKeys } from '../utils/pageKeys';
 import { readPageTexts } from '../utils/annotationKeys';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { PageDrawToolbar } from './PageDrawToolbar';
+import type { NotizenKnopf } from './DrawToolbar';
+import { zoomSichtMelden } from '../utils/zoomAnzeige';
 import { PageTextLayer } from './PageTextLayer';
 import { LassoEbene } from './LassoEbene';
 import { SlidePanes } from './SlidePanes';
@@ -126,6 +128,8 @@ interface PageDeckProps {
   onZoomedChange?: (zoomed: boolean) => void;
   /** Erhöht sich, wenn der Reset-Knopf der Kopfleiste gedrückt wird → sichtbaren Zoom zurücksetzen. */
   resetZoomSignal?: number;
+  /** „Notizen von …“ in der Mal-Leiste (28.12.2026) – fehlt ohne Recht bzw. bei einem Dokument. */
+  notizen?: NotizenKnopf;
   /** Dunkles Blatt (OS3): Anmerkungen im Blätter-Streifen hell zeigen wie auf der Seite. */
   dunkel?: boolean;
   /**
@@ -194,6 +198,7 @@ export function PageDeck({
   syncTick = 0,
   onZoomedChange,
   resetZoomSignal = 0,
+  notizen,
   dunkel = false,
   notizLageFor = OHNE_LAGE,
   festmachenRef,
@@ -367,6 +372,10 @@ export function PageDeck({
   });
   const activeSlot = Math.max(0, Math.min(perView - 1, activePage - pageIndex));
   const activeDraw = draws[activeSlot];
+  // Die Prozentzahl am Knopf „Zoom zurücksetzen“ gilt der aktiven Seite.
+  useEffect(() => {
+    zoomSichtMelden(activeSlot, perView);
+  }, [activeSlot, perView]);
   // Kettenglied-Knopf (OSN N3b): nur, wenn der Teil der ausgewählten Notiz mehrmals vorkommt.
   const aktivLage = lagen[activeSlot];
   const ausgewaehlt = activeDraw.texts.find((o) => o.id === activeDraw.selectedId);
@@ -810,6 +819,16 @@ export function PageDeck({
           setTextStyle={setTextStyle}
           onClear={() => setConfirmClear(true)}
           wiederholung={wiederholung}
+          notizen={
+            notizen && {
+              ...notizen,
+              onOeffnen: (knopf) => {
+                // Offenen Text erst übernehmen – am iPad nimmt ein Tipp auf einen Knopf dem Feld nicht den Fokus.
+                draws.forEach((_, i) => commitInlineText(i));
+                notizen.onOeffnen(knopf);
+              },
+            }
+          }
         />
       )}
 

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { leistenSpalten } from './leistenSpalten';
+import { leisteEng, leistenSpalten } from './leistenSpalten';
 
 describe('leistenSpalten (#633)', () => {
   it('genug Höhe (Handy hochkant, iPad): eine Spalte wie bisher', () => {
@@ -22,5 +22,14 @@ describe('leistenSpalten (#633)', () => {
   it('noch niedriger: vier Spalten', () => {
     expect(leistenSpalten(211)).toBe(4);
     expect(leistenSpalten(120)).toBe(4);
+  });
+});
+
+describe('leisteEng (mit „Notizen von …“)', () => {
+  it('rückt nur zusammen, wenn eine Spalte sonst nicht passt', () => {
+    expect(leisteEng(540, true)).toBe(true); // iPad quer
+    expect(leisteEng(620, true)).toBe(false);
+    expect(leisteEng(540, false)).toBe(false); // ohne den Knopf wie bisher
+    expect(leisteEng(500, true)).toBe(false); // zwei Spalten
   });
 });

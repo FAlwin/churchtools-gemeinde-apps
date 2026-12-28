@@ -1,15 +1,16 @@
 /**
- * „Notizen von …" – Personen-/Ebenen-Wähler (#198, Team-Notizen #124; vorher inline in
+ * „Notizen von …" – Personen-/Ebenen-Wähler, ein kleines Fenster an dem Knopf, der es öffnet (28.12.2026). (#198, Team-Notizen #124; vorher inline in
  * `pages/ChordChart.tsx`).
  *
- * Zwei Stufen in einem Blatt: erst **wer** teilt Anmerkungen zu diesem Lied, dann **welche Ebene**
+ * Zwei Stufen in einem Fenster: erst **wer** teilt Anmerkungen zu diesem Lied, dann **welche Ebene**
  * dieser Person (Version + Darstellungsart). Angezeigt werden nur Ebenen, in denen wirklich etwas
  * steht – eine leere Auswahl wäre eine Sackgasse.
  */
 import type { Sharer } from '../services/teamNotes';
 import { beschreibeEbene } from '../utils/annotationLevelLabel';
-import { Sheet } from '@ui/fenster/Sheet';
+import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { Icon } from '@ui/icons/icons';
+import { WerkzeugFenster, type FensterAnker } from './WerkzeugFenster';
 import styles from '../pages/ChordChart.module.scss';
 
 /** Das Minimum einer Anmerkungs-Ebene, das der Wähler braucht (Rest siehe `annotationKeys`). */
@@ -19,6 +20,16 @@ interface LevelChoice {
   /** Arrangement der Ebene (#320, 3c) – `null` bei Bestandsnotizen ohne Segment. */
   arrangementId: number | null;
   pages: number[];
+}
+
+/** „Mia K.“ → „MK“. */
+function initialen(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0].toUpperCase())
+    .join('');
 }
 
 interface SharersSheetProps {
@@ -43,6 +54,8 @@ interface SharersSheetProps {
   onPickLevel: (level: LevelChoice) => void;
   onBackToPersons: () => void;
   onClose: () => void;
+  /** Der Knopf, an dem das Fenster hängt – `null`: unter dem Pfeil in der Kopfleiste. */
+  anker?: FensterAnker | null;
 }
 
 export function SharersSheet({
@@ -57,12 +70,13 @@ export function SharersSheet({
   onPickLevel,
   onBackToPersons,
   onClose,
+  anker = null,
 }: SharersSheetProps) {
   return (
-    <Sheet
-      title={pickerPerson ? `Notizen von ${pickerPerson.name}` : 'Notizen von …'}
+    <WerkzeugFenster
+      titel={pickerPerson ? `Notizen von ${pickerPerson.name}` : 'Notizen von …'}
       onClose={onClose}
-      knoepfe={null}
+      anker={anker}
     >
       {!pickerPerson ? (
         <>
@@ -75,7 +89,9 @@ export function SharersSheet({
           ) : (
             sharers.map((p) => (
               <button key={p.id} className={styles.pickRow} onClick={() => onPickPerson(p)}>
-                <Icon name="people" size={18} stroke={2} />
+                <span className={styles.pickIni} aria-hidden="true">
+                  {initialen(p.name)}
+                </span>
                 <span className={styles.pickName}>{p.name}</span>
                 <Icon name="chev-right" size={16} className={styles.pickChev} />
               </button>
@@ -117,11 +133,9 @@ export function SharersSheet({
               </button>
             );
           })}
-          <button className={styles.pickBack} onClick={onBackToPersons}>
-            Andere Person wählen
-          </button>
+          <TextKnopf onClick={onBackToPersons}>Andere Person wählen</TextKnopf>
         </>
       )}
-    </Sheet>
+    </WerkzeugFenster>
   );
 }

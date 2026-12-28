@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { leistenSpalten, type LeistenSpalten } from '../utils/leistenSpalten';
+import { leisteEng, leistenSpalten, type LeistenSpalten } from '../utils/leistenSpalten';
 import {
   getDrawbarCollapsed,
   setDrawbarCollapsed,
@@ -12,6 +12,13 @@ import { Icon } from '@ui/icons/icons';
 import { Coachmarks } from './Coachmarks';
 import { HINT_JEDE_WIEDERHOLUNG, isTourDone, markTourDone } from '../utils/onboarding';
 import styles from './DrawToolbar.module.scss';
+
+/** „Notizen von …“ unten in der Mal-Leiste – nur gesetzt, wenn man hier fremde Notizen wählen darf. */
+export interface NotizenKnopf {
+  /** Ist das Fenster dazu offen? */
+  offen: boolean;
+  onOeffnen: (knopf: HTMLElement) => void;
+}
 
 interface DrawToolbarProps {
   colors: string[];
@@ -56,6 +63,7 @@ interface DrawToolbarProps {
    */
   wiederholung?: { an: boolean; text: string } | null;
   onWiederholung?: (an: boolean) => void;
+  notizen?: NotizenKnopf;
 }
 
 /** Fett · Kursiv · Unterstrichen – ein Knopf je Format, das Zeichen zeigt die Wirkung. */
@@ -124,6 +132,7 @@ export function DrawToolbar({
   onSelectedStyle,
   wiederholung = null,
   onWiederholung,
+  notizen,
 }: DrawToolbarProps) {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const colorWrapRef = useRef<HTMLDivElement>(null);
@@ -281,7 +290,10 @@ export function DrawToolbar({
       className={styles.toolbar}
       ref={toolbarRef}
       style={leistenStyle}
+      data-malleiste
+      data-notizen={notizen ? '' : undefined}
       data-spalten={spalten === 1 ? undefined : spalten}
+      data-eng={platz > 0 && leisteEng(platz, !!notizen) ? '' : undefined}
     >
       {/* Griff: senkrecht ziehen verschiebt die Leiste. */}
       <div
@@ -538,6 +550,22 @@ export function DrawToolbar({
       >
         <Icon name="trash" size={19} stroke={2} />
       </button>
+
+      {notizen && (
+        <>
+          <div className={styles.sep} />
+          <button
+            className={`${styles.toolBtn} ${styles.notizen}${notizen.offen ? ' ' + styles.notizenOffen : ''}`}
+            onClick={(e) => notizen.onOeffnen(e.currentTarget)}
+            title="Notizen von …"
+            aria-label="Notizen von …"
+            aria-haspopup="dialog"
+            aria-expanded={notizen.offen}
+          >
+            <Icon name="people" size={20} stroke={2} />
+          </button>
+        </>
+      )}
 
       {/* Einklappen: Leiste wird zum kleinen Rand-Knopf (Tipp darauf öffnet sie wieder). */}
       <div className={styles.sep} />

@@ -58,6 +58,7 @@ import {
   sprungZiel,
   type Bereich,
 } from '../utils/teilFuerTeil';
+import type { NotizenKnopf } from './DrawToolbar';
 import { tippZone, type TippZone } from '../utils/doppeltipp';
 import deck from './PageDeck.module.scss';
 import styles from './ScrollDeck.module.scss';
@@ -123,7 +124,14 @@ interface ScrollDeckProps {
     drawColor: string;
     setDrawColor: (c: string) => void;
     drawColors: string[];
+    /** „Notizen von …“ in der Mal-Leiste. */
+    notizen?: NotizenKnopf;
   };
+  /**
+   * Die Mal-Ebene ist nach „Anmerken beenden“ fertig mit Speichern (oder es gab nichts zu speichern) – erst jetzt darf
+   * auf fremde Notizen umgeschaltet werden, sonst schriebe sie unter deren Stand bzw. gar nicht.
+   */
+  onMalenBeendet?: () => void;
   /** Dunkles Blatt (OS3): Anmerkungen auf der Rolle hell zeigen (die Seiten selbst sind schon dunkel gesetzt). */
   dunkel?: boolean;
 }
@@ -167,6 +175,7 @@ export function ScrollDeck({
   schrittRef,
   teilSprungRef,
   malen,
+  onMalenBeendet,
   dunkel = false,
 }: ScrollDeckProps) {
   const huelleRef = useRef<HTMLDivElement | null>(null);
@@ -570,6 +579,7 @@ export function ScrollDeck({
                       }
                     : undefined
                 }
+                onMalenBeendet={onMalenBeendet}
                 seitenRef={(n) => {
                   seitenRefs.current[p] = n;
                 }}
@@ -656,6 +666,7 @@ interface ScrollSeiteProps {
     onGespeichert: () => void;
   };
   seitenRef: (n: HTMLDivElement | null) => void;
+  onMalenBeendet?: () => void;
 }
 
 /** Das gespeicherte Strich-PNG einer Seite (roh, ohne Umrechnen). */
@@ -726,6 +737,7 @@ function ScrollSeite({
   fremdUmrechnen,
   syncTick,
   seitenRef,
+  onMalenBeendet,
   malen,
   gedimmt = false,
   onAktivieren,
@@ -834,6 +846,12 @@ function ScrollSeite({
   }
   const malenProps = malen ?? (abschluss ? letztesMalen.current : undefined);
   const bearbeiten = (!!malen || abschluss === 'speichern') && zusatzMm !== null && strichBereit;
+  const speichert = !!malen || (abschluss === 'speichern' && bearbeiten);
+  const speicherteVorher = useRef(speichert);
+  useEffect(() => {
+    if (speicherteVorher.current && !speichert) onMalenBeendet?.();
+    speicherteVorher.current = speichert;
+  });
   /** Nach dem Zeichnen des gespeicherten Stands: die stehen gebliebene Mal-Ebene darf weg. */
   const gezeichnet = useLatestRef(() => {
     if (abschluss === 'zeichnen') setAbschluss(null);
@@ -1039,6 +1057,7 @@ function ScrollSeite({
           lies={lies}
           warten={warten}
           teilName={nl ? (teil) => teilNameFor(nl.songId, teil) : undefined}
+          notizen={malen?.notizen}
         />
       )}
     </div>

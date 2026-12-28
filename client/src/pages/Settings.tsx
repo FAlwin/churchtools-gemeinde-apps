@@ -384,7 +384,7 @@ export function Settings({
         {sharingError && <p className={styles.sharingError}>{sharingError}</p>}
         <p className={styles.installHint}>
           Berechtigte Teammitglieder können deine Anmerkungen dann im Lied unter „Notizen von …“
-          ansehen und übernehmen.
+          (der Pfeil neben „Anmerken“) ansehen und übernehmen.
         </p>
       </EinstellungsGruppe>
     ),

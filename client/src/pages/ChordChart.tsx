@@ -45,6 +45,9 @@ import {
   markTourDone,
 } from '../utils/onboarding';
 import { SharersSheet } from '../components/SharersSheet';
+import type { FensterAnker } from '../components/WerkzeugFenster';
+import { useNachDemMalen } from '../hooks/useNachDemMalen';
+import { hatNotizenWahl } from '../utils/werkzeuge';
 import { Toast } from '../components/Toast';
 import { AnmerkungenAmOriginal } from '../components/AnmerkungenAmOriginal';
 import { useToast } from '../hooks/useToast';
@@ -486,12 +489,36 @@ export function ChordChart({
   const teilNameFor = (songId: number, teil: number) =>
     songId === song?.id ? (sections[teil]?.label ?? null) : null;
 
+  // ── „Notizen von …“: EINE Liste, an dem Knopf, der sie öffnet (Pfeil oben, Mal-Leiste, Leiste beim Ansehen) ──
+  /** `null`: unter dem Pfeil in der Kopfleiste; sonst an diesem Knopf. */
+  const [notizenAnker, setNotizenAnker] = useState<FensterAnker | null>(null);
+  const notizenMoeglich = hatNotizenWahl({
+    zeigtDokument: activeDoc !== null,
+    teamNotizen: canUseGlobalNotes,
+  });
+  const notizenOeffnen = (anker: FensterAnker | null) => {
+    setOverlay(null);
+    setNotizenAnker(anker);
+    openSharers();
+  };
+  /** Der Knopf unten in der Mal-Leiste (Blättern und Scrollen). */
+  const malNotizen = notizenMoeglich
+    ? {
+        offen: showSharers,
+        onOeffnen: (element: HTMLElement) => notizenOeffnen({ element, richtung: 'links' }),
+      }
+    : undefined;
+  const nachMalen = useNachDemMalen(drawMode, scrollModus);
+
   // Was die Werkzeug-Knöpfe tun – in `useWerkzeugSteuerung`.
   const werkzeug = useWerkzeugSteuerung({
     setOverlay,
     setDrawMode,
     viewing: viewing !== null,
-    openSharers,
+    openSharers: () => {
+      setNotizenAnker(null);
+      openSharers();
+    },
     stopViewing,
     vollbildUmschalten,
   });
@@ -835,7 +862,7 @@ export function ChordChart({
             sichtbar={visibleSongIdx}
             gewaehlt={activeSongIdx}
             onLiedTipp={liedTipp}
-            offenesWerkzeug={offenesWerkzeug}
+            offenesWerkzeug={showSharers && !notizenAnker ? 'team' : offenesWerkzeug}
             headInfo={headInfo}
             menuOpen={overlay === 'menu'}
             liedFensterOffen={liedFensterOffen}
@@ -1028,9 +1055,11 @@ export function ChordChart({
                       drawColor,
                       setDrawColor,
                       drawColors: DRAW_COLORS,
+                      notizen: malNotizen,
                     }
                   : undefined
               }
+              onMalenBeendet={nachMalen.fertig}
             />
           ) : songs.length > 0 ? (
             <PageDeck
@@ -1065,6 +1094,7 @@ export function ChordChart({
               onTippRunter={mitte.runter}
               onZoomedChange={setStreamZoomed}
               resetZoomSignal={werkzeug.resetZoomSignal}
+              notizen={malNotizen}
               dunkel={seitenDunkel}
             />
           ) : (
@@ -1160,8 +1190,11 @@ export function ChordChart({
             mode={viewMode}
             onMode={setViewMode}
             onImport={(m) => void importFrom(m, blattDesAngesehenen())}
-            onPickOther={openSharers}
-            onPickLevel={openLevels}
+            onPickOther={(element) => notizenOeffnen({ element, richtung: 'oben' })}
+            onPickLevel={(element) => {
+              setNotizenAnker({ element, richtung: 'oben' });
+              openLevels();
+            }}
             onStop={stopViewing}
           />
         )}
@@ -1177,9 +1210,17 @@ export function ChordChart({
             arrangementName={ebenenNamen.arrangementName}
             levelKey={groupKeyOf}
             onPickPerson={(p) => void openPersonLevels(p, song.id)}
-            onPickLevel={(g) => viewLevel(song.id, g.versionKey, g.lyr, g.arrangementId)}
+            onPickLevel={(g) => {
+              const ansehen = () => viewLevel(song.id, g.versionKey, g.lyr, g.arrangementId);
+              if (!drawMode) return ansehen();
+              // Beim Malen: erst sauber beenden (speichern wie bei „Anmerken beenden“), dann ihre Notizen.
+              nachMalen.danach(ansehen);
+              setShowSharers(false);
+              setDrawMode(false);
+            }}
             onBackToPersons={() => setPickerPerson(null)}
             onClose={() => setShowSharers(false)}
+            anker={notizenAnker}
           />
         )}
 

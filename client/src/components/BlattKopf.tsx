@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  Fragment,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
 import type { HeadInfoPart } from '../utils/activeSongView';
 import { LivePunktZeichen } from './LiveTeile';
 import { fokusLoesen } from '../utils/fokusLoesen';
@@ -8,16 +15,17 @@ import { VollbildKopfKnopf } from './VollbildKnopf';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf, KopfZurueck } from '@ui/bedienung/KopfKnopf';
 import {
-  KNAPP_KURZWORT,
   KNAPP_NUR_SYMBOL,
   WERKZEUG_KURZ,
   WERKZEUG_NAME,
+  hatNotizenWahl,
   kopfAufbau,
   type KopfAufbau,
   verfuegbareWerkzeuge,
   werkzeugeKnapp,
   type WerkzeugId,
 } from '../utils/werkzeuge';
+import { zoomAbonnieren, zoomProzent } from '../utils/zoomAnzeige';
 import styles from './BlattKopf.module.scss';
 
 /** Was der Aufrufer über den Kopf sagt (`App.tsx`): woher man kommt und was oben steht (Scheibe B1). */
@@ -43,11 +51,12 @@ function werkzeugSymbol(
       return (
         <span className={styles.tempoSymbol}>
           <Icon name="metronome" size={s} stroke={1.9} />
+          {/* Liegt AUF dem Symbol (CSS) – ohne Platz daneben, beim Start rückt nichts. */}
           <KlickPunkt an={puls} />
         </span>
       );
     case 'zoom':
-      return <Icon name="zoom-reset" size={s} stroke={2} />;
+      return null; // eigener Knopf (`ZoomKnopf`)
     case 'team':
       return <Icon name="people" size={s} stroke={2} />;
     case 'anmerken':
@@ -57,6 +66,36 @@ function werkzeugSymbol(
         <Icon name="pencil" size={s} stroke={2.2} />
       );
   }
+}
+
+/**
+ * **„Zoom zurücksetzen“ mit der Größe in Prozent** (28.12.2026) – vorn in der Leiste, blau. Hört selbst auf
+ * `utils/zoomAnzeige`, damit beim Zoomen nur dieser Knopf neu gezeichnet wird.
+ */
+function ZoomKnopf({
+  onClick,
+  kompakt,
+  breit,
+}: {
+  onClick: () => void;
+  kompakt: boolean;
+  breit: boolean;
+}) {
+  const prozent = `${useSyncExternalStore(zoomAbonnieren, zoomProzent)} %`;
+  return (
+    <span className={styles.zoom}>
+      <KopfKnopf
+        onClick={onClick}
+        label={prozent}
+        title={WERKZEUG_NAME.zoom}
+        kurz={prozent}
+        raster={kompakt}
+        still={breit}
+        wortAmHandy={!kompakt}
+        symbol={<Icon name="zoom-reset" size={kompakt ? 21 : 17} stroke={2} />}
+      />
+    </span>
+  );
 }
 
 /** „Live“ im Kopf (LK2) – nur, wenn in den Einstellungen an und die Person hier steuern darf. */
@@ -85,7 +124,7 @@ interface BlattKopfProps {
   /** Lied-Menü oder eines seiner Fenster (Tonart, Kapo, Dateien …) offen. */
   liedFensterOffen: boolean;
   /** Welches Werkzeug-Fenster gerade offen ist – sein Knopf ist dann hellblau. */
-  offenesWerkzeug: 'aussehen' | 'tempo' | null;
+  offenesWerkzeug: 'aussehen' | 'tempo' | 'team' | null;
   /** Es werden gerade fremde Notizen angesehen. */
   viewing: boolean;
   /** Statt der Akkorde wird ein hochgeladenes Dokument gezeigt. */
@@ -270,6 +309,11 @@ export function BlattKopf({
     team: onToggleTeamNotes,
     anmerken: onToggleDraw,
   };
+  // Der Pfeil an „Anmerken“ (Notizen von …): nicht beim Malen – dort sitzt der Knopf in der Mal-Leiste.
+  const mitPfeil =
+    !drawMode &&
+    !viewing &&
+    hatNotizenWahl({ zeigtDokument: showsDocument, teamNotizen: canUseGlobalNotes });
   const werkzeuge = verfuegbareWerkzeuge({
     zeigtDokument: showsDocument,
     ansehen: viewing,
@@ -321,24 +365,35 @@ export function BlattKopf({
       }
       style={
         kompakt
-          ? { gridTemplateColumns: `repeat(${werkzeuge.length + (live ? 1 : 0)}, minmax(0, 1fr))` }
+          ? {
+              // „Anmerken“ samt Pfeil bekommt anderthalb Spalten.
+              gridTemplateColumns: [
+                ...werkzeuge.map((id) => (id === 'anmerken' && mitPfeil ? 1.5 : 1)),
+                ...(live ? [1] : []),
+              ]
+                .map((f) => `minmax(0, ${f}fr)`)
+                .join(' '),
+            }
           : undefined
       }
       data-tour="chart-werkzeuge"
     >
-      {werkzeuge.map((id) => {
+      {werkzeuge.map((id, i) => {
         const { label, kurz } = beschriftung(id);
-        // Knapp (iPad hochkant): „Aussehen“ nur als „Aa“, „Notizen von …“ als „Notizen“ – der volle Name bleibt im Tooltip
-        // und für Screenreader. Beim Ansehen fremder Notizen bleibt die Beschriftung, wie sie ist (führt wieder heraus).
-        const kurzesWort =
-          werkzeugKnapp && KNAPP_KURZWORT.includes(id) && !(id === 'team' && viewing);
         // Der Tempo-Knopf zeigt die Zahl statt seines Worts (Entwurf); sein Name bleibt „Tempo“.
         const zahl = id === 'tempo' && tempo !== null ? String(tempo) : null;
-        return (
+        // Gruppen am iPad/Rechner: Zoom | Aussehen, Tempo | Anmerken.
+        const trennstrich =
+          breit && i > 0 && (werkzeuge[i - 1] === 'zoom' || id === 'anmerken') ? (
+            <span className={styles.gruppenTrenner} aria-hidden="true" />
+          ) : null;
+        if (id === 'zoom')
+          return <ZoomKnopf key={id} onClick={onResetZoom} kompakt={kompakt} breit={breit} />;
+        const knopf = (
           <KopfKnopf
-            key={id}
             onClick={aktion[id]}
-            label={zahl ?? (kurzesWort ? kurz : label)}
+            // Knapp (iPad hochkant) zeigt „Aussehen“ nur „Aa“ – der volle Name bleibt im Tooltip.
+            label={zahl ?? label}
             title={label}
             kurz={zahl ?? kurz}
             raster={kompakt}
@@ -355,6 +410,29 @@ export function BlattKopf({
             }
             offen={offenesWerkzeug === id}
           />
+        );
+        return (
+          <Fragment key={id}>
+            {trennstrich}
+            {id === 'anmerken' && mitPfeil ? (
+              // Zwei Knöpfe, die wie einer aussehen: „Anmerken“ malt sofort, der Pfeil öffnet „Notizen von …“.
+              <span className={styles.paar}>
+                {knopf}
+                <KopfKnopf
+                  onClick={onToggleTeamNotes}
+                  label={WERKZEUG_NAME.team}
+                  nurSymbol
+                  raster={kompakt}
+                  still={breit}
+                  menuOffen={offenesWerkzeug === 'team'}
+                  offen={offenesWerkzeug === 'team'}
+                  symbol={<Icon name="chev-down" size={kompakt ? 16 : 14} stroke={2.4} />}
+                />
+              </span>
+            ) : (
+              knopf
+            )}
+          </Fragment>
         );
       })}
       {kompakt && liveKnopf}
@@ -387,6 +465,7 @@ export function BlattKopf({
       const mitte = r.left + r.width / 2 - kopfRect.left;
       const voll = offenesWerkzeug === 'tempo' && aufbau !== 'breit';
       const breite = offenesWerkzeug === 'tempo' ? 340 : 320;
+      // „Notizen von …“ und „Aussehen“ teilen die Maße.
       const halb = offenesWerkzeug === 'tempo' ? breite / 2 + 8 : 180;
       // Dieselbe Begrenzung wie im `clamp` darunter – daraus folgt, wie weit der Zeiger neben der Fenstermitte sitzt.
       const fensterMitte = Math.min(Math.max(mitte, halb), kopfRect.width - halb);

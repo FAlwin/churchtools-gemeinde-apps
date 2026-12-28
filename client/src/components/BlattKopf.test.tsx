@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import type { ComponentProps } from 'react';
+import { zoomSichtMelden, zoomSkalaMelden } from '../utils/zoomAnzeige';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { BlattKopf } from './BlattKopf';
 import { schlagMelden } from '../utils/schlagAnzeige';
 import {
   KOMPAKT_UNTER_BREITE,
-  KNAPP_KURZWORT,
   KNAPP_NUR_SYMBOL,
   KNAPP_UNTER_BREITE,
   KOMPAKT_UNTER_HOEHE,
@@ -146,15 +146,55 @@ describe('BlattKopf – die Knöpfe je Zustand (gegen `verfuegbareWerkzeuge`)', 
     expect(screen.getByRole('button', { name: 'Aussehen' }).textContent).toContain('Aussehen');
   });
 
-  it('mit Zoom und Team-Recht kommen „Zoom zurücksetzen“ und „Notizen von …“ dazu', () => {
+  it('Zoom steht ganz vorn; mit Team-Recht hängt „Notizen von …“ als Pfeil an „Anmerken“', () => {
     const { container } = zeige({ zoomed: true, canUseGlobalNotes: true });
     expect(knoepfe(container)).toEqual([
+      'Zoom zurücksetzen',
       'Aussehen',
       'Tempo',
-      'Zoom zurücksetzen',
-      'Notizen von …',
       'Anmerken',
+      'Notizen von …',
     ]);
+    const pfeil = screen.getByRole('button', { name: 'Notizen von …' });
+    expect(pfeil.textContent).toBe('');
+    expect(pfeil.parentElement).toBe(
+      screen.getByRole('button', { name: 'Anmerken' }).parentElement,
+    );
+    fireEvent.click(pfeil);
+    expect(props.onToggleTeamNotes).toHaveBeenCalledTimes(1);
+    expect(props.onToggleDraw).not.toHaveBeenCalled();
+  });
+
+  it('ohne Recht, beim Dokument und beim Malen gibt es keinen Pfeil', () => {
+    for (const p of [
+      { canUseGlobalNotes: false },
+      { canUseGlobalNotes: true, showsDocument: true },
+      { canUseGlobalNotes: true, drawMode: true },
+    ]) {
+      const { unmount } = zeige(p);
+      expect(screen.queryByRole('button', { name: 'Notizen von …' })).toBeNull();
+      unmount();
+    }
+  });
+
+  it('der Zoom-Knopf zeigt die Größe der aktiven Seite in Prozent', () => {
+    zeige({ zoomed: true });
+    act(() => {
+      zoomSichtMelden(0, 2);
+      zoomSkalaMelden(0, 1.3);
+      zoomSkalaMelden(1, 2);
+    });
+    const knopf = screen.getByRole('button', { name: 'Zoom zurücksetzen' });
+    expect(knopf.textContent).toBe('130 %');
+    act(() => zoomSichtMelden(1, 2));
+    expect(knopf.textContent).toBe('200 %');
+    // Die aktive Seite ist bei 100 %: die gezoomte zählt.
+    act(() => zoomSkalaMelden(1, 1));
+    expect(knopf.textContent).toBe('130 %');
+    act(() => {
+      zoomSkalaMelden(0, 1);
+      zoomSichtMelden(0, 1);
+    });
   });
 
   it('Dokument: weder Aussehen noch Notizen', () => {
@@ -284,9 +324,8 @@ describe('BlattKopf – kompakt (Handy)', () => {
     const { container } = zeige({ canUseGlobalNotes: true });
     const raster = container.querySelector('[data-tour="chart-werkzeuge"]') as HTMLElement;
     expect(raster.className).toMatch(/raster/);
-    expect(raster.style.gridTemplateColumns).toBe('repeat(4, minmax(0, 1fr))');
-    const notizen = screen.getByRole('button', { name: 'Notizen von …' });
-    expect(notizen.textContent).toBe('Notizen');
+    expect(raster.style.gridTemplateColumns).toBe('minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr)');
+    expect(screen.getByRole('button', { name: 'Notizen von …' }).textContent).toBe('');
   });
 });
 
@@ -295,14 +334,12 @@ describe('BlattKopf – breit: Trennlinie, Fläche und knappe Beschriftung (Vari
   const breite = (px: number) =>
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px);
 
-  it('iPad hochkant: „Aussehen“ nur als Symbol „Aa“, „Notizen von …“ als „Notizen“ – voller Name im Tooltip', () => {
+  it('iPad hochkant: „Aussehen“ nur als Symbol „Aa“ – voller Name im Tooltip', () => {
     breite(KNAPP_UNTER_BREITE - 1);
     zeige({ canUseGlobalNotes: true });
     const aussehen = screen.getByRole('button', { name: 'Aussehen' });
     expect(aussehen.textContent).toBe('Aa');
-    const notizen = screen.getByRole('button', { name: 'Notizen von …' });
-    expect(notizen.textContent).toBe('Notizen');
-    expect(notizen.getAttribute('title')).toBe('Notizen von …');
+    expect(aussehen.getAttribute('title')).toBe('Aussehen');
     // Tempo und Anmerken behalten ihr Wort.
     expect(screen.getByRole('button', { name: 'Tempo' }).textContent).toContain('Tempo');
     expect(screen.getByRole('button', { name: 'Anmerken' }).textContent).toContain('Anmerken');
@@ -312,7 +349,6 @@ describe('BlattKopf – breit: Trennlinie, Fläche und knappe Beschriftung (Vari
     breite(KNAPP_UNTER_BREITE);
     zeige({ canUseGlobalNotes: true });
     expect(screen.getByRole('button', { name: 'Aussehen' }).textContent).toBe('AaAussehen');
-    expect(screen.getByRole('button', { name: 'Notizen von …' }).textContent).toBe('Notizen von …');
   });
 
   it('beim Ansehen fremder Notizen bleibt der Weg zurück beschriftet', () => {
@@ -341,7 +377,7 @@ describe('BlattKopf – breit: Trennlinie, Fläche und knappe Beschriftung (Vari
       gezoomt: true,
       teamNotizen: true,
     });
-    for (const id of [...KNAPP_NUR_SYMBOL, ...KNAPP_KURZWORT]) expect(alle).toContain(id);
+    for (const id of KNAPP_NUR_SYMBOL) expect(alle).toContain(id);
   });
 
   it('breit: Trennlinie vor den Werkzeugen und gemeinsame Fläche; kompakt und flach: keine von beiden', () => {
@@ -498,14 +534,18 @@ describe('verfuegbareWerkzeuge – die eine Regel', () => {
   it('Akkorde: Aussehen, Tempo, Anmerken', () => {
     expect(verfuegbareWerkzeuge(basis)).toEqual(['aussehen', 'tempo', 'anmerken']);
   });
-  it('mit Zoom und Team-Recht kommen Zoom und Notizen dazu', () => {
+  it('Zoom steht ganz vorn; Notizen sind kein eigener Knopf', () => {
     expect(verfuegbareWerkzeuge({ ...basis, gezoomt: true, teamNotizen: true })).toEqual([
+      'zoom',
       'aussehen',
       'tempo',
-      'zoom',
-      'team',
       'anmerken',
     ]);
+  });
+  it('beim Ansehen mit Zoom: Zoom und der Weg zurück', () => {
+    expect(
+      verfuegbareWerkzeuge({ ...basis, ansehen: true, gezoomt: true, teamNotizen: true }),
+    ).toEqual(['zoom', 'team']);
   });
   it('Dokument: weder Aussehen noch Notizen', () => {
     expect(verfuegbareWerkzeuge({ ...basis, zeigtDokument: true, teamNotizen: true })).toEqual([

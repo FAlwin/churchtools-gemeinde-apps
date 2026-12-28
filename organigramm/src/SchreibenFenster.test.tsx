@@ -233,8 +233,7 @@ describe('Einrichten – der Hauptknopf schreibt und zeigt „Fertig“', () => 
       screen.getByRole('region', { name: 'Damit die Leitungen den Reiter sehen' }),
     );
     // Zwei Leserechte kann die geführte Einrichtung setzen (ER-5b), „Gruppenwechsel“ und der Ferienkalender bleiben Handarbeit.
-    const kasten = screen.getByRole('region', { name: 'Damit die Leitungen den Reiter sehen' });
-    const [app, vonHand] = within(kasten).getAllByRole('list');
+    const [app, vonHand] = kasten.getAllByRole('list');
     expect(app.textContent).toContain('„Was das Organigramm zeigt“');
     expect(app.textContent).not.toContain('„Gruppenwechsel“');
     expect(vonHand.textContent).toContain('„Gruppenwechsel“');

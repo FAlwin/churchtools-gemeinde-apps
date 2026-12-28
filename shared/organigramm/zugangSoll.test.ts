@@ -176,7 +176,10 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
     const [art, nr] = id.split(':');
     const speicher = art === 'group_type_role' ? ct.rechte : ct.rechteAn;
     const schluessel = (art === 'group_type_role' ? Number(nr) : id) as never;
-    speicher.set(schluessel, speicher.get(schluessel)!.filter((r) => r.authId !== authId));
+    speicher.set(
+      schluessel,
+      speicher.get(schluessel)!.filter((r) => r.authId !== authId),
+    );
     const offen = (await pruefen()).filter((b) => b.stand.art !== 'ok');
     expect(offen.map((b) => [b.punkt.id, b.stand])).toEqual([
       [id, { art: 'fehlt', rechte: [{ recht: name, kategorie }] }],

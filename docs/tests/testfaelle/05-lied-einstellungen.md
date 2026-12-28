@@ -892,3 +892,29 @@ Liedblatt selbst bleibt, wie es war.
 - **Historie:** Wunsch Alwin 26.12.2026 (E16h der Store-App)
 
 </details>
+
+### TF-EINST-27 · Lied-Editor: Rückgängig und Wiederholen auch bei schmaler Text-Karte
+
+**Das brauchst du:** Recht zum Bearbeiten der Lieder, iPad und Handy oder ein schmales Browserfenster – nichts
+speichern.
+
+**Das muss passieren:** Die beiden Pfeile ↶ ↷ sind immer ganz zu sehen und antippbar. Reicht der Platz nicht, stehen
+sie in einer zweiten Zeile.
+
+1. Lied im Editor öffnen, iPad **hochkant** (Text und Vorschau nebeneinander) → beide Pfeile liegen ganz in der
+   Text-Karte.
+2. Ein Zeichen tippen, Tastatur schließen, **↶** und **↷** antippen → das Zeichen verschwindet und kommt wieder.
+3. **Nur Text** und **ChordPro-Text** umschalten → Pfeile bleiben sichtbar.
+4. **Einfügen** öffnen → das Menü ist vollständig zu sehen.
+5. Am Computer das Fenster auf etwa 500 px Breite ziehen → wie oben.
+6. Am iPad in den Text tippen (Tastatur offen) → Einfügen, Akkorde und Pfeile stehen in **einer** Zeile.
+7. **Abbrechen** (ohne zu speichern).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `ui/lied/editor/ChordEditor.module.scss`
+- **Automatisiert:** `e2e/editor-werkzeugleiste.spec.ts`, `e2e/editor-schreiben.spec.ts` (Chromium); von Hand bleibt Safari am iPad
+- **Historie:** Meldung Alwin 28.12.2026 (Pfeile abgeschnitten, iPad und schmales Fenster)
+
+</details>

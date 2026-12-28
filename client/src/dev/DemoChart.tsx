@@ -2,8 +2,8 @@ import type { SetlistSong } from '@shared/types/index';
 import { useState } from 'react';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ChordChart } from '../pages/ChordChart';
-import { setLiveMitschalten } from '../utils/devicePrefs';
-import { liveDemo } from './liveDemo';
+import { setAblaufImLiedblatt, setLiveMitschalten } from '../utils/devicePrefs';
+import { demoAblauf, liveDemo } from './liveDemo';
 import { ZurueckVorschlag } from '../components/ZurueckVorschlag';
 
 /**
@@ -231,6 +231,10 @@ const LIEDER: Record<string, SetlistSong[] | undefined> = {
 const LIVE = new URLSearchParams(window.location.search).get('live');
 if (LIVE) setLiveMitschalten(true);
 
+/** `?ablauf=1`: „Ablauf im Liedblatt“ mit denselben Punkten wie der Live-Termin – auch zusammen mit `?live=1`. */
+const ABLAUF_AM_BLATT = new URLSearchParams(window.location.search).get('ablauf') === '1';
+if (ABLAUF_AM_BLATT) setAblaufImLiedblatt(true);
+
 export function DemoChart() {
   const params = new URLSearchParams(window.location.search);
   const lied = params.get('lied');
@@ -256,6 +260,7 @@ export function DemoChart() {
       canEditSong
       canUseGlobalNotes={team}
       live={LIVE ? liveDemo(LIVE) : undefined}
+      ablauf={ABLAUF_AM_BLATT ? demoAblauf() : undefined}
     />
   );
 }

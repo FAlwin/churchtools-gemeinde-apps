@@ -44,6 +44,11 @@ export interface ChordPdfOptions {
   sectionSemitones?: Record<number, number>;
   /** Anzuzeigende Tonart im Kopf (z. B. transponiert). Fällt auf targetKey/originalKey zurück. */
   displayKey?: string;
+  /**
+   * **Nur die Editor-Vorschau:** die Tonart vor dem Transponieren – der Kopf zeigt dann „Tonart A (Original G)“.
+   * Passt die Infozeile damit nicht mehr, wird sie etwas kleiner, bevor der Autor gekürzt wird.
+   */
+  originalImKopf?: string;
   /** App-Logo oben rechts (Bild, Leinwand – etwa ohne weißen Grund fürs dunkle Blatt – oder PNG-DataURL). Optional. */
   logo?: HTMLImageElement | HTMLCanvasElement | string | null;
   /**
@@ -243,12 +248,13 @@ export function chartHead(song: Pick<SetlistSong, 'title' | 'author' | 'chordpro
  */
 export function kopfAngaben(
   song: Pick<SetlistSong, 'targetKey' | 'originalKey' | 'timeSig' | 'bpm'>,
-  opts: Pick<ChordPdfOptions, 'displayKey' | 'kapo' | 'flat'>,
+  opts: Pick<ChordPdfOptions, 'displayKey' | 'originalImKopf' | 'kapo' | 'flat'>,
 ): string[] {
-  const { displayKey, kapo = 0, flat = false } = opts;
+  const { displayKey, originalImKopf, kapo = 0, flat = false } = opts;
   const headKey = displayKey || song.targetKey || song.originalKey || '';
   const teile: string[] = [];
-  if (headKey) teile.push(`Tonart ${headKey}`);
+  const original = originalImKopf ? ` (Original ${originalImKopf})` : '';
+  if (headKey) teile.push(`Tonart ${headKey}${original}`);
   // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
   // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
   if (headKey && kapo > 0) teile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
@@ -256,6 +262,9 @@ export function kopfAngaben(
   if (song.bpm) teile.push(`${song.bpm} BPM`);
   return teile;
 }
+
+/** Kleinste Schrift der Infozeile als Anteil der vollen, wenn „(Original …)“ sie verlängert (nur Editor-Vorschau). */
+const INFO_MIN_ANTEIL = 0.8;
 
 /** Kleinste Schrift des Ablaufs im Kopf als Anteil der vollen. */
 const ABLAUF_MIN_ANTEIL = 0.6;
@@ -624,8 +633,18 @@ export function generateChordPdf(
     const fettBreite = rest.reduce((w, t) => w + d.getTextWidth(t), 0);
     d.setFont('helvetica', 'normal');
     const trennerZahl = Math.max(0, rest.length - 1) + (head.author && rest.length ? 1 : 0);
-    const frei = kopfRechts - MARGIN - fettBreite - trennerZahl * d.getTextWidth(TRENNER);
+    const trennerBreite = trennerZahl * d.getTextWidth(TRENNER);
+    let frei = kopfRechts - MARGIN - fettBreite - trennerBreite;
     let autor = head.author;
+    // Editor-Vorschau: „(Original …)“ soll den Autor nicht wegschneiden – erst die ganze Zeile etwas kleiner (die
+    // Grundlinie bleibt), erst darunter „…“. Ohne die Option bleibt das Blatt, wie es ist.
+    if (opts.originalImKopf && autor && d.getTextWidth(autor) > frei) {
+      const gesamt = d.getTextWidth(autor) + fettBreite + trennerBreite;
+      const anteil = Math.max(INFO_MIN_ANTEIL, (kopfRechts - MARGIN) / gesamt - 0.001);
+      d.setFontSize(angabenPt * anteil);
+      // Breiten wachsen linear mit der Schriftgröße.
+      frei = kopfRechts - MARGIN - (fettBreite + trennerBreite) * anteil;
+    }
     if (autor && d.getTextWidth(autor) > frei) {
       while (autor.length > 1 && d.getTextWidth(autor + '…') > frei) autor = autor.slice(0, -1);
       autor = autor.trimEnd() + '…';
@@ -1222,6 +1241,7 @@ const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
   kapo: true, // Kopfzeile und – mit `ohneKapo` – der klingende Akkord
   ohneKapo: true, // zweiter Akkord, andere Breite (siehe dort)
   displayKey: false, // nur Text in der Kopfzeile, deren Höhe fest ist (`kopfHoehe.test.ts`)
+  originalImKopf: false, // wie `displayKey`: nur die Infozeile
   ablaufSchrift: false, // „Keine Stufe verschiebt den Liedtext“ (siehe dort)
   logo: false, // steht im Kopf, rückt nichts
   dunkel: false, // nur Farben

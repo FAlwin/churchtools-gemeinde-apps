@@ -1,6 +1,7 @@
 # Anmeldungen – ChurchTools-Erweiterung
 
-> **Stand 21.12.2026: `anmeldung-v1.0.0`, die erste veröffentlichte Version.** Verwaltung, öffentliches Formular,
+> **Stand 27.12.2026: `anmeldung-v1.1.0`** – neu ist die geführte Einrichtung mit Prüfliste. Wer von v1.0.0 kommt, liest
+> kurz „Von v1.0.0 auf v1.1.0“ in „Im Betrieb“. Erste Version war `anmeldung-v1.0.0` (21.12.2026): Verwaltung, öffentliches Formular,
 > Anmeldungsliste, Nachweise und die Seite „Anmelden“ für Mitglieder mit Login sind in der Test-Instanz abgenommen
 > (Nutzertest in zwei Runden, Sicherheitsprüfung mit vier behobenen Funden).
 > Was die Gemeinde einmal einrichtet, steht in „Einrichten zum Live-Gang“; was im Alltag hilft, in „Im Betrieb“.
@@ -80,8 +81,9 @@ ANMELDUNG_CT_INSTANZEN=<instanz>.church.tools npm run formular:hochladen` (Insta
    (Einbetten unter ecg-donrath.de erlaubt, weil nicht sicher ist, ob die Website das Formular einbettet – #849).
    Nie `whebde_0` nehmen – das ist der Zugang der Website (WordPress); das Skript bricht dort ohnehin ab.
 3. In ChurchTools die Adresse als **erlaubte Herkunft** eintragen (Einstellung
-   `access_control_allow_origins`, z. B. `https://anmeldung.eure-gemeinde.de`) – sonst blockt der Browser
-   jede Anfrage des Formulars. Das gibt keine Daten frei, es erlaubt nur dieser Seite, die Schnittstellen zu
+   `access_control_allow_origins`, z. B. `https://anmeldung.eure-gemeinde.de`). Steht dort schon etwas, die Adresse
+   **ergänzen**, nicht ersetzen – die anderen Einträge gehören zu anderen Seiten. Fehlt eure Adresse, blockt der
+   Browser jede Anfrage des Formulars. Das gibt keine Daten frei, es erlaubt nur dieser Seite, die Schnittstellen zu
    nutzen, die ChurchTools für Gäste ohnehin hat.
 4. In der Erweiterung im Reiter **„Einstellungen“** (für Gruppen-Admins und alle mit „Berechtigungen verwalten“): die Adresse eintragen. Die Erweiterung prüft,
    ob die Seite antwortet und ob sie als erlaubte Herkunft eingetragen ist.
@@ -770,7 +772,9 @@ werden – nie als Sammel-Einladung.
 **Einrichten zum Live-Gang (einmal, Admin der Gemeinde – setzt Alwin in ChurchTools selbst):**
 
 1. Release hochladen: `anmeldungen-<Version>.zip` (Kürzel `anmeldungen`) **und** `anmelden-<Version>.zip` (Kürzel **`anmelden`**),
-   beide aus demselben Release (siehe „Installieren“).
+   beide aus demselben Release (siehe „Installieren“). Danach „Anmeldungen“ öffnen und **einmal geführt einrichten** (Abschnitt
+   „Geführt einrichten“): Ablagen, Rechte des Teams, Angaben für neue Personen und Gruppentyp. Die Schritte 2 bis 7 macht der
+   Assistent **nicht**.
 2. Recht **„Anmelden“ sehen** (authId **2100**) in der Rechteverwaltung an die Status **Mitglied, Freund und Interessent** geben
    (E101; wer über das Formular kam, ist Interessent). Ohne das zeigt ChurchTools „Berechtigung „Anmelden“ sehen notwendig“.
    **Dabei nachsehen, was der Status für neue Personen sonst noch darf:** Über die Einladungsgruppe kann sich jeder mit einer eigenen,
@@ -784,7 +788,8 @@ werden – nie als Sammel-Einladung.
 7. **Nur ECG Donrath, AC-Mitarbeiter-Anmeldung:** Beim echten Formular im Baukasten der Frage zum erweiterten Führungszeugnis den
    **Kurznamen „Führungszeugnis“** geben – sonst steht der ganze Satz in der Team-Mail und als Spaltenkopf (Nutzertest R2-3).
 
-Das öffentliche Formular ist schon hochgeladen (zuletzt 15.12.2026 mit R2-1 und R2-3, gilt für Test und Live): In Live zeigt es
+Das öffentliche Formular ist schon hochgeladen (seit 21.12.2026 im Stand v1.0.0, gilt für Test und Live; für v1.1.0 muss es nicht
+neu hochgeladen werden): In Live zeigt es
 den Haken erst nach Schritt 4 und 5.
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
@@ -796,6 +801,12 @@ Mitglied, Freund und Interessent (Schritt 2 oben).
 **Aktualisieren:** Erweiterung(en) und Formular immer **aus demselben Release** und zusammen hochladen (siehe „Installieren“ und „Das
 Formular für Gäste“) – ein älteres Formular kennt neue Bausteine nicht. Danach die Seite einmal neu laden; ChurchTools liefert eine
 neue ZIP manchmal erst nach einigen Minuten aus.
+
+**Von v1.0.0 auf v1.1.0:** Die App ergänzt Rechte für Einstellungen, Vorlagen und Ansichten **nicht mehr still**. Wer „Berechtigungen
+verwalten“ darf, öffnet nach dem Aktualisieren einmal **Einstellungen → Einrichtung**. Steht dort „Es fehlt: …“, holt **Beheben …** es
+nach einer Vorschau nach; steht dort „Eingerichtet“, ist nichts zu tun. Dasselbe gilt später, wenn jemand neu „Anmeldungen sehen“
+bekommt. Bestehende Rechte bleiben. Das Formular verhält sich in v1.1.0 wie in v1.0.0 – ausnahmsweise muss es nicht neu hochgeladen
+werden.
 
 **Lange Fragen:** Eine Frage ohne **Kurzname** steht in Team-Mail, Tabelle und Druckliste in voller Länge. Im Baukasten bekommt jede
 lange Frage einen Kurznamen (das Feld schlägt oft selbst einen vor).

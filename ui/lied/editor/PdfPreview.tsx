@@ -11,6 +11,7 @@ import {
 import { PAGE_W } from '../blattMasse';
 import { balkenHoehe } from '../rollenAbbildung';
 import { parseMetadata } from '@shared/lieder/chordpro';
+import { istTonart, shiftKey } from '@shared/lieder/transpose';
 import { wirksamerMassstab } from '../../teilen/leinwand';
 import { useLiedZugriff } from '../liedZugriff';
 import styles from './PdfPreview.module.scss';
@@ -64,6 +65,9 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
 
     async function render() {
       const meta = parseMetadata(text);
+      // Transponiert nennt der Kopf die neue Tonart und das Original – bei ±0 und ohne lesbares `{key}` bleibt er
+      // wie auf dem Blatt. `shiftKey` schreibt mit Kreuz wie die Akkorde darunter (die Vorschau setzt kein `flat`).
+      const verschoben = semitones !== 0 && istTonart(meta.key);
       // Genau die Felder, die ein Blatt braucht (#283): `ChordPdfSong` statt eines künstlich
       // vervollständigten `SetlistSong` mit `as unknown as` – der Doppel-Cast hätte jeden Tippfehler
       // hier durchgelassen. `id`/`arrangementId`/`versions`/`documents` braucht das PDF nicht.
@@ -89,6 +93,10 @@ export function PdfPreview({ title, text, semitones, rolle = false, kopf }: PdfP
         logo,
         // Im Editor baut man den Ablauf gerade – die Vorschau zeigt ihn immer (#1216, Entwurf freigegeben 30.11.2026).
         eigenerAblauf: 'gesungen',
+        ...(verschoben && {
+          displayKey: shiftKey(meta.key.trim(), semitones),
+          originalImKopf: meta.key.trim(),
+        }),
       };
       let bytes: ArrayBuffer;
       // Im Scroll-Modus: wo die Trennbalken stehen – über jedem Teil und an jedem Pedal-Halt `----`, wie im Liederheft

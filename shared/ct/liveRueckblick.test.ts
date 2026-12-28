@@ -120,6 +120,16 @@ describe('rueckblickAus – Beginn, Ende, eingeholt, überzogen', () => {
     expect(rb.beginn?.abweichungSek).toBe(0);
   });
 
+  it('zu früh aus dem Vorlauf geklickt und zurück: der Beginn ist der spätere Klick', () => {
+    const v = durchgang([[1, -600], [2, 0], [1, 40], ...NACH_PLAN.slice(1)]);
+    expect(rueckblickAus(liste, ohne(v))!.beginn).toEqual({ zeit: T0 + 300_000, abweichungSek: 0 });
+  });
+
+  it('aus der Begrüßung nur kurz in den Vorlauf zurück: der Beginn bleibt', () => {
+    const v = durchgang([...NACH_PLAN.slice(0, 2), [1, 600], [2, 645], ...NACH_PLAN.slice(2)]);
+    expect(rueckblickAus(liste, ohne(v))!.beginn?.zeit).toBe(T0 + 300_000);
+  });
+
   it('je Punkt Plan, Gelaufen und ± – dieselbe Rechnung wie die Live-Ansicht', () => {
     const rb = rueckblickAus(liste, ohne(durchgang(NACH_PLAN)))!;
     const predigt = rb.zeilen.find((z) => z.punkt.id === 6)!;

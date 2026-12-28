@@ -20,7 +20,12 @@ import { ChordEditor } from '@ui/lied/editor/ChordEditor';
 import { PageDeck } from '../components/PageDeck';
 import { ScrollDeck } from '../components/ScrollDeck';
 import { SCROLL_START, type ScrollPosition } from '../utils/scrollPosition';
-import { getDoppeltippSchliesst, getLiedansicht, getLiveMitschalten } from '../utils/devicePrefs';
+import {
+  getAblaufImLiedblatt,
+  getDoppeltippSchliesst,
+  getLiedansicht,
+  getLiveMitschalten,
+} from '../utils/devicePrefs';
 import { useMitteTipp } from '../hooks/useMitteTipp';
 import { zurueckGetippt } from '../utils/zurueckVorschlag';
 import type { PedalRichtung } from '../utils/pedalTasten';
@@ -78,7 +83,9 @@ import { useArrangementDateien } from '../hooks/useArrangementDateien';
 import { useSetlistPages } from '../hooks/useSetlistPages';
 import { useLiveBlatt, type LiveAngaben } from '../hooks/useLiveBlatt';
 import { LiveAblauf, LiveBandZeile, LiveMarke, LiveMeldungZeile } from '../components/LiveTeile';
-import { punktName } from '../utils/liveBlatt';
+import { punktName, stelleFuer } from '../utils/liveBlatt';
+import type { BlattAblauf } from '../utils/blattAblauf';
+import { AblaufMenue } from '../components/AblaufMenue';
 import { TextRad } from '@ui/bedienung/TextRad';
 import { useCapabilities, useSongArrangements, useSongUsage } from '../hooks/useServices';
 import { useLiedinfoQuelle } from '@ui/lied/useLiedinfoQuelle';
@@ -113,6 +120,8 @@ interface ChordChartProps {
   canUseCcli?: boolean;
   /** „Live mitschalten“ (LK2): der Termin und seine Punkte. Nur aus einem Ablauf heraus. */
   live?: LiveAngaben;
+  /** Die Punkte des Ablaufs für „Ablauf im Liedblatt“ (Schalter in den Einstellungen). Nur aus einem Ablauf heraus. */
+  ablauf?: BlattAblauf;
 }
 
 /**
@@ -131,6 +140,7 @@ export function ChordChart({
   canUseGlobalNotes = false,
   canUseCcli = false,
   live: liveAngaben,
+  ablauf,
 }: ChordChartProps) {
   // Anzeige-Einstellungen aller Lieder – Halten und Speichern liegt in useSongSettings (#198).
   const {
@@ -742,7 +752,24 @@ export function ChordChart({
     vorDemBlaettern,
   });
   const [aufbau, setAufbau] = useState<KopfAufbau>('breit');
-  const [liveAblauf, setLiveAblauf] = useState(false);
+  const [ablaufOffen, setAblaufOffen] = useState(false);
+  // „Ablauf im Liedblatt“ (ohne „Live“): derselbe Ablauf, nur zum Öffnen der Lieder. Ist „Live“ an, gilt dessen Fassung.
+  const [ablaufErlaubt] = useState(getAblaufImLiedblatt);
+  const einfacherAblauf = ablaufErlaubt && !live.an ? ablauf : undefined;
+  // Das Menü von links: bei „Live“ nur beim Blättern (LK2), sonst auch beim Scrollen.
+  const mitAblaufMenue = live.an ? !scrollModus : !!einfacherAblauf;
+  const gewaehlterAblaufPunkt = einfacherAblauf?.lieder[activeSongIdx] ?? null;
+  /** Ein Tipp im Ablauf: nur das Blatt dieses Punkts – Gebet, Predigt … haben keins, dann passiert nichts. */
+  const zeigeAblaufPunkt = (id: number) => {
+    if (!einfacherAblauf) return;
+    const punktJeSeite = owners.map((o) => einfacherAblauf.lieder[o.songIdx] ?? -1);
+    const s = stelleFuer(
+      { links: pageIdx, aktiv: activeIdx, maxLinks: maxLeft, punktJeSeite },
+      id,
+      scrollModus,
+    );
+    if (s && (s.links !== pageIdx || s.aktiv !== activeIdx)) zeigeStelle(s.links, s.aktiv);
+  };
   const [liveTour, setLiveTour] = useState(false);
   const liveUmschalten = () => {
     if (!live.an && !isTourDone(TOUR_LIVE)) setLiveTour(true);
@@ -753,35 +780,46 @@ export function ChordChart({
     scrollModus && !liveGesperrt && liveSicht?.art === 'laeuft' && live.laeuftLied
       ? liveSicht.weiter
       : null;
-  /** Mitte der Fußleiste bei „Live“: am Handy der Ablauf zum Durchwischen, am iPad, was „Weiter“ tut. */
-  const liveMitte =
-    !live.an || scrollModus ? undefined : aufbau !== 'breit' ? (
+  /**
+   * Mitte der Fußleiste: am Handy der Ablauf zum Durchwischen (mit „Ablauf im Liedblatt“ oder „Live“), am iPad bei „Live“,
+   * was „Weiter“ tut. Sonst „Nächstes Lied: …“.
+   */
+  const fussMitte = einfacherAblauf ? (
+    aufbau === 'breit' ? undefined : (
       <TextRad
         label="Ablauf"
-        dataTour="live-ablauf"
-        eintraege={live.punkte.map((p) => ({
-          id: p.id,
-          text: punktName(p),
-          laeuft: p.id === liveSicht?.jetzt?.id,
-        }))}
-        aktuell={
-          live.band === null || live.band.art === 'jetzt'
-            ? (liveSicht?.jetzt?.id ?? live.gewaehlterPunkt)
-            : live.gewaehlterPunkt
-        }
-        onTipp={(id) => {
-          if (liveAngaben?.punkte.includes(id)) return live.zeige(id);
-          // Gebet, Predigt …: schaltet, mit „Rückgängig“ – aber nur, wenn Live schon läuft. Gestartet wird nur mit „Starten“.
-          const p = live.punkte.find((x) => x.id === id);
-          if (p && liveSicht?.art === 'laeuft' && id !== liveSicht.jetzt?.id)
-            live.schalte(p, 'passend');
-        }}
+        eintraege={einfacherAblauf.punkte.map((p) => ({ id: p.id, text: p.name }))}
+        aktuell={gewaehlterAblaufPunkt}
+        onTipp={zeigeAblaufPunkt}
       />
-    ) : live.danach ? (
-      <FussText wort="Danach: " text={punktName(live.danach)} />
-    ) : liveSicht?.art === 'laeuft' && !liveSicht.weiter ? (
-      <FussText wort="Letzter Punkt" />
-    ) : undefined;
+    )
+  ) : !live.an || scrollModus ? undefined : aufbau !== 'breit' ? (
+    <TextRad
+      label="Ablauf"
+      dataTour="live-ablauf"
+      eintraege={live.punkte.map((p) => ({
+        id: p.id,
+        text: punktName(p),
+        laeuft: p.id === liveSicht?.jetzt?.id,
+      }))}
+      aktuell={
+        live.band === null || live.band.art === 'jetzt'
+          ? (liveSicht?.jetzt?.id ?? live.gewaehlterPunkt)
+          : live.gewaehlterPunkt
+      }
+      onTipp={(id) => {
+        if (liveAngaben?.punkte.includes(id)) return live.zeige(id);
+        // Gebet, Predigt …: schaltet, mit „Rückgängig“ – aber nur, wenn Live schon läuft. Gestartet wird nur mit „Starten“.
+        const p = live.punkte.find((x) => x.id === id);
+        if (p && liveSicht?.art === 'laeuft' && id !== liveSicht.jetzt?.id)
+          live.schalte(p, 'passend');
+      }}
+    />
+  ) : live.danach ? (
+    <FussText wort="Danach: " text={punktName(live.danach)} />
+  ) : liveSicht?.art === 'laeuft' && !liveSicht.weiter ? (
+    <FussText wort="Letzter Punkt" />
+  ) : undefined;
 
   const nextSong = activeSongIdx < songs.length - 1 ? songs[activeSongIdx + 1] : null;
 
@@ -824,6 +862,7 @@ export function ChordChart({
             vollbildAn={vollbildAn}
             onVollbild={werkzeug.onVollbild}
             onAufbau={setAufbau}
+            onAblauf={mitAblaufMenue ? () => setAblaufOffen(true) : undefined}
             live={
               live.zeigen
                 ? {
@@ -834,7 +873,6 @@ export function ChordChart({
                       name: punktName(liveWeiter),
                       onClick: () => live.schalte(liveWeiter, false),
                     },
-                    onAblauf: live.an && !scrollModus ? () => setLiveAblauf(true) : undefined,
                   }
                 : undefined
             }
@@ -1111,7 +1149,7 @@ export function ChordChart({
             // Schluss ist, weiß nur die Scroll-Fläche – am Rand tut ein Schritt einfach nichts.
             atStart={scrollModus ? false : atStart && !live.zurueckNimmtMit}
             atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde}
-            mitte={liveMitte}
+            mitte={fussMitte}
             onPrev={scrollModus ? () => schrittRef.current?.(-1) : prev}
             onNext={scrollModus ? () => schrittRef.current?.(1) : next}
           />
@@ -1233,14 +1271,25 @@ export function ChordChart({
 
         <Toast message={toast} aktion={toastAktion} />
         <LiveMeldungZeile live={live} platzMachen={!!toast} />
-        {liveAblauf && live.an && (
-          <LiveAblauf
-            live={live}
-            songs={songs}
-            punkte={liveAngaben?.punkte ?? []}
-            onClose={() => setLiveAblauf(false)}
-          />
-        )}
+        {ablaufOffen &&
+          mitAblaufMenue &&
+          (einfacherAblauf ? (
+            <AblaufMenue
+              punkte={einfacherAblauf.punkte}
+              songs={songs}
+              lieder={einfacherAblauf.lieder}
+              offen={gewaehlterAblaufPunkt}
+              onLied={zeigeAblaufPunkt}
+              onClose={() => setAblaufOffen(false)}
+            />
+          ) : (
+            <LiveAblauf
+              live={live}
+              songs={songs}
+              lieder={liveAngaben?.punkte ?? []}
+              onClose={() => setAblaufOffen(false)}
+            />
+          ))}
         {amOriginal?.songId === song.id && (
           <AnmerkungenAmOriginal
             meldung={amOriginal.meldung}

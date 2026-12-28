@@ -2444,13 +2444,17 @@ Punkte fett mit der Uhrzeit, kommende in normaler Stärke mit **„≈“**. **R
 5. Nach dem Beginn früher weiterklicken → jetzt dürfen die „≈“-Zeiten früher sein.
 6. Am Handy, hochkant und hell wie dunkel: beide Zeiten vollständig lesbar, nichts abgeschnitten.
 7. Am Monitor der Bühne (Ansicht „Ablauf“) steht **keine** zweite Zeit.
+8. **Zu früh weitergeklickt:** Vom laufenden Punkt auf den nächsten klicken, **35 Sekunden** warten, „Zurück“, mindestens
+   2 Minuten laufen lassen, dann „Weiter“ → beim nächsten Punkt steht die Zeit des **zweiten** Klicks, nicht die des ersten.
+9. **Versehentlich zurück:** Einen Punkt mindestens 2 Minuten laufen lassen, „Zurück“, **35 Sekunden** warten, „Weiter“ → sein
+   Beginn bleibt der **erste** Klick.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `shared/ct/liveVerlauf.ts`, `shared/ct/liveSicht.ts`, `dienstplaner/src/LiveAnsicht.tsx`, `dienstplaner/src/LiveAnsicht.module.scss`
-- **Automatisiert:** ja – `shared/ct/liveSicht.test.ts` (Block „tatsächlicher und voraussichtlicher Beginn“), `dienstplaner/src/LiveAnsicht.verlauf.test.tsx` (Anzeige, Text für Vorlesegeräte); von Hand bleiben Aussehen und Vorlesen
-- **Historie:** 25.12.2026, Wunsch Alwin; in der Test-Instanz noch nicht durchgespielt
+- **Automatisiert:** ja – `shared/ct/liveSicht.test.ts` (Block „tatsächlicher und voraussichtlicher Beginn“), `shared/ct/liveVerlauf.test.ts` (Block „welcher Lauf der Beginn war“), `shared/ct/liveRueckblick.test.ts` (Beginn im Rückblick), `dienstplaner/src/LiveAnsicht.verlauf.test.tsx` (Anzeige, Text für Vorlesegeräte); von Hand bleiben Aussehen und Vorlesen
+- **Historie:** 25.12.2026, Wunsch Alwin; in der Test-Instanz noch nicht durchgespielt; 27.12.2026 Schritte 8 und 9 (im Gottesdienst stand ein zu früher Klick als Beginn)
 
 </details>
 

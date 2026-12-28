@@ -57,6 +57,7 @@ const KEYS = {
   zurueckVorschlagErledigt: 'worship:zurueck-vorschlag-erledigt',
   /** „Live mitschalten“ (LK2): der Knopf „Live“ am Liedblatt – `1` = zu sehen, sonst nicht (Vorgabe). */
   liveMitschalten: 'worship:live-mitschalten',
+  ablaufImLiedblatt: 'worship:ablauf-im-liedblatt',
   /** Lautstärke des Klicks in Prozent (K4) – je Gerät, weil jeder Lautsprecher anders laut ist. */
   klickLaut: 'worship:klick-laut',
   /** „So läuft es“ beim Klick: einmal für alle Lieder, dazu Abweichungen je Lied – JSON, Regeln in `klickLauf.ts`. */
@@ -420,4 +421,13 @@ export function klickLaufAbonnieren(h: () => void): () => void {
 /** Nur für Tests: den gemerkten Stand vergessen (der Speicher ist neu befüllt). */
 export function klickLaufVergessen(): void {
   laufStand = null;
+}
+
+/** Steht der Ablauf am Liedblatt (ohne „Live“)? Je Gerät, Vorgabe aus – dann ist das Blatt wie ohne diese Funktion. */
+export function getAblaufImLiedblatt(): boolean {
+  return read('ablaufImLiedblatt') === '1';
+}
+
+export function setAblaufImLiedblatt(an: boolean): void {
+  write('ablaufImLiedblatt', an ? '1' : '0');
 }

@@ -1,6 +1,8 @@
 import type { LivePunkt, LiveStand } from '@shared/ct/liveAgenda';
 import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
 import type { LiveAngaben } from '../hooks/useLiveBlatt';
+import type { BlattAblauf } from '../utils/blattAblauf';
+import { punktName } from '../utils/liveBlatt';
 
 /**
  * NUR Entwicklung (`?demo=chart&live=1`): ein ausgedachter Termin für „Live mitschalten“ (LK2) – der „Dienst“ lebt nur in dieser
@@ -94,4 +96,9 @@ export function liveDemo(art: string): LiveAngaben {
     },
   };
   return angaben;
+}
+
+/** Der Ablauf desselben Termins für „Ablauf im Liedblatt“ (`?demo=chart&ablauf=1`). */
+export function demoAblauf(): BlattAblauf {
+  return { punkte: LISTE.map((p) => ({ id: p.id, name: punktName(p) })), lieder: LIEDER };
 }

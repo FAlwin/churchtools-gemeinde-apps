@@ -7,6 +7,7 @@ import {
   type ComponentProps,
   type CSSProperties,
 } from 'react';
+import { blattAblauf } from './utils/blattAblauf';
 import { useQueryClient } from '@tanstack/react-query';
 import { setSessionExpiredHandler } from './services/api';
 import { setSpeicherVollMelder } from './utils/lokalSpeicher';
@@ -569,6 +570,7 @@ export default function App() {
 
   if (view?.type === 'chart') {
     if (view.source === 'setlist' && service && songs.length > 0) {
+      const ablauf = blattAblauf(items);
       return (
         <>
           <ChordChart
@@ -583,9 +585,10 @@ export default function App() {
             canUseCcli={caps.canUseCcli}
             live={{
               eventId: service.id,
-              punkte: items.flatMap((i) => (i.song ? [i.id] : [])),
+              punkte: ablauf.lieder,
               ablauf: ablaufStand,
             }}
+            ablauf={ablauf}
           />
           {/* Live-Abgleich: Ablauf wurde währenddessen geändert → Hinweis statt Auto-Umsortieren
               (Seiten dürfen mitten im Spielen nicht springen). */}

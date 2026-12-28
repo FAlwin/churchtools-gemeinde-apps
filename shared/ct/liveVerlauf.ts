@@ -11,6 +11,7 @@
  *  - `wirksamerStand`: der Live-Stand von ChurchTools mit dem **wirksamen** Beginn und der **wirksamen** Zusatzzeit.
  *  - `abweichungen`, `warumPunkte`, `prognose`: ± je Punkt, die drei größten Abweichungen, „Ende voraussichtlich“.
  *  - `beginnJePunkt`: der tatsächliche bzw. voraussichtliche Beginn je Punkt – dieselbe Rechnung wie `prognose`.
+ *  - `beginnLauf`: mit welchem Lauf ein Punkt (oder Live) wirklich begann, wenn es dazwischen noch einmal zurückging.
  *  - `wechselBeiKlick`, `nachzutragen`, `resetWechsel`: die Wechsel, die ein Klick bzw. ein offenes Gerät festhält (bzw. das Zurücksetzen).
  *  - `gelaufenJePunkt`: die gelaufene Dauer je Punkt – die EINE Rechnung hinter ± (`abweichungen`), Rückblick und Ø
  *    (`liveRueckblick.ts`, L4-4).
@@ -467,11 +468,46 @@ export interface PunktBeginn {
 export const BEGINN_ABWEICHUNG_MS = 60_000;
 
 /**
+ * **Mit welchem Lauf etwas wirklich begann** – die EINE Regel für den Beginn eines Punkts (`beginnJePunkt`) und des ganzen
+ * Live (`rueckblickAus`). Anlass: Gottesdienst 27.12.2026, „Abschluss“ stand 40 s zu früh offen, danach lief die Predigt noch
+ * 43 Minuten – gezeigt wurde der frühe Klick.
+ *
+ * Der erste Kandidat gilt, bis es zurückging und die **früheren Punkte danach länger dran waren** als alles ab `platzAb`
+ * seit dem Beginn – dann war der Klick verfrüht, und der nächste Kandidat ist der Beginn. Nur „nach dem letzten früheren
+ * Punkt“ reicht nicht: Wer mitten in der Predigt kurz auf „Zurück“ kommt, verschöbe sonst ihren Beginn. Gibt es danach
+ * keinen Kandidaten mehr, bleibt der bisherige.
+ *
+ * Früher heißt: vor `platzAb` im heutigen Ablauf (`liste`, auch nach dem Umsortieren). „Nicht gestartet“ liegt vor allen
+ * Punkten, „Ende“ danach; inzwischen gelöschte Punkte zählen nicht.
+ */
+export function beginnLauf(
+  laeufe: readonly Lauf[],
+  liste: readonly LivePunkt[],
+  platzAb: number,
+  kandidat: (l: Lauf) => boolean,
+): Lauf | null {
+  const platz = new Map(liste.map((p, i) => [p.id, i]));
+  let beginn: Lauf | null = null;
+  let vorsprungMs = 0; // seit `beginn`: Zeit ab `platzAb` minus Zeit davor
+  for (const l of laeufe) {
+    if (kandidat(l) && (beginn === null || vorsprungMs < 0)) {
+      beginn = l;
+      vorsprungMs = 0;
+    }
+    const wo =
+      l.punktId !== null ? platz.get(l.punktId) : l.stelle < 1 ? -1 : Number.POSITIVE_INFINITY;
+    if (beginn === null || wo === undefined) continue;
+    vorsprungMs += wo < platzAb ? -dauerMs(l) : dauerMs(l);
+  }
+  return beginn;
+}
+
+/**
  * **Der tatsächliche bzw. voraussichtliche Beginn je Punkt** (Alwin 25.12.2026: „wann es tatsächlich beginnen wird“) –
  * nur, was mindestens eine Minute vom Plan abweicht. Schlüssel ist die Punkt-ID.
- *  - Erledigte und der laufende Punkt: der Beginn des ersten brauchbaren Laufs. Ein Lauf vor dem Termintag oder nur
- *    durchgeklickt zählt nicht; ein überlanger schon (nur seine Dauer ist unbrauchbar, der Beginn war ein Klick). Der
- *    laufende Punkt ohne jeden Lauf im Verlauf beginnt mit `seit` des wirksamen Stands.
+ *  - Erledigte und der laufende Punkt: der Beginn eines brauchbaren Laufs, bei mehreren nach `beginnLauf`. Ein Lauf vor dem
+ *    Termintag oder nur durchgeklickt zählt nicht; ein überlanger schon (nur seine Dauer ist unbrauchbar, der Beginn war ein
+ *    Klick). Der laufende Punkt ohne jeden Lauf im Verlauf beginnt mit `seit` des wirksamen Stands.
  *  - Kommende: Plan-Beginn minus Zeitkonto (`voraussichtBeginn`), auch nach „Zurück“, wenn sie schon einmal liefen.
  *  - Nichts ohne Start (auch wenn es nach der Uhr ein Konto gibt), für weggelassene Punkte und ohne Plan-Zeit. Nach einem
  *    Start vor dem Termintag gibt es keine Voraussicht – das Konto zählt dann Tage.
@@ -497,12 +533,18 @@ export function beginnJePunkt(e: {
     let art: PunktBeginn['art'] = 'tatsaechlich';
     let roh: number | null = null;
     if (i + 1 <= stelle) {
-      const eigene = laeufe.filter((l) => l.punktId === p.id);
-      const lauf = eigene.find(
-        (l) => l.nichtGemessen !== 'vorTermin' && l.nichtGemessen !== 'durchgeklickt',
+      const lauf = beginnLauf(
+        laeufe,
+        liste,
+        i,
+        (l) =>
+          l.punktId === p.id &&
+          l.nichtGemessen !== 'vorTermin' &&
+          l.nichtGemessen !== 'durchgeklickt',
       );
       if (lauf) roh = lauf.seit;
-      else if (eigene.length === 0 && i + 1 === stelle && konto !== null) roh = seit;
+      else if (i + 1 === stelle && konto !== null && !laeufe.some((l) => l.punktId === p.id))
+        roh = seit;
     } else if (jetzt && konto !== null) {
       art = 'voraussichtlich';
       roh = voraussichtBeginn(p.planBeginn, p, konto, jetzt);

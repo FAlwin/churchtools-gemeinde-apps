@@ -36,13 +36,14 @@ const rechteVon = (punkte: Punkt[], id: string) => {
   return p?.art === 'rechte' ? p.rechte : null;
 };
 
+const ANLEITUNG = readFileSync(
+  fileURLToPath(new URL('../../docs/betrieb/DIENSTPLANER.md', import.meta.url)),
+  'utf8',
+);
+
 /** „Das setzt der Assistent“ in der Anleitung: je Zeile Schlüssel → die Punkte, in denen er vorkommt. */
 function tabelle(): Map<string, string[]> {
-  const text = readFileSync(
-    fileURLToPath(new URL('../../docs/betrieb/DIENSTPLANER.md', import.meta.url)),
-    'utf8',
-  );
-  const teil = text.split('**Das setzt der Assistent**')[1].split('\n\n')[1];
+  const teil = ANLEITUNG.split('**Das setzt der Assistent**')[1].split('\n\n')[1];
   const m = new Map<string, string[]>();
   for (const zeile of teil.split('\n')) {
     const z = /\(`([^`]+)`\)[^|]*\|([^|]*)\|([^|]*)\|([^|]*)\|([^|]*)\|/.exec(zeile);
@@ -65,6 +66,42 @@ describe('Soll gegen die Rechte-Tabelle der Anleitung', () => {
         soll.set(s, [...new Set([...(soll.get(s) ?? []), art])]);
       }
     expect(Object.fromEntries(tabelle())).toEqual(Object.fromEntries(soll));
+  });
+
+  it('je Ablage genau die Rechte aus der zweiten Tabelle', () => {
+    const WORT: Record<string, string> = {
+      kategorieSehen: 'sehen',
+      datenSehen: 'sehen',
+      datenAnlegen: 'erstellen',
+      datenAendern: 'bearbeiten',
+      datenLoeschen: 'löschen',
+    };
+    const punkte = punkteAus(AUSWAHL, NAMEN);
+    const je = (id: string, kuerzel: string) => [
+      ...new Set(
+        (rechteVon(punkte, id) ?? []).flatMap((r) =>
+          'recht' in r && r.kategorie === kuerzel ? [WORT[r.recht]] : [],
+        ),
+      ),
+    ];
+    const text = ANLEITUNG.split('**Welche Rechte an welcher Ablage')[1].split('\n\n')[1];
+    const zeilen = [...text.matchAll(/^\| „([^“]+)“[^|]*\|([^|]*)\|([^|]*)\|/gm)];
+    const worte = (z: string) => z.trim().split(', ').filter(Boolean);
+    const kuerzel: Record<string, string> = {
+      Antworten: 'dienstplaner-antworten-3',
+      Entwürfe: 'dienstplaner-entwuerfe-3',
+      Einstellungen: 'dienstplaner-einstellungen',
+      'Live-Verlauf': 'dienstplaner-live-verlauf',
+    };
+    expect(zeilen.map((z) => z[1]).sort()).toEqual(Object.keys(kuerzel).sort());
+    for (const [, name, mitmachen, planen] of zeilen) {
+      expect(worte(mitmachen), name).toEqual(je('mitmachen:73', kuerzel[name]));
+      expect(worte(planen), name).toEqual(je('planen:73', kuerzel[name]));
+    }
+    // Jede Ablage der Einrichtung steht in der Tabelle.
+    expect(punkte.flatMap((p) => (p.art === 'ablage' ? [p.kategorie.kuerzel] : [])).sort()).toEqual(
+      Object.values(kuerzel).sort(),
+    );
   });
 });
 
@@ -141,15 +178,18 @@ describe('Lage', () => {
   it('Einladung nur ohne jede Ablage oder nach einem angefangenen Lauf', () => {
     expect(erstEinrichtung([], null)).toBe('neu');
     expect(erstEinrichtung(['dienstplaner-propresenter'], null)).toBe('neu');
+    // Legt schon das erste Klicken in der Live-Ansicht an.
+    expect(erstEinrichtung(['dienstplaner-live-verlauf'], null)).toBe('neu');
     expect(erstEinrichtung(['dienstplaner-entwuerfe-3'], null)).toBeNull();
     expect(erstEinrichtung(['dienstplaner-antworten-12'], null)).toBeNull();
     expect(erstEinrichtung(['dienstplaner-einstellungen'], { fertig: false })).toBe('angefangen');
     expect(erstEinrichtung(['dienstplaner-einstellungen'], { fertig: true })).toBeNull();
   });
   it('fremde Ablagen auch unter ihrem früheren Namen, eigene nie', () => {
-    for (const n of ['Dienstplaner: Live-Verlauf', 'Live-Verlauf', 'Dienstplaner: ProPresenter'])
+    for (const n of ['Dienstplaner: ProPresenter', 'ProPresenter'])
       expect(fremdeAblage(n), n).toBe(true);
-    expect(fremdeAblage('Dienstplaner: Entwürfe Technik')).toBe(false);
+    for (const n of ['Dienstplaner: Entwürfe Technik', 'Dienstplaner: Live-Verlauf'])
+      expect(fremdeAblage(n), n).toBe(false);
   });
   it('Personen einer Rolle: nur aktive', () => {
     const m = (personId: number, groupTypeRoleId: number, groupMemberStatus = 'active') => ({

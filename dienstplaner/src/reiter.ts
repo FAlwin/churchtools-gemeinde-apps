@@ -142,6 +142,7 @@ export const EINSTELLUNGEN_BEREICHE = [
   'live',
   'propresenter',
   'bildschirme',
+  'einrichtung',
 ] as const;
 export type EinstellungenBereich = (typeof EINSTELLUNGEN_BEREICHE)[number];
 

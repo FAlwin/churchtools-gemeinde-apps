@@ -16,6 +16,12 @@
   font-weight: 700;
 }
 
+.unterkopf {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
 .leise {
   margin: 0;
   font-size: 13.5px;
@@ -84,6 +90,10 @@
   padding-left: 40px;
   font-size: 13.5px;
   color: var(--text2);
+
+  a {
+    color: var(--blue);
+  }
 }
 
 .urteil {
@@ -114,6 +124,8 @@
     min-width: 0;
     margin: 0;
     font-size: 15px;
+    // ChurchTools setzt Überschriften auf die Schriftstärke des Texts zurück.
+    font-weight: 700;
   }
 
   > .leise {

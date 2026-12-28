@@ -450,14 +450,7 @@ export function useEinteilen({
     }
     if (s.fehler) return { art: 'gesperrt', text: grundText(s.fehler), onNochmal: ewNeu };
     if (s.stand === 'einrichtbar') {
-      return {
-        art: 'einrichten',
-        gruppe: s.gruppe.name,
-        onEinrichten: async () => {
-          await entwuerfe.einrichten(s.gruppe);
-          ewNeu();
-        },
-      };
+      return { art: 'einrichten', gruppe: s.gruppe.name };
     }
     if (s.stand === 'fehlt') {
       return {

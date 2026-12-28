@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { einrichtungAusfuehren, einrichtungPruefen } from '../ct/einrichtung';
+import { einrichtungAusfuehren, einrichtungPruefen, weggelassenNach } from '../ct/einrichtung';
 import type { RechtZiel } from '../ct/gruppenart';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from '../ct/gruppenart.testutil';
 import { DATEN_RECHT_SCHLUESSEL } from '../ct/rollenRechte';
@@ -17,7 +17,6 @@ import {
   gruppenAusSummary,
   punkteAus,
   vorschlag,
-  weggelassenNach,
   type Auswahl,
 } from './einrichtungSoll';
 

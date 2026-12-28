@@ -44,7 +44,7 @@ Erweiterung und **„Berechtigungen verwalten“**. Fehlt eines, sagt die Seite,
 2. **Wer darf zuhören?** Einen oder mehrere Status wählen. „Mitglied“ ist vorbelegt.
 3. **Wer startet die Übertragung?** Eine Gruppe wählen und die Rollen darin.
 4. **Wann wird übertragen?** Den Kalender wählen und, wenn du magst, ein Wort im Titel. Beides geht auch später.
-5. **Das ändert sich in ChurchTools:** Hier steht jede Änderung. **Genau** zeigt die einzelnen Rechte. Was du
+5. **Das ändert sich in ChurchTools:** Hier steht jede Änderung. **Mehr** zeigt die einzelnen Rechte. Was du
    nicht möchtest, wählst du ab. Bis hierher ist nichts gespeichert.
 6. **Einrichten** tippen. Nach jedem Schritt sieht die Erweiterung in ChurchTools nach, ob er angekommen ist.
 

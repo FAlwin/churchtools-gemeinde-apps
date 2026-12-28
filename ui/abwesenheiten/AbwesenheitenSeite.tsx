@@ -128,8 +128,8 @@ export interface Zusagen {
   bereit: boolean;
   /** Der Hinweis oben, warum Ja/Vielleicht gesperrt ist; `null`, wenn es geht (oder noch lädt). */
   hinweis: string | null;
-  /** Darf man den Speicher selbst einrichten? Dann steht neben dem Hinweis „Einrichten“. */
-  einrichten?: { gruppen: string[]; los: () => Promise<void> };
+  /** Darf man den Speicher selbst einrichten? Dann führt neben dem Hinweis ein Knopf zur Einrichtung. */
+  einrichten?: { gruppen: string[]; onOeffnen: () => void };
   /**
    * Die **vollständige** neue Antworten-Karte speichern (gespeichert + vorgemerkt, `tag` = Tag des Termins). Wirft nicht;
    * ein Fehlschlag trägt den Text für die Person. Danach hat die App die Antworten neu geladen.
@@ -1310,48 +1310,19 @@ function ZusageHinweis({
   hinweis: string;
   einrichten: Zusagen['einrichten'];
 }) {
-  const [stand, setStand] = useState<
-    { art: 'bereit' | 'laeuft' } | { art: 'fehler'; text: string }
-  >({
-    art: 'bereit',
-  });
-  const los = async (): Promise<void> => {
-    if (!einrichten) return;
-    setStand({ art: 'laeuft' });
-    try {
-      await einrichten.los();
-      setStand({ art: 'bereit' });
-    } catch (e) {
-      setStand({
-        art: 'fehler',
-        text: e instanceof Error ? e.message : 'Einrichten hat nicht geklappt.',
-      });
-    }
-  };
   return (
     <div className={styles.zusageHinweis} role="note">
       <p>{hinweis}</p>
       {einrichten && (
         <>
           <p>
-            <b>Für {einrichten.gruppen.map((g) => `„${g}“`).join(', ')} einrichten.</b> Dafür gibt
-            es in ChurchTools noch keinen Platz – oder du darfst ihn nur nicht sehen. Dann bitte
-            erst nach dem Recht fragen, sonst entsteht ein zweiter. Danach stellt die
-            Gemeinde-Verwaltung in ChurchTools ein, wer die Antworten sehen und ändern darf.
+            Für {einrichten.gruppen.map((g) => `„${g}“`).join(', ')} gibt es noch keinen Platz für
+            Antworten, oder du darfst ihn nicht sehen. Die Einrichtung prüft das und legt an, was
+            fehlt.
           </p>
-          <button
-            type="button"
-            className={styles.einrichten}
-            disabled={stand.art === 'laeuft'}
-            onClick={() => void los()}
-          >
-            {stand.art === 'laeuft' ? 'Wird eingerichtet …' : 'Einrichten'}
+          <button type="button" className={styles.einrichten} onClick={einrichten.onOeffnen}>
+            Zur Einrichtung
           </button>
-          {stand.art === 'fehler' && (
-            <p className={styles.zusageFehler} role="alert">
-              {stand.text}
-            </p>
-          )}
         </>
       )}
     </div>

@@ -41,6 +41,7 @@ import {
   type Stand,
   anzeigeStand,
   BILDSCHIRME_STAND,
+  EINRICHTUNG_STAND,
   erinnerungenStand,
   liveStand,
   ppStand,
@@ -110,6 +111,8 @@ interface Props {
    * man nicht sehen darf (Mitglied auf `#/einstellungen/zauberstab`), zeigt die Übersicht.
    */
   bereich?: EinstellungenBereich | null;
+  /** Die Seite „Einrichtung“ (ER-3) – nur für die, die einrichten dürfen; ohne gibt es den Bereich nicht. */
+  einrichtung?: ReactNode;
   /** Der Wunsch, eine Unterseite zu öffnen (`null` = zurück zur Übersicht) – die App setzt die Adresse. */
   onBereich?: (bereich: EinstellungenBereich | null) => void;
 }
@@ -121,7 +124,7 @@ interface Props {
  * will; die Schalter wirken sofort und zählen nie als Änderung), **Verfügbarkeit fragen**, **Erinnerungen per Mail** und
  * **Zauberstab** (je Dienstgruppe, nur Planer), **Live-Ansicht** (die drei Betriebsarten; alle sehen die Wahl, ändern dürfen nur
  * Planer), **ProPresenter** (A17-3: je Rechner, ob die Brücke sich meldet, darunter der Planer-Schalter) und **Bildschirme**
- * (nur Planer).
+ * (nur Planer) und **Einrichtung** (ER-3, nur Admins; der Inhalt kommt fertig herein).
  *
  * **Die Seite bleibt beim Wechsel zwischen Übersicht und Unterseiten dieselbe** (kein `key`, die App reicht nur `bereich`
  * herein): Alle Entwürfe – Live-Ansicht, Art der Abfrage, Erinnerungsplan, Zauberstab, ProPresenter-Schalter – liegen hier und
@@ -165,6 +168,7 @@ export function EinstellungenSeite({
   zauber: zauberAnschluss,
   bereich: bereichGewuenscht = null,
   onBereich,
+  einrichtung,
 }: Props) {
   const [stand, setStand] = useState<EinstellungenStand | null>(null);
   const [wahl, setWahl] = useState<DienstplanerEinstellungen>(STANDARD_EINSTELLUNGEN);
@@ -370,6 +374,7 @@ export function EinstellungenSeite({
     dienstgruppen: zeigeErinnerungen,
     zauber: zeigeZauber,
     propresenter: ppZeigen(lage, einrichtbar),
+    einrichtung: !!einrichtung,
   });
   // Eine Unterseite, die man nicht sehen darf, zeigt die Übersicht. Ausnahme „ProPresenter“: Wer die Adresse kennt, bekommt
   // „wird geladen“ bzw. den Satz, wer einrichten kann – die Zeile in der Übersicht gibt es nur mit Rechnern (oder zum Einrichten).
@@ -420,6 +425,7 @@ export function EinstellungenSeite({
       etikett: ppEtikett(lage, einrichtbar, ablagePruefbar),
     }),
     bildschirme: BILDSCHIRME_STAND,
+    einrichtung: EINRICHTUNG_STAND,
   };
 
   // Die Wahl der Dienstgruppe: die Überschrift ist der Knopf (bei nur einer Gruppe deren Name). Während gespeichert wird,
@@ -512,6 +518,7 @@ export function EinstellungenSeite({
           {aktiv === 'bildschirme' && darfAendern && (
             <BildschirmeAbschnitt gruppen={dienstgruppen} />
           )}
+          {aktiv === 'einrichtung' && einrichtung}
         </>
       )}
       {/* Fenster und Rückfragen stehen auf der Seite, nicht in den Bereichen: „Zurück“ im Browser nimmt den Bereich weg,

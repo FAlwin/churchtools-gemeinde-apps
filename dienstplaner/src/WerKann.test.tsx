@@ -218,30 +218,20 @@ describe('WerKann – Eintragen', () => {
     expect(screen.getByText('Entwürfe werden geladen …')).toBeTruthy();
   });
 
-  it('Schublade fehlt, aber anlegbar: „Einrichten“ mit Warnung; ein Fehler dabei steht da', async () => {
+  it('Schublade fehlt, aber anlegbar: Satz und Weg zur Einrichtung, kein Anlegen von hier (ER-3)', async () => {
     laden.mockResolvedValue([]);
-    const onEinrichten = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new ApiError(403, 'ChurchTools erlaubt dir nicht, Kategorien anzulegen.'),
-      )
-      .mockResolvedValueOnce(undefined);
     render(
       <WerKann
         platz={PLATZ}
         onClose={() => {}}
-        eintragen={{ art: 'einrichten', gruppe: 'Technik', onEinrichten }}
+        eintragen={{ art: 'einrichten', gruppe: 'Technik' }}
       />,
     );
-    expect(screen.getByText(/Entwürfe für „Technik“ einrichten/)).toBeTruthy();
-    expect(screen.getByText(/sonst entsteht ein zweiter/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Einrichten' }));
-    expect((await screen.findByRole('alert')).textContent).toBe(
-      'ChurchTools erlaubt dir nicht, Kategorien anzulegen.',
-    );
-    fireEvent.click(screen.getByRole('button', { name: 'Einrichten' }));
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
-    expect(onEinrichten).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(/Für „Technik“ gibt es noch keinen Platz/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Einrichten' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Zur Einrichtung' }));
+    expect(window.location.hash).toBe('#/einstellungen/einrichtung');
+    window.location.hash = '';
   });
 
   it('Stift (E5-3): neben jedem Namen; speichern → „Wer kann?“ neu (mit neuen Punkten), Hinweis', async () => {

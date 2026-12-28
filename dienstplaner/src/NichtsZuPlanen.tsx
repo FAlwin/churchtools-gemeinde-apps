@@ -3,6 +3,9 @@ import { ctBasis } from '@ui/ct/basis';
 import { ohneDienste, type Start } from './start';
 import styles from './Startseite.module.scss';
 
+/** Events › Stammdaten in ChurchTools: Dienstkategorien und Dienste (gemessen 27.12.2026). */
+export const STAMMDATEN_ADRESSE = () => `${ctBasis()}/?q=churchservice#MaintainView/`;
+
 function Karte({ titel, children }: { titel: string; children: ReactNode }) {
   return (
     <section className={styles.karte} aria-labelledby="nichts-zu-planen">
@@ -27,7 +30,7 @@ export function NochKeineDienste() {
         Dienst die Gruppe, aus der er besetzt wird.
       </p>
       <p>
-        <a href={`${ctBasis()}/?q=churchservice#MaintainView/`} target="_blank" rel="noreferrer">
+        <a href={STAMMDATEN_ADRESSE()} target="_blank" rel="noreferrer">
           Stammdaten der Events in ChurchTools öffnen
         </a>
       </p>

@@ -265,7 +265,7 @@ describe('verfuegbarkeitLesen – bereit, gesperrt, einrichtbar', () => {
 
   it('ohne eigene Dienstgruppe: gesperrt mit eigenem Hinweis', () => {
     expect(KEINE_VERFUEGBARKEIT.bereit).toEqual([]);
-    expect(verfuegbarkeitHinweis(KEINE_VERFUEGBARKEIT)).toContain('in keiner Dienstgruppe');
+    expect(verfuegbarkeitHinweis(KEINE_VERFUEGBARKEIT)).toContain('zeigt dir keine eigene Gruppe');
   });
 });
 

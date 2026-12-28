@@ -1,16 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import {
-  gesamtStand,
-  istVonHand,
-  punktZeilen,
-  rechtText,
-  type Befund,
-} from '@shared/ct/einrichtung';
+import { gesamtStand, istVonHand, rechtText, type Befund } from '@shared/ct/einrichtung';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { Etikett } from '../bedienung/Etikett';
 import { KlickZeile } from '../bedienung/KlickZeile';
 import { TextKnopf } from '../bedienung/TextKnopf';
 import { FensterKnopf } from '../fenster/FensterKnopf';
+import { Details } from './Details';
 import { StandZeichen, type Stand } from './StandZeichen';
 import styles from './Einrichtung.module.scss';
 
@@ -37,6 +32,13 @@ function satz(b: Befund, ablagen: readonly KategorieAngabe[]): string {
   if (b.stand.art === 'nichtPruefbar') return 'nicht prüfbar';
   if (b.stand.art === 'weggelassen') return 'weggelassen';
   if (istVonHand(b.punkt)) return 'fehlt, das trägst du von Hand ein';
+  // Fehlt einer Rolle viel und alles, wäre die Aufzählung nur eine Wand – die Zeilen stehen beim Aufklappen.
+  if (
+    b.punkt.art === 'rechte' &&
+    b.stand.rechte.length > 3 &&
+    b.stand.rechte.length === b.punkt.rechte.length
+  )
+    return 'fehlt';
   return b.stand.rechte.length
     ? `Es fehlt: ${b.stand.rechte.map((r) => rechtText(r, ablagen)).join(', ')}`
     : 'fehlt';
@@ -115,13 +117,7 @@ export function Pruefliste({
                     <small>{satz(b, ablagen)}</small>
                   </span>
                 </KlickZeile>
-                {auf && (
-                  <ul className={styles.details}>
-                    {punktZeilen(b.punkt, ablagen).map((z) => (
-                      <li key={z}>{z}</li>
-                    ))}
-                  </ul>
-                )}
+                {auf && <Details punkt={b.punkt} ablagen={ablagen} />}
               </div>
             );
           })}

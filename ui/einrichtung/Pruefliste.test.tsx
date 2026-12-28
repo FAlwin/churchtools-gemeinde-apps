@@ -33,6 +33,17 @@ describe('Pruefliste', () => {
     expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();
   });
 
+  it('fehlt einer Rolle viel und alles, genügt „fehlt“; teils steht da, was', () => {
+    const rechte = (['modulSehen', 'datenSehen', 'datenAnlegen', 'datenAendern'] as const).map(
+      (recht) => ({ recht, kategorie: null }),
+    );
+    const viele = { ...punkt('a'), rechte } as Punkt;
+    zeigen([{ punkt: viele, stand: { art: 'fehlt', rechte } }]);
+    expect(screen.getByText('fehlt')).toBeTruthy();
+    zeigen([{ punkt: viele, stand: { art: 'fehlt', rechte: rechte.slice(0, 1) } }]);
+    expect(screen.getByText('Es fehlt: Erweiterung sehen')).toBeTruthy();
+  });
+
   it('offen: Zahl im Etikett, genau was fehlt, „Beheben“ und Aufklappen', () => {
     const onBeheben = zeigen([
       befund('a', { art: 'fehlt', rechte: [{ recht: 'modulSehen', kategorie: null }] }),

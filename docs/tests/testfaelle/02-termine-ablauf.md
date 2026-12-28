@@ -2505,3 +2505,31 @@ eine Gemeinde ohne Dienste (sonst in der Demo: `?demo=leer`).
 - **Historie:** 27.12.2026 (ER-3)
 
 </details>
+
+### TF-ABLAUF-84 · Dienstplaner: geführt einrichten
+
+**Vorbereitung:** Nur in der **Test-Instanz**. Ein Admin-Konto mit „Berechtigungen verwalten“ und „Kategorien erstellen“, dazu eine
+Dienstgruppe ohne Ablagen mit einer eigenen Test-Gruppe. Ohne Test-Instanz in der Demo: `?demo=einrichten`, `?demo=einrichtenfehler`.
+
+**Das muss passieren:** Drei Fragen, eine Vorschau, danach stehen Ablagen und Rechte in ChurchTools. Ohne Klick in der Vorschau ändert sich nichts.
+
+1. **Einstellungen › Einrichtung** öffnen: Bestehende Dienstgruppen stehen auf „in Ordnung“, auch wenn ihre Rechte am Gruppentyp stehen.
+2. Bei „Ablagen“ **„Ändern …“**, die Test-Dienstgruppe dazunehmen, zweimal „Weiter“: Alle Rollen machen mit, nur Leitungen planen.
+   „Sich selbst in freie Dienste eintragen“ ist **nicht** angehakt.
+3. Eine Rolle ohne Leitung zum Planen dazunehmen, „Weiter“: Die Vorschau zeigt für sie zusätzlich **„Planungsrecht“**.
+4. Fenster schließen, in ChurchTools nachsehen: nichts angelegt. Dann noch einmal bis zur Vorschau und **„… Punkte einrichten“**.
+5. In ChurchTools: zwei neue Ablagen; Rechte nur an den gewählten Rollen dieser Gruppe, nicht am Gruppentyp, nie „Alle“.
+6. Noch einmal durchlaufen: „Was die App einrichten kann, ist schon eingerichtet.“
+7. Fehlt jemandem „Events sehen“, steht es unter „Termine sehen“ mit Rolle und Zahl der Personen.
+8. In „Wer kann?“ einer Dienstgruppe ohne Ablage: **„Zur Einrichtung“** führt hierher.
+9. Mit einem Konto ohne „Berechtigungen verwalten“: keine Karte auf der Startseite. Der Bereich „Einrichtung“ fehlt; darf das Konto Kategorien
+   erstellen, steht dort „Dir fehlt noch ein Recht“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `dienstplaner/src/Einrichtung.tsx`, `dienstplaner/src/EinrichtungsAssistent.tsx`, `dienstplaner/src/einrichtungDaten.ts`, `shared/dienstplan/einrichtungSoll.ts`, `shared/ct/einrichtung.ts`, `ui/einrichtung/EinrichtungsFenster.tsx`
+- **Automatisiert:** teilweise – `dienstplaner/src/einrichtungDaten.test.ts`, `shared/dienstplan/einrichtungSoll.test.ts`, `shared/ct/einrichtung.test.ts`; von Hand bleibt der Lauf gegen das echte ChurchTools
+- **Historie:** 27.12.2026 (ER-3)
+
+</details>

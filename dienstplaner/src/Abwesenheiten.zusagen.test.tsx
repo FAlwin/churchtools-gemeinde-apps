@@ -12,7 +12,6 @@ import { ladeMeineDienste } from './ladeBeiwerk';
 import {
   KEINE_VERFUEGBARKEIT,
   ladeVerfuegbarkeit,
-  richteAntwortenEin,
   speichereVerfuegbarkeit,
   type Verfuegbarkeit,
 } from './ladeVerfuegbarkeit';
@@ -39,11 +38,9 @@ vi.mock('./ladeVerfuegbarkeit', async (orig) => ({
   ...(await orig<typeof import('./ladeVerfuegbarkeit')>()),
   ladeVerfuegbarkeit: vi.fn(),
   speichereVerfuegbarkeit: vi.fn(),
-  richteAntwortenEin: vi.fn(),
 }));
 const laden = vi.mocked(ladeVerfuegbarkeit);
 const speichern = vi.mocked(speichereVerfuegbarkeit);
-const einrichten = vi.mocked(richteAntwortenEin);
 
 const HEUTE = '2026-11-04';
 const ev = (id: number, name: string, tag: string): AbsenceEvent => ({
@@ -110,7 +107,6 @@ beforeEach(() => {
     stand = { ...stand, antworten };
     return Promise.resolve({ ok: true });
   });
-  einrichten.mockResolvedValue(undefined);
 });
 
 const zeige = (gruppen = GRUPPEN) =>
@@ -434,7 +430,7 @@ describe('Gesperrt, wenn Ja/Vielleicht nicht gespeichert werden kann', () => {
     expect(knopf('Nein', 'Gottesdienst', GD1).disabled).toBe(false);
   });
 
-  it('darf man Kategorien anlegen: „Einrichten“ daneben, danach sind Ja/Vielleicht frei', async () => {
+  it('darf man Kategorien anlegen: der Hinweis führt zur Einrichtung und legt selbst nichts an (ER-3)', async () => {
     stand = {
       modul: 16,
       gruppen: [{ gruppe: TECHNIK, kategorie: null, stand: 'einrichtbar' }],
@@ -447,31 +443,9 @@ describe('Gesperrt, wenn Ja/Vielleicht nicht gespeichert werden kann', () => {
     zeige();
     await bereitSein();
     expect(knopf('Ja', 'Gottesdienst', GD1).disabled).toBe(true);
-    expect(screen.getByText(/Für „Technik“ einrichten/)).not.toBeNull();
-    einrichten.mockImplementation(() => {
-      stand = bereit();
-      return Promise.resolve();
-    });
-    await klick(screen.getByRole('button', { name: 'Einrichten' }));
-    await waitFor(() => expect(knopf('Ja', 'Gottesdienst', GD1).disabled).toBe(false));
-    expect(einrichten).toHaveBeenCalledWith([TECHNIK]);
-    expect(screen.queryByRole('button', { name: 'Einrichten' })).toBeNull();
-  });
-
-  it('Einrichten scheitert → der Grund steht da', async () => {
-    stand = {
-      modul: 16,
-      gruppen: [{ gruppe: TECHNIK, kategorie: null, stand: 'einrichtbar' }],
-      bereit: [],
-      antworten: {},
-      vertretungen: {},
-      fertig: {},
-      lesefehler: null,
-    };
-    einrichten.mockRejectedValue(new Error('ChurchTools erlaubt dir nicht, Kategorien anzulegen.'));
-    zeige();
-    await bereitSein();
-    await klick(screen.getByRole('button', { name: 'Einrichten' }));
-    expect((await screen.findByRole('alert')).textContent).toContain('erlaubt dir nicht');
+    expect(screen.getByText(/Für „Technik“ gibt es noch keinen Platz/)).not.toBeNull();
+    await klick(screen.getByRole('button', { name: 'Zur Einrichtung' }));
+    expect(window.location.hash).toBe('#/einstellungen/einrichtung');
+    window.location.hash = '';
   });
 });

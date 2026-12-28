@@ -10,20 +10,6 @@ const WORT: Record<LaufArt, string> = {
   offen: 'noch offen',
 };
 
-/** „3 von 9 Dienstgruppen fertig“ – ohne Kacheln (nur Gemeinsames) schlicht „Wird eingerichtet …“. */
-export function laufTitel(
-  k: KachelAngabe,
-  punkte: readonly Punkt[],
-  fertig: ReadonlySet<string>,
-): string {
-  const { kacheln } = laufKacheln(k, punkte, fertig);
-  if (kacheln.length === 0) return 'Wird eingerichtet …';
-  const n = kacheln.filter((x) => x.art === 'ok').length;
-  return kacheln.length === 1
-    ? `„${kacheln[0].titel}“ wird eingerichtet …`
-    : `${n} von ${kacheln.length} ${k.einheit.viele} fertig`;
-}
-
 /** Der Durchlauf als Kacheln: Eine nach der anderen wird fertig. `steht`: Pause oder angehalten – dann dreht sich nichts. */
 export function KachelLauf({
   kacheln: k,

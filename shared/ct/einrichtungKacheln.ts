@@ -221,3 +221,21 @@ export function laufKacheln(
     gemeinsam: alle.length ? art(alle, dran !== undefined && erste === undefined) : null,
   };
 }
+
+/** „3 von 9 Dienstgruppen fertig“ – ohne Kacheln (nur Gemeinsames) schlicht „Wird eingerichtet …“. */
+export function laufTitel(
+  k: KachelAngabe,
+  punkte: readonly Punkt[],
+  fertig: ReadonlySet<string>,
+): string {
+  const { kacheln } = laufKacheln(k, punkte, fertig);
+  if (kacheln.length === 0) return 'Wird eingerichtet …';
+  const n = kacheln.filter((x) => x.art === 'ok').length;
+  return kacheln.length === 1
+    ? `„${kacheln[0].titel}“ wird eingerichtet …`
+    : `${n} von ${kacheln.length} ${k.einheit.viele} fertig`;
+}
+
+/** Wie viele Kacheln etwas von den Punkten abbekommen – eine Ablage allein zählt nicht, die ist nur Vorarbeit. */
+export const kachelZahl = (k: KachelAngabe, befunde: readonly Befund[]): number =>
+  new Set(befunde.flatMap((b) => (b.punkt.art === 'ablage' ? [] : k.zu(b.punkt.id)))).size;

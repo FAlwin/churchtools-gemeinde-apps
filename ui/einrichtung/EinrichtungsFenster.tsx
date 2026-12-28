@@ -1,7 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
 import { inReihenfolge, istVonHand } from '@shared/ct/einrichtung';
-import { kachelUebersicht, nachLauf, type KachelAngabe } from '@shared/ct/einrichtungKacheln';
+import {
+  kachelUebersicht,
+  kachelZahl,
+  laufTitel,
+  nachLauf,
+  type KachelAngabe,
+} from '@shared/ct/einrichtungKacheln';
 import { Angehalten, type Lauf } from '@shared/ct/lauf';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { TextKnopf } from '../bedienung/TextKnopf';
@@ -14,8 +20,8 @@ import { AngehaltenHinweis, LaufStand, PauseHinweis } from './LaufStand';
 import { StandZeichen } from './StandZeichen';
 import { useLauf } from './useLauf';
 import { KachelKopf } from './KachelUrteil';
-import { KachelLauf, laufTitel } from './KachelLauf';
-import { KachelVorschau, kachelZahl } from './KachelVorschau';
+import { KachelLauf } from './KachelLauf';
+import { KachelVorschau } from './KachelVorschau';
 import { VorschauZeile } from './VorschauZeile';
 import styles from './Einrichtung.module.scss';
 
@@ -256,6 +262,7 @@ export function EinrichtungsFenster({
                 {kacheln ? (
                   <KachelVorschau
                     kacheln={kacheln}
+                    befunde={befunde}
                     zeigen={zeigen}
                     ablagen={ablagen}
                     an={an}
@@ -421,6 +428,14 @@ export function EinrichtungsFenster({
             </li>
           ))}
         </ul>
+        {kacheln && (
+          <>
+            <Weggelassen
+              befunde={nachLauf(phase.auftrag.befunde, new Set(), phase.auftrag.abgewaehlt)}
+            />
+            <VonHand befunde={phase.auftrag.vonHand} ablagen={ablagen} />
+          </>
+        )}
       </>
     );
     knoepfe = <FensterKnopf onClick={vorschauBetreten}>Erneut prüfen</FensterKnopf>;

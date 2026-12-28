@@ -131,7 +131,13 @@ export function KachelUrteil({
                 <StandZeichen stand={ZEICHEN[x.stand]} />
                 <span className={styles.wahlText}>
                   <b>{x.titel}</b>
-                  <small>{x.luecken.length ? x.luecken.join(' ') : unterzeile(x)}</small>
+                  <small>
+                    {x.luecken.length
+                      ? x.luecken.join(' ')
+                      : x.stand === 'nichtPruefbar'
+                        ? 'nicht prüfbar: Ob hier etwas fehlt, ist offen.'
+                        : unterzeile(x)}
+                  </small>
                 </span>
               </KlickZeile>
               {offen === x.id && punkte(x)}

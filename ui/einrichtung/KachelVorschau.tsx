@@ -1,15 +1,11 @@
 import { useState } from 'react';
-import type { Befund } from '@shared/ct/einrichtung';
+import { istVonHand, type Befund } from '@shared/ct/einrichtung';
 import { auchIn, lueckenSaetze, type KachelAngabe } from '@shared/ct/einrichtungKacheln';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { KlickZeile } from '../bedienung/KlickZeile';
 import { KachelRaster, WahlKachel } from './KachelRaster';
 import { VorschauZeile } from './VorschauZeile';
 import styles from './Einrichtung.module.scss';
-
-/** Wie viele Kacheln etwas von den Punkten abbekommen – eine Ablage allein zählt nicht, die ist nur Vorarbeit. */
-export const kachelZahl = (k: KachelAngabe, befunde: readonly Befund[]): number =>
-  new Set(befunde.flatMap((b) => (b.punkt.art === 'ablage' ? [] : k.zu(b.punkt.id)))).size;
 
 const WENIGE = 3;
 
@@ -19,12 +15,16 @@ const WENIGE = 3;
  */
 export function KachelVorschau({
   kacheln: k,
+  befunde,
   zeigen,
   ablagen,
   an,
   onWahl,
 }: {
   kacheln: KachelAngabe;
+  /** Alles Geprüfte – ob es „alle“ betrifft, sieht man nur daran. */
+  befunde: readonly Befund[];
+  /** Was davon zur Wahl steht. */
   zeigen: readonly Befund[];
   ablagen: readonly KategorieAngabe[];
   an: (b: Befund) => boolean;
@@ -33,8 +33,7 @@ export function KachelVorschau({
   const [einzeln, setEinzeln] = useState(false);
   const saetze = lueckenSaetze(
     k,
-    // Früher Weggelassenes kann man hier wieder dazunehmen – es ist aber keine Lücke.
-    zeigen,
+    befunde.filter((b) => !istVonHand(b.punkt)),
   );
   const teile = k.liste.flatMap((x) => {
     const eigene = zeigen.filter((b) => k.zu(b.punkt.id).includes(x.id));

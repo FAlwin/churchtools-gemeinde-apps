@@ -1444,7 +1444,10 @@ function speicherDemo(fall: string) {
   ]);
   if (pp.kategorie) werte.set(pp.kategorie.id, pp.werte);
   // `?demo=einrichten…`: noch keine Ablage da, oder die der großen Gemeinde.
-  if (istEinrichtenDemo(fall)) kategorien.splice(0, kategorien.length, ...grosseAblagen(fall));
+  if (istEinrichtenDemo(fall)) {
+    kategorien.splice(0, kategorien.length, ...grosseAblagen(fall));
+    for (const k of kategorien) werte.set(k.id, []);
+  }
   let naechste = 500;
   const ids = () => kategorien.map((k) => k.id);
   const rechte = () =>

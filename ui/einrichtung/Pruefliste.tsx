@@ -1,12 +1,14 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { gesamtStand, istVonHand, type Befund } from '@shared/ct/einrichtung';
 import type { KachelAngabe } from '@shared/ct/einrichtungKacheln';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { Etikett } from '../bedienung/Etikett';
+import { KlickZeile } from '../bedienung/KlickZeile';
 import { TextKnopf } from '../bedienung/TextKnopf';
 import { FensterKnopf } from '../fenster/FensterKnopf';
 import { KachelUrteil } from './KachelUrteil';
 import { PunktZeile } from './PunktZeile';
+import { StandZeichen } from './StandZeichen';
 import styles from './Einrichtung.module.scss';
 
 export interface PruefAbschnitt {
@@ -74,15 +76,53 @@ export function Pruefliste({
       </div>
       {kacheln && urteil}
       {gezeigt.map((a) => (
-        <section key={a.id} className={styles.karte} aria-label={a.titel}>
-          <div className={styles.abschnittKopf}>
-            <h3>{a.titel}</h3>
-            {a.onAendern && (
-              <TextKnopf onClick={a.onAendern} ariaLabel={`${a.titel} ändern`}>
-                Ändern …
-              </TextKnopf>
-            )}
-          </div>
+        <Abschnitt key={a.id} abschnitt={a} ablagen={ablagen} klappt={kacheln !== undefined} />
+      ))}
+      {children}
+    </div>
+  );
+}
+
+/** Ein Abschnitt. `klappt` (neben Kacheln): Ist darin alles in Ordnung, genügt eine Zeile. */
+function Abschnitt({
+  abschnitt: a,
+  ablagen,
+  klappt,
+}: {
+  abschnitt: PruefAbschnitt;
+  ablagen: readonly KategorieAngabe[];
+  klappt: boolean;
+}) {
+  const [auf, setAuf] = useState(false);
+  const zeile = klappt && a.befunde.every((b) => b.stand.art === 'ok');
+  return (
+    <section className={styles.karte} aria-label={a.titel}>
+      {zeile && (
+        <KlickZeile
+          className={styles.zeile}
+          pfeil={auf ? 'auf' : 'zu'}
+          ariaExpanded={auf}
+          onClick={() => setAuf(!auf)}
+        >
+          <StandZeichen stand="ok" />
+          <span className={styles.wahlText}>
+            <b>{a.titel}</b>
+            <small>in Ordnung</small>
+          </span>
+        </KlickZeile>
+      )}
+      {(!zeile || auf) && (
+        <>
+          {!zeile && (
+            <div className={styles.abschnittKopf}>
+              <h3>{a.titel}</h3>
+              {a.onAendern && (
+                <TextKnopf onClick={a.onAendern} ariaLabel={`${a.titel} ändern`}>
+                  Ändern …
+                </TextKnopf>
+              )}
+            </div>
+          )}
           <p className={styles.leise}>{a.text}</p>
           {a.befunde.length === 0 && <p className={styles.leise}>nichts gewählt</p>}
           {a.befunde.map((b) => (
@@ -95,9 +135,8 @@ export function Pruefliste({
               </a>
             </p>
           )}
-        </section>
-      ))}
-      {children}
-    </div>
+        </>
+      )}{' '}
+    </section>
   );
 }

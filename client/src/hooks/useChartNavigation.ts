@@ -21,11 +21,6 @@ interface UseChartNavigationArgs {
    * „Live mitschalten“ (LK2). `true` = erledigt, hier passiert nichts mehr. Leer = blättern wie immer.
    */
   vorDemBlaettern?: MutableRefObject<((richtung: PedalRichtung) => boolean) | null>;
-  /**
-   * Ein Fenster zum aktiven Lied ist offen: Baut ein Umstellen die Seiten neu, bleibt dieses Lied aktiv, auch wenn es
-   * jetzt weniger Seiten hat. Sonst stellte das offene Lied-Menü plötzlich das nächste Lied um (28.12.2026).
-   */
-  liedHalten?: boolean;
 }
 
 /**
@@ -38,7 +33,6 @@ export function useChartNavigation({
   blockedRef,
   pedal,
   vorDemBlaettern,
-  liedHalten = false,
 }: UseChartNavigationArgs) {
   // Seiten-Position im Strom: linke (erste) sichtbare Seite + aktive Seite (angetippte Hälfte).
   const [streamPage, setStreamPage] = useState(0);
@@ -55,22 +49,27 @@ export function useChartNavigation({
   // Max. linke Seite: im 2-up stoppt die Navigation eine Seite früher (Paar bleibt voll).
   const maxLeft = landscape && owners.length > 1 ? owners.length - 2 : lastPage;
 
-  // Neuaufbau der Seiten: beim Rendern nachziehen (nicht erst im Effekt), damit kein Bild lang das falsche Lied gilt.
+  // **Ein Neuaufbau der Seiten hält das Lied** (28.12.2026): Schriftgröße, Spalten, „Nur Text“, Datei, Abgleich – alles,
+  // was die Seitenzahl ändert, läuft hier durch. Vorher blieb nur die Seitennummer stehen, und dort stand dann womöglich
+  // das nächste Lied: Der zweite Tipp auf A− stellte das falsche um. Beim Rendern nachgezogen (nicht erst im Effekt),
+  // damit kein Bild lang das falsche Lied gilt. Steht das Lied nicht mehr an seinem Platz im Ablauf (entfernt, davor
+  // eingefügt, verschoben), bleibt es bei der Seitennummer.
   const [aufbau, setAufbau] = useState(owners);
   if (aufbau !== owners) {
     setAufbau(owners);
-    const vorher = liedHalten ? aufbau[Math.min(activePage, aufbau.length - 1)] : undefined;
-    const jetzt = owners[Math.min(activePage, lastPage)];
-    if (vorher && jetzt && jetzt.songIdx !== vorher.songIdx) {
+    const alt = Math.min(activePage, aufbau.length - 1);
+    const vorher = aufbau[alt];
+    if (vorher) {
       // Die letzte Seite des Lieds, die nicht hinter der bisherigen liegt.
       let ziel = -1;
       owners.forEach((o, i) => {
-        if (o.songIdx === vorher.songIdx && (ziel < 0 || o.localPage <= vorher.localPage)) ziel = i;
+        const gleich = o.songIdx === vorher.songIdx && o.songId === vorher.songId;
+        if (gleich && (ziel < 0 || o.localPage <= vorher.localPage)) ziel = i;
       });
-      if (ziel >= 0) {
-        const rechts = landscape ? 1 : 0;
-        const links = Math.min(Math.max(streamPage, ziel - rechts), ziel, maxLeft);
-        setStreamPage(links);
+      if (ziel >= 0 && ziel !== activePage) {
+        // Im 2-up bleibt die aktive Seite in ihrer Hälfte.
+        const rechts = landscape && alt > Math.min(streamPage, Math.max(0, aufbau.length - 2));
+        setStreamPage(Math.min(Math.max(0, ziel - (rechts ? 1 : 0)), maxLeft));
         setActivePage(ziel);
       }
     }

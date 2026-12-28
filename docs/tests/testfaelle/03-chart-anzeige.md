@@ -1300,13 +1300,16 @@ schließt es nur, wenn etwas anderes aufgeht oder ein Kürzel zum Teil springt.
 6. **Tonart**, **Kapo**, **Als PDF teilen**, **Bearbeiten ›** → Einträge, „Neue Version…“, „⋯“ › Umbenennen, „Anmerkungen
    übernehmen“, „Ablauf ändern …“ → das Menü ist weg, nur das Neue ist offen.
 7. **X**, Tipp daneben und Escape (Tastatur) schließen wie bisher.
+8. **Aussehen:** Beim langen Lied auf der letzten Seite (Blättern) **A−** antippen, bis eine Seite wegfällt → weiter
+   dasselbe Lied, der nächste Tipp stellt noch dieses um. Ebenso **A+** zurück, „2 Spalten“ und im Querformat mit dem
+   Lied in der rechten Hälfte. Beim Scrollen dasselbe.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `client/src/components/SongMenu.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/hooks/useChartNavigation.ts`, `client/src/pages/ChordChart.tsx`
 - **Automatisiert:** weitgehend – `SongMenu.test.tsx` (bleibt offen, neuer Stand, erst schließen dann öffnen),
-  `useChartNavigation.test.ts` (selbes Lied nach dem Neuaufbau), `ScrollDeck.test.tsx` (kürzer gewordenes Lied bleibt in
+  `useChartNavigation.test.ts` (selbes Lied nach jedem Neuaufbau), `ScrollDeck.test.tsx` (kürzer gewordenes Lied bleibt in
   der Mitte), `e2e/chart-arrangement-wechsel.spec.ts`. Von Hand bleiben das iPad und das echte zweite Arrangement
 - **Historie:** 28.12.2026 (Muster Pages/Keynote) – das Menü war nach jeder Auswahl weg
 

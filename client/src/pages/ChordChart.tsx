@@ -374,7 +374,6 @@ export function ChordChart({
     blockedRef: navBlockedRef,
     pedal: scrollModus ? (r) => schrittRef.current?.(r) : undefined,
     vorDemBlaettern,
-    liedHalten: liedFensterOffen,
   });
 
   const activeSongIdx = owners[activeIdx]?.songIdx ?? 0;

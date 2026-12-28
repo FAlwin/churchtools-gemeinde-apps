@@ -290,6 +290,15 @@ export function ScrollDeck({
       );
       if (el.scrollTop > hoechstens) el.scrollTop = Math.max(0, hoechstens);
     }
+    // Und umgekehrt: Ist ein Lied darüber länger geworden, rutschte das vorige in die Mitte zurück. Am Ende der Seiten
+    // nicht – dort gilt ohnehin das letzte Blatt.
+    if (el && box && box.offsetHeight > 0 && el.scrollTop + el.clientHeight < inhaltHoehe() - 1) {
+      const mindestens = Math.min(
+        oben(pos.mitte) - el.clientHeight / 2 + 1,
+        inhaltHoehe() - el.clientHeight,
+      );
+      if (el.scrollTop < mindestens) el.scrollTop = mindestens;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei neuem Seitenstand, nicht bei jeder Position
   }, [loading, pages]);
 

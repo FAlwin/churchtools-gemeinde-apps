@@ -184,6 +184,30 @@ describe('ScrollDeck – Bedienung', () => {
     expect(d.deck.scrollTop).toBe(399);
   });
 
+  it('wird ein Lied darüber länger, rutscht es nicht wieder in die Mitte (28.12.2026)', () => {
+    // Oben steht noch der Rest der ersten Seite, in der Bildmitte die zweite. Dann wächst die erste von 600 auf 1000.
+    let erste = 600;
+    const box = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box(this) === 1 ? erste : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.dataset.testid === 'scroll-inhalt') return erste + 1000;
+      return box(this) === 0 ? erste : 1000;
+    });
+    const d = zeige({});
+    Object.defineProperty(d.deck, 'clientHeight', { value: 600 });
+    d.positionRef.current = { seite: 0, versatz: 500, mitte: 1 };
+    erste = 1000;
+    d.neuAufbauen();
+    // Bei 500 läge die Bildmitte (800) noch in der ersten Seite.
+    expect(d.deck.scrollTop).toBe(701);
+  });
+
   it('ein Tipp aufs Blatt schaltet die Leisten', () => {
     const onTipp = vi.fn();
     const { deck } = zeige({ onTipp });

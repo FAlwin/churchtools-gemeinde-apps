@@ -20,13 +20,13 @@ export type EinstellungenBereich =
   | 'verwaltung';
 
 export const BEREICHE: Record<EinstellungenBereich, { titel: string; icon: IconName }> = {
-  aussehen: { titel: 'Aussehen', icon: 'sun' },
-  liedblatt: { titel: 'Liedblatt', icon: 'dokument' },
-  blaettern: { titel: 'Blättern und Tippen', icon: 'buch' },
-  gottesdienst: { titel: 'Im Gottesdienst', icon: 'calendar' },
-  notizen: { titel: 'Team-Notizen', icon: 'people' },
-  angebote: { titel: 'Weitere Angebote', icon: 'external' },
-  verwaltung: { titel: 'Verwaltung', icon: 'cog' },
+  aussehen: { titel: 'Aussehen', icon: 'palette' },
+  liedblatt: { titel: 'Liedblatt', icon: 'file-music' },
+  blaettern: { titel: 'Blättern und Tippen', icon: 'pointer' },
+  gottesdienst: { titel: 'Im Gottesdienst', icon: 'church' },
+  notizen: { titel: 'Team-Notizen', icon: 'message-square-text' },
+  angebote: { titel: 'Weitere Angebote', icon: 'external-link' },
+  verwaltung: { titel: 'Verwaltung', icon: 'shield-check' },
 };
 
 /** Für wen eine Gruppe von Einstellungen gilt – steht über der Karte statt im Fließtext. */

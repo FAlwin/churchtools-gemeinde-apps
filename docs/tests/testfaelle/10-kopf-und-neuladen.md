@@ -268,6 +268,8 @@ ist. Nichts von den bisherigen Einstellungen fehlt, und kein Wert hat sich geän
    bei Liedansicht **Scrollen**.
 6. **Nach Updates suchen** ohne Netz → „Gerade nicht prüfbar“ (nie „neueste Version“).
 7. Hell und dunkel ansehen.
+8. Jede Zeile der Übersicht hat ihr eigenes feines Symbol (Palette, Notenblatt, Finger, Kirche, Sprechblase, Pfeil
+   nach außen, Schild). Die Symbole der Fußleiste bzw. der Reiter sind unverändert.
 
 <details><summary>Technisches</summary>
 

@@ -1,8 +1,11 @@
-import { useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SiteConfig } from '@shared/types/index';
 import type { Theme, ThemePref } from '../types/index';
 import { SeitenGeruest } from '../components/SeitenGeruest';
 import { Segment } from '@ui/bedienung/Segment';
+import { EinstellungsListe } from '@ui/bedienung/EinstellungsListe';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { Icon } from '@ui/icons/icons';
 import { SupportBox } from '../components/SupportBox';
 import { SchalterZeile } from '../components/SchalterZeile';
@@ -11,6 +14,19 @@ import { InstallierenHinweis } from '../components/InstallierenHinweis';
 import { VerwaltungZeilen } from '../components/VerwaltungZeilen';
 import { VerwaltungFenster } from '../components/VerwaltungFenster';
 import { VersionsFuss } from '../components/VersionsFuss';
+import { EinstellungsGruppe } from '../components/EinstellungsGruppe';
+import { UpdateSuche } from '../components/UpdateSuche';
+import { useBlatt } from '../hooks/useBlatt';
+import { scrolleZumAnfang } from '../hooks/useZumAnfang';
+import type { EinstellungenSeite } from '../hooks/useEinstellungenSeite';
+import {
+  BEREICHE,
+  ORT_GERAET,
+  ORT_KONTO,
+  bereichStaende,
+  sichtbareBereiche,
+  type EinstellungenBereich,
+} from '../utils/einstellungenBereiche';
 import { useVerwaltung } from '../hooks/useVerwaltung';
 import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
@@ -66,6 +82,8 @@ interface SettingsProps {
   onLogout: () => void;
   /** Startet die geführte Einführung erneut. */
   onReplayIntro: () => void;
+  /** Welcher Bereich offen ist – in `App` gehalten, damit der Reiter ihn schließen kann. */
+  seite: EinstellungenSeite;
 }
 
 const LIEDANSICHT_OPTIONS: { value: Liedansicht; label: string }[] = [
@@ -78,21 +96,19 @@ const LIEDSTART_OPTIONS: { value: LiedStart; label: string }[] = [
   { value: 'text', label: 'Nur Text' },
 ];
 
-const THEME_OPTIONS: { value: ThemePref; label: string; icon: 'sun' | 'moon' | 'cog' }[] = [
-  { value: 'light', label: 'Hell', icon: 'sun' },
-  { value: 'dark', label: 'Dunkel', icon: 'moon' },
-  { value: 'system', label: 'Auto', icon: 'cog' },
+const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
+  { value: 'light', label: 'Hell' },
+  { value: 'dark', label: 'Dunkel' },
+  { value: 'system', label: 'Auto' },
 ];
 
 /**
- * Reiter „Einstellungen“ (früher „Mehr“, R13): Profil, Installieren, Darstellung, Display-Sperre, Offline, Links, Team-Notizen,
- * Verwaltung (Admin), Hilfe, Abmelden.
+ * Reiter „Einstellungen“ (früher „Mehr“, R13): **Übersicht mit Unterseiten** (28.12.2026). Am Handy öffnet jede Zeile
+ * eine Unterseite mit „‹ Einstellungen“, am iPad/Rechner steht die Übersicht links und der Bereich rechts. Welche
+ * Bereiche es gibt und was ihre Zeile sagt: `utils/einstellungenBereiche.ts`.
  *
- * **Nur noch Zusammensetzung** (#407, 23.09.2026). Bis dahin stand alles in dieser einen Datei (623
- * Zeilen, zwölf Zustände, sechs Fenster). Jetzt tragen die Bausteine ihren Zustand selbst:
- * `InstallierenHinweis`, `VersionsFuss`, und die Verwaltung über `useVerwaltung` mit
- * `VerwaltungZeilen` (im Inhalt) und `VerwaltungFenster` (in der Überlagerung). Was die Seite tut,
- * halten die Tests in `Settings.test.tsx` fest – geschrieben und grün VOR dem Aufteilen.
+ * Der Zustand der Schalter bleibt hier (nicht in den Bereichen), sonst zeigte die Liste am iPad veraltete Stände. Die
+ * Verwaltung tragen `useVerwaltung`, `VerwaltungZeilen` (im Inhalt) und `VerwaltungFenster` (in der Überlagerung).
  */
 export function Settings({
   site,
@@ -107,7 +123,10 @@ export function Settings({
   userName,
   onLogout,
   onReplayIntro,
+  seite,
 }: SettingsProps) {
+  const handy = useMedienAbfrage(HANDY_BREITE);
+  const { blatt } = useBlatt();
   const verwaltung = useVerwaltung(site, isAdmin);
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
@@ -147,125 +166,52 @@ export function Settings({
   // An der Bau-Adresse statt an der Wurzel: In der Extension liegt die App unter /ccm/<Kürzel>/ (#335).
   const logo = `${import.meta.env.BASE_URL}${theme === 'dark' ? 'logo-rund-dunkel.png' : 'logo-rund-hell.png'}`;
 
-  return (
-    <SeitenGeruest
-      titel="Einstellungen"
-      // Die Gemeinde-Karte steht an der Stelle der Überschrift – „Einstellungen“ sagt schon der Reiter (28.10.2026, Name seit R13).
-      // Die Ablaufvorlagen sind nicht mehr hier, sondern im „⋯“ der Termine: Arbeitsseiten gehören in ihren Reiter (R13).
-      stattTitel={
-        <div className={styles.profileCard}>
-          <img className={styles.profileLogo} src={logo} alt="" />
-          <div>
-            <div className={styles.profileName}>{site.orgName}</div>
-            {userName && <div className={styles.profileSub}>Angemeldet als {userName}</div>}
-          </div>
-        </div>
-      }
-      ueberlagerung={<VerwaltungFenster site={site} isAdmin={isAdmin} v={verwaltung} />}
-    >
-      {funktionen.installieren && <InstallierenHinweis />}
+  const sichtbar = sichtbareBereiche({
+    teamNotizen: canUseGlobalNotes,
+    mitLinks: site.links.length > 0,
+    verwaltung: isAdmin && siteGeladen,
+  });
+  const gewaehlt = seite.bereich && sichtbar.includes(seite.bereich) ? seite.bereich : null;
+  // Am iPad/Rechner ist immer ein Bereich offen, am Handy sonst die Übersicht.
+  const offen: EinstellungenBereich | null = handy ? gewaehlt : (gewaehlt ?? 'aussehen');
 
-      {/* Darstellung */}
-      <div className={styles.group}>
-        <div className={styles.groupHdr}>Darstellung</div>
-        <div className={styles.cardList}>
-          <div className={styles.setRow}>
-            <span className={styles.setLabel}>Erscheinungsbild</span>
-            <Segment
-              className={styles.themeSeg}
-              value={themePref}
-              options={THEME_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-              onChange={setThemePref}
-            />
-          </div>
-          {/* OS3: dunkles Liedblatt – je Gerät, auch im Liedblatt unter „Aussehen“. */}
-          <BlattEinstellung />
-        </div>
-      </div>
+  const staende = bereichStaende({
+    themePref,
+    blatt,
+    start,
+    ablauf: eigenerAblauf,
+    liedansicht,
+    doppeltipp,
+    display: wakePref,
+    ablaufImBlatt,
+    live: liveMitschalten,
+    offline: funktionen.offline ? autoOffline : undefined,
+    teilen: sharing,
+    links: site.links,
+  });
 
-      {/* Während des Spielens */}
-      <div className={styles.group}>
-        <div className={styles.groupHdr}>Während des Spielens</div>
-        <div className={styles.cardList}>
-          <SchalterZeile label="Display aktiv halten" an={wakePref} onUmschalten={onToggleWake} />
-          {/* #551: Seiten untereinander statt blättern – je Gerät (am Handy vielleicht anders als am iPad). */}
-          <div className={styles.setRow}>
-            <span className={styles.setLabel}>Liedansicht</span>
-            <Segment
-              className={styles.themeSeg}
-              value={liedansicht}
-              ariaLabel="Liedansicht"
-              options={LIEDANSICHT_OPTIONS}
-              onChange={waehleLiedansicht}
-            />
-          </div>
-          <p className={styles.installHint}>
-            „Scrollen“ geht Teil für Teil: Jeder Klick oder Tritt bringt den nächsten Teil nach
-            oben. Gilt nur für dieses Gerät.
-          </p>
-          <SchalterZeile
-            label="Ablauf im Liedblatt"
-            neu
-            hinweis="Zeigt den Ablauf beim Spielen: am Handy unten zum Durchwischen, am iPad über „Ablauf“ oben links. Ein Tipp auf ein Lied öffnet es. Gilt nur für dieses Gerät."
-            an={ablaufImBlatt}
-            onUmschalten={() => {
-              setAblaufImBlattState(!ablaufImBlatt);
-              setAblaufImLiedblatt(!ablaufImBlatt);
-            }}
+  const inhalt: Record<EinstellungenBereich, () => ReactNode> = {
+    aussehen: () => (
+      <EinstellungsGruppe ort={ORT_GERAET}>
+        <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
+          <span className={styles.setLabel}>Erscheinungsbild</span>
+          <Segment
+            className={styles.themeSeg}
+            value={themePref}
+            ariaLabel="Erscheinungsbild"
+            options={THEME_OPTIONS}
+            onChange={setThemePref}
           />
-          {/* LK2: erst damit gibt es am Blatt den Knopf „Live“ – und nur für alle, die Live steuern dürfen. */}
-          <SchalterZeile
-            label="Live mitschalten"
-            neu
-            hinweis="Zeigt am Liedblatt den Knopf „Live“. Ist er an, geht die Live-Ansicht von ChurchTools beim Weiterblättern mit. Du siehst ihn nur, wenn du sie bei diesem Termin steuern darfst. Gilt nur für dieses Gerät."
-            an={liveMitschalten}
-            onUmschalten={() => {
-              setLiveMitschaltenState(!liveMitschalten);
-              setLiveMitschalten(!liveMitschalten);
-            }}
-          />
-          {/* OS2 „Teil für Teil“: drei Einstellungen fürs Scrollen, je Gerät – auch im Liedblatt unter „Aussehen“. */}
-          <SchalterZeile
-            label="Nach dem Sprung aufleuchten"
-            neu
-            an={teilFuerTeil.aufleuchten}
-            onUmschalten={() => setTeilFuerTeil({ aufleuchten: !teilFuerTeil.aufleuchten })}
-          />
-          <SchalterZeile
-            label="Sprungleiste am Rand"
-            neu
-            an={teilFuerTeil.sprungleiste}
-            onUmschalten={() => setTeilFuerTeil({ sprungleiste: !teilFuerTeil.sprungleiste })}
-          />
-          <div className={styles.setRow}>
-            <span className={styles.setLabel}>
-              Weiterschalten <Etikett ton="blau">neu</Etikett>
-            </span>
-            <Segment
-              className={styles.themeSeg}
-              value={teilFuerTeil.weiterschalten}
-              ariaLabel="Weiterschalten"
-              options={WEITERSCHALTEN_OPTIONS}
-              onChange={(w) => setTeilFuerTeil({ weiterschalten: w })}
-            />
-          </div>
-          <p className={styles.installHint}>
-            Diese drei gelten bei „Scrollen“ und nur für dieses Gerät. „Sofort“ wirkt über Apple TV
-            oft ruhiger. Du findest sie auch im Liedblatt unter „Aussehen“.
-          </p>
-          {/* 21.12.2026: Doppeltipp in die Mitte schließt das Liedblatt – je Gerät, Vorgabe aus. */}
-          <SchalterZeile
-            label="Doppeltipp schließt das Lied"
-            neu
-            an={doppeltipp}
-            onUmschalten={() => setDoppeltippSchliesst(!doppeltipp)}
-          />
-          <p className={styles.installHint}>
-            Zweimal schnell in die Mitte des Liedblatts tippen führt zurück zum Ablauf bzw. zur
-            Liederliste. Ein einfacher Tipp blendet die Leisten dann einen Moment später aus und
-            ein. Gilt nur für dieses Gerät.
-          </p>
-          {/* 30.10.2026: für Sängerinnen und Sänger – persönlich, auf allen Geräten (Konto-Einstellung). */}
+        </div>
+        {/* OS3: dunkles Liedblatt – je Gerät, auch im Liedblatt unter „Aussehen“. */}
+        <BlattEinstellung />
+      </EinstellungsGruppe>
+    ),
+
+    liedblatt: () => (
+      <>
+        <EinstellungsGruppe titel="Inhalt" ort={ORT_KONTO}>
+          {/* 30.10.2026: für Sängerinnen und Sänger – persönlich (Konto-Einstellung). */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
             <span className={styles.setLabel}>Lieder öffnen mit</span>
             <Segment
@@ -276,12 +222,13 @@ export function Settings({
               onChange={waehleStart}
             />
           </div>
-          <p className={styles.installHint}>
-            Gilt auf allen deinen Geräten. Was du an einem Lied selbst wählst, bleibt für dieses
-            Lied.
-          </p>
-          {/* #1216: drei Stufen, Vorgabe „Wie im Text“; persönlich, auf allen Geräten (Konto-Einstellung). Gilt für jedes
-              Lied ohne eigene Wahl im Lied-Menü (18.12.2026). */}
+          <p className={styles.installHint}>Eine eigene Wahl am Lied hat Vorrang.</p>
+        </EinstellungsGruppe>
+
+        {/* „Ablauf darstellen“ und „Eigene Einträge“ bleiben auch bei „Wie im Text“ sichtbar: Ein einzelnes Lied kann
+            im Lied-Menü „Wie gesungen“ gewählt haben, dann wirken beide (`pdfOptionsForSong`). */}
+        <EinstellungsGruppe titel="Eigener Ablauf eines Lieds" ort={ORT_KONTO}>
+          {/* #1216: drei Stufen, Vorgabe „Wie im Text“. Gilt für jedes Lied ohne eigene Wahl im Lied-Menü. */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
             <span className={styles.setLabel}>Eigener Ablauf</span>
             <Segment
@@ -293,12 +240,12 @@ export function Settings({
             />
           </div>
           <p className={styles.installHint}>
-            Für Lieder mit eigenem Ablauf: „Mit Ablaufhinweis“ zeigt oben die Ablaufzeile, die Teile
-            bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese Reihenfolge,
-            Wiederholungen ausgeschrieben. Das ist die Vorgabe – im Lied-Menü unter „Ablauf“ kannst
-            du für einzelne Lieder etwas anderes wählen. Gilt auf allen deinen Geräten.
+            Für Lieder, in denen eine eigene Reihenfolge steht. „Mit Ablaufhinweis“ zeigt oben die
+            Ablaufzeile, die Teile bleiben wie im Text. „Wie gesungen“ stellt die Teile in diese
+            Reihenfolge, Wiederholungen ausgeschrieben. Im Lied-Menü unter „Ablauf“ kannst du für
+            einzelne Lieder etwas anderes wählen.
           </p>
-          {/* #1221: Darstellung des Ablaufs im Kopf (Dezent / Kürzel / Groß) – persönlich, auf allen Geräten. */}
+          {/* #1221: Darstellung des Ablaufs im Kopf (Dezent / Kürzel / Groß). */}
           <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
             <span className={styles.setLabel}>Ablauf darstellen</span>
             <Segment
@@ -315,97 +262,199 @@ export function Settings({
           </p>
           <SchalterZeile
             label="Eigene Einträge auch im Blatt"
-            hinweis="Zum Beispiel „Zwischenspiel“: Steht im Ablauf, aber nicht im Text. An: eine schmale Zeile an dieser Stelle. Wirkt nur bei „Wie gesungen“. Gilt auf allen deinen Geräten."
+            hinweis="Zum Beispiel „Zwischenspiel“ als schmale Zeile: steht im Ablauf, aber nicht im Text. Wirkt nur bei „Wie gesungen“."
             an={eigene}
             onUmschalten={() => setEigeneImBlatt(!eigene)}
           />
-        </div>
-      </div>
+        </EinstellungsGruppe>
+      </>
+    ),
 
-      {/* Offline-Reserve */}
-      {funktionen.offline && (
-        <div className={styles.group}>
-          <div className={styles.groupHdr}>Offline</div>
-          <div className={styles.cardList}>
+    blaettern: () => (
+      <>
+        <EinstellungsGruppe ort={ORT_GERAET}>
+          {/* #551: Seiten untereinander statt blättern (am Handy vielleicht anders als am iPad). */}
+          <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
+            <span className={styles.setLabel}>Liedansicht</span>
+            <Segment
+              className={styles.themeSeg}
+              value={liedansicht}
+              ariaLabel="Liedansicht"
+              options={LIEDANSICHT_OPTIONS}
+              onChange={waehleLiedansicht}
+            />
+          </div>
+          <p className={styles.installHint}>
+            „Scrollen“ geht Teil für Teil: Jeder Klick oder Tritt bringt den nächsten Teil nach
+            oben.
+          </p>
+          {/* OS2 „Teil für Teil“: diese drei wirken nur beim Scrollen – beim Blättern gibt es sie nicht. */}
+          {liedansicht === 'scrollen' && (
+            <div className={styles.unter}>
+              <SchalterZeile
+                label="Nach dem Sprung aufleuchten"
+                neu
+                an={teilFuerTeil.aufleuchten}
+                onUmschalten={() => setTeilFuerTeil({ aufleuchten: !teilFuerTeil.aufleuchten })}
+              />
+              <SchalterZeile
+                label="Sprungleiste am Rand"
+                neu
+                an={teilFuerTeil.sprungleiste}
+                onUmschalten={() => setTeilFuerTeil({ sprungleiste: !teilFuerTeil.sprungleiste })}
+              />
+              <div className={`${styles.setRow} ${styles.setRowUmbruch}`}>
+                <span className={styles.setLabel}>
+                  Weiterschalten <Etikett ton="blau">neu</Etikett>
+                </span>
+                <Segment
+                  className={styles.themeSeg}
+                  value={teilFuerTeil.weiterschalten}
+                  ariaLabel="Weiterschalten"
+                  options={WEITERSCHALTEN_OPTIONS}
+                  onChange={(w) => setTeilFuerTeil({ weiterschalten: w })}
+                />
+              </div>
+              <p className={styles.installHint}>
+                „Sofort“ wirkt über Apple TV oft ruhiger. Du findest diese drei auch im Liedblatt
+                unter „Aussehen“.
+              </p>
+            </div>
+          )}
+        </EinstellungsGruppe>
+
+        <EinstellungsGruppe ort={ORT_GERAET}>
+          {/* 21.12.2026: Doppeltipp in die Mitte schließt das Liedblatt – Vorgabe aus. */}
+          <SchalterZeile
+            label="Doppeltipp schließt das Lied"
+            neu
+            hinweis="Zweimal schnell in die Mitte tippen führt zurück zum Ablauf oder zur Liederliste. Ein einfacher Tipp blendet die Leisten dann einen Moment später aus und ein."
+            an={doppeltipp}
+            onUmschalten={() => setDoppeltippSchliesst(!doppeltipp)}
+          />
+        </EinstellungsGruppe>
+      </>
+    ),
+
+    gottesdienst: () => (
+      <>
+        <EinstellungsGruppe ort={ORT_GERAET}>
+          <SchalterZeile label="Display aktiv halten" an={wakePref} onUmschalten={onToggleWake} />
+          {funktionen.offline && (
             <SchalterZeile
               label="Kommende Gottesdienste offline halten"
               an={autoOffline}
               onUmschalten={toggleAutoOffline}
             />
-          </div>
-        </div>
-      )}
+          )}
+        </EinstellungsGruppe>
+        <EinstellungsGruppe titel="Ablauf und Live" ort={ORT_GERAET}>
+          <SchalterZeile
+            label="Ablauf im Liedblatt"
+            neu
+            hinweis="Zeigt den Ablauf beim Spielen: am Handy unten zum Durchwischen, am iPad über „Ablauf“ oben links. Ein Tipp auf ein Lied öffnet es."
+            an={ablaufImBlatt}
+            onUmschalten={() => {
+              setAblaufImBlattState(!ablaufImBlatt);
+              setAblaufImLiedblatt(!ablaufImBlatt);
+            }}
+          />
+          {/* LK2: erst damit gibt es am Blatt den Knopf „Live“ – und nur für alle, die Live steuern dürfen. */}
+          <SchalterZeile
+            label="Live mitschalten"
+            neu
+            hinweis="Zeigt am Liedblatt den Knopf „Live“. Ist er an, geht die Live-Ansicht von ChurchTools beim Weiterblättern mit. Du siehst ihn nur, wenn du sie bei diesem Termin steuern darfst."
+            an={liveMitschalten}
+            onUmschalten={() => {
+              setLiveMitschaltenState(!liveMitschalten);
+              setLiveMitschalten(!liveMitschalten);
+            }}
+          />
+        </EinstellungsGruppe>
+      </>
+    ),
 
-      {/* Weitere Angebote: frei konfigurierbare externe Links (für alle sichtbar) */}
-      {site.links.length > 0 && (
-        <div className={styles.group}>
-          <div className={styles.groupHdr}>Weitere Angebote</div>
-          <div className={styles.cardList}>
-            {site.links.map((link) => (
-              <a
-                key={link.id}
-                className={`${styles.setRow} ${styles.tappable} ${styles.linkRow}`}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                <span className={styles.setLabel}>{link.label}</span>
-                <Icon name="external" size={18} className={styles.extIcon} />
-              </a>
-            ))}
-          </div>
-        </div>
-      )}
+    notizen: () => (
+      <EinstellungsGruppe ort={ORT_KONTO}>
+        <SchalterZeile
+          label="Meine Anmerkungen teilen"
+          an={Boolean(sharing)}
+          onUmschalten={toggleSharing}
+        />
+        {sharingError && <p className={styles.sharingError}>{sharingError}</p>}
+        <p className={styles.installHint}>
+          Berechtigte Teammitglieder können deine Anmerkungen dann im Lied unter „Notizen von …“
+          ansehen und übernehmen.
+        </p>
+      </EinstellungsGruppe>
+    ),
 
-      {/* Team-Notizen: eigenes Teilen (nur für berechtigte Teammitglieder sichtbar) */}
-      {canUseGlobalNotes && (
-        <div className={styles.group}>
-          <div className={styles.groupHdr}>Team-Notizen</div>
-          <div className={styles.cardList}>
-            <SchalterZeile
-              label="Meine Anmerkungen teilen"
-              an={Boolean(sharing)}
-              onUmschalten={toggleSharing}
-            />
-            {sharingError && <p className={styles.sharingError}>{sharingError}</p>}
-            <p className={styles.installHint}>
-              Berechtigte Teammitglieder können deine Anmerkungen dann im Lied unter „Notizen von …"
-              ansehen und übernehmen.
-            </p>
-          </div>
-        </div>
-      )}
-
-      {isAdmin &&
-        (siteGeladen ? (
-          <VerwaltungZeilen site={site} v={verwaltung} />
-        ) : (
-          <p className={styles.installHint}>
-            Die Verwaltung erscheint, sobald die Einstellungen geladen sind.
-          </p>
+    angebote: () => (
+      <EinstellungsGruppe>
+        {site.links.map((link) => (
+          <a
+            key={link.id}
+            className={`${styles.setRow} ${styles.tappable} ${styles.linkRow}`}
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span className={styles.setLabel}>{link.label}</span>
+            <Icon name="external" size={18} className={styles.extIcon} />
+          </a>
         ))}
+      </EinstellungsGruppe>
+    ),
 
-      {/* Hilfe */}
-      <div className={styles.group}>
-        <div className={styles.groupHdr}>Hilfe</div>
-        <div className={styles.cardList}>
-          <button className={`${styles.setRow} ${styles.tappable}`} onClick={onReplayIntro}>
-            <span className={styles.setLabel}>Einführung nochmal ansehen</span>
-            <Icon name="chev-right" size={18} className={styles.extIcon} />
-          </button>
-        </div>
+    verwaltung: () => <VerwaltungZeilen site={site} v={verwaltung} />,
+  };
+
+  const profil = (
+    <div className={styles.profileCard}>
+      <img className={styles.profileLogo} src={logo} alt="" />
+      <div>
+        <div className={styles.profileName}>{site.orgName}</div>
+        {userName && <div className={styles.profileSub}>Angemeldet als {userName}</div>}
       </div>
+    </div>
+  );
 
-      {/* Konto – in der ChurchTools-Erweiterung meldet man sich in ChurchTools ab (#336). */}
+  const liste = (
+    <div className={styles.liste}>
+      <EinstellungsListe
+        eintraege={sichtbar.map((b) => ({ id: b, ...BEREICHE[b], stand: staende[b] }))}
+        aktiv={handy ? undefined : (offen ?? undefined)}
+        onOeffnen={(b) => {
+          seite.oeffnen(b, handy);
+          scrolleZumAnfang();
+        }}
+      />
+    </div>
+  );
+
+  // Was nicht zu einem Bereich gehört: steht auf der ersten Seite (am iPad/Rechner links unter der Liste).
+  const einzeln = (
+    <>
+      {isAdmin && !siteGeladen && (
+        <p className={styles.installHint}>
+          Die Verwaltung erscheint, sobald die Einstellungen geladen sind.
+        </p>
+      )}
+      <EinstellungsGruppe>
+        <KlickZeile className={styles.setRow} onClick={onReplayIntro}>
+          <span className={styles.setLabel}>Einführung ansehen</span>
+        </KlickZeile>
+        {funktionen.updateSuche && <UpdateSuche />}
+      </EinstellungsGruppe>
+
+      {/* In der ChurchTools-Erweiterung meldet man sich in ChurchTools ab (#336). */}
       {funktionen.abmelden && (
-        <div className={styles.group}>
-          <div className={styles.cardList}>
-            <button className={`${styles.setRow} ${styles.tappable}`} onClick={onLogout}>
-              <span className={`${styles.setLabel} ${styles.danger}`}>Abmelden</span>
-              <Icon name="logout" size={18} className={styles.dangerIcon} />
-            </button>
-          </div>
-        </div>
+        <EinstellungsGruppe>
+          <button className={`${styles.setRow} ${styles.tappable}`} onClick={onLogout}>
+            <span className={`${styles.setLabel} ${styles.danger}`}>Abmelden</span>
+            <Icon name="logout" size={18} className={styles.dangerIcon} />
+          </button>
+        </EinstellungsGruppe>
       )}
 
       {funktionen.hinweisAufServerVariante && <ServerVarianteHinweis />}
@@ -414,6 +463,61 @@ export function Settings({
       <SupportBox />
 
       <VersionsFuss />
+    </>
+  );
+
+  const fenster = <VerwaltungFenster site={site} isAdmin={isAdmin} v={verwaltung} />;
+
+  if (handy && offen) {
+    return (
+      <SeitenGeruest
+        key={offen}
+        titel={BEREICHE[offen].titel}
+        zurueck={seite.zurueck}
+        zurueckLabel="Einstellungen"
+        ueberlagerung={fenster}
+      >
+        {inhalt[offen]()}
+        <div className={styles.abstandUnten} />
+      </SeitenGeruest>
+    );
+  }
+
+  if (handy) {
+    return (
+      <SeitenGeruest
+        key="uebersicht"
+        titel="Einstellungen"
+        // Die Gemeinde-Karte steht an der Stelle der Überschrift – „Einstellungen“ sagt schon der Reiter (28.10.2026, R13).
+        stattTitel={profil}
+        ueberlagerung={fenster}
+      >
+        {liste}
+        {funktionen.installieren && <InstallierenHinweis />}
+        {einzeln}
+      </SeitenGeruest>
+    );
+  }
+
+  return (
+    <SeitenGeruest titel="Einstellungen" stattTitel={<></>} ueberlagerung={fenster}>
+      <div className={styles.zwei}>
+        <div className={styles.links}>
+          {profil}
+          {liste}
+          {funktionen.installieren && <InstallierenHinweis />}
+          {einzeln}
+        </div>
+        {offen && (
+          <section aria-labelledby="einstellungen-bereich">
+            <h2 id="einstellungen-bereich" className={styles.bereichTitel}>
+              {BEREICHE[offen].titel}
+            </h2>
+            {inhalt[offen]()}
+            <div className={styles.abstandUnten} />
+          </section>
+        )}
+      </div>
     </SeitenGeruest>
   );
 }

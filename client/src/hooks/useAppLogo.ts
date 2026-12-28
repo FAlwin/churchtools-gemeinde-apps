@@ -20,7 +20,7 @@ import { useSiteConfig } from './useSiteConfig';
  * Solange das Bild lädt (oder es nicht laden konnte), ist der Wert `null`; die PDF entsteht dann
  * eben ohne Logo. Ein fehlendes Logo darf das Liederheft nicht aufhalten.
  *
- * Hat die Gemeinde das Logo ausgeblendet (Verwaltung → „Liedblatt: Logo zeigen“, `logoZeigen`), ist der
+ * Hat die Gemeinde das Logo ausgeblendet (Verwaltung → „Logo zeigen“, `logoZeigen`), ist der
  * Wert immer `null` – und folgt dem Schalter sofort.
  */
 export function useAppLogo(): HTMLImageElement | null {

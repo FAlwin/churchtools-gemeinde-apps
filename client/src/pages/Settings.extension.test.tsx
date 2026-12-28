@@ -14,6 +14,7 @@ vi.mock('../services/funktionen', async (original) => ({
     offline: false,
     installieren: false,
     abmelden: false,
+    updateSuche: false,
     gemeindeName: false,
     abwesenheiten: false,
     liedtextSuche: false,
@@ -51,6 +52,7 @@ vi.mock('../components/TerminArtenManager', () => ({
   TerminArtenManager: () => <div>Termin-Arten-Verwaltung</div>,
 }));
 vi.mock('../components/SupportBox', () => ({ SupportBox: () => null }));
+vi.mock('../components/UpdateSuche', () => ({ UpdateSuche: () => <div>Update-Suche</div> }));
 
 const { Settings } = await import('./Settings');
 const { PROJEKT_ADRESSE } = await import('../services/funktionen');
@@ -70,16 +72,47 @@ function zeige(): void {
       userName="Alwin Friesen"
       onLogout={vi.fn()}
       onReplayIntro={vi.fn()}
+      seite={{ bereich: null, oeffnen: vi.fn(), zurueck: vi.fn() }}
+    />,
+  );
+}
+
+/** Am iPad-Aufbau (jsdom): Die Zeile der Übersicht öffnet den Bereich rechts – der Zustand kommt hier von außen. */
+function zeigeBereich(bereich: 'verwaltung' | 'gottesdienst'): void {
+  render(
+    <Settings
+      site={{ ...DEFAULT_SITE_CONFIG, orgName: 'ECG Donrath' }}
+      siteGeladen
+      theme="light"
+      themePref="system"
+      setThemePref={vi.fn()}
+      wakePref={false}
+      onToggleWake={vi.fn()}
+      isAdmin
+      canUseGlobalNotes={false}
+      userName="Alwin Friesen"
+      onLogout={vi.fn()}
+      onReplayIntro={vi.fn()}
+      seite={{ bereich, oeffnen: vi.fn(), zurueck: vi.fn() }}
     />,
   );
 }
 
 describe('„Einstellungen" in der ChurchTools-Erweiterung', () => {
-  it('kein Abmelden, kein Offline, kein Installieren', () => {
+  it('kein Abmelden, keine Update-Suche, kein Offline, kein Installieren', () => {
     zeige();
     expect(screen.queryByText('Abmelden')).toBeNull();
-    expect(screen.queryByText('Kommende Gottesdienste offline halten')).toBeNull();
+    expect(screen.queryByText('Update-Suche')).toBeNull();
     expect(screen.queryByText(/Als App installieren/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Im Gottesdienst/ }).textContent).not.toContain(
+      'Offline',
+    );
+  });
+
+  it('unter „Im Gottesdienst“ fehlt das Offlinehalten', () => {
+    zeigeBereich('gottesdienst');
+    expect(screen.getByText('Display aktiv halten')).toBeTruthy();
+    expect(screen.queryByText('Kommende Gottesdienste offline halten')).toBeNull();
   });
 
   /**
@@ -87,13 +120,12 @@ describe('„Einstellungen" in der ChurchTools-Erweiterung', () => {
    * kommt aus ChurchTools, die Abwesenheiten folgen erst (3b-3). Team-Notizen seit 3b-4b.
    */
   it('Verwaltung für Admins: Links, Standard-Ansicht, Anmerkungen – ohne Name und Termin-Arten', () => {
-    zeige();
-    expect(screen.getByText('Verwaltung')).toBeTruthy();
+    zeigeBereich('verwaltung');
     expect(screen.getByText('Links verwalten')).toBeTruthy();
-    expect(screen.getByText('Liedblatt: Standard-Ansicht')).toBeTruthy();
+    expect(screen.getByText('Standard-Ansicht')).toBeTruthy();
     expect(screen.getByText('Anmerkungen')).toBeTruthy();
     expect(screen.queryByText('Organisation / Name')).toBeNull();
-    expect(screen.queryByText('Abwesenheiten: Termin-Arten')).toBeNull();
+    expect(screen.queryByText('Termin-Arten')).toBeNull();
     // Ohne Leserecht an der Kategorie bekommen Musiker die Einstellungen nicht – das steht dabei.
     expect(screen.getByText(/view custom data/)).toBeTruthy();
   });
@@ -104,9 +136,9 @@ describe('„Einstellungen" in der ChurchTools-Erweiterung', () => {
     expect(screen.getByText('Mehr erfahren').getAttribute('href')).toBe(PROJEKT_ADRESSE);
   });
 
-  it('was es gibt, bleibt: Darstellung und Einführung', () => {
+  it('was es gibt, bleibt: Aussehen und Einführung', () => {
     zeige();
     expect(screen.getByText('Erscheinungsbild')).toBeTruthy();
-    expect(screen.getByText('Einführung nochmal ansehen')).toBeTruthy();
+    expect(screen.getByText('Einführung ansehen')).toBeTruthy();
   });
 });

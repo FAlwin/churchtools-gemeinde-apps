@@ -65,7 +65,7 @@ Lieds. In ChurchTools hängt an deiner Person unter **Anhänge** je bemalter Sei
 **Das muss passieren:** Kein Knopf führt ins Leere. Unter **Einstellungen** gibt es kein „Als App
 installieren", keinen Bereich „Offline" und kein „Abmelden" – dafür unten den Hinweis „Erweiterung für
 ChurchTools" mit **Mehr erfahren**. In der **Verwaltung** fehlen „Organisation / Name" und
-„Abwesenheiten: Termin-Arten" (der Rest: TF-EXT-06, TF-EXT-07). Bei **Lieder** bietet ein langer Suchbegriff
+„Termin-Arten“ (der Rest: TF-EXT-06, TF-EXT-07). Bei **Lieder** bietet ein langer Suchbegriff
 keine Suche im Liedtext an (die Reiter „Häufigkeit/Zuletzt" gibt es seit v2.32: TF-EXT-10). Bei den Terminen
 fehlt das Wolken-Symbol „Für offline speichern". (Ablauf und Tempo gibt es seit 3b-1 – TF-EXT-04; Lieder
 verwalten seit 3b-2 – TF-EXT-05.)
@@ -156,7 +156,7 @@ Auswahl der Kategorie zeigt nur die, in denen du Lieder bearbeiten darfst. Kein 
 und gilt auf jedem Gerät – auch für den Musiker, sobald seine Gruppe die Kategorie sehen darf. Ohne
 dieses Recht bekommt der Musiker „Akkorde", aber keine Fehlermeldung.
 
-1. Als Admin unter **Einstellungen → Verwaltung → Liedblatt: Standard-Ansicht** auf **PDF zuerst** stellen →
+1. Als Admin unter **Einstellungen › Verwaltung → Standard-Ansicht** auf **PDF zuerst** stellen →
    **Speichern**. Unter **Links verwalten** einen Link anlegen → **Speichern**.
 2. Seite neu laden: Der Link steht unter **Weitere Angebote**, die Standard-Ansicht zeigt „PDF zuerst".
 3. Als Musiker die Erweiterung öffnen, das Lied öffnen → es zeigt die **Akkorde** (Recht fehlt noch).

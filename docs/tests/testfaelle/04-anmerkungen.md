@@ -414,7 +414,7 @@ werden nie stillschweigend überschrieben, die Quelle bleibt unverändert.
    Original liegen, und bietet **„Übernehmen …“** und **„Schließen“** an. Sie verschwindet **nicht von selbst** (eine
    Minute warten). Antippen: Die Rückfrage öffnet direkt mit dem Original. Ein zweites Mal mit **Schließen**: Die
    Meldung ist weg, sonst ändert sich nichts.
-7. Im **Scroll-Modus** (Einstellungen › Liedansicht: Scrollen) dasselbe einmal: Die Anmerkungen stehen danach auch auf
+7. Im **Scroll-Modus** (Einstellungen › Blättern und Tippen › Liedansicht: Scrollen) dasselbe einmal: Die Anmerkungen stehen danach auch auf
    der langen Seite.
 8. Ein zweites Gerät öffnen: Übernommene Anmerkungen auf einem Akkordblatt sind dort ebenfalls da (Konto).
 
@@ -465,7 +465,7 @@ kleiner, gibt es mehr oder weniger Spalten oder springt der Teil auf eine andere
 **Das muss passieren:** Steht eine Text-Notiz in einem Teil, der im gesungenen Ablauf mehrmals vorkommt, lässt sie
 sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, danach nie wieder (je Gerät).
 
-1. Einstellungen → „Eigener Ablauf“: **Wie gesungen**. Liedansicht **Blättern**. Ein Lied mit `{flow: …}` öffnen, in
+1. Einstellungen › Liedblatt → „Eigener Ablauf“: **Wie gesungen**. Liedansicht **Blättern**. Ein Lied mit `{flow: …}` öffnen, in
    dem der Chorus mehrmals vorkommt (Demo: `?demo=chart&lied=ablauf`, „Treu“).
 2. Anmerken → Text, neben den **ersten Chorus** „leise!“ schreiben, außerhalb tippen: Ein Hinweis „Übrigens“ zeigt auf
    den Kettenglied-Knopf unten in der Text-Spalte („… automatisch bei jedem Chorus stehen“), ohne „Schritt 1 von 1“ und
@@ -494,7 +494,7 @@ sich an jedem Vorkommen zeigen. Beim ersten Mal erklärt ein Hinweis den Knopf, 
 
 **Das muss passieren:** Die Liedansicht „Scrollen“ zeigt Text-Notizen dort, wo ihr Teil steht – wie beim Blättern.
 
-1. Einstellungen → „Eigener Ablauf“: **Wie gesungen**. Liedansicht **Blättern**. Demo `?demo=chart&lied=ablauf`,
+1. Einstellungen › Liedblatt → „Eigener Ablauf“: **Wie gesungen**. Liedansicht **Blättern**. Demo `?demo=chart&lied=ablauf`,
    „Treu“: neben den **ersten Chorus** „leise!“ schreiben und das Kettenglied einschalten (TF-ANNO-18).
 2. Liedansicht **Scrollen**: „leise!“ steht an allen drei Chorussen, jeweils mit dem kleinen Kettenglied.
 3. Aussehen → Schrift **A+** dreimal: „leise!“ bleibt neben der ersten Zeile jedes Chorus (die Notiz selbst wird
@@ -577,7 +577,7 @@ bisher. Beim Ansehen wird bei B nichts gespeichert.
 3. Das Blatt behält B's Schrift und Spalten. Kringel und Notiz stehen bei ihrem Wort – nicht auf A's Höhe.
 4. **Zusammenführen** › Übernehmen: Kringel und Notiz stehen bei B an derselben Stelle wie eben, B's Schrift bleibt.
    Eigene Striche von B in diesem Lied bleiben, wo sie waren.
-5. Dasselbe im **Scrollen** (Einstellungen › Liedansicht): Beim Ansehen steht der Kringel auf der Rolle bei seinem Wort.
+5. Dasselbe im **Scrollen** (Einstellungen › Blättern und Tippen): Beim Ansehen steht der Kringel auf der Rolle bei seinem Wort.
 6. **Konto A**: ein Lied nehmen, dessen Striche vor dem 23.12.2026 gemalt und seitdem nicht angefasst wurden (oder einen
    alten Strich dazulassen). **Konto B** sieht es an: Das Blatt wechselt in A's Schrift und Spalten, die Striche stehen
    wie bei A – wie vor diesem Stand.

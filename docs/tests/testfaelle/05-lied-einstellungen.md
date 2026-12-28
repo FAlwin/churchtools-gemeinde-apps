@@ -849,7 +849,7 @@ seiner Stelle. Im Blatt selbst steht es nur, wenn der Schalter **„Eigene Eintr
    den Teilen – beim **Blättern**, beim **Scrollen** und in **Als PDF teilen**.
 6. Vorher an einen Teil unterhalb der Zeile eine Notiz und einen Strich setzen, dann den Schalter aus und an → beide
    bleiben an ihrem Teil.
-7. **Einstellungen**: derselbe Schalter steht unter „Eigener Ablauf“. Auf einem zweiten Gerät ist er nach kurzer Zeit
+7. **Einstellungen › Liedblatt**: derselbe Schalter steht unter „Eigener Ablauf eines Lieds“. Auf einem zweiten Gerät ist er nach kurzer Zeit
    genauso gestellt.
 8. Alle Teile entfernen, sodass nur „Zwischenspiel“ bleibt → die Karte sagt, dass das Blatt das Lied wie im Text zeigt.
 

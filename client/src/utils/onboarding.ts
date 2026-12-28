@@ -3,7 +3,7 @@ import { lokalSchreiben } from './lokalSpeicher';
 
 /**
  * Merker + Schrittdefinitionen der geführten Einführung (#Onboarding). Der „gesehen"-Zustand liegt
- * in localStorage (pro Gerät); „Einführung nochmal ansehen" im Reiter „Einstellungen“ setzt ihn zurück.
+ * in localStorage (pro Gerät); „Einführung ansehen“ im Reiter „Einstellungen“ setzt ihn zurück.
  */
 const PREFIX = 'worship:onboard-';
 //
@@ -240,7 +240,7 @@ export const CHART_STEPS: CoachStep[] = [
 export const CHART_SCHRITT_SCROLLEN: CoachStep = {
   selector: '[data-tour="chart-blaettern"]',
   title: 'Teil für Teil',
-  body: 'Die Lieder stehen untereinander, über jedem Teil ein Balken. Ein Pedal oder die Pfeiltasten holen den nächsten Teil nach oben; passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter. Der blaue Strich links zeigt, wo ihr seid. Wischen geht weiterhin. Ein Tipp aufs Blatt blendet die Leisten aus – dann hat das Blatt die ganze Fläche. Zum Blättern zurück: unter „Einstellungen“ bei „Liedansicht“.',
+  body: 'Die Lieder stehen untereinander, über jedem Teil ein Balken. Ein Pedal oder die Pfeiltasten holen den nächsten Teil nach oben; passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter. Der blaue Strich links zeigt, wo ihr seid. Wischen geht weiterhin. Ein Tipp aufs Blatt blendet die Leisten aus – dann hat das Blatt die ganze Fläche. Zum Blättern zurück: unter „Einstellungen › Blättern und Tippen“ bei „Liedansicht“.',
 };
 
 /** Die Sprungleiste am Rand (OS2) – fehlt sie (ausgeblendet, nur Dokumente), überspringt `Coachmarks` den Schritt. */

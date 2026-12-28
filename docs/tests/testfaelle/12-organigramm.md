@@ -1074,6 +1074,6 @@ das Organigramm. Ein zweiter Durchlauf ändert nichts, und nie verschwindet ein 
 - **Priorität:** hoch
 - **Betrifft:** `shared/organigramm/zugangSoll.ts`, `shared/organigramm/ablagen.ts`, `shared/ct/einrichtungAuswahl.ts`, `ui/einrichtung/traeger.ts`, `ui/einrichtung/ZugriffWahl.tsx`, `organigramm/src/zugangDaten.ts`, `organigramm/src/ZugangAssistent.tsx`, `organigramm/src/ZugangEinrichtung.tsx`, `organigramm/src/ZugangHinweis.tsx`, `organigramm/src/EinstellungenFenster.tsx`, `organigramm/src/App.tsx`, `organigramm/src/demoZugang.ts`
 - **Automatisiert:** größtenteils – `zugangSoll.test.ts` (Soll gegen die Anleitung, Hinweise), `zugangDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Durchlauf, Aussetzer ohne Schreiben), `Zugang.test.tsx` (Assistent, Prüfliste, Hinweise, wer „Einstellungen“ sieht); echte Rechte und ob ChurchTools das Schreiben mit genau diesen zwei Rechten annimmt, zeigt nur die Test-Instanz
-- **Historie:** ER-5b (28.12.2026)
+- **Historie:** #1492 (ER-5b); in der Test-Instanz mit einem Wegwerf-Modul durchgespielt am 28.12.2026, auch mit genau den zwei Rechten samt Gruppentyp-Rolle
 
 </details>

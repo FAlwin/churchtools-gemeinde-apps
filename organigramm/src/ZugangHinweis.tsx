@@ -26,9 +26,8 @@ export function ZugangHinweis({
       {art === 'anlegenFehlt' && (
         <>
           Das Organigramm ist noch nicht eingerichtet. Dir fehlt dazu das Recht{' '}
-          <b>„Kategorien erstellen“</b> bei der Erweiterung „Organigramm“. Du kannst es dir in
-          ChurchTools unter Administration, Berechtigungen selbst geben. Öffne danach diese Seite
-          neu.
+          <b>„Kategorien erstellen“</b> bei der Erweiterung „Organigramm“. Du kannst es dir in der
+          Rechteverwaltung von ChurchTools selbst geben. Öffne danach diese Seite neu.
         </>
       )}
       {art === 'verwaltenFehlt' && (

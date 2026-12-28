@@ -76,6 +76,11 @@ describe('Hinweis über dem Organigramm', () => {
     expect(screen.queryByRole('button', { name: 'Einrichten …' })).toBeNull();
   });
 
+  it('sagt den Weg mit dem Namen, der im Menü von ChurchTools steht', async () => {
+    await oeffne('zugangrecht');
+    expect(await screen.findByText(/in der Rechteverwaltung von ChurchTools/)).toBeTruthy();
+  });
+
   it.each(['mitglied', 'zugangfertig', 'zugangunklar'])('%s: kein Hinweis', async (fall) => {
     await oeffne(fall);
     await ruhe();

@@ -25,7 +25,7 @@ import {
 import {
   darfVerwalten,
   gruppenRollenAus,
-  ENTZOGEN_MELDUNG,
+  entzogenMeldung,
   rechteAusrichten,
   rollenIdsAus,
   rollenLesen,
@@ -157,7 +157,8 @@ export function vorschlag(rollen: readonly GruppenRolle[]): Wahl {
 
 /**
  * **Eine Gruppe einrichten oder ihre Einrichtung ändern.** Liefert die gespeicherte Einstellung; wirft
- * `NichtUebernommen`, wenn das Nachlesen etwas anderes zeigt als verlangt.
+ * `NichtUebernommen`, wenn das Nachlesen etwas anderes zeigt als verlangt – und ganz zuletzt `Entzogen`, wenn alles steht, aber
+ * einzelne Rechte in ChurchTools bewusst entzogen sind.
  */
 export async function gruppeEinrichten(
   modul: number,
@@ -230,7 +231,6 @@ export async function gruppeEinrichten(
   const plan = ausgerichtet.plan;
   if (ausgerichtet.fehlt.length || ausgerichtet.nochDa.length)
     throw new NichtUebernommen('die Rechte der Rollen');
-  if (ausgerichtet.entzogen.length) throw new Entzogen(ENTZOGEN_MELDUNG);
 
   // 4. Die Einstellung – erst jetzt, sie ist der Vermerk „eingerichtet“. Scheitert sie, bleiben die gerade
   // gesetzten Zusatzrechte ungemerkt (und werden später nicht entzogen) – lieber das als ein falsches „eingerichtet“.
@@ -251,5 +251,8 @@ export async function gruppeEinrichten(
   if (JSON.stringify(gespeichert?.inhalt) !== text)
     throw new NichtUebernommen('die Einstellung der Gruppe');
 
+  // In ChurchTools Entzogenes ist ein Dauerzustand, kein Abbruch: Eingerichtet ist die Gruppe, gesagt wird es zuletzt.
+  if (ausgerichtet.entzogen.length)
+    throw new Entzogen(entzogenMeldung(ausgerichtet.entzogen, gruppenRollenAus(rollenRoh)));
   return einstellung;
 }

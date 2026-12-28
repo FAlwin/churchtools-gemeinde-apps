@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { entzogenBei, istVonHand, type Befund } from '@shared/ct/einrichtung';
+import { entzogenBei, istBehebbar, istVonHand, type Befund } from '@shared/ct/einrichtung';
 import { auchIn, lueckenSaetze, type KachelAngabe } from '@shared/ct/einrichtungKacheln';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { KlickZeile } from '../bedienung/KlickZeile';
@@ -38,7 +38,10 @@ export function KachelVorschau({
       .filter((b) => !istVonHand(b.punkt))
       .map((b) =>
         b.stand.art === 'fehlt' && entzogenBei(b).length > 0
-          ? { ...b, stand: { art: 'fehlt', rechte: b.stand.rechte } }
+          ? {
+              ...b,
+              stand: istBehebbar(b) ? { art: 'fehlt', rechte: b.stand.rechte } : { art: 'ok' },
+            }
           : b,
       ),
   );

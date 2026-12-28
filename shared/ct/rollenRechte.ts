@@ -115,8 +115,20 @@ export const rechteAus = (rolle: number, zeilen: unknown): Recht[] =>
 export const entzogeneAus = (rolle: number, zeilen: unknown): Recht[] =>
   zeilenAus(rolle, zeilen, true);
 
-/** Die Meldung, wenn `rechteAusrichten` etwas Entzogenes stehen ließ. */
-export const ENTZOGEN_MELDUNG = entzogenText('einige Rechte dieser Rollen', 2);
+/** Die Meldung, wenn `rechteAusrichten` etwas Entzogenes stehen ließ – mit den Rollen, damit man die Stelle in ChurchTools findet. */
+export function entzogenMeldung(
+  entzogen: readonly Recht[],
+  rollen: readonly { id: number; name: string }[],
+): string {
+  const namen = [...new Set(entzogen.map((r) => r.rolle))].map(
+    (id) => `„${rollen.find((r) => r.id === id)?.name ?? `Rolle ${id}`}“`,
+  );
+  const zahl = entzogen.length;
+  return entzogenText(
+    `${zahl === 1 ? 'ein Recht' : `${zahl} Rechte`} von ${namen.join(' und ')}`,
+    zahl,
+  );
+}
 
 /** Aus `rechte`, was laut `entzogen` entzogen ist – genau diese Auswahl oder „-- Alle --“. */
 function davonEntzogen(rechte: readonly Recht[], entzogen: readonly Recht[]): Recht[] {

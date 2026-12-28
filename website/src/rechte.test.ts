@@ -302,13 +302,17 @@ describe('rechteSetzen', () => {
     );
   });
 
-  it('in ChurchTools entzogen: klare Meldung statt „nicht übernommen“, der Entzug wird nicht überschrieben', async () => {
+  it('in ChurchTools entzogen: bleibt so, das Übrige samt Leitung steht – und zuletzt sagt es, bei welcher Rolle', async () => {
     entzogen = [r(3290, N.modulSehen)];
     await expect(
       rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }]),
-    ).rejects.toMatchObject({ status: 422, message: expect.stringContaining('entzogen') });
+    ).rejects.toMatchObject({
+      name: 'Entzogen',
+      message: expect.stringMatching(/steht ein Recht von „Leiter“ als entzogen/),
+    });
     expect(rechte).not.toContainEqual(r(3290, N.modulSehen));
     expect(rechte.length).toBeGreaterThan(0);
+    expect(leitungAusWerten(werte)).toEqual([3290]);
   });
 
   it('übernimmt ChurchTools ein DELETE nicht: NichtUebernommen', async () => {
@@ -616,6 +620,22 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
     expect(sortiert(rechte)).toEqual(
       sortiert([...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()]),
     );
+  });
+
+  it('in ChurchTools entzogen, bei Untergruppe und Website: alle Schritte laufen, die Leitung steht, beide Rollen werden genannt', async () => {
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
+    entzogen = [r(3323, N.modulSehen), r(3290, N.kategorieSehen, 117)];
+    const e = await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG).catch((x: unknown) => x);
+    expect(e).toMatchObject({ name: 'Entzogen' });
+    expect((e as Error).message).toMatch(/2 Rechte von „Leiter \(Website – Jugend\)“ und „Leiter“/);
+    const ohneEntzug = [
+      ...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']),
+      ...sollUG(),
+    ].filter(
+      (x) => !entzogen.some((y) => JSON.stringify(sortiert([x])) === JSON.stringify(sortiert([y]))),
+    );
+    expect(sortiert(rechte)).toEqual(sortiert(ohneEntzug));
+    expect(leitungAusWerten(werte, JUGEND)).not.toBeNull();
   });
 
   it('Rechte der Untergruppe scheitern: NICHT als „eingerichtet“ gemeldet, die Website-Rollen werden nicht angefasst', async () => {

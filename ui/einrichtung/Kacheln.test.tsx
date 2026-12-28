@@ -119,6 +119,30 @@ describe('Vorschau als Kacheln', () => {
     expect(screen.queryByText(/bei allen/)).toBeNull();
   });
 
+  it('nur Entzogenes: keine Kachel, kein „Etwas fehlt“, aber der Satz dazu; zur Wahl steht nur der Rest', async () => {
+    const entzogen = [{ recht: 'modulSehen', kategorie: null }] as const;
+    const spion = await fenster({ nord: { art: 'fehlt', rechte: [], entzogen }, sued: FEHLT });
+    expect(screen.queryByRole('checkbox', { name: /Nord/ })).toBeNull();
+    expect(screen.getByText('Etwas fehlt, bei Rolle sued.')).toBeTruthy();
+    expect(screen.getByText(/„Erweiterung sehen“ als entzogen/)).toBeTruthy();
+    await klick('1 Region einrichten');
+    expect(ids(spion)).toEqual([['sued'], []]);
+  });
+
+  it('teils entzogen: „Mehr“ nennt nur, was dazukommt; am Ende ist die Region nicht „bereit“', async () => {
+    const entzogen = [{ recht: 'datenSehen', kategorie: null }] as const;
+    await fenster({ nord: { ...FEHLT, entzogen } });
+    await klick('Einzeln ansehen und wählen');
+    await klick('Mehr zu Rolle nord');
+    const nord = within(screen.getByRole('region', { name: 'Nord' }));
+    expect(nord.getByText('Erweiterung sehen')).toBeTruthy();
+    expect(nord.queryByText('Daten sehen')).toBeNull();
+    expect(screen.getByText(/„Daten sehen“ als entzogen/)).toBeTruthy();
+    await klick('1 Region einrichten');
+    expect(screen.queryByText('Alle 2 Regionen sind bereit')).toBeNull();
+    expect(screen.getByText(/„Daten sehen“ als entzogen/)).toBeTruthy();
+  });
+
   it('nur Gemeinsames fehlt: „Einrichten“ ohne Zahl, die Ablage bleibt gesperrt', async () => {
     const spion = await fenster({ gemeinsam: { art: 'fehlt', rechte: [] } });
     await klick('Einzeln ansehen und wählen');

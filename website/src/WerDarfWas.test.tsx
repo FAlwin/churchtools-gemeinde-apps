@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, Entzogen } from '@ui/ct/fehler';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
 import { WerDarfWas } from './WerDarfWas';
 import * as R from './rechte';
@@ -224,6 +224,16 @@ describe('Wer darf was – Untergruppen (W3b-4a)', () => {
     await screen.findByLabelText(feld('Technik-Leiter'));
     fireEvent.click(bereich('Website – Technik').querySelector('button')!);
     const meldung = await screen.findByText(/„Website – Technik“ ist eingerichtet/);
+    expect(meldung.textContent).not.toMatch(/Noch nicht gesetzt/);
+    expect(r.ladeWerDarfWas).toHaveBeenCalledTimes(2);
+  });
+
+  it('in ChurchTools entzogen: gesagt ohne „Noch nicht gesetzt“, neu gelesen', async () => {
+    r.untergruppeRechteSetzen.mockRejectedValueOnce(new Entzogen('X steht als entzogen.'));
+    render(<WerDarfWas gruppe={344} kategorien={KAT} />);
+    await screen.findByLabelText(feld('Technik-Leiter'));
+    fireEvent.click(bereich('Website – Technik').querySelector('button')!);
+    const meldung = await screen.findByText(/X steht als entzogen/);
     expect(meldung.textContent).not.toMatch(/Noch nicht gesetzt/);
     expect(r.ladeWerDarfWas).toHaveBeenCalledTimes(2);
   });

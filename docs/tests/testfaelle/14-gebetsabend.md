@@ -19,7 +19,7 @@ angehakt hat.
 3. „Wer startet die Übertragung?“: Ohne Gruppe ist **Weiter** gesperrt. Gruppe und Rollen wählen, **Weiter**.
 4. „Wann wird übertragen?“: Kalender wählen, **Weiter**.
 5. „Das ändert sich in ChurchTools“: zwei Ablagen (nicht abwählbar), je Status und je Rolle eine Zeile, der Kalender. Bei einer
-   Zeile **Genau** tippen: Die einzelnen Rechte stehen da.
+   Zeile **Mehr** tippen: Die einzelnen Rechte stehen da.
 6. Das Fenster mit dem **X** schließen und die Seite neu laden: immer noch „einrichten“, unter **Administration →
    Berechtigungen** ist nichts dazugekommen.
 7. Noch einmal bis zur Vorschau, eine Rolle abwählen und einrichten: Haken für Haken, dann „ist startklar“.

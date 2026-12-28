@@ -83,8 +83,9 @@ describe('EinrichtungsFenster', () => {
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Ablage/ }).disabled).toBe(true);
     expect(screen.queryByRole('checkbox', { name: /Gäste/ })).toBeNull();
     expect(screen.getByText(/Ließ sich nicht prüfen/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Rechte für Mitglieder genau ansehen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr zu Rechte für Mitglieder' }));
     expect(screen.getByText('Erweiterung sehen')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Weniger zu Rechte für Mitglieder' })).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /Mitglieder/ }));
     fireEvent.click(screen.getByRole('button', { name: '1 Punkt einrichten' }));
     await warten();

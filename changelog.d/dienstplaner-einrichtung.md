@@ -10,4 +10,5 @@
 
 ### Geändert (Anmeldungen + Gemeinde-Stream)
 
+- **Vorschau der Einrichtung:** Der Knopf, der die einzelnen Rechte aufklappt, heißt jetzt **„Mehr“** statt „Genau“.
 - **Einrichtung prüfen:** Fehlt einer Rolle alles, steht dort kurz „fehlt“ statt einer langen Aufzählung. Was genau, zeigt das Aufklappen.

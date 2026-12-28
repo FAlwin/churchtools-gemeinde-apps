@@ -400,7 +400,7 @@ verwalten“.)
 2. **Wer arbeitet mit den Anmeldungen?** Status und/oder Rollen in Gruppen wählen. Wer die Erweiterung in ChurchTools schon
    sehen darf (z. B. die Leitung der Nachweise), steht darunter und wird mit geprüft.
 3. **Was bekommen neue Personen?** Status, Standort und Bereich.
-4. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Genau** zeigt die einzelnen Rechte. Was du nicht möchtest,
+4. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
    wählst du ab (nur die Ablagen sind nötig). Erst der Knopf darunter speichert.
 5. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
 

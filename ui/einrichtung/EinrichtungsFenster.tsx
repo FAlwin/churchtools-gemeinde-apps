@@ -255,10 +255,10 @@ export function EinrichtungsFenster({
                           </WahlZeile>
                           <TextKnopf
                             onClick={() => umschalten(p.id)}
-                            ariaLabel={`${p.titel} genau ansehen`}
+                            ariaLabel={`${offen.has(p.id) ? 'Weniger' : 'Mehr'} zu ${p.titel}`}
                             ariaExpanded={offen.has(p.id)}
                           >
-                            {offen.has(p.id) ? 'Weniger' : 'Genau'}
+                            {offen.has(p.id) ? 'Weniger' : 'Mehr'}
                           </TextKnopf>
                         </div>
                         {offen.has(p.id) && (

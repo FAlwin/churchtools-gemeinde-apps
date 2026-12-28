@@ -1149,6 +1149,11 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
+- **`dienstplan-v2.10.0` (28.12.2026) = geführt einrichten (ER-3, #1474/#1476).** Assistent mit Vorschau und Prüfliste, Rechte an den
+  **Rollen je Gruppe** (Soll `shared/dienstplan/einrichtungSoll.ts`, Leitungen planen ohne neues Recht, „Planungsrecht“ nur für eigens gewählte
+  Rollen), klare Sätze statt leerem „Planen“. Rechte am Gruppentyp zählen mit; `+see group` gehört dazu, sonst nennt ChurchTools die eigene Gruppe
+  nicht. In der Test-Instanz durchgespielt (TF-ABLAUF-84) und von Alwin getestet. Nicht geprüft: mehrere neue Dienstgruppen auf einmal in
+  ChurchTools, Konto mit nur einem der zwei Einrichtungs-Rechte. Schritte 7–9 folgen mit ER-4. Keine Tour (der Dienstplaner hat keine).
 - **`dienstplan-v2.9.1` (28.12.2026) = richtiger Beginn nach „Zurück“ (#1477).** Fund aus dem Gottesdienst am 27.12.: „Abschluss“ stand
   40 s zu früh offen, gezeigt wurde dieser Klick. Welcher Lauf der Beginn war, sagt NUR `beginnLauf` (`shared/ct/liveVerlauf.ts`), für
   Live-Ansicht und Rückblick. Dazu #1473 (Tonart in der Editor-Vorschau) und der Fehlertext der Brücke (#1471). Geprüft mit Tests und den

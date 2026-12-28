@@ -139,6 +139,7 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
   let ct: FalschesCt;
   beforeEach(() => {
     ct = new FalschesCt();
+    ct.gruppenRollen.set(9, [{ id: 91, groupTypeRoleId: 15 }]);
     ct.rechte.set(70, [{ authId: SEHEN, dataId: null }]);
     for (const z of ['status:2', 'group_role:91', 'person:1'])
       ct.rechteAn.set(z, [
@@ -147,7 +148,8 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
       ]);
   });
   const leer: Auswahl = { status: [], gruppen: [], weggelassen: [], fertig: false };
-  const punkte = (a: Auswahl = leer) => punkteAus(a, TRAEGER, (z) => `${z.art} ${z.id}`);
+  const punkte = (a: Auswahl = leer) =>
+    punkteAus(a, TRAEGER, (z) => `${z.art} ${z.id}`, [{ id: 9, rollen: [91] }]);
   const los = (a?: Auswahl) =>
     einrichtungAusfuehren(ct.port, ct.modulPort, MODUL, punkte(a), {
       verweigert: 'nein',
@@ -234,7 +236,7 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
 
 describe('Abschnitte und fremde Ablagen', () => {
   it('Ablagen und Rechte finden ihren Abschnitt', () => {
-    const p = punkteAus({ ...AUSWAHL }, [], () => 'x');
+    const p = punkteAus({ ...AUSWAHL }, [], () => 'x', []);
     expect([...new Set(p.map(abschnittVon))]).toEqual(['ablagen', 'zugriff']);
   });
   it('die Ablagen der Nachweise sind fremd, die eigenen drei nicht', () => {

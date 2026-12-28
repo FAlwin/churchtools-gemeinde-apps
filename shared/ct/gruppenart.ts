@@ -63,7 +63,11 @@ export class GruppenartFehler extends Error {
 const anders = (text: string): GruppenartFehler => new GruppenartFehler('anders', text, '');
 
 /** Eine Liste lesen – keine Liste heißt: Antwort in unbekannter Gestalt, nicht „leer“. */
-export async function listeHolen<T>(port: CtPort, pfad: string, was: string): Promise<T[]> {
+export async function listeHolen<T>(
+  port: Pick<CtPort, 'holen'>,
+  pfad: string,
+  was: string,
+): Promise<T[]> {
   const roh = await port.holen<unknown>(pfad);
   if (!Array.isArray(roh))
     throw new GruppenartFehler('unlesbar', `${was} ließ sich nicht nachlesen.`, was);

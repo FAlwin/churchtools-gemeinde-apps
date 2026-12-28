@@ -24,6 +24,7 @@ import {
 } from '@shared/ct/zeitraum';
 import { planenZeitraum } from '@shared/dienstplan/start';
 import type { TermineZustand } from './Termine';
+import { keineTermineText } from './keineTermine';
 import type { TermineDaten } from './ladeTermine';
 import { ZeitraumKnopf } from '@ui/bedienung/ZeitraumKnopf';
 import {
@@ -750,14 +751,17 @@ export function Planen({
   else if (!plan || !d || plan.spalten.length === 0)
     inhalt = hinweis(
       z.art === 'abHeute'
-        ? `In den nächsten ${quelle.wochen} Wochen stehen keine Termine an.`
+        ? keineTermineText(`In den nächsten ${quelle.wochen} Wochen`, quelle.verborgen)
         : z.art === 'letzte'
-          ? `In den letzten ${z.monate} Monaten gab es keine Termine.`
-          : z.art === 'naechste'
-            ? `In den nächsten ${z.monate} Monaten stehen keine Termine an.`
-            : z.art === 'monat'
-              ? `Im ${zeitraumText(z)} stehen keine Termine an.`
-              : `Vom ${zeitraumText(z).replace(' – ', ' bis ')} stehen keine Termine an.`,
+          ? keineTermineText(`In den letzten ${z.monate} Monaten`, quelle.verborgen, true)
+          : keineTermineText(
+              z.art === 'naechste'
+                ? `In den nächsten ${z.monate} Monaten`
+                : z.art === 'monat'
+                  ? `Im ${zeitraumText(z)}`
+                  : `Vom ${zeitraumText(z).replace(' – ', ' bis ')}`,
+              quelle.verborgen,
+            ),
     );
   else {
     // Die gezeigten Gruppen mit den gezeigten Diensten – daraus rechnen Matrix, Raster, Kopf und Zettel (`planFilter.ts`).

@@ -156,6 +156,7 @@ export function punkteAus(a: Auswahl, namen: Namen): Punkt[] {
         id: `rolle:${id}`,
         titel: `Rechte für „${namen.rolle(id) ?? `Rolle ${id}`}“ in „${namen.gruppe ?? `Gruppe ${a.gruppe}`}“`,
         ziel: { art: 'group_role', id },
+        gruppe: a.gruppe!,
         rechte: RECHTE_TECHNIK,
       }),
     ),

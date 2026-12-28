@@ -34,7 +34,8 @@ import {
   type KategorieEintrag,
   type ModulPort,
 } from './modulDaten';
-import { datenRechteNummernAus, type DatenRechteNummern } from './rollenRechte';
+import { datenRechteNummernAus, type DatenRechteNummern, type RolleRoh } from './rollenRechte';
+import { merkeVersprechen } from './versprechenMerker';
 
 /** Ein Lesevorgang: gelesen (`wert`) oder nicht lesbar (`ok: false` – Recht, Netz, Server, unbekannte Gestalt). */
 export type Gelesen<T> = { ok: true; wert: T } | { ok: false };
@@ -63,6 +64,12 @@ export interface AblagePunkt extends PunktBasis {
 export interface RechtePunkt extends PunktBasis {
   art: 'rechte';
   ziel: RechtZiel;
+  /**
+   * Nur bei einer Rolle in einer Gruppe (`group_role`), dort Pflicht: die Gruppe. Dieselbe Rolle am **Gruppentyp** kann die
+   * Rechte schon tragen – sie wirken, stehen aber nicht in der Liste der Gruppenrolle (gemessen 26.12.2026). Über die Gruppe
+   * findet der Kern sie. Fehlt die Angabe, ist ein fehlendes Recht „nicht prüfbar“.
+   */
+  gruppe?: number;
   rechte: readonly RechtSoll[];
 }
 
@@ -203,6 +210,47 @@ export interface Befund {
   stand: PunktStand;
 }
 
+/** Die Rolle des Gruppentyps, die zu einer Rolle in einer Gruppe gehört. Wirft, wenn sie sich nicht finden lässt. */
+async function typRolleLesen(ct: Pick<CtPort, 'holen'>, p: RechtePunkt): Promise<number> {
+  const rollen =
+    p.gruppe === undefined
+      ? []
+      : await listeHolen<RolleRoh>(ct, `/groups/${p.gruppe}/roles`, p.titel);
+  const id = ctId(rollen.find((r) => ctId(r.id) === p.ziel.id)?.groupTypeRoleId);
+  if (id === null)
+    throw new GruppenartFehler(
+      'unlesbar',
+      `${p.titel}: Die Rolle ließ sich in ChurchTools nicht finden.`,
+      p.titel,
+    );
+  return id;
+}
+
+/**
+ * **Was am Ziel eines Punkts wirklich fehlt** – die eine Rechnung für Prüfen und Durchführen. Bei einer Rolle in einer Gruppe
+ * zählt auch, was an derselben Rolle des Gruppentyps steht. Gelesen wird die nur, wenn an der Gruppenrolle etwas fehlt; jeder
+ * Lesefehler wirft (nie „fehlt“).
+ */
+async function offeneRechte<S extends SollRecht>(
+  ct: Pick<CtPort, 'holen'>,
+  p: RechtePunkt,
+  soll: readonly S[],
+): Promise<S[]> {
+  const an = (art: RechtZiel['art'], id: number) =>
+    listeHolen<RechtRoh>(ct, `/permissions/${art}/${id}`, p.titel);
+  const offen = fehlendeRechte(await an(p.ziel.art, p.ziel.id), soll);
+  if (offen.length === 0 || p.ziel.art !== 'group_role') return offen;
+  return fehlendeRechte(await an('group_type_role', await typRolleLesen(ct, p)), offen);
+}
+
+/** Liest jeden Pfad nur einmal – für einen Prüflauf: Viele Rollen teilen sich Gruppe und Gruppentyp. */
+function einmalLesen(ct: Pick<CtPort, 'holen'>): Pick<CtPort, 'holen'> {
+  const gelesen = merkeVersprechen<unknown>();
+  return {
+    holen: <T>(pfad: string) => gelesen.hole(pfad, () => ct.holen<unknown>(pfad)) as Promise<T>,
+  };
+}
+
 async function punktPruefen(
   ct: Pick<CtPort, 'holen'>,
   lage: ModulLage,
@@ -216,12 +264,7 @@ async function punktPruefen(
       : { art: 'fehlt', rechte: [] };
   }
   const { soll, ohneAblage } = sollMitNummern(p, lage.nummern, lage.kategorien);
-  const zeilen = await listeHolen<RechtRoh>(
-    ct as CtPort,
-    `/permissions/${p.ziel.art}/${p.ziel.id}`,
-    p.titel,
-  );
-  const fehlen = fehlendeRechte(zeilen, soll).map((r) => r.quelle);
+  const fehlen = (await offeneRechte(ct, p, soll)).map((r) => r.quelle);
   // Was nachweislich fehlt, wird gemeldet – auch wenn eine andere Ablage nicht zu sehen ist.
   if (fehlen.length === 0 && ohneAblage.length > 0 && lage.versteckte)
     return { art: 'nichtPruefbar', versteckt: true };
@@ -244,11 +287,12 @@ export async function einrichtungPruefen(
   fremd?: FremdeAblage,
 ): Promise<Befund[]> {
   const lage = await modulLageLesen(ct, p, modul, fremd);
+  const lesen = einmalLesen(ct);
   const befunde: Befund[] = [];
   for (const punkt of punkte) {
     let stand: PunktStand;
     try {
-      stand = await punktPruefen(ct, lage, punkt);
+      stand = await punktPruefen(lesen, lage, punkt);
     } catch {
       stand = { art: 'nichtPruefbar' };
     }
@@ -342,7 +386,9 @@ export async function einrichtungAusfuehren(
           `${punkt.titel}: Die Ablage dazu ist in ChurchTools nicht zu finden. Es wurden keine Rechte gesetzt.`,
           '',
         );
-      await rechteErgaenzenAn(ct, punkt.ziel, soll, `(${punkt.titel})`);
+      // Was schon am Gruppentyp steht, wird nicht noch einmal gesetzt – sonst täte der Lauf mehr, als die Vorschau zeigt.
+      const offen = await offeneRechte(ct, punkt, soll);
+      if (offen.length > 0) await rechteErgaenzenAn(ct, punkt.ziel, offen, `(${punkt.titel})`);
     } else if (!(await punkt.stimmt())) {
       await punkt.tun();
       if (!(await punkt.stimmt()))

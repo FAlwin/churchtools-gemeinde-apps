@@ -3,7 +3,8 @@
  * ChurchTools-Antworten nach, in der Form, die an der Test-Instanz gemessen wurde (12. und 13.10.2026),
  * damit die Seite ohne Instanz zu sehen ist. `?demo=mitglied` zeigt jemanden ohne Planer-Recht,
  * `?demo=fehler` den Fehlerfall, `?demo=personenfehler` eine Gruppe, deren Mitglieder in der Ansicht „Personen“
- * beim ersten Mal scheitern. Der Termin „Gottesdienst (Live-Probe)“ (107) beginnt immer in 2–3 Minuten nach dem Laden der
+ * beim ersten Mal scheitern. **Klare Sätze (ER-3):** `?demo=leer` – noch keine Dienste angelegt,
+ * `?demo=verborgen` – Termine ohne sichtbare Dienste, `?demo=ohneplanung` mit `#/planen` – jemand, der nichts planen darf. Der Termin „Gottesdienst (Live-Probe)“ (107) beginnt immer in 2–3 Minuten nach dem Laden der
  * Seite – an ihm lassen sich in „Live“ die drei Betriebsarten (Reiter „Einstellungen“), das Zeitkonto sowie (L4-3) ±,
  * „Ende voraussichtlich“, „Warum“ und der Fehlklick-Hinweis ausprobieren (Weiter, gleich wieder Zurück);
  * die Seite neu laden setzt ihn zurück. **Rückblick und Ø (L4-4):** Der Gottesdienst vor einer Woche (108, `#/termin/108`) hat einen
@@ -34,6 +35,8 @@ const PLANER = {
   // (`/api/permissions/internal/groups` unten), damit „Abwesenheiten nicht sichtbar“ zu sehen ist.
   'manage absent': false,
 };
+/** Fälle ohne Planer-Recht: `mitglied` und `verborgen` leiten die Technik (planen dort also), `ohneplanung` leitet nichts. */
+const istMitglied = (fall: string) => ['mitglied', 'verborgen', 'ohneplanung'].includes(fall);
 const MITGLIED = {
   view: false,
   'view servicegroup': [],
@@ -528,14 +531,23 @@ const abwesenheit = (id: number, personId: number, grund: string, von: string, b
 });
 
 function daten(fall: string): Record<string, unknown> {
+  // `?demo=leer`: eine Gemeinde, die in ChurchTools noch keine Dienstkategorien und Dienste angelegt hat.
+  const leer = fall === 'leer' && {
+    '/api/services': { data: [] },
+    '/api/servicegroups': { data: [] },
+  };
+  return { ...grundDaten(fall), ...leer };
+}
+
+function grundDaten(fall: string): Record<string, unknown> {
   return {
     '/api/songs': LIEDER,
-    '/api/whoami': { data: { id: 1, firstName: fall === 'mitglied' ? 'Spike' : 'Alwin' } },
+    '/api/whoami': { data: { id: 1, firstName: istMitglied(fall) ? 'Spike' : 'Alwin' } },
     '/api/persons/1/groups': {
       data: [
         {
           group: { title: 'Technik', domainIdentifier: '7' },
-          groupTypeRoleId: 16,
+          groupTypeRoleId: fall === 'ohneplanung' ? 15 : 16,
           groupMemberStatus: 'active',
         },
         {
@@ -558,13 +570,13 @@ function daten(fall: string): Record<string, unknown> {
         // `?pp=nichtpruefbar`: Kategorien erstellen ja, „Berechtigungen verwalten“ nein → „nicht prüfbar“ (A17-6d, Regel 3).
         churchcore: {
           'administer persons':
-            fall !== 'mitglied' &&
+            !istMitglied(fall) &&
             new URLSearchParams(window.location.search).get('pp') !== 'nichtpruefbar',
         },
-        churchservice: fall === 'mitglied' ? MITGLIED : PLANER,
+        churchservice: istMitglied(fall) ? MITGLIED : PLANER,
         // „Termin bearbeiten“ (T3a): Titel, Zeit und Kalender nur in Kalendern mit „Kalender bearbeiten“ – der Planer in
         // „Gottesdienste“ und „Gemeindeveranstaltungen“, nicht in „Jugend“.
-        churchcal: { 'edit category': fall === 'mitglied' ? [] : [1, 2] },
+        churchcal: { 'edit category': istMitglied(fall) ? [] : [1, 2] },
       },
     },
     // Abwesend am Tag der offenen Anfrage (Gesang, erster Gottesdienst) – die Startseite warnt.
@@ -1433,7 +1445,7 @@ function speicherDemo(fall: string) {
   let naechste = 500;
   const ids = () => kategorien.map((k) => k.id);
   const rechte = () =>
-    fall === 'mitglied'
+    istMitglied(fall)
       ? {}
       : {
           view: true,
@@ -1743,7 +1755,15 @@ export function demoStarten(fall: string): void {
         : /^\/api\/events\/\d+$/.test(url.pathname)
           ? einTermin(Number(url.pathname.split('/').pop()))
           : url.pathname === '/api/events'
-            ? { data: termineVonBis(url.searchParams.get('from'), url.searchParams.get('to')) }
+            ? {
+                // `?demo=verborgen`: Es gibt Termine, aber ChurchTools zeigt an keinem einen Dienst; `?demo=leer`: gar keine.
+                data:
+                  fall === 'leer'
+                    ? []
+                    : termineVonBis(url.searchParams.get('from'), url.searchParams.get('to')).map(
+                        (t) => (fall === 'verborgen' ? { ...t, eventServices: [] } : t),
+                      ),
+              }
             : url.pathname === '/api/permissions/global'
               ? mitDienstplanerRechten(antworten[url.pathname])
               : antworten[url.pathname];

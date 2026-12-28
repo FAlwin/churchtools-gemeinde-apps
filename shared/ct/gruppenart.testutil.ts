@@ -40,6 +40,8 @@ export class FalschesCt {
   rechte = new Map<number, RechtZeile[]>();
   /** Rechte an den übrigen Zielen (`status`, `group_role`, `person`), Schlüssel `art:id`. */
   rechteAn = new Map<string, RechtZeile[]>();
+  /** Die Rollen je Gruppe (`GET /groups/{id}/roles`) mit ihrer Rolle am Gruppentyp. */
+  gruppenRollen = new Map<number, { id: number; groupTypeRoleId: number }[]>();
   /** Antwort von `GET /permissions/definitions` (Test-Instanz: Modul „anmeldungen“, „view“ = 2020, Speicher 2021–2028). */
   definitionen: unknown = {
     modules: [
@@ -84,6 +86,8 @@ export class FalschesCt {
       return JSON.parse(JSON.stringify(this.rechteAn.get(`${m[1]}:${m[2]}`) ?? [])) as T;
     if ((m = /^\/permissions\/global\/auths\/(\d+)\/assignment-summary$/.exec(pfad)))
       return (this.summaryKaputt ? { authId: Number(m[1]) } : this.summary(Number(m[1]))) as T;
+    if ((m = /^\/groups\/(\d+)\/roles$/.exec(pfad)))
+      return JSON.parse(JSON.stringify(this.gruppenRollen.get(Number(m[1])) ?? [])) as T;
     if (pfad === '/custommodules') return JSON.parse(JSON.stringify(this.module)) as T;
     if ((m = /^\/custommodules\/(\d+)\/customdatacategories$/.exec(pfad)))
       return JSON.parse(JSON.stringify(this.kategorien)) as T;

@@ -232,7 +232,7 @@ export function demoStarten(fall: string): void {
         },
       });
     }
-    const rechtePfad = /^\/permissions\/(status|group_role)\/(\d+)$/.exec(pfad);
+    const rechtePfad = /^\/permissions\/(status|group_role|group_type_role)\/(\d+)$/.exec(pfad);
     if (rechtePfad) {
       const ziel = `${rechtePfad[1]}:${rechtePfad[2]}`;
       const liste = zeilen.get(ziel) ?? [];
@@ -263,9 +263,9 @@ export function demoStarten(fall: string): void {
       ]);
     if (/^\/groups\/\d+\/roles$/.test(pfad))
       return antwort([
-        { id: LEITER, name: 'Leiter', isActive: true },
-        { id: MITARBEITER, name: 'Mitarbeiter', isActive: true },
-        { id: 73, name: 'Teilnehmer', isActive: true },
+        { id: LEITER, groupTypeRoleId: 16, name: 'Leiter', isActive: true },
+        { id: MITARBEITER, groupTypeRoleId: 15, name: 'Mitarbeiter', isActive: true },
+        { id: 73, groupTypeRoleId: 14, name: 'Teilnehmer', isActive: true },
       ]);
     if (pfad === '/custommodules') return antwort([{ id: MODUL, shorty: 'gebetsabend' }]);
     if (pfad === `/custommodules/${MODUL}/customdatacategories`) {

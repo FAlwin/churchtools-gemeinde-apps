@@ -112,16 +112,16 @@ ChurchTools-App und zusätzlich im Dienstplaner.
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit
 deren Sitzung. **Ein eigenes Rechte-System gibt es nicht.**
 
-| Wer                                | Darf im Dienstplaner                   | Woher (ChurchTools)                                                                      |
-| ---------------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------------- |
-| alle mit Zugang zur Erweiterung    | eigene Dienste und Gruppen sehen       | Erweiterung „Dienstplaner“ sehen                                                         |
-| Planer einer Dienstgruppe          | diese Dienstgruppe planen              | Recht „Dienste einer Dienstgruppe bearbeiten“ für diese Dienstgruppe                     |
-| Leitung der Gruppe eines Dienstes  | diesen Dienst planen                   | Rolle mit Leitung in der ChurchTools-Gruppe des Dienstes                                 |
-| Admin eines Termins                | an diesem Termin planen                | als Admin am Termin eingetragen                                                          |
-| Ablauf-Pflege                      | Abläufe bearbeiten (ab E6)             | Recht „Ablauf bearbeiten“ für den Kalender oder Admin des Termins                        |
-| Vorlagen-Pflege                    | Ablaufvorlagen bearbeiten (E10)        | Recht „Ablaufvorlagen bearbeiten“ (`edit agenda templates`) für den Kalender der Vorlage |
-| Planer mit Entwürfen               | Entwürfe einer Gruppe eintragen        | Rechte auf die Kategorie „Dienstplaner: Entwürfe <Gruppe>“ (s. u.)                       |
-| Admin („Berechtigungen verwalten“) | Erinnerungen in ChurchTools einrichten | Recht „Berechtigungen verwalten“ (`churchcore: administer persons`) – Schritt 13 unten   |
+| Wer                                | Darf im Dienstplaner                   | Woher (ChurchTools)                                                                                |
+| ---------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| alle mit Zugang zur Erweiterung    | eigene Dienste und Gruppen sehen       | Erweiterung „Dienstplaner“ sehen                                                                   |
+| Planer einer Dienstgruppe          | diese Dienstgruppe planen              | Recht „Dienste einzelner Dienstkategorien bearbeiten“ (`edit servicegroup`) für diese Dienstgruppe |
+| Leitung der Gruppe eines Dienstes  | diesen Dienst planen                   | Rolle mit Leitung in der ChurchTools-Gruppe des Dienstes                                           |
+| Admin eines Termins                | an diesem Termin planen                | als Admin am Termin eingetragen                                                                    |
+| Ablauf-Pflege                      | Abläufe bearbeiten (ab E6)             | Recht „Ablauf bearbeiten“ für den Kalender oder Admin des Termins                                  |
+| Vorlagen-Pflege                    | Ablaufvorlagen bearbeiten (E10)        | Recht „Ablaufvorlagen bearbeiten“ (`edit agenda templates`) für den Kalender der Vorlage           |
+| Planer mit Entwürfen               | Entwürfe einer Gruppe eintragen        | Rechte auf die Kategorie „Dienstplaner: Entwürfe <Gruppe>“ (s. u.)                                 |
+| Admin („Berechtigungen verwalten“) | Erinnerungen in ChurchTools einrichten | Recht „Berechtigungen verwalten“ (`churchcore: administer persons`) – Schritt 13 unten             |
 
 **Dienstkategorie nicht „für alle sichtbar“ (z. B. „Jugend“):** Wer die Dienstgruppe nicht sehen darf, bekommt das Event aus dem
 Gemeindekalender von ChurchTools trotzdem, aber **ohne Plätze** (`eventServices: []`; gemessen 27.11.2026, Test-Instanz). Der Dienstplaner
@@ -129,6 +129,11 @@ zeigt einen Termin ohne einen einzigen Platz deshalb **nicht** – weder in Star
 (`shared/dienstplan/leereTermine.ts`, angewandt in `ladeRohTermine`). **Ausnahme:** Wer alle Dienstgruppen sieht (z. B. Admins,
 `siehtAlleDienstgruppen`), sieht auch leere Termine – dort lassen sich in Planen Dienste einschalten. Ein einzelner Termin, den man über
 einen Link öffnet, bleibt davon unberührt.
+
+**Was dasteht, wenn nichts zu zeigen ist (ER-3, 27.12.2026):** Gibt es Termine, aber keinen mit sichtbaren Diensten, sagen Start, Dienste und
+Planen genau das statt „keine Termine“ (`dienstplaner/src/keineTermine.ts`). Wer `#/planen` öffnet, ohne planen zu dürfen, liest dort, was
+fehlt; auf der Startseite steht davon nichts. Hat die Gemeinde noch keine Dienstkategorien oder Dienste, sehen Admins („Berechtigungen
+verwalten“) einen Hinweis mit Link auf **Events › Stammdaten**; alle anderen lesen in `#/planen`, dass auch das Recht fehlen kann.
 
 Gemessen an der Test-Instanz (08. und 13.10.2026). Alle drei Wege gelten seit E3-4 (eine Regel:
 `darfDienstPlanen`). Der Reiter „Planen“ erscheint für globale Planer und Gruppenleitungen; wer nur Admin

@@ -90,6 +90,10 @@ export function usePlanZeitraum({
           zeilen: zeitraum.daten.zeilen,
           plan: zeitraum.daten.plan,
           wochen: 0,
+          // Geladen wird mit Vorlauf für ＋ – gezählt nur, was im gewählten Zeitraum liegt.
+          verborgen: zeitraum.daten.verborgen?.filter(
+            (tag) => !grenzen || (tag >= grenzen.von && tag <= grenzen.bis),
+          ),
           nachladeFehler: zeitraum.neuFehler,
         }
       : zeitraum.art === 'fehler'

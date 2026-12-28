@@ -262,6 +262,95 @@ describe('einrichtungPruefen', () => {
   });
 });
 
+describe('Rechte, die am Gruppentyp stehen', () => {
+  const GRUPPE = 7;
+  const TYP_ROLLE = 15;
+  const rolle: Punkt = {
+    ...rechtePunkt,
+    ziel: { art: 'group_role', id: 71 },
+    gruppe: GRUPPE,
+  };
+  const punkte = [ablagePunkt(ABLAGE), rolle];
+  /** Ablage da; am Gruppentyp stehen die ersten `zahl` der drei Rechte, an der Gruppenrolle nichts. */
+  const amTyp = async (zahl: number) => {
+    await los([ablagePunkt(ABLAGE)]);
+    const id = ct.kategorien[0].id;
+    ct.rechte.set(
+      TYP_ROLLE,
+      [
+        { authId: 2020, dataId: null },
+        { authId: 2021, dataId: id },
+        { authId: 2025, dataId: -1 },
+      ].slice(0, zahl),
+    );
+    ct.aufrufe = [];
+  };
+  beforeEach(() => {
+    ct.gruppenRollen.set(GRUPPE, [
+      { id: 70, groupTypeRoleId: 99 },
+      { id: 71, groupTypeRoleId: TYP_ROLLE },
+    ]);
+  });
+
+  it('zählen als vorhanden: nichts fehlt, und ein Lauf schreibt nichts', async () => {
+    await amTyp(3);
+    expect(await staende(punkte)).toEqual(['ok', 'ok']);
+    await los(punkte);
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('teils dort: gemeldet und gesetzt wird nur der Rest, und nur an der Gruppenrolle', async () => {
+    await amTyp(2);
+    const [, b] = await pruefen(punkte);
+    expect(b.stand).toEqual({
+      art: 'fehlt',
+      rechte: [{ recht: 'datenSehen', kategorie: 'daten' }],
+    });
+    await los(punkte);
+    expect(ct.aufrufe.map((a) => [a.pfad, (a.json as { authId: number }).authId])).toEqual([
+      ['/permissions/group_role/71', 2025],
+    ]);
+    expect(await staende(punkte)).toEqual(['ok', 'ok']);
+  });
+
+  it.each([
+    ['die Gruppenrolle', '/permissions/group_role/71'],
+    ['die Rolle am Gruppentyp', `/permissions/group_type_role/${TYP_ROLLE}`],
+    ['die Rollen der Gruppe', `/groups/${GRUPPE}/roles`],
+  ])('%s nicht lesbar: „nicht prüfbar“, nichts geschrieben', async (_was, pfad) => {
+    await amTyp(0);
+    stoere(pfad);
+    expect(await staende(punkte)).toEqual(['ok', 'nichtPruefbar']);
+    await expect(los(punkte)).rejects.toThrow('503');
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('Gruppe unbekannt oder Rolle nicht in ihr: „nicht prüfbar“, nie „fehlt“', async () => {
+    await amTyp(0);
+    expect(await staende([{ ...rolle, gruppe: undefined }])).toEqual(['nichtPruefbar']);
+    expect(await staende([{ ...rolle, gruppe: 8 }])).toEqual(['nichtPruefbar']);
+    await expect(los([{ ...rolle, gruppe: 8 }])).rejects.toMatchObject({
+      art: 'unlesbar',
+    });
+    expect(ct.aufrufe).toEqual([]);
+  });
+
+  it('ein Prüflauf liest Gruppe und Gruppentyp nur einmal, der nächste wieder frisch', async () => {
+    await amTyp(0);
+    const gelesen: string[] = [];
+    const echt = ct.holen;
+    ct.holen = <T>(q: string) => {
+      gelesen.push(q);
+      return echt<T>(q);
+    };
+    await pruefen([rolle, { ...rolle, id: 'zweiter' }]);
+    const typ = () => gelesen.filter((q) => q.includes('group_type_role') || q.includes('/roles'));
+    expect(typ()).toHaveLength(2);
+    await pruefen([rolle]);
+    expect(typ()).toHaveLength(4);
+  });
+});
+
 describe('gesamtStand', () => {
   const b = (...arten: ('ok' | 'fehlt' | 'nichtPruefbar')[]) =>
     arten.map((art) => ({

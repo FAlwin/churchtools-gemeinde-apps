@@ -2483,3 +2483,25 @@ Live-Instanz.**
 - **Historie:** 26.12.2026, drei Stolperstellen aus der Probe `bruecke-v1.0.0-rc1`; noch nicht durchgespielt
 
 </details>
+
+### TF-ABLAUF-83 · Dienstplaner: klare Sätze, wenn nichts zu sehen ist
+
+**Vorbereitung:** Ein Konto ohne Leitung und ohne Planer-Recht, das eine Dienstkategorie nicht sehen darf, und ein Admin-Konto. Für Schritt 4
+eine Gemeinde ohne Dienste (sonst in der Demo: `?demo=leer`).
+
+**Das muss passieren:** Die App sagt, was fehlt, statt still die Startseite oder „keine Termine“ zu zeigen.
+
+1. Mit dem Konto ohne Planer-Recht die Startseite öffnen: Dort steht **nichts** vom Planen, der Reiter „Planen“ fehlt.
+2. An die Adresse `#/planen` anhängen: Karte **„Du kannst hier noch nichts planen“** mit den zwei Wegen (Leitung oder Recht). „Start“ führt zurück.
+3. Im gezeigten Zeitraum gibt es nur Termine der nicht sichtbaren Dienstkategorie: Start und Dienste („Alle“) sagen „… gibt es Termine, aber keinen mit
+   Diensten, die du sehen darfst“. Gibt es gar keine Termine, steht weiter „… stehen keine Termine an“.
+4. Als Admin ohne angelegte Dienste: Karte **„Noch keine Dienste in ChurchTools“**, der Link öffnet **Events › Stammdaten** in einem neuen Tab.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `dienstplaner/src/NichtsZuPlanen.tsx`, `dienstplaner/src/keineTermine.ts`, `dienstplaner/src/App.tsx`, `dienstplaner/src/Startseite.tsx`, `dienstplaner/src/ladeTermine.ts`, `shared/dienstplan/leereTermine.ts`
+- **Automatisiert:** teilweise – `dienstplaner/src/App.test.tsx` („Klare Sätze statt Stille“), `dienstplaner/src/ladeTermine.test.ts`; von Hand bleibt der Link nach ChurchTools
+- **Historie:** 27.12.2026 (ER-3)
+
+</details>

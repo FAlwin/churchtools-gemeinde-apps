@@ -226,6 +226,16 @@ describe('Termine ohne sichtbaren Platz (Jugend-Fund, 27.11.2026)', () => {
     expect(d.plan.spalten.map((s) => s.id)).toEqual([7, 8, 9]);
   });
 
+  it('der Tag des verborgenen Termins kommt mit, in der Uhr der Gemeinde – wer alles sieht, hat keinen (ER-3)', async () => {
+    const spaet = { ...LEER, startDate: '2026-10-23T22:30:00Z' };
+    ct(() => json(200, { data: [...TERMINE.data, spaet, NUR_EIGENER] }));
+    const von = '2026-10-01';
+    expect((await ladeZeitraum(START, von, '2026-10-31', 'Europe/Berlin')).verborgen).toEqual([
+      '2026-10-24',
+    ]);
+    expect((await ladeZeitraum(ADMIN, von, '2026-10-31', 'Europe/Berlin')).verborgen).toEqual([]);
+  });
+
   it('Verfügbarkeit (ladeRohTermine): dieselbe Regel', async () => {
     ct(() => json(200, ALLE));
     expect((await ladeRohTermine(START, '2026-10-01', '2026-11-01')).map((t) => t.id)).toEqual([

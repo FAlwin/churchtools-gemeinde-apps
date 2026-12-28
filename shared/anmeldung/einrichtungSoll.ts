@@ -137,7 +137,13 @@ export function punkteAus(
   a: Auswahl,
   traeger: readonly RechtZiel[],
   name: (z: RechtZiel) => string,
+  /** Zu welcher Gruppe die Gruppenrollen der heutigen Träger gehören. */
+  gruppeJeRolle: readonly GruppenWahl[],
 ): Punkt[] {
+  const gruppeVon = (z: RechtZiel) =>
+    z.art === 'group_role'
+      ? [...a.gruppen, ...gruppeJeRolle].find((g) => g.rollen.includes(z.id))?.id
+      : undefined;
   const ziele = new Map([...zieleAus(a), ...traeger].map((z) => [zielSchluessel(z), z]));
   return [
     ...EINRICHTUNG_KATEGORIEN.map(
@@ -154,6 +160,7 @@ export function punkteAus(
         id,
         titel: `Rechte für ${name(ziel)}`,
         ziel,
+        gruppe: gruppeVon(ziel),
         rechte: RECHTE_MITARBEIT,
       }),
     ),

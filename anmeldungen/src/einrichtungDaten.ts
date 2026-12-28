@@ -495,7 +495,12 @@ export function allePunkte(
 ): Punkt[] {
   const namen = { ...s.namen, rollen };
   return [
-    ...punkteAus(auswahl, s.traeger ?? [], (z) => zielName(namen, z, auswahl.gruppen)),
+    ...punkteAus(
+      auswahl,
+      s.traeger ?? [],
+      (z) => zielName(namen, z, auswahl.gruppen),
+      s.namen.gruppeJeRolle,
+    ),
     ...(s.traeger === null ? [traegerUnlesbar] : []),
     // Erst die Vorgaben: Darf jemand keine Gruppentypen anlegen, ist alles andere schon gespeichert.
     vorgabenPunkt(vorgaben, s.stammdaten),

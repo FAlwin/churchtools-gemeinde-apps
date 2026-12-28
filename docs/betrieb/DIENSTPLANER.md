@@ -193,7 +193,7 @@ Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp
 **„Live-Verlauf“ ist seit dem 28.12.2026 dabei.** Wer vorher eingerichtet hat, sieht unter **Einstellungen › Einrichtung** vielleicht neue
 offene Punkte; „Beheben …“ ergänzt sie. Stehen die Rechte schon am Gruppentyp (Schritt 10 unten), ist nichts zu tun.
 
-**Voraussetzungen, die der Assistent nur prüft** (von Hand in ChurchTools unter Administration, Berechtigungen):
+**Voraussetzungen, die der Assistent nur prüft** (von Hand in der Rechteverwaltung von ChurchTools):
 
 - **„Events“ sehen** (`view`, Bereich Events): Ohne dieses Recht zeigt ChurchTools niemandem Termine, und „Planen“ bleibt trotz fertiger
   Einrichtung leer. Am einfachsten bekommt es der Status eurer Mitglieder.

@@ -46,7 +46,7 @@ Instanz getestet werden.
 ## Rechte einrichten
 
 Die App kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit deren
-Sitzung. Vergeben werden die Rechte unter **Administration → Berechtigungen**, am einfachsten über einen
+Sitzung. Vergeben werden die Rechte in der **Rechteverwaltung** von ChurchTools, am einfachsten über einen
 Status oder die Rollen einer Gruppe. ChurchTools zeigt hinter jedem Recht seinen Schlüssel in Klammern –
 danach könnt ihr suchen. **Diese Übersicht ist die eine Stelle für alle Rechte der Musik App**; braucht
 eine neue Funktion ein Recht, kommt es hier dazu (eine Prüfung in der CI achtet darauf).

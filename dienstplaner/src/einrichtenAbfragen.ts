@@ -614,7 +614,7 @@ export async function einrichten(
         const jetzt = rechtDataIdsAus(nachher, l.gruppenRechtIds[k.schluessel]);
         if (frueher && jetzt && [...frueher].some((id) => !jetzt.has(id)))
           throw new Stopp(
-            `ChurchTools hat beim Setzen von „${k.name}“ für ${name} ein früheres Recht (für eine andere Gruppe) ersetzt. Bitte in ChurchTools unter „Berechtigungen“ ansehen und nicht weiter einrichten.`,
+            `ChurchTools hat beim Setzen von „${k.name}“ für ${name} ein früheres Recht (für eine andere Gruppe) ersetzt. Bitte in der Rechteverwaltung von ChurchTools ansehen und nicht weiter einrichten.`,
             false,
           );
       }

@@ -166,8 +166,8 @@ function Inhalt({
           die App ihre Ablagen nicht anlegen.
         </p>
         <p className={styles.leise}>
-          Du kannst es dir in ChurchTools unter Administration, Berechtigungen selbst geben. Prüfe
-          danach erneut.
+          Du kannst es dir in der Rechteverwaltung von ChurchTools selbst geben. Prüfe danach
+          erneut.
         </p>
         <FensterKnopf onClick={onNeu}>Erneut prüfen</FensterKnopf>
       </div>

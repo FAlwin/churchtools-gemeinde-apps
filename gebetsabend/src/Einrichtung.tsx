@@ -55,7 +55,7 @@ export function Einrichtung({ start, onEinrichten }: Props) {
           </ul>
           <p className={styles.leise}>
             {start.verwalten
-              ? '„Kategorien erstellen“ kannst du dir in ChurchTools unter Administration, Berechtigungen selbst geben. Öffne danach diese Seite neu.'
+              ? '„Kategorien erstellen“ kannst du dir in der Rechteverwaltung von ChurchTools selbst geben. Öffne danach diese Seite neu.'
               : 'Bitte jemanden, der Berechtigungen vergeben darf, den Gemeinde-Stream einmal zu öffnen.'}
           </p>
         </>

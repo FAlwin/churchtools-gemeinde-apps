@@ -11,7 +11,7 @@ Die Erweiterung „Gemeinde-Stream“ (früher Gebetsabend; Kürzel `gebetsabend
 „Person simulieren“).
 
 **Das muss passieren:** Der Assistent stellt drei Fragen und zeigt dann jede Änderung. Vor dem letzten Klick ändert sich in
-ChurchTools nichts. Danach kann ein Mitglied zuhören und die Technik übertragen, ohne dass jemand unter „Berechtigungen“ etwas
+ChurchTools nichts. Danach kann ein Mitglied zuhören und die Technik übertragen, ohne dass jemand in der Rechteverwaltung etwas
 angehakt hat.
 
 1. Als Admin im Menü auf **Gemeinde-Stream**: „Gemeinde-Stream einrichten“ und der Knopf **Einrichten**.
@@ -20,10 +20,10 @@ angehakt hat.
 4. „Wann wird übertragen?“: Kalender wählen, **Weiter**.
 5. „Das ändert sich in ChurchTools“: zwei Ablagen (nicht abwählbar), je Status und je Rolle eine Zeile, der Kalender. Bei einer
    Zeile **Mehr** tippen: Die einzelnen Rechte stehen da.
-6. Das Fenster mit dem **X** schließen und die Seite neu laden: immer noch „einrichten“, unter **Administration →
-   Berechtigungen** ist nichts dazugekommen.
+6. Das Fenster mit dem **X** schließen und die Seite neu laden: immer noch „einrichten“, in der
+   **Rechteverwaltung** ist nichts dazugekommen.
 7. Noch einmal bis zur Vorschau, eine Rolle abwählen und einrichten: Haken für Haken, dann „ist startklar“.
-8. Unter **Administration → Berechtigungen**: beide Ablagen genau einmal, die Rechte wie in der Tabelle der Anleitung, die
+8. In der **Rechteverwaltung**: beide Ablagen genau einmal, die Rechte wie in der Tabelle der Anleitung, die
    abgewählte Rolle hat keine.
 9. Als Mitglied simulieren: Die Karte „Noch keine Übertragung“ steht da, kein Reiter „Einstellungen“. Simulation beenden.
 10. **Einstellungen → Einrichtung → Ändern …** und ohne Änderung bis zum Ende: „Alles ist schon eingerichtet“ oder nur die

@@ -3,8 +3,10 @@
  * `ApiError`; `fehlerMeldung` läse ihn sonst als „ChurchTools antwortet gerade nicht“.
  */
 import { GruppenartFehler } from '@shared/ct/gruppenart';
-import { ApiError, NichtUebernommen } from '../ct/fehler';
+import type { Hindernis } from '@shared/ct/lauf';
+import { ApiError, NichtUebernommen, Unklar } from '../ct/fehler';
 import { fehlerMeldung, type Fehlermeldung } from '../ct/fehlerMeldung';
+import { bremsRestMs, ChurchToolsBremst } from '../ct/verbindung';
 
 /**
  * Übersetzt den Fehler des Bausteins in die Fehlerarten des Projekts; alles andere geht unverändert durch. Stand bis ER-2 in
@@ -21,6 +23,28 @@ export function uebersetzt(e: unknown): unknown {
   return new ApiError(e.art === 'anders' ? 422 : 502, e.message);
 }
 
+/**
+ * **Hilft Warten?** `null` = nein, sofort anhalten: kein Recht, abgemeldet, „nicht übernommen“ (ein 502, der aber eine Antwort
+ * ist). Gilt gerade die Bremse, ist jede Störung eine – das Speichern der Auswahl macht daraus unterwegs einen bloßen 503.
+ */
+export function hindernisAus(e: unknown): Hindernis | null {
+  if (e instanceof GruppenartFehler || e instanceof NichtUebernommen || e instanceof Unklar)
+    return null;
+  if (e instanceof ApiError && ![502, 503, 504].includes(e.status)) return null;
+  const restMs = Math.max(bremsRestMs(), e instanceof ChurchToolsBremst ? e.restMs : 0);
+  return e instanceof ChurchToolsBremst || restMs > 0
+    ? { art: 'bremse', restMs }
+    : { art: 'stoerung' };
+}
+
 export function einrichtungsMeldung(e: unknown): Fehlermeldung {
+  const h = hindernisAus(e);
+  if (h?.art === 'bremse') {
+    const minuten = Math.max(1, Math.ceil(h.restMs / 60_000));
+    return {
+      text: `ChurchTools nimmt gerade keine weiteren Anfragen an. Bitte versuch es in etwa ${minuten === 1 ? 'einer Minute' : `${minuten} Minuten`} noch einmal.`,
+      nochmal: true,
+    };
+  }
   return fehlerMeldung(uebersetzt(e));
 }

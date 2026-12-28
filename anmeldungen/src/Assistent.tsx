@@ -5,6 +5,7 @@ import { useLaden } from '@ui/ct/useLaden';
 import { EinrichtungsFenster, type AssistentSchritt } from '@ui/einrichtung/EinrichtungsFenster';
 import { einrichtungsMeldung } from '@ui/einrichtung/meldung';
 import { WahlZeile } from '@ui/einrichtung/WahlZeile';
+import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { Sheet } from '@ui/fenster/Sheet';
 import {
   EINRICHTUNG_KATEGORIEN,
@@ -48,8 +49,10 @@ const titelVon = (aendern: boolean) =>
 
 /** Der Assistent der Anmeldungen (ER-6a): lädt Stammdaten, Gruppen und Gespeichertes, dann das gemeinsame Fenster. */
 export function Assistent(props: AssistentProps) {
-  const { stand, neu } = useLaden(() => ladeStand(), []);
-  if (stand.art === 'fertig') return <Fragen {...props} daten={stand.daten} />;
+  const { daten, statt } = useLadenMitWarten((lauf) => lauf.lesen(ladeStand), [], {
+    text: 'Wird geladen …',
+  });
+  if (daten) return <Fragen {...props} daten={daten} />;
   return (
     <Sheet
       title={titelVon(props.aendern)}
@@ -57,11 +60,7 @@ export function Assistent(props: AssistentProps) {
       knoepfe={null}
       onClose={() => props.onSchliessen(false)}
     >
-      {stand.art === 'fehler' ? (
-        <CenterMessage icon="warnung" text={stand.fehler.text} onRetry={neu} />
-      ) : (
-        <CenterMessage loading text="Wird geladen …" />
-      )}
+      {statt}
     </Sheet>
   );
 }
@@ -228,8 +227,8 @@ function Fragen({
       startSchritt={schritt ?? 0}
       punkte={punkte}
       ablagen={EINRICHTUNG_KATEGORIEN}
-      pruefen={(p) => pruefen(p, daten.auswahl.weggelassen)}
-      ausfuehren={(p, abgewaehlt, fertig, vollstaendig) =>
+      pruefen={(p, lauf) => pruefen(p, daten.auswahl.weggelassen, lauf)}
+      ausfuehren={(p, abgewaehlt, fertig, vollstaendig, lauf) =>
         einrichten({
           auswahl,
           punkte: p,
@@ -238,6 +237,7 @@ function Fragen({
           merken: schritt !== null || daten.gespeichert,
           vollstaendig,
           onFertig: fertig,
+          lauf,
         })
       }
       meldung={einrichtungsMeldung}

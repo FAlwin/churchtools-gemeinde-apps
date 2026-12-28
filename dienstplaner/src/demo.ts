@@ -1678,7 +1678,12 @@ export function demoStarten(fall: string): void {
       return Promise.resolve(
         new Response(s.status === 204 ? null : JSON.stringify({ data: s.data ?? null }), {
           status: s.status,
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...('wartenS' in s && typeof s.wartenS === 'number'
+              ? { 'Retry-After': String(s.wartenS) }
+              : {}),
+          },
         }),
       );
     }

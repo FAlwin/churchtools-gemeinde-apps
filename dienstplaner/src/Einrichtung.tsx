@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { CenterMessage } from '@ui/bedienung/CenterMessage';
 import { useLaden } from '@ui/ct/useLaden';
 import { Pruefliste, type PruefAbschnitt } from '@ui/einrichtung/Pruefliste';
 import { StandZeichen } from '@ui/einrichtung/StandZeichen';
+import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
+import { useLauf } from '@ui/einrichtung/useLauf';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import {
   ablagenFuer,
@@ -108,15 +109,16 @@ const darfEinrichten = (start: Start) =>
 
 function Liste(p: EinrichtungProps) {
   const { start } = p;
-  const { stand, neu } = useLaden(() => ladePruefung(start), [start]);
+  const { daten, statt, neu } = useLadenMitWarten((lauf) => ladePruefung(start, lauf), [start], {
+    text: 'Wird geprüft …',
+    fehlerText: (text) => `Nicht prüfbar: ${text}`,
+  });
   const { oeffnen, fenster } = useAssistent(p, neu);
   return (
     <>
-      {stand.art === 'fehler' ? (
-        <CenterMessage icon="warnung" text={`Nicht prüfbar: ${stand.fehler.text}`} onRetry={neu} />
-      ) : stand.art !== 'fertig' ? (
-        <CenterMessage loading text="Wird geprüft …" />
-      ) : stand.daten.neu && stand.daten.ohneAuswahl ? (
+      {!daten ? (
+        statt
+      ) : daten.neu && daten.ohneAuswahl ? (
         // Noch gar nichts da: Eine Liste, in der alles fehlt, hilft niemandem.
         <Einladung
           lage="neu"
@@ -124,9 +126,9 @@ function Liste(p: EinrichtungProps) {
         />
       ) : (
         <PrueflisteMit
-          daten={stand.daten}
+          daten={daten}
           onNeu={neu}
-          onAssistent={(schritt) => oeffnen({ schritt, neu: stand.daten.neu })}
+          onAssistent={(schritt) => oeffnen({ schritt, neu: daten.neu })}
         />
       )}
       {fenster}
@@ -197,7 +199,9 @@ function RechtFehlt({ start }: { start: Start }) {
  * Hand eingerichtet hat, sieht sie nie; lässt es sich nicht lesen, bleibt sie weg.
  */
 export function EinrichtungsKarte(p: EinrichtungProps) {
-  const { stand, neu } = useLaden(() => ladeErstEinrichtung(), []);
+  // Wer das Fenster in einer Pause von ChurchTools schließt, soll die Karte trotzdem wiederfinden – sie wartet mit.
+  const { starten } = useLauf();
+  const { stand, neu } = useLaden(() => starten().lesen(ladeErstEinrichtung), [starten]);
   const { oeffnen, fenster } = useAssistent(p, neu);
   const lage = stand.art === 'fertig' ? stand.daten : null;
   if (ohneDienste(p.start)) return null;

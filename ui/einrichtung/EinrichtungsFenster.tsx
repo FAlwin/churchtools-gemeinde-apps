@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
 import { istVonHand, punktZeilen, rechtText } from '@shared/ct/einrichtung';
+import { Angehalten, type Lauf } from '@shared/ct/lauf';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { TextKnopf } from '../bedienung/TextKnopf';
 import { useLaden } from '../ct/useLaden';
@@ -8,7 +9,9 @@ import type { Fehlermeldung } from '../ct/fehlerMeldung';
 import { FensterKnopf } from '../fenster/FensterKnopf';
 import { Sheet } from '../fenster/Sheet';
 import { Details } from './Details';
+import { AngehaltenHinweis, LaufStand, PauseHinweis } from './LaufStand';
 import { StandZeichen } from './StandZeichen';
+import { useLauf } from './useLauf';
 import { WahlZeile } from './WahlZeile';
 import styles from './Einrichtung.module.scss';
 
@@ -34,13 +37,14 @@ interface Props {
   /** Aus der aktuellen Auswahl. */
   punkte: readonly Punkt[];
   ablagen: readonly KategorieAngabe[];
-  pruefen: (punkte: readonly Punkt[]) => Promise<Befund[]>;
+  pruefen: (punkte: readonly Punkt[], lauf: Lauf) => Promise<Befund[]>;
   /** `vollstaendig: false`: Etwas ließ sich nicht prüfen und blieb liegen – dann ist die Einrichtung danach nicht fertig. */
   ausfuehren: (
     punkte: readonly Punkt[],
     abgewaehlt: string[],
     onFertig: (id: string) => void,
     vollstaendig: boolean,
+    lauf: Lauf,
   ) => Promise<void>;
   meldung: (e: unknown) => Fehlermeldung;
   /** `gelaufen`: Es wurde (vielleicht) etwas geschrieben. */
@@ -61,7 +65,8 @@ type Phase =
   | { art: 'fragen'; n: number }
   | { art: 'vorschau' }
   | { art: 'laeuft'; auftrag: Auftrag }
-  | { art: 'angehalten'; auftrag: Auftrag; meldung: Fehlermeldung }
+  /** `meldung: null`: Der Mensch hat angehalten – kein Fehler. */
+  | { art: 'angehalten'; auftrag: Auftrag; meldung: Fehlermeldung | null }
   | { art: 'fertig'; zahl: number; unklar: string[]; vonHand: Befund[] };
 
 const punkteText = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
@@ -95,21 +100,33 @@ export function EinrichtungsFenster({
   const [fertigIds, setFertigIds] = useState<ReadonlySet<string>>(new Set());
   const laeuft = useRef(false);
   const gelaufen = useRef(false);
+  const { anzeige, starten, anhalten } = useLauf();
+  /** „Anhalten“ ist gedrückt, der laufende Aufruf geht noch zu Ende. */
+  const [haelt, setHaelt] = useState(false);
 
   const { stand } = useLaden(
     () =>
       nr === 0
         ? null
-        : pruefen(punkte).then(
-            (befunde) => ({ nr, befunde, fehler: null }),
-            (e: unknown) => ({ nr, befunde: [] as Befund[], fehler: meldung(e) }),
+        : pruefen(punkte, starten()).then(
+            (befunde) => ({ nr, befunde, fehler: null, angehalten: false }),
+            (e: unknown) => {
+              const angehalten = e instanceof Angehalten;
+              return {
+                nr,
+                befunde: [] as Befund[],
+                fehler: angehalten ? null : meldung(e),
+                angehalten,
+              };
+            },
           ),
     // Geprüft wird bei jedem Betreten der Vorschau – nicht, sobald sich `punkte` als Objekt ändert (jedes Zeichnen).
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [nr],
   );
   // Eine Antwort von vorher zählt nicht (Zurück und wieder Weiter).
-  const geprueft = stand.art === 'fertig' && stand.daten.nr === nr ? stand.daten : null;
+  const ergebnis = stand.art === 'fertig' && stand.daten.nr === nr ? stand.daten : null;
+  const geprueft = ergebnis?.angehalten ? null : ergebnis;
   const befunde = geprueft?.befunde ?? [];
   // Was die App nur prüfen kann: ohne Häkchen, nicht mitgezählt – sonst käme man nie bei „fertig“ an.
   const vonHand = befunde.filter((b) => istVonHand(b.punkt) && b.stand.art !== 'ok');
@@ -132,6 +149,7 @@ export function EinrichtungsFenster({
     if (laeuft.current) return;
     laeuft.current = true;
     gelaufen.current = true;
+    setHaelt(false);
     setPhase({ art: 'laeuft', auftrag });
     try {
       await ausfuehren(
@@ -139,6 +157,7 @@ export function EinrichtungsFenster({
         auftrag.abgewaehlt,
         (id) => setFertigIds((alt) => new Set(alt).add(id)),
         auftrag.unklar.length === 0,
+        starten(),
       );
       setPhase({
         art: 'fertig',
@@ -147,7 +166,11 @@ export function EinrichtungsFenster({
         vonHand: auftrag.vonHand,
       });
     } catch (e) {
-      setPhase({ art: 'angehalten', auftrag, meldung: meldung(e) });
+      setPhase({
+        art: 'angehalten',
+        auftrag,
+        meldung: e instanceof Angehalten ? null : meldung(e),
+      });
     } finally {
       laeuft.current = false;
     }
@@ -205,7 +228,8 @@ export function EinrichtungsFenster({
               ? 'Das ließ sich nicht prüfen'
               : 'Nichts zu ändern'}
         </h3>
-        {!geprueft && <p className={styles.leise}>Wird geprüft …</p>}
+        {!ergebnis && <LaufStand anzeige={anzeige} text="Wird geprüft …" onAnhalten={anhalten} />}
+        {ergebnis?.angehalten && <AngehaltenHinweis onWeiter={() => setNr((n) => n + 1)} />}
         {geprueft?.fehler && (
           <>
             <p role="alert" className={styles.fehler}>
@@ -326,19 +350,29 @@ export function EinrichtungsFenster({
     );
   } else if (phase.art === 'laeuft' || phase.art === 'angehalten') {
     const halt = phase.art === 'angehalten' ? phase : null;
+    const erledigt = phase.auftrag.punkte.filter((p) => fertigIds.has(p.id)).length;
     inhalt = (
       <>
         <h3 className={styles.kopf}>{halt ? 'Angehalten' : 'Wird eingerichtet …'}</h3>
         {halt ? (
           <>
-            <p role="alert" className={styles.fehler}>
-              {halt.meldung.text}
-            </p>
+            {halt.meldung && (
+              <p role="alert" className={styles.fehler}>
+                {halt.meldung.text}
+              </p>
+            )}
             <p>Was einen Haken hat, ist gespeichert.</p>
           </>
         ) : (
           <p>Nach jedem Schritt prüft die App, ob er in ChurchTools angekommen ist.</p>
         )}
+        {!halt && anzeige.pause && <PauseHinweis pause={anzeige.pause} />}
+        <p>
+          <b>
+            {erledigt} von {phase.auftrag.punkte.length}
+          </b>{' '}
+          erledigt
+        </p>
         <ul className={styles.liste}>
           {phase.auftrag.punkte.map((p) => (
             <li key={p.id} className={styles.zeile}>
@@ -352,10 +386,24 @@ export function EinrichtungsFenster({
         </ul>
       </>
     );
-    if (!halt) knoepfe = <FensterKnopf disabled>Bitte warten</FensterKnopf>;
-    else if (halt.meldung.nochmal)
+    if (!halt)
       knoepfe = (
-        <FensterKnopf onClick={() => void los(halt.auftrag)}>Erneut versuchen</FensterKnopf>
+        <FensterKnopf
+          art="zweit"
+          disabled={haelt}
+          onClick={() => {
+            setHaelt(true);
+            anhalten();
+          }}
+        >
+          {haelt ? 'Hält an …' : 'Anhalten'}
+        </FensterKnopf>
+      );
+    else if (!halt.meldung || halt.meldung.nochmal)
+      knoepfe = (
+        <FensterKnopf onClick={() => void los(halt.auftrag)}>
+          {halt.meldung ? 'Erneut versuchen' : 'Weiter einrichten'}
+        </FensterKnopf>
       );
   } else if (phase.unklar.length > 0) {
     // Nie „startklar“, solange etwas ungeprüft liegen blieb.
@@ -407,7 +455,9 @@ export function EinrichtungsFenster({
       title={titel}
       zurueck={zurueck}
       mittel
-      beschaeftigt={phase.art === 'laeuft'}
+      // Beim Warten darf man schließen (das beendet den Lauf) – aber nur mit dem X, nicht mit einem Klick daneben.
+      beschaeftigt={phase.art === 'laeuft' && !anzeige.pause}
+      onHintergrund={phase.art === 'laeuft' ? () => {} : undefined}
       cancelLabel={abbrechen}
       knoepfe={knoepfe}
       onClose={() => onSchliessen(gelaufen.current)}

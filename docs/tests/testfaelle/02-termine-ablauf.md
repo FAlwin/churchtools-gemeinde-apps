@@ -2533,3 +2533,28 @@ Dienstgruppe ohne Ablagen mit einer eigenen Test-Gruppe. Ohne Test-Instanz in de
 - **Historie:** 27.12.2026 (ER-3)
 
 </details>
+
+### TF-ABLAUF-85 · Einrichtung wartet, wenn ChurchTools bremst
+
+**Vorbereitung:** Demo mit `?demo=einrichtenbremse` (ChurchTools bremst dort beim Prüfen und beim Speichern je einmal für 20 Sekunden). Gilt
+genauso für die Anmeldungen und den Gemeinde-Stream, dasselbe Fenster.
+
+**Das muss passieren:** Die Einrichtung wartet und macht allein weiter. Nichts wird rot.
+
+1. „Einrichten“, dreimal „Weiter“: In der Vorschau steht „Wird geprüft … 5 von 12“ (Zahlen je nach Auswahl), dann
+   **„ChurchTools macht kurz Pause. Weiter in 0:20 …“**. Danach erscheint die Vorschau von selbst.
+2. **„… Punkte einrichten“:** Oben zählt „3 von 12 erledigt“ mit. Bei der Pause steht derselbe Hinweis, danach geht es am selben Punkt weiter bis
+   „Dienstplaner ist startklar“.
+3. Noch einmal von vorn, in der Pause **„Anhalten“**: „Angehalten“ ohne rote Meldung. **„Weiter einrichten“** macht weiter.
+4. Noch einmal, in der Pause das Fenster mit dem X schließen: Im Hintergrund wird nichts mehr eingerichtet. Ist die Pause um,
+   steht auf der Startseite „Die Einrichtung ist noch nicht fertig“ mit „Weiter einrichten“.
+5. Am Handy: Hinweis und Knopf sind ohne waagerechtes Scrollen zu sehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/lauf.ts`, `shared/ct/einrichtung.ts`, `ui/einrichtung/useLauf.ts`, `ui/einrichtung/LaufStand.tsx`, `ui/einrichtung/EinrichtungsFenster.tsx`, `ui/einrichtung/useLadenMitWarten.tsx`, `ui/einrichtung/meldung.ts`
+- **Automatisiert:** teilweise – `shared/ct/lauf.test.ts`, `ui/einrichtung/EinrichtungsFenster.test.tsx`, `ui/einrichtung/meldung.test.ts`, `shared/dienstplan/einrichtungAufrufe.test.ts`; von Hand bleibt eine echte Bremse
+- **Historie:** 28.12.2026
+
+</details>

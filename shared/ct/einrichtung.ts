@@ -35,6 +35,7 @@ import {
   type KategorieEintrag,
   type ModulPort,
 } from './modulDaten';
+import { Angehalten, laufPort, OHNE_WARTEN, type Lauf } from './lauf';
 import { datenRechteNummernAus, type DatenRechteNummern, type RolleRoh } from './rollenRechte';
 import { merkeVersprechen } from './versprechenMerker';
 
@@ -291,14 +292,6 @@ async function offeneRechte<S extends SollRecht>(
   return fehlendeRechte(await an('group_type_role', await typRolleLesen(ct, p)), offen);
 }
 
-/** Liest jeden Pfad nur einmal – für einen Prüflauf: Viele Rollen teilen sich Gruppe und Gruppentyp. */
-function einmalLesen(ct: Pick<CtPort, 'holen'>): Pick<CtPort, 'holen'> {
-  const gelesen = merkeVersprechen<unknown>();
-  return {
-    holen: <T>(pfad: string) => gelesen.hole(pfad, () => ct.holen<unknown>(pfad)) as Promise<T>,
-  };
-}
-
 async function punktPruefen(
   ct: Pick<CtPort, 'holen'>,
   lage: ModulLage,
@@ -324,24 +317,29 @@ async function punktPruefen(
  * **Alle Punkte prüfen – nur lesend, einer nach dem anderen** (wenig Last). Lässt sich die Lage des Moduls nicht lesen, wirft
  * sie (dann ist gar nichts prüfbar); scheitert ein einzelner Punkt, ist nur der „nicht prüfbar“.
  *
- * `weggelassen`: Punkte (`id`), die jemand in der Vorschau bewusst abgewählt hat.
+ * `weggelassen`: Punkte (`id`), die jemand in der Vorschau bewusst abgewählt hat. `lauf`: wartet bei einer Bremse, statt alle
+ * übrigen Punkte „nicht prüfbar“ zu nennen.
  */
 export async function einrichtungPruefen(
-  ct: Pick<CtPort, 'holen'>,
+  ct: CtPort,
   p: ModulPort,
   modul: number,
   punkte: readonly Punkt[],
   weggelassen: readonly string[] = [],
   fremd?: FremdeAblage,
+  lauf: Lauf = OHNE_WARTEN,
 ): Promise<Befund[]> {
-  const lage = await modulLageLesen(ct, p, modul, fremd);
-  const lesen = einmalLesen(ct);
+  const lage = await lauf.lesen(() => modulLageLesen(ct, p, modul, fremd));
+  const lesen = laufPort(ct, () => lauf.pruefeHalt());
   const befunde: Befund[] = [];
   for (const punkt of punkte) {
+    lauf.fortschritt(befunde.length, punkte.length);
     let stand: PunktStand;
     try {
-      stand = await punktPruefen(lesen, lage, punkt);
-    } catch {
+      stand = await lauf.lesen(() => punktPruefen(lesen, lage, punkt));
+    } catch (e) {
+      // Angehalten ist kein Befund.
+      if (e instanceof Angehalten) throw e;
       stand = { art: 'nichtPruefbar' };
     }
     if (stand.art === 'fehlt' && weggelassen.includes(punkt.id)) stand = { art: 'weggelassen' };
@@ -404,14 +402,73 @@ export function inReihenfolge(punkte: readonly Punkt[]): Punkt[] {
 }
 
 /**
+ * Eine Ablage suchen oder anlegen. Steht sie danach nicht da, ist das „nicht übernommen“ und keine Störung: ChurchTools hat
+ * geantwortet, Warten hilft nicht.
+ */
+async function ablageAnlegen(
+  p: ModulPort,
+  modul: number,
+  k: KategorieAngabe,
+  verweigert: string,
+): Promise<void> {
+  const was = `die Ablage „${k.name}“`;
+  await kategorieSicherstellen(
+    {
+      ...p,
+      fehler: () =>
+        new GruppenartFehler(
+          'nichtUebernommen',
+          `ChurchTools hat ${was} nicht übernommen. Bitte noch einmal versuchen.`,
+          was,
+        ),
+    },
+    modul,
+    k,
+    verweigert,
+  );
+}
+
+/** Einen Punkt mit Rechten oder etwas Eigenem einrichten: erst nachsehen, dann ergänzen, dann nachlesen. */
+async function punktEinrichten(
+  ct: CtPort,
+  lage: ModulLage,
+  kategorien: readonly KategorieEintrag[],
+  punkt: RechtePunkt | EigenerPunkt,
+): Promise<void> {
+  if (punkt.art === 'rechte') {
+    const { soll, ohneAblage } = await sollMitNummern(punkt, lage, kategorien);
+    if (ohneAblage.length > 0)
+      throw new GruppenartFehler(
+        'anders',
+        `${punkt.titel}: Die Ablage dazu ist in ChurchTools nicht zu finden. Es wurden keine Rechte gesetzt.`,
+        '',
+      );
+    // Was schon am Gruppentyp steht, wird nicht noch einmal gesetzt – sonst täte der Lauf mehr, als die Vorschau zeigt.
+    const offen = await offeneRechte(ct, punkt, soll);
+    if (offen.length > 0) await rechteErgaenzenAn(ct, punkt.ziel, offen, `(${punkt.titel})`);
+  } else if (!(await punkt.stimmt())) {
+    await punkt.tun();
+    if (!(await punkt.stimmt()))
+      throw new GruppenartFehler(
+        'nichtUebernommen',
+        `ChurchTools hat „${punkt.titel}“ nicht übernommen. Bitte noch einmal versuchen.`,
+        punkt.titel,
+      );
+  }
+}
+
+/**
  * **Die gewählten Punkte einrichten** – nacheinander, jeder nachgelesen. Bricht beim ersten Fehler ab und wirft ihn; nichts wird
  * zurückgenommen. Erneut aufrufen ist gefahrlos: Was schon stimmt, wird nicht noch einmal geschrieben.
  *
  * `nachAblagen` läuft, sobald alle Ablagen da sind, und vor den Rechten: Dort merkt sich die App die Auswahl, damit nach einem
  * Abbruch „Weiter einrichten“ geht.
+ *
+ * `lauf`: Bremst ChurchTools oder antwortet es kurz nicht, wird der **ganze Punkt** nach einer Pause wiederholt – er liest dann alles
+ * frisch und ergänzt nur, was noch fehlt; eine Ablage wird erst gesucht.
  */
 export async function einrichtungAusfuehren(
-  ct: CtPort,
+  roh: CtPort,
   p: ModulPort,
   modul: number,
   punkte: readonly Punkt[],
@@ -421,9 +478,22 @@ export async function einrichtungAusfuehren(
     nachAblagen?: () => Promise<void>;
     onFertig?: (id: string) => void;
     fremd?: FremdeAblage;
+    lauf?: Lauf;
   },
 ): Promise<void> {
-  const lage = await modulLageLesen(ct, p, modul, a.fremd);
+  const lauf = a.lauf ?? OHNE_WARTEN;
+  const ct = laufPort(roh, () => lauf.pruefeHalt());
+  /** Jeder Versuch beginnt ohne Gemerktes, wenn der vorige scheiterte. */
+  const versuchen = (tun: () => Promise<void>) =>
+    lauf.schritt(async () => {
+      try {
+        await tun();
+      } catch (e) {
+        ct.vergiss();
+        throw e;
+      }
+    });
+  const lage = await lauf.lesen(() => modulLageLesen(ct, p, modul, a.fremd));
   const folge = inReihenfolge(punkte).filter((x) => !istVonHand(x));
   for (const punkt of folge) {
     if (punkt.art !== 'ablage') continue;
@@ -434,34 +504,15 @@ export async function einrichtungAusfuehren(
           `Ob es ${punkt.titel} schon gibt, lässt sich nicht prüfen: ChurchTools zeigt dir nicht alle Ablagen dieser Erweiterung. Bitte jemanden mit allen Rechten, die Einrichtung zu öffnen.`,
           '',
         );
-      await kategorieSicherstellen(p, modul, punkt.kategorie, a.verweigert);
+      await versuchen(() => ablageAnlegen(p, modul, punkt.kategorie, a.verweigert));
     }
     a.onFertig?.(punkt.id);
   }
-  await a.nachAblagen?.();
-  const kategorien = await kategorienLesen(p, modul);
+  if (a.nachAblagen) await versuchen(a.nachAblagen);
+  const kategorien = await lauf.lesen(() => kategorienLesen(p, modul));
   for (const punkt of folge) {
     if (punkt.art === 'ablage') continue;
-    if (punkt.art === 'rechte') {
-      const { soll, ohneAblage } = await sollMitNummern(punkt, lage, kategorien);
-      if (ohneAblage.length > 0)
-        throw new GruppenartFehler(
-          'anders',
-          `${punkt.titel}: Die Ablage dazu ist in ChurchTools nicht zu finden. Es wurden keine Rechte gesetzt.`,
-          '',
-        );
-      // Was schon am Gruppentyp steht, wird nicht noch einmal gesetzt – sonst täte der Lauf mehr, als die Vorschau zeigt.
-      const offen = await offeneRechte(ct, punkt, soll);
-      if (offen.length > 0) await rechteErgaenzenAn(ct, punkt.ziel, offen, `(${punkt.titel})`);
-    } else if (!(await punkt.stimmt())) {
-      await punkt.tun();
-      if (!(await punkt.stimmt()))
-        throw new GruppenartFehler(
-          'nichtUebernommen',
-          `ChurchTools hat „${punkt.titel}“ nicht übernommen. Bitte noch einmal versuchen.`,
-          punkt.titel,
-        );
-    }
+    await versuchen(() => punktEinrichten(ct, lage, kategorien, punkt));
     a.onFertig?.(punkt.id);
   }
 }

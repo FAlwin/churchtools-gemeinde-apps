@@ -1,6 +1,5 @@
-import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { useLaden } from '@ui/ct/useLaden';
 import { Pruefliste, type PruefAbschnitt } from '@ui/einrichtung/Pruefliste';
+import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { abschnittVon, type Abschnitt } from '@shared/gebetsabend/einrichtungSoll';
 import { KATEGORIEN } from '@shared/gebetsabend/einrichten';
@@ -44,13 +43,12 @@ export function Pruefung({
   onAssistent: (schritt: number | null) => void;
 }) {
   // Ohne `behalten`: Scheitert „Neu prüfen“, darf kein altes „Eingerichtet“ stehen bleiben.
-  const { stand, neu } = useLaden(() => ladePruefung(start), [start]);
-  if (stand.art === 'fehler')
-    return (
-      <CenterMessage icon="warnung" text={`Nicht prüfbar: ${stand.fehler.text}`} onRetry={neu} />
-    );
-  if (stand.art !== 'fertig') return <CenterMessage loading text="Wird geprüft …" />;
-  if (stand.daten.art === 'keine')
+  const { daten, statt, neu } = useLadenMitWarten((lauf) => ladePruefung(start, lauf), [start], {
+    text: 'Wird geprüft …',
+    fehlerText: (text) => `Nicht prüfbar: ${text}`,
+  });
+  if (!daten) return statt;
+  if (daten.art === 'keine')
     return (
       <div className={styles.felder}>
         <p>Es läuft schon, hier ist noch keine Auswahl gespeichert.</p>
@@ -60,7 +58,7 @@ export function Pruefung({
         <FensterKnopf onClick={() => onAssistent(0)}>Auswahl festlegen</FensterKnopf>
       </div>
     );
-  const { befunde, hinweise } = stand.daten;
+  const { befunde, hinweise } = daten;
   const abschnitte: PruefAbschnitt[] = ABSCHNITTE.map((a) => ({
     id: a.id,
     titel: a.titel,

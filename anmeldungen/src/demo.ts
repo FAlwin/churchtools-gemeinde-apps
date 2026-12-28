@@ -788,6 +788,13 @@ const TERMINE: Record<string, unknown>[] = [
   },
 ];
 
+/** Ein `PUT` auf Rechte ergänzt je Nummer in `dataId` eine Zeile (gemessen 23.12.2026). */
+const rechtZeilen = (body: Record<string, unknown>) =>
+  (Array.isArray(body.dataId) ? body.dataId.map(Number) : [null]).map((dataId) => ({
+    authId: Number(body.authId),
+    dataId,
+  }));
+
 export function demoStarten(fall: string): void {
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
@@ -1219,8 +1226,7 @@ export function demoStarten(fall: string): void {
           gestoert = true;
           return antwort({ message: 'Service Unavailable' }, 503);
         }
-        const dataId = Array.isArray(body.dataId) ? Number(body.dataId[0]) : null;
-        weitereRechte.set(k, [...liste, { authId: Number(body.authId), dataId }]);
+        weitereRechte.set(k, [...liste, ...rechtZeilen(body)]);
         return antwort({ data: {} });
       }
       return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
@@ -1229,8 +1235,7 @@ export function demoStarten(fall: string): void {
     if (r && [LEITER_ROLLE, TEILNEHMER_ROLLE].includes(Number(r[1]))) {
       const liste = nachweisRechte.get(Number(r[1])) ?? [];
       if (m === 'PUT') {
-        const dataId = Array.isArray(body.dataId) ? Number(body.dataId[0]) : null;
-        nachweisRechte.set(Number(r[1]), [...liste, { authId: Number(body.authId), dataId }]);
+        nachweisRechte.set(Number(r[1]), [...liste, ...rechtZeilen(body)]);
         return antwort({ data: {} });
       }
       return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
@@ -1241,8 +1246,7 @@ export function demoStarten(fall: string): void {
     if (r) {
       const liste = gruppenRollenRechte.get(Number(r[1])) ?? [];
       if (m === 'PUT') {
-        const dataId = Array.isArray(body.dataId) ? Number(body.dataId[0]) : null;
-        gruppenRollenRechte.set(Number(r[1]), [...liste, { authId: Number(body.authId), dataId }]);
+        gruppenRollenRechte.set(Number(r[1]), [...liste, ...rechtZeilen(body)]);
         return antwort({ data: {} });
       }
       return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });

@@ -3,6 +3,7 @@
  *
  * - `?demo` – von Hand eingerichtet: Alles hängt am Gruppentyp, niemand kann „Programm“ planen.
  * - `?demo=einrichten` – es gibt noch nichts; `?demo=einrichtenfehler` – dasselbe, und ChurchTools antwortet mittendrin einmal nicht.
+ * - `?demo=einrichtenbremse` – wie `einrichten`, aber ChurchTools bremst beim Prüfen und beim Speichern je einmal (429, 20 Sekunden).
  */
 interface Zeile {
   authId: number;
@@ -10,7 +11,7 @@ interface Zeile {
 }
 
 export const istEinrichtenDemo = (fall: string): boolean =>
-  fall === 'einrichten' || fall === 'einrichtenfehler';
+  fall === 'einrichten' || fall === 'einrichtenfehler' || fall === 'einrichtenbremse';
 
 const DATEN = [
   'view',
@@ -48,13 +49,15 @@ export function einrichtungDemo(fall: string) {
         { authId: 10321, dataId: null },
       ]);
   let bisFehler = fall === 'einrichtenfehler' ? 4 : 0;
+  /** Bei wie vielen Aufrufen an Gruppenrollen gebremst wird, je Methode. */
+  const bremst: Record<string, number> = fall === 'einrichtenbremse' ? { GET: 8, PUT: 30 } : {};
 
   return (
     methode: string,
     pfad: string,
     rumpf: unknown,
     suche: URLSearchParams,
-  ): { status: number; data?: unknown } | undefined => {
+  ): { status: number; data?: unknown; wartenS?: number } | undefined => {
     if (pfad === '/api/permissions/definitions')
       return {
         status: 200,
@@ -107,6 +110,7 @@ export function einrichtungDemo(fall: string) {
     }
     const an = /^\/api\/permissions\/(group_role\/\d+|group_type_role\/\d+)$/.exec(pfad);
     if (an) {
+      if (bremst[methode] && --bremst[methode] === 0) return { status: 429, wartenS: 20 };
       const liste = rechte.get(an[1]) ?? [];
       if (methode === 'GET') return { status: 200, data: liste };
       if (bisFehler > 0 && --bisFehler === 0) return { status: 503 };

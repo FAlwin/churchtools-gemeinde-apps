@@ -59,7 +59,10 @@ Bei Installationen vor dem 14.12.2026 heißen die Kategorien noch „Gebetsabend
 **Was der Assistent nie tut:** Er setzt kein Recht ohne deinen Klick, und er nimmt keines weg. Wählst du später einen Status
 oder eine Rolle ab, bleiben die Rechte in ChurchTools bestehen – wegnehmen kannst du sie nur dort.
 
-**Unterbrochen?** Antwortet ChurchTools mittendrin nicht, bleibt gespeichert, was einen Haken hat. „Erneut versuchen“ oder später
+**„ChurchTools macht kurz Pause“?** Bei vielen Gruppen stellt die Einrichtung viele Fragen hintereinander, dann bremst ChurchTools für ein
+paar Minuten. Die App wartet und macht danach selbst weiter; lass die Seite offen. **„Anhalten“** geht jederzeit: Was einen Haken hat, ist gespeichert.
+
+**Unterbrochen?** Antwortet ChurchTools auch nach ein paar Versuchen nicht, bleibt gespeichert, was einen Haken hat. „Erneut versuchen“ oder später
 „Weiter einrichten“ macht am offenen Punkt weiter; doppelt angelegt wird nichts.
 
 **„… Ablagen, die du nicht sehen darfst“?** Dann hat schon jemand anderes eingerichtet. Gib dir bei der Erweiterung „Kategorien

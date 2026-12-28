@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { ChurchToolsBremst } from '@ui/ct/verbindung';
 import { App } from './App';
@@ -43,7 +43,15 @@ vi.mock('./gemeinde', () => ({ gemeindeEinstellungen: vi.fn() }));
 // Der Einstieg „Nachweise“ (N1b) liest ChurchTools – hier gibt es ihn (oder nicht) auf Zuruf.
 vi.mock('./nachweisArten', () => ({ nachweisEinstieg: vi.fn() }));
 vi.mock('./einrichtungDaten', () => ({ ladeLage: vi.fn() }));
-vi.mock('./Assistent', () => ({ FRAGE_ZUGRIFF: 0, Assistent: () => <p>Assistent offen</p> }));
+vi.mock('./Assistent', () => ({
+  FRAGE_ZUGRIFF: 0,
+  Assistent: ({ onSchliessen }: { onSchliessen: (gelaufen: boolean) => void }) => (
+    <>
+      <p>Assistent offen</p>
+      <button onClick={() => onSchliessen(true)}>Assistent zu</button>
+    </>
+  ),
+}));
 vi.mock('./Pruefung', () => ({ Pruefung: () => <p>Prüfliste</p> }));
 const lage = vi.mocked(ladeLage);
 /** Eingerichtet, die Person hat keine Rechte zum Einrichten. */
@@ -97,6 +105,7 @@ const LEER: Uebersicht = {
 
 // Welcher Reiter offen ist, steht in der Adresse – jeder Test fängt wieder auf Start an.
 afterEach(() => {
+  vi.useRealTimers();
   window.location.hash = '';
 });
 
@@ -410,6 +419,21 @@ describe('Erst einrichten: ohne Adresse der Formular-Seite (A6-2)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Einrichten' }));
     expect(screen.getByText('Assistent offen')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Einstellungen$/ })).toBeTruthy();
+  });
+  it('Assistent in einer Pause geschlossen: keine Fehlerseite, danach „Weiter einrichten“', async () => {
+    lage.mockResolvedValue({ ...NEU, darfAnlegen: true, verwalten: true });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Einrichten' }));
+    vi.useFakeTimers();
+    laden.mockRejectedValueOnce(new ChurchToolsBremst(20_000));
+    lage.mockResolvedValue({ ...LAGE, darfAnlegen: true, verwalten: true, angefangen: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Assistent zu' }));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByRole('button', { name: 'Einrichten' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(20_000));
+    vi.useRealTimers();
+    expect(screen.getByRole('button', { name: 'Weiter einrichten' })).toBeTruthy();
   });
   it('angefangen: „Weiter einrichten“', async () => {
     lage.mockResolvedValue({ ...LAGE, verwalten: true, angefangen: true });

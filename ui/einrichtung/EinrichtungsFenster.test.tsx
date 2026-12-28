@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { Befund, Punkt, PunktStand } from '@shared/ct/einrichtung';
 import { GruppenartFehler } from '@shared/ct/gruppenart';
+import type { Lauf } from '@shared/ct/lauf';
+import { ApiError } from '../ct/fehler';
+import { ChurchToolsBremst } from '../ct/verbindung';
 import { EinrichtungsFenster, type AssistentSchritt } from './EinrichtungsFenster';
 import { einrichtungsMeldung } from './meldung';
 
@@ -25,8 +28,11 @@ const PUNKTE: Punkt[] = [
   },
 ];
 const FEHLT: PunktStand = { art: 'fehlt', rechte: [{ recht: 'modulSehen', kategorie: null }] };
-const befunde = (staende: PunktStand[]) => async (): Promise<Befund[]> =>
-  staende.map((stand, i) => ({ punkt: PUNKTE[i], stand }));
+type Pruefen = Parameters<typeof EinrichtungsFenster>[0]['pruefen'];
+const befunde =
+  (staende: PunktStand[]): Pruefen =>
+  async () =>
+    staende.map((stand, i) => ({ punkt: PUNKTE[i], stand }));
 const warten = () => act(async () => {});
 
 function zeigen({
@@ -36,7 +42,7 @@ function zeigen({
 } = {}) {
   const onSchliessen = vi.fn();
   const onFertig = vi.fn();
-  render(
+  const { unmount } = render(
     <EinrichtungsFenster
       titel="Einrichten"
       fertigTitel="Alles startklar"
@@ -51,7 +57,7 @@ function zeigen({
       onFertig={onFertig}
     />,
   );
-  return { ausfuehren, onSchliessen, onFertig };
+  return { ausfuehren, onSchliessen, onFertig, unmount };
 }
 
 describe('EinrichtungsFenster', () => {
@@ -253,4 +259,120 @@ describe('EinrichtungsFenster: was die App nur prüfen kann', () => {
       expect(screen.getByText('Recht „Events“ sehen')).toBeTruthy();
     },
   );
+});
+
+describe('EinrichtungsFenster: ChurchTools macht Pause', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+  const weiter = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const klick = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+
+  /** Erster Punkt geht, der zweite scheitert beim ersten Versuch mit `fehler`. */
+  const laufMit = (fehler: unknown) => {
+    const zweiter = vi.fn().mockRejectedValueOnce(fehler).mockResolvedValue(undefined);
+    const ausfuehren = vi.fn(
+      async (
+        p: readonly Punkt[],
+        _ab: string[],
+        fertig: (id: string) => void,
+        _v: boolean,
+        lauf: Lauf,
+      ) => {
+        await lauf.schritt(() => Promise.resolve());
+        fertig(p[0].id);
+        await lauf.schritt(zweiter as () => Promise<void>);
+        fertig(p[1].id);
+      },
+    );
+    return { zweiter, ausfuehren };
+  };
+
+  it('Bremse beim Einrichten: ruhiger Hinweis mit Restzeit und Fortschritt, dann von selbst fertig', async () => {
+    const { ausfuehren } = laufMit(new ChurchToolsBremst(105_000));
+    zeigen({ pruefen: befunde([FEHLT, FEHLT, { art: 'ok' }]), ausfuehren });
+    await weiter(0);
+    klick('2 Punkte einrichten');
+    await weiter(0);
+    expect(screen.getByRole('status').textContent).toBe('ChurchTools macht kurz Pause.');
+    expect(screen.getByText('Weiter in 1:46 …')).toBeTruthy();
+    expect(screen.getByText('1 von 2')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await weiter(60_000);
+    expect(screen.getByText('Weiter in 0:46 …')).toBeTruthy();
+    await weiter(46_000);
+    expect(screen.getByText('Alles startklar')).toBeTruthy();
+  });
+
+  it('Anhalten beim Warten: kein Fehler, „Weiter einrichten“ macht weiter', async () => {
+    const { ausfuehren, zweiter } = laufMit(new ChurchToolsBremst(60_000));
+    zeigen({ pruefen: befunde([FEHLT, FEHLT, { art: 'ok' }]), ausfuehren });
+    await weiter(0);
+    klick('2 Punkte einrichten');
+    await weiter(1_000);
+    klick('Anhalten');
+    await weiter(0);
+    expect(screen.getByText('Angehalten')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await weiter(120_000);
+    expect(zweiter).toHaveBeenCalledTimes(1);
+    klick('Weiter einrichten');
+    await weiter(0);
+    expect(screen.getByText('Alles startklar')).toBeTruthy();
+  });
+
+  it('Schließen geht beim Warten und beendet es; vorher ist es gesperrt', async () => {
+    let los = () => {};
+    const { ausfuehren, zweiter } = laufMit(new ChurchToolsBremst(60_000));
+    const { onSchliessen, unmount } = zeigen({
+      pruefen: befunde([FEHLT, FEHLT, { art: 'ok' }]),
+      ausfuehren: vi.fn(async (...a: Parameters<typeof ausfuehren>) => {
+        await new Promise<void>((r) => (los = r));
+        await ausfuehren(...a);
+      }),
+    });
+    await weiter(0);
+    klick('2 Punkte einrichten');
+    const x = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Fenster schließen' });
+    expect(x().disabled).toBe(true);
+    los();
+    await weiter(0);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(onSchliessen).not.toHaveBeenCalled();
+    fireEvent.click(x());
+    expect(onSchliessen).toHaveBeenCalledWith(true);
+    unmount();
+    await weiter(120_000);
+    expect(zweiter).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([401, 403])('%i: hält sofort an, mit Meldung', async (status) => {
+    const { ausfuehren } = laufMit(new ApiError(status, 'Dir fehlt das Recht.'));
+    zeigen({ pruefen: befunde([FEHLT, FEHLT, { art: 'ok' }]), ausfuehren });
+    await weiter(0);
+    klick('2 Punkte einrichten');
+    await weiter(0);
+    expect(screen.getByRole('alert')).toBeTruthy();
+  });
+
+  it('Prüfen: Fortschritt, Pause, Anhalten und Weiter', async () => {
+    const lesen = vi
+      .fn()
+      .mockRejectedValueOnce(new ChurchToolsBremst(30_000))
+      .mockResolvedValue(PUNKTE.slice(0, 1).map((punkt) => ({ punkt, stand: FEHLT })));
+    zeigen({
+      pruefen: (_p, lauf) => {
+        lauf.fortschritt(34, 112);
+        return lauf.lesen(lesen as () => Promise<Befund[]>);
+      },
+    });
+    await weiter(0);
+    expect(screen.getByText('Wird geprüft … 34 von 112')).toBeTruthy();
+    expect(screen.getByText('Weiter in 0:31 …')).toBeTruthy();
+    klick('Anhalten');
+    await weiter(0);
+    expect(screen.getByText(/Es wurde nur gelesen/)).toBeTruthy();
+    klick('Weiter prüfen');
+    await weiter(0);
+    expect(screen.getByRole('button', { name: '1 Punkt einrichten' })).toBeTruthy();
+  });
 });

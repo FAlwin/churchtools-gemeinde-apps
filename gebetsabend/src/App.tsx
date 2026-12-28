@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
+import { useLauf } from '@ui/einrichtung/useLauf';
+import { Angehalten } from '@shared/ct/lauf';
 import { einrichtungsStand } from '@shared/gebetsabend/einrichten';
 import { ladeStart, type Start } from './start';
 import { angefangen } from './angefangen';
@@ -71,13 +73,18 @@ export function App() {
     fertig &&
     ((start.einstellungenAendern && start.einrichtung.einstellungen !== null) || start.verwalten);
 
+  const { starten } = useLauf();
   /**
-   * Nach der Einrichtung frisch lesen. Läuft die Seite schon, bleibt sie stehen (eine laufende Übertragung nicht
-   * abbrechen) – ein Lesefehler lässt den alten Stand.
+   * Nach der Einrichtung frisch lesen – mit Geduld, falls ChurchTools gerade bremst. So lange bleibt die Seite stehen (eine
+   * laufende Übertragung nicht abbrechen); läuft sie schon, lässt ein Lesefehler den alten Stand.
    */
   const nachladen = () => {
-    if (!fertig) return laden();
-    ladeStart().then(setStart, () => {});
+    starten()
+      .lesen(ladeStart)
+      .then(setStart, (e: unknown) => {
+        if (!fertig && !(e instanceof Angehalten))
+          setZustand({ art: 'fehler', fehler: fehlerMeldung(e) });
+      });
   };
   const einrichten = () => setFenster({ art: 'assistent', schritt: 0, aus: 'seite' });
   return (

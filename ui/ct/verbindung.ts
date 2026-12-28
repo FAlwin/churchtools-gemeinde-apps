@@ -137,7 +137,7 @@ export class ChurchToolsBremst extends ApiError {
 let gesperrtBis = 0;
 
 function pruefeBremse(): void {
-  const rest = gesperrtBis - Date.now();
+  const rest = bremsRestMs();
   if (rest > 0) throw new ChurchToolsBremst(rest);
 }
 
@@ -151,6 +151,9 @@ function bremsen(res: Response): ChurchToolsBremst {
 export function istUeberlastet(e: unknown): boolean {
   return e instanceof ChurchToolsBremst || (e instanceof ApiError && e.status === 504);
 }
+
+/** Wie lange die Bremse noch gilt (0 = keine) – auch wenn unterwegs jemand aus ihr einen anderen Fehler gemacht hat. */
+export const bremsRestMs = (): number => Math.max(0, gesperrtBis - Date.now());
 
 /** Nur für Tests: Bremse lösen. */
 export function _bremseLoesen(): void {

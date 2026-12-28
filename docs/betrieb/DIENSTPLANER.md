@@ -469,6 +469,9 @@ dazunehmen. Das legt ihre beiden Ablagen an und gibt den Rollen die Rechte darau
 ein Dienst eine **neue Gruppe**, steht sie in der Prüfliste als offen (die Rechte gelten je Gruppe). Nur wer am Gruppentyp eingerichtet hat,
 muss dafür nichts tun.
 
+**„ChurchTools macht kurz Pause“?** Bei vielen Gruppen stellt die Einrichtung viele Fragen hintereinander, dann bremst ChurchTools für ein
+paar Minuten. Die App wartet und macht danach selbst weiter; lass die Seite offen. **„Anhalten“** geht jederzeit: Was einen Haken hat, ist gespeichert.
+
 **Prüfen, ob es wirkt** (Admin, nur lesen): `GET /permissions/origins/internal/persons/<Mitarbeiter-ID>` zeigt je Team die
 Gruppenrechte und woher sie kommen (Schritt 4–5); die Rechte auf die Ablagen zeigt `/permissions/group_type_role/<Rollen-ID>`.
 

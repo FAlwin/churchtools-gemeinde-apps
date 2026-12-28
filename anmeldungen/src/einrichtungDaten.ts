@@ -5,7 +5,7 @@
  *
  * Geschrieben wird nur in `einrichten` – nach der Vorschau. Nichts davon läuft beim Öffnen.
  */
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { angemeldeteId } from '@ui/ct/ich';
 import { modulId, modulPort, versionPort } from '@ui/ct/modulPort';
@@ -33,6 +33,7 @@ import {
   gruppenRollenAus,
   rollenLesen,
 } from '@shared/ct/rollenRechte';
+import { OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
 import { dokumentLesen, dokumentSpeichern, type SpeicherGrund } from '@shared/ct/versionierterWert';
 import {
   ANMELDUNG_ART,
@@ -127,6 +128,8 @@ function speicherFehler(grund: SpeicherGrund): Error {
       );
     case 'zu-gross':
       return new ApiError(422, 'Die Auswahl ist zu groß für ChurchTools.');
+    case 'nicht-angekommen':
+      return new NichtUebernommen('die Auswahl');
     default:
       return new ApiError(503, 'ChurchTools antwortet gerade nicht. Bitte noch einmal versuchen.');
   }
@@ -511,8 +514,17 @@ export function allePunkte(
 export const pruefen = async (
   punkte: readonly Punkt[],
   weggelassen: readonly string[],
+  lauf: Lauf = OHNE_WARTEN,
 ): Promise<Befund[]> =>
-  einrichtungPruefen(ct(), modulPort, await modulId(WER), punkte, weggelassen, fremdeAblage);
+  einrichtungPruefen(
+    ct(),
+    modulPort,
+    await lauf.lesen(() => modulId(WER)),
+    punkte,
+    weggelassen,
+    fremdeAblage,
+    lauf,
+  );
 
 /**
  * **Durchführen** – nur, was in der Vorschau gewählt ist. Die Auswahl wird vorher mit `fertig: false` gemerkt (sobald die
@@ -530,7 +542,9 @@ export async function einrichten(a: {
   merken: boolean;
   vollstaendig: boolean;
   onFertig: (id: string) => void;
+  lauf?: Lauf;
 }): Promise<void> {
+  const lauf = a.lauf ?? OHNE_WARTEN;
   const weggelassen = weggelassenNach(
     a.auswahl.weggelassen,
     a.abgewaehlt,
@@ -539,15 +553,17 @@ export async function einrichten(a: {
   );
   const mit = (fertig: boolean): Auswahl => ({ ...a.auswahl, weggelassen, fertig });
   const merken =
-    (a.merken || a.abgewaehlt.length > 0) && !gleich((await auswahlLesen()).auswahl, mit(true));
-  await einrichtungAusfuehren(ct(), modulPort, await modulId(WER), a.punkte, {
+    (a.merken || a.abgewaehlt.length > 0) &&
+    !gleich((await lauf.lesen(auswahlLesen)).auswahl, mit(true));
+  await einrichtungAusfuehren(ct(), modulPort, await lauf.lesen(() => modulId(WER)), a.punkte, {
     verweigert: ANLEGEN_VERWEIGERT,
     // Ohne Punkte kann nichts mittendrin abbrechen – dann genügt das Speichern am Ende.
     nachAblagen: merken && a.punkte.length ? () => auswahlSpeichern(mit(false)) : undefined,
     onFertig: a.onFertig,
     fremd: fremdeAblage,
+    lauf,
   });
-  if (merken) await auswahlSpeichern(mit(a.vollstaendig));
+  if (merken) await lauf.schritt(() => auswahlSpeichern(mit(a.vollstaendig)));
 }
 
 export interface PruefStand {
@@ -561,10 +577,10 @@ export interface PruefStand {
 }
 
 /** Für die Prüfliste – liest nur, frisch. */
-export async function ladePruefung(): Promise<PruefStand> {
-  const s = await ladeStand();
+export async function ladePruefung(lauf: Lauf = OHNE_WARTEN): Promise<PruefStand> {
+  const s = await lauf.lesen(ladeStand);
   const punkte = [...allePunkte(s, s.auswahl, s.vorgaben), ...formularPunkte(s.formularAdresse)];
-  const befunde = await pruefen(punkte, s.auswahl.weggelassen);
+  const befunde = await pruefen(punkte, s.auswahl.weggelassen, lauf);
   const ablageFehlt = befunde.some(
     (b) =>
       b.punkt.art === 'ablage' &&

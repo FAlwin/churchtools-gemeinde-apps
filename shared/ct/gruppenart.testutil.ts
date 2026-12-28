@@ -176,7 +176,7 @@ export class FalschesCt {
     }
     if ((m = /^\/custommodules\/(\d+)\/customdatacategories$/.exec(pfad)) && methode === 'POST') {
       const k = json as { shorty: string; name: string };
-      const id = 100 + this.kategorien.length;
+      const id = Math.max(99, ...this.kategorien.map((x) => x.id)) + 1;
       this.kategorien.push({ id, shorty: k.shorty, name: k.name });
       return { id };
     }

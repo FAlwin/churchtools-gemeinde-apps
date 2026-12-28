@@ -2558,3 +2558,25 @@ genauso für die Anmeldungen und den Gemeinde-Stream, dasselbe Fenster.
 - **Historie:** 28.12.2026
 
 </details>
+
+### TF-ABLAUF-86 · Einrichtung ergänzt den „Live-Verlauf“
+
+**Vorbereitung:** Nur in der **Test-Instanz**, mit dem Admin-Konto aus TF-ABLAUF-84. Oder in der Demo `?demo=einrichten`.
+
+**Das muss passieren:** Der „Live-Verlauf“ ist ein Teil der Einrichtung. Es entsteht keine eigene Zeile je Rolle.
+
+1. **Einstellungen › Einrichtung:** Unter „Ablagen“ steht „Dienstplaner: Live-Verlauf“.
+2. Fehlt sie, zeigt **„Beheben …“** in der Vorschau die Ablage und bei „Mitmachen“ unter **„Mehr“** vier Rechte daran: Ablage sehen, Daten
+   sehen, erstellen und bearbeiten. **Löschen ist nicht dabei.**
+3. Nach dem Einrichten in ChurchTools: Die Rechte stehen an den Rollen der Gruppe. Noch einmal prüfen: nichts offen.
+4. Stehen die vier Rechte schon am Gruppentyp, ist von Anfang an nichts offen.
+5. Eine Rolle, die früher bei „Mitmachen“ abgewählt wurde, bleibt „weggelassen“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/einrichtungSoll.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`
+- **Automatisiert:** teilweise – `shared/dienstplan/einrichtungAufrufe.test.ts`, `shared/dienstplan/einrichtungSoll.test.ts`; von Hand bleibt der Lauf gegen das echte ChurchTools
+- **Historie:** 28.12.2026
+
+</details>

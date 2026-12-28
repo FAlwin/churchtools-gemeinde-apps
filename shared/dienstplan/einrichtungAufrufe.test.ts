@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { einrichtungAusfuehren, einrichtungPruefen, type Punkt } from '../ct/einrichtung';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from '../ct/gruppenart.testutil';
 import { EINSTELLUNGEN_KATEGORIE } from './liveEinstellungen';
+import { VERLAUF_KATEGORIE } from './liveVerlaufSpeicher';
 import { punkteAus, vorschlagFuer, type Auswahl, type Namen, type Rolle } from './einrichtungSoll';
 
 /**
@@ -75,9 +76,9 @@ const los = (p: Punkt[]) =>
 describe('Aufrufe', () => {
   it('neu einrichten, noch einmal, prüfen, ein überall fehlendes Recht beheben', async () => {
     const punkte = punkteAus(AUSWAHL, NAMEN);
-    expect(punkte).toHaveLength(138);
-    // Vor dem 28.12.2026: 637 lesen, 1192 schreiben.
-    expect(await zaehlen(() => los(punkte))).toEqual({ lesen: 268, schreiben: 954 });
+    expect(punkte).toHaveLength(139);
+    // Vor dem 28.12.2026 (noch ohne Live-Verlauf): 637 lesen, 1192 schreiben. Seine Rechte gehen in den Bündeln mit.
+    expect(await zaehlen(() => los(punkte))).toEqual({ lesen: 270, schreiben: 955 });
     expect(await zaehlen(() => los(punkte))).toEqual({ lesen: 89, schreiben: 0 });
     expect(await zaehlen(() => pruefen(punkte))).toEqual({ lesen: 88, schreiben: 0 });
 
@@ -96,5 +97,57 @@ describe('Aufrufe', () => {
       schreiben: 85,
     });
     expect((await pruefen(punkte)).every((b) => b.stand.art === 'ok')).toBe(true);
+  });
+});
+
+describe('„Live-Verlauf“ kommt zu einer bestehenden Einrichtung dazu (28.12.2026)', () => {
+  /** Eingerichtet mit v2.10.0: alles da, nur der Live-Verlauf nicht. */
+  const alt = async (ablageDa: boolean) => {
+    const punkte = punkteAus(AUSWAHL, NAMEN);
+    await los(punkte);
+    const id = ct.kategorien.find((k) => k.shorty === VERLAUF_KATEGORIE.kuerzel)!.id;
+    for (const [ziel, liste] of ct.rechteAn)
+      ct.rechteAn.set(
+        ziel,
+        liste.filter((r) => r.dataId !== id),
+      );
+    if (!ablageDa) ct.kategorien = ct.kategorien.filter((k) => k.id !== id);
+    return { punkte, id };
+  };
+  const offen = async (p: Punkt[], weggelassen: string[] = []) =>
+    (await einrichtungPruefen(ct.port, ct.modulPort, MODUL, p, weggelassen)).filter(
+      (b) => b.stand.art === 'fehlt',
+    );
+  const VIER = [2021, 2025, 2026, 2027];
+
+  it('Ablage fehlt: „Beheben“ legt sie an und gibt jeder Rolle genau vier Rechte; danach nichts mehr', async () => {
+    const { punkte } = await alt(false);
+    const fehlt = await offen(punkte);
+    expect(fehlt).toHaveLength(86);
+    expect(await zaehlen(() => los(fehlt.map((b) => b.punkt)))).toMatchObject({
+      schreiben: 1 + 85 * 4,
+    });
+    const id = ct.kategorien.find((k) => k.shorty === VERLAUF_KATEGORIE.kuerzel)!.id;
+    for (const liste of ct.rechteAn.values())
+      expect(liste.filter((r) => r.dataId === id).map((r) => r.authId)).toEqual(VIER);
+    expect(await zaehlen(() => los(punkte))).toMatchObject({ schreiben: 0 });
+  });
+
+  it('Rechte stehen schon am Gruppentyp: nichts offen, nichts geschrieben', async () => {
+    const { punkte, id } = await alt(true);
+    for (const t of TYP_ROLLEN)
+      ct.rechte.set(
+        t,
+        VIER.map((authId) => ({ authId, dataId: id })),
+      );
+    expect(await offen(punkte)).toEqual([]);
+    expect(await zaehlen(() => los(punkte))).toMatchObject({ schreiben: 0 });
+  });
+
+  it('früher abgewählt: Die Rolle bleibt weggelassen', async () => {
+    const { punkte } = await alt(true);
+    const ids = (await offen(punkte, ['mitmachen:1001'])).map((b) => b.punkt.id);
+    expect(ids).toHaveLength(84);
+    expect(ids).not.toContain('mitmachen:1001');
   });
 });

@@ -164,8 +164,8 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     const angelegt = schreibend
       .filter((x) => x.was.endsWith('/customdatacategories'))
       .map((x) => x.json.shorty);
-    expect(angelegt).toHaveLength(3);
-    expect(new Set(angelegt).size).toBe(3);
+    expect(angelegt).toHaveLength(4);
+    expect(new Set(angelegt).size).toBe(4);
   });
 
   it('Auswahl gespeichert, aber nicht da: „nicht übernommen“ – kein Fall fürs Warten', async () => {

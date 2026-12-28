@@ -7,7 +7,7 @@
  * Gruppe eines Dienstes leitet, plant ohne weiteres Recht; das Planungsrecht bekommen nur ausdrücklich gewählte weitere
  * Rollen. „In freie Dienste eintragen“ ist nie vorausgewählt. Entzogen wird nie etwas.
  *
- * Nicht dabei (ER-4): Abläufe, Termin-Infos, Abwesenheiten aller, Live-Verlauf, Erinnerungen, ProPresenter, Bühne.
+ * Nicht dabei (ER-4): Abläufe, Termin-Infos, Abwesenheiten aller, Erinnerungen, ProPresenter, Bühne.
  */
 import { ctId } from '../ct/ctId';
 import type { FremdesRecht, JedesRecht, Punkt, RechtSoll } from '../ct/einrichtung';
@@ -42,6 +42,8 @@ export const RECHTE_SCHREIBEN = [
   'datenLoeschen',
 ] as const;
 export const RECHTE_EINSTELLUNGEN_AENDERN = ['datenAnlegen', 'datenAendern'] as const;
+/** Am Live-Verlauf: Wer mitmacht, kann auch steuern – sein Gerät schreibt dann jeden Wechsel mit. Gelöscht wird dort nie. */
+export const RECHTE_VERLAUF = [...RECHTE_SEHEN, 'datenAnlegen', 'datenAendern'] as const;
 
 const gruppenrecht = (schluessel: string, text: string): FremdesRecht => ({
   modul: 'churchservice',
@@ -90,14 +92,15 @@ export const GRUNDRECHTE = {
 
 export const ablagenFuer = (gruppen: readonly MitName[]): KategorieAngabe[] => [
   EINSTELLUNGEN_KATEGORIE,
+  VERLAUF_KATEGORIE,
   ...gruppen.flatMap((g) => [schublade(g), antwortenSchublade(g)]),
 ];
 
 /** Ablagen des Dienstplaners, die nicht zu dieser Einrichtung gehören (auch unter ihrem Namen bis 14.12.2026). */
 const FREMDE = new Set(
-  [VERLAUF_KATEGORIE, PP_KATEGORIE].flatMap((k) => [
-    k.name,
-    k.name.startsWith(KATEGORIE_PRAEFIX) ? k.name.slice(KATEGORIE_PRAEFIX.length) : k.name,
+  [PP_KATEGORIE.name].flatMap((name) => [
+    name,
+    name.startsWith(KATEGORIE_PRAEFIX) ? name.slice(KATEGORIE_PRAEFIX.length) : name,
   ]),
 );
 export const fremdeAblage = (name: string): boolean => FREMDE.has(name);
@@ -251,6 +254,7 @@ export function punkteAus(a: Auswahl, namen: Namen): Punkt[] {
         ...TEAM_RECHTE,
         ...l.mitarbeit.flatMap((g) => an(antwortenSchublade(g), RECHTE_SCHREIBEN)),
         ...an(EINSTELLUNGEN_KATEGORIE, RECHTE_SEHEN),
+        ...an(VERLAUF_KATEGORIE, RECHTE_VERLAUF),
       ]),
       ...(l.frei ? [punkt('frei', 'Selbst in freie Dienste eintragen', [FREI_RECHT])] : []),
       ...(l.planer.length
@@ -329,6 +333,7 @@ export function erstEinrichtung(
   auswahl: Pick<Auswahl, 'fertig'> | null,
 ): 'neu' | 'angefangen' | null {
   if (auswahl?.fertig === false) return 'angefangen';
+  // „Live-Verlauf“ zählt nicht: Den legt schon das erste Klicken in der Live-Ansicht an.
   const eigene = [
     EINSTELLUNGEN_KATEGORIE.kuerzel,
     schublade({ id: 0, name: '' }).kuerzel.slice(0, -1),

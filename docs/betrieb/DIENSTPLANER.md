@@ -147,7 +147,7 @@ Startseite die Karte **„Dienstplaner einrichten“**; später steht alles unte
 ChurchTools zwei Rechte: **„Berechtigungen verwalten“** und bei der Erweiterung „Dienstplaner“ **„Kategorien erstellen“**.
 
 1. **Wofür plant ihr?** Dienstgruppen wählen. Je Dienstgruppe entstehen die Ablagen „Dienstplaner: Entwürfe …“ und
-   „Dienstplaner: Antworten …“, dazu einmal „Dienstplaner: Einstellungen“.
+   „Dienstplaner: Antworten …“, dazu einmal „Dienstplaner: Einstellungen“ und „Dienstplaner: Live-Verlauf“.
 2. **Wer macht mit?** Rollen je Gruppe. Auf Wunsch dürfen sie sich selbst in freie Dienste eintragen; das ist nie vorausgewählt, denn es
    gilt dann auch in ChurchTools selbst.
 3. **Wer plant?** Vorgeschlagen sind die Rollen mit Leitung. Sie planen in ChurchTools schon ohne weiteres Recht; nur eine zusätzlich
@@ -173,8 +173,17 @@ Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp
 | In freie Dienste eintragen (`+entry free`)                          |           | ✓                |        |               |
 | Dienste einzelner Dienstkategorien bearbeiten (`edit servicegroup`) |           |                  |        | ✓             |
 
-„Mitmachen“ gilt für die Ablage „Antworten“ der Dienstgruppe (dazu „Einstellungen“ nur sehen), „Planen“ für „Entwürfe“ (dazu
-„Einstellungen“: Daten erstellen und bearbeiten).
+**Welche Rechte an welcher Ablage** („sehen“ = Ablage und Daten sehen; auch diese Tabelle vergleicht ein Test mit dem Code):
+
+| Ablage                       | Mitmachen                             | Planen                                |
+| ---------------------------- | ------------------------------------- | ------------------------------------- |
+| „Antworten“ der Dienstgruppe | sehen, erstellen, bearbeiten, löschen |                                       |
+| „Entwürfe“ der Dienstgruppe  |                                       | sehen, erstellen, bearbeiten, löschen |
+| „Einstellungen“              | sehen                                 | erstellen, bearbeiten                 |
+| „Live-Verlauf“               | sehen, erstellen, bearbeiten          |                                       |
+
+**„Live-Verlauf“ ist seit dem 28.12.2026 dabei.** Wer vorher eingerichtet hat, sieht unter **Einstellungen › Einrichtung** vielleicht neue
+offene Punkte; „Beheben …“ ergänzt sie. Stehen die Rechte schon am Gruppentyp (Schritt 10 unten), ist nichts zu tun.
 
 **Voraussetzungen, die der Assistent nur prüft** (von Hand in ChurchTools unter Administration, Berechtigungen):
 
@@ -186,7 +195,7 @@ Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp
 **Wozu „Gruppeninfos sehen“?** Ohne dieses Gruppenrecht nennt ChurchTools der Person die eigene Gruppe nicht. Ja und Vielleicht unter
 „Verfügbarkeit“ bleiben dann gesperrt, auch wenn alles andere stimmt (gemessen 28.12.2026). Eine höhere Stufe zählt mit und bleibt, wie sie ist.
 
-Alles Weitere (Abläufe, Live-Verlauf, Erinnerungen, ProPresenter, Bühne; Schritte 7 bis 10 und 12 bis 16) richtest du noch von Hand ein.
+Alles Weitere (Abläufe, Erinnerungen, ProPresenter, Bühne; Schritte 7 bis 9 und 12 bis 16) richtest du noch von Hand ein.
 
 ### Rechte einrichten – was, warum, wie (Schritt für Schritt)
 

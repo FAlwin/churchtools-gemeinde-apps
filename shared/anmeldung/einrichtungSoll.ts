@@ -11,12 +11,16 @@
  */
 import { ctId } from '../ct/ctId';
 import type { Punkt, RechtSoll } from '../ct/einrichtung';
+import { nummernAus, type GruppenWahl } from '../ct/einrichtungAuswahl';
 import { zielSchluessel, type GruppenartVorgabe, type RechtZiel } from '../ct/gruppenart';
 import type { KategorieAngabe } from '../ct/modulDaten';
 import type { Dokumentart } from '../ct/versionierterWert';
 import { ANSICHTEN_KATEGORIE } from './ansichtenAblage';
 import { EINSTELLUNGEN_KATEGORIE } from './einstellungenKategorie';
 import { VORLAGEN_KATEGORIE } from './vorlagenAblage';
+
+// Gemeinsam mit den anderen Einrichtungen (ER-5b).
+export { einrichtenStand, gruppenAusSummary } from '../ct/einrichtungAuswahl';
 
 /** Die drei Ablagen der Grundeinrichtung. */
 export const EINRICHTUNG_KATEGORIEN: readonly KategorieAngabe[] = [
@@ -55,12 +59,6 @@ export const ANMELDUNGEN_ANLEITUNG =
 
 // ── Die Auswahl ────────────────────────────────────────────────────────────────────────────────────────────────
 
-export interface GruppenWahl {
-  id: number;
-  /** Rollen in dieser Gruppe (`group_role`). */
-  rollen: number[];
-}
-
 export interface Auswahl {
   /** Status mit Zugriff. `0` ist eine gültige Nummer („Unbekannt“). */
   status: number[];
@@ -74,21 +72,16 @@ export interface Auswahl {
 /** Ein eigener Wert neben den Einstellungen der Gemeinde – deren Wert wird dadurch nie angefasst. */
 export const AUSWAHL_DOKUMENT: Dokumentart = { art: 'anmeldungen-einrichtung', fassung: 1 };
 
-const nummern = (x: unknown): number[] =>
-  Array.isArray(x)
-    ? [...new Set(x.map(ctId).filter((n): n is number => n !== null && n >= 0))]
-    : [];
-
 /** Die gespeicherte Auswahl – `null`, wenn keine da ist oder sie sich nicht lesen lässt. */
 export function auswahlAus(roh: unknown): Auswahl | null {
   if (!roh || typeof roh !== 'object') return null;
   const r = roh as Record<keyof Auswahl, unknown>;
   return {
-    status: nummern(r.status),
+    status: nummernAus(r.status),
     gruppen: (Array.isArray(r.gruppen) ? (r.gruppen as Partial<GruppenWahl>[]) : []).flatMap(
       (g) => {
         const id = ctId(g?.id);
-        const rollen = nummern(g?.rollen);
+        const rollen = nummernAus(g?.rollen);
         return id !== null && id > 0 && rollen.length ? [{ id, rollen }] : [];
       },
     ),
@@ -97,18 +90,6 @@ export function auswahlAus(roh: unknown): Auswahl | null {
       : [],
     fertig: r.fertig === true,
   };
-}
-
-/** Zu welcher Gruppe eine Gruppenrolle gehört – aus `assignment-summary` (die Träger selbst nennen nur die Rolle). */
-export function gruppenAusSummary(summary: unknown): GruppenWahl[] {
-  const groups = (summary as { assignments?: { groups?: unknown } } | null)?.assignments?.groups;
-  return (Array.isArray(groups) ? groups : []).flatMap(
-    (g: { groupId?: unknown; groupRoleIds?: unknown }) => {
-      const id = ctId(g?.groupId);
-      const rollen = nummern(g?.groupRoleIds);
-      return id !== null && rollen.length ? [{ id, rollen }] : [];
-    },
-  );
 }
 
 /**
@@ -193,15 +174,4 @@ export interface EinrichtungsLage {
   verwalten: boolean;
   /** Eine Auswahl ist gespeichert, aber nicht zu Ende gebracht. */
   angefangen: boolean;
-}
-
-/**
- * Was jemand hier tun kann: `einrichten`, `rechtFehlt` (eines der zwei Rechte fehlt – die Seite sagt, welches) oder
- * `nichts` (keines von beiden). Sind alle Ablagen da, genügt „Berechtigungen verwalten“.
- */
-export function einrichtenStand(
-  l: Pick<EinrichtungsLage, 'alleAblagen' | 'darfAnlegen' | 'verwalten'>,
-): 'einrichten' | 'rechtFehlt' | 'nichts' {
-  if (l.verwalten && (l.darfAnlegen || l.alleAblagen)) return 'einrichten';
-  return l.verwalten || (l.darfAnlegen && !l.alleAblagen) ? 'rechtFehlt' : 'nichts';
 }

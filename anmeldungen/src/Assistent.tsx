@@ -1,30 +1,22 @@
 import { useRef, useState } from 'react';
 import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { useLaden } from '@ui/ct/useLaden';
 import { EinrichtungsFenster, type AssistentSchritt } from '@ui/einrichtung/EinrichtungsFenster';
 import { einrichtungsMeldung } from '@ui/einrichtung/meldung';
-import { WahlZeile } from '@ui/einrichtung/WahlZeile';
+import { ladeRollen } from '@ui/einrichtung/traeger';
 import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
+import { RollenWahl, StatusWahl } from '@ui/einrichtung/ZugriffWahl';
 import { Sheet } from '@ui/fenster/Sheet';
-import {
-  EINRICHTUNG_KATEGORIEN,
-  zieleAus,
-  type Auswahl,
-  type GruppenWahl,
-} from '@shared/anmeldung/einrichtungSoll';
+import { EINRICHTUNG_KATEGORIEN, zieleAus, type Auswahl } from '@shared/anmeldung/einrichtungSoll';
+import { zielName, type GruppenWahl, type RollenJe } from '@shared/ct/einrichtungAuswahl';
 import { zielSchluessel } from '@shared/ct/gruppenart';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import {
   allePunkte,
   einrichten,
-  ladeRollen,
   ladeStand,
   pruefen,
-  zielName,
-  type Eintrag,
   type EinrichtungsStand,
-  type RollenJe,
 } from './einrichtungDaten';
 import { VorgabenFelder } from './VorgabenFelder';
 import f from './Formular.module.scss';
@@ -64,17 +56,6 @@ export function Assistent(props: AssistentProps) {
     </Sheet>
   );
 }
-
-const wechsel = (liste: readonly number[], id: number, an: boolean) =>
-  an ? [...liste, id] : liste.filter((x) => x !== id);
-
-/** Nummern, zu denen ChurchTools keinen Namen mehr liefert – sichtbar, sonst ließen sie sich nie abwählen. */
-const mitVerschwundenen = (da: readonly Eintrag[], ids: readonly number[], was: string) => [
-  ...da,
-  ...ids
-    .filter((id) => !da.some((x) => x.id === id))
-    .map((id) => ({ id, name: `${was} ${id} (nicht mehr zu finden)` })),
-];
 
 function Fragen({
   schritt,
@@ -117,81 +98,29 @@ function Fragen({
       bereit: rollenStand.stand.art === 'fertig' && (gewaehlt.size > 0 || ausserdem.length > 0),
       inhalt: (
         <>
-          <fieldset className={f.wahlGruppe}>
-            <legend>Nach Status</legend>
-            {mitVerschwundenen(daten.namen.status, daten.auswahl.status, 'Status').map((s) => (
-              <WahlZeile
-                key={s.id}
-                an={status.includes(s.id)}
-                onWechsel={(an) => setStatus((alt) => wechsel(alt, s.id, an))}
-              >
-                {s.name}
-              </WahlZeile>
-            ))}
-          </fieldset>
-          {gruppen.map((g) => (
-            <fieldset key={g.id} className={f.wahlGruppe}>
-              <legend>
-                {daten.namen.gruppen.find((x) => x.id === g.id)?.name ?? `Gruppe ${g.id}`}
-              </legend>
-              {rollenStand.stand.art === 'laedt' && !rollen[g.id] && (
-                <p className={f.hinweis}>Wird geladen …</p>
-              )}
-              {rollen[g.id] &&
-                mitVerschwundenen(
-                  rollen[g.id],
-                  daten.auswahl.gruppen.find((x) => x.id === g.id)?.rollen ?? [],
-                  'Rolle',
-                ).map((r) => (
-                  <WahlZeile
-                    key={r.id}
-                    an={g.rollen.includes(r.id)}
-                    onWechsel={(an) =>
-                      setGruppen((alt) =>
-                        alt.map((x) =>
-                          x.id === g.id ? { ...x, rollen: wechsel(x.rollen, r.id, an) } : x,
-                        ),
-                      )
-                    }
-                  >
-                    {r.name}
-                  </WahlZeile>
-                ))}
-              <TextKnopf
-                ariaLabel={`${daten.namen.gruppen.find((x) => x.id === g.id)?.name ?? 'Gruppe'} aus der Auswahl nehmen`}
-                onClick={() => setGruppen((alt) => alt.filter((x) => x.id !== g.id))}
-              >
-                Gruppe aus der Auswahl nehmen
-              </TextKnopf>
-            </fieldset>
-          ))}
-          {rollenStand.stand.art === 'fehler' && (
-            <CenterMessage
-              icon="warnung"
-              text={rollenStand.stand.fehler.text}
-              onRetry={rollenStand.neu}
-            />
-          )}
-          <label className={f.feld}>
-            <span>Nach Gruppe</span>
-            <select
-              className={f.eingabe}
-              value=""
-              onChange={(e) => {
-                const id = Number(e.target.value);
-                if (id) setGruppen((alt) => [...alt, { id, rollen: [] }]);
-              }}
-            >
-              <option value="">Gruppe dazunehmen …</option>
-              {daten.namen.gruppen
-                .filter((x) => !gruppen.some((g) => g.id === x.id))
-                .map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.name}
-                  </option>
-                ))}
-            </select>
-          </label>
+          <StatusWahl
+            alle={daten.namen.status}
+            vorher={daten.auswahl.status}
+            wahl={status}
+            onWahl={setStatus}
+          />
+          <RollenWahl
+            was="Gruppe"
+            alle={daten.namen.gruppen}
+            vorher={daten.auswahl.gruppen}
+            wahl={gruppen}
+            rollen={rollen}
+            laedt={rollenStand.stand.art === 'laedt'}
+            onWahl={setGruppen}
+          >
+            {rollenStand.stand.art === 'fehler' && (
+              <CenterMessage
+                icon="warnung"
+                text={rollenStand.stand.fehler.text}
+                onRetry={rollenStand.neu}
+              />
+            )}
+          </RollenWahl>
           {ausserdem.length > 0 && (
             <p className={f.hinweis}>
               Sehen die Anmeldungen schon heute und werden mit geprüft:{' '}

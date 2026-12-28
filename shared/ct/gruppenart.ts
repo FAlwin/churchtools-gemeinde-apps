@@ -275,8 +275,29 @@ export interface RechtZiel {
 
 export const zielSchluessel = (z: RechtZiel): string => `${z.art}:${z.id}`;
 
+/** Hier ist gemessen, dass ein Aufruf mit mehreren Nummern alle setzt und nichts ersetzt (23.12.2026, `messung-er2.md`). */
+const BUENDELN: readonly RechtZiel['art'][] = ['status', 'group_role'];
+
 /**
- * Ergänzt, was am Ziel fehlt (`PUT /permissions/{art}/{id}` je Recht), und **liest nach**. Fehlt danach noch etwas, wirft
+ * Die Schreibaufrufe für fehlende Rechte. Dasselbe Recht für mehrere Ablagen geht dort, wo es gemessen ist, in **einem** Aufruf
+ * (`dataId` ist eine Liste, die ergänzt) – ChurchTools bremst bei zu vielen. Sonst je Ablage einer.
+ */
+function rechteRuempfe(
+  ziel: RechtZiel,
+  fehlen: readonly SollRecht[],
+): { authId: number; dataId?: number[] }[] {
+  const ruempfe: { authId: number; dataId?: number[] }[] = [];
+  for (const { authId, dataId } of fehlen) {
+    const da = BUENDELN.includes(ziel.art) ? ruempfe.find((r) => r.authId === authId) : undefined;
+    if (dataId === null) ruempfe.push({ authId });
+    else if (da?.dataId) da.dataId.push(dataId);
+    else ruempfe.push({ authId, dataId: [dataId] });
+  }
+  return ruempfe;
+}
+
+/**
+ * Ergänzt, was am Ziel fehlt (`PUT /permissions/{art}/{id}`, je Recht einer), und **liest nach**. Fehlt danach noch etwas, wirft
  * sie `nichtUebernommen` mit den Namen. Entzieht nie etwas. `name`: wie das Ziel in Meldungen heißt.
  */
 export async function rechteErgaenzenAn(
@@ -288,11 +309,8 @@ export async function rechteErgaenzenAn(
   const pfad = `/permissions/${ziel.art}/${ziel.id}`;
   const was = `Die Rechte ${name}`;
   const vorher = await listeHolen<RechtRoh>(port, pfad, was);
-  for (const r of fehlendeRechte(vorher, soll))
-    await port.schicken(pfad, 'PUT', {
-      authId: r.authId,
-      ...(r.dataId === null ? {} : { dataId: [r.dataId] }),
-    });
+  for (const rumpf of rechteRuempfe(ziel, fehlendeRechte(vorher, soll)))
+    await port.schicken(pfad, 'PUT', rumpf);
   const fehlt = fehlendeRechte(await listeHolen<RechtRoh>(port, pfad, was), soll);
   if (fehlt.length > 0) {
     const namen = fehlt.map((r) => `„${r.name}“`).join(', ');

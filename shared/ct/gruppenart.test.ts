@@ -169,6 +169,28 @@ describe('rechteErgaenzen', () => {
     expect(ct.schreibende('PUT')[0].json).toEqual({ authId: 1, dataId: [3] });
   });
 
+  it.each([
+    ['status', 1],
+    ['group_role', 1],
+    // Dort ist nicht gemessen, dass eine Liste ergänzt.
+    ['group_type_role', 2],
+    ['person', 2],
+  ] as const)(
+    'dasselbe Recht für zwei Ablagen an %s: %i Aufruf(e), beide da',
+    async (art, zahl) => {
+      const ct = new FalschesCt();
+      const soll = [
+        { authId: 1, dataId: 3, name: 'a' },
+        { authId: 2, dataId: null, name: 'b' },
+        { authId: 1, dataId: 4, name: 'c' },
+      ];
+      await rechteErgaenzenAn(ct.port, { art, id: 5 }, soll, 'x');
+      expect(ct.schreibende('PUT')).toHaveLength(zahl + 1);
+      const da = art === 'group_type_role' ? ct.rechte.get(5) : ct.rechteAn.get(`${art}:5`);
+      expect(fehlendeRechte(da ?? [], soll)).toEqual([]);
+    },
+  );
+
   it('ist alles da: kein PUT; fremde Rechte bleiben, nichts wird entzogen', async () => {
     const ct = new FalschesCt();
     ct.rechte.set(56, [

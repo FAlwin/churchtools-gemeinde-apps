@@ -159,7 +159,7 @@ export class FalschesCt {
     if ((m = /^\/permissions\/group_type_role\/(\d+)$/.exec(pfad)) && methode === 'PUT') {
       const k = json as { authId: number; dataId?: number[] };
       const liste = this.rechte.get(Number(m[1])) ?? [];
-      liste.push({ authId: k.authId, dataId: k.dataId ? k.dataId[0] : null });
+      for (const dataId of k.dataId ?? [null]) liste.push({ authId: k.authId, dataId });
       this.rechte.set(Number(m[1]), liste);
       return {};
     }
@@ -170,7 +170,7 @@ export class FalschesCt {
       const k = json as { authId: number; dataId?: number[] };
       const schluessel = `${m[1]}:${m[2]}`;
       const liste = this.rechteAn.get(schluessel) ?? [];
-      liste.push({ authId: k.authId, dataId: k.dataId ? k.dataId[0] : null });
+      for (const dataId of k.dataId ?? [null]) liste.push({ authId: k.authId, dataId });
       this.rechteAn.set(schluessel, liste);
       return {};
     }

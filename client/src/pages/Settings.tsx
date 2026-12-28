@@ -422,6 +422,7 @@ export function Settings({
   const liste = (
     <div className={styles.liste}>
       <EinstellungsListe
+        strich={1.75}
         eintraege={sichtbar.map((b) => ({ id: b, ...BEREICHE[b], stand: staende[b] }))}
         aktiv={handy ? undefined : (offen ?? undefined)}
         onOeffnen={(b) => {

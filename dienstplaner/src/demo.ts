@@ -1680,7 +1680,9 @@ export function demoStarten(fall: string): void {
           status: s.status,
           headers: {
             'Content-Type': 'application/json',
-            ...('wartenS' in s && s.wartenS ? { 'Retry-After': String(s.wartenS) } : {}),
+            ...('wartenS' in s && typeof s.wartenS === 'number'
+              ? { 'Retry-After': String(s.wartenS) }
+              : {}),
           },
         }),
       );

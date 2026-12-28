@@ -40,6 +40,11 @@
   background: var(--surface3);
 }
 
+/* „Weiter in 1:45 …“ bleibt am Handy zusammen. */
+.rest {
+  white-space: nowrap;
+}
+
 .laeuft {
   display: flex;
   flex-direction: column;

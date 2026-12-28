@@ -168,6 +168,18 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     expect(new Set(angelegt).size).toBe(3);
   });
 
+  it('Auswahl gespeichert, aber nicht da: „nicht übernommen“ – kein Fall fürs Warten', async () => {
+    await demo('einrichten');
+    const innen = window.fetch;
+    // ChurchTools sagt „erledigt“, behält aber nichts.
+    window.fetch = (ziel, init) =>
+      typeof ziel === 'string' && init?.method === 'POST' && ziel.endsWith('/customdatavalues')
+        ? Promise.resolve(new Response(JSON.stringify({ data: { id: 1 } }), { status: 201 }))
+        : innen(ziel, init);
+    const fehler = await lauf(nurTechnik).catch((e: unknown) => e);
+    expect((fehler as Error).name).toBe('NichtUebernommen');
+  });
+
   it('Rolle ohne Leitung als Planer: Planungsrecht nur für diese Dienstgruppe', async () => {
     await demo('einrichten');
     await lauf(mitGruppe({ planer: [716, 719] }));

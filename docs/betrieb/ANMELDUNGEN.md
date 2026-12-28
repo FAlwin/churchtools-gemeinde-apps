@@ -408,6 +408,9 @@ Lehnt ChurchTools einen Punkt ab (beim Gruppentyp ist mit nur diesen zwei Rechte
 App das; dann öffnet jemand mit allen Rechten die Einrichtung. Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
 ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts.
 
+**„ChurchTools macht kurz Pause“?** Bei vielen Gruppen stellt die Einrichtung viele Fragen hintereinander, dann bremst ChurchTools für ein
+paar Minuten. Die App wartet und macht danach selbst weiter; lass die Seite offen. **„Anhalten“** geht jederzeit: Was einen Haken hat, ist gespeichert.
+
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Gruppentyp,
 Angaben für neue Personen und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
 „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.

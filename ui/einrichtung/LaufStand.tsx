@@ -6,7 +6,7 @@ import type { LaufAnzeige } from './useLauf';
 import styles from './Einrichtung.module.scss';
 
 /** „1:45“ – aufgerundet, damit nie „0:00“ dasteht, während noch gewartet wird. */
-export function restText(ms: number): string {
+function restText(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
@@ -27,7 +27,7 @@ export function PauseHinweis({ pause }: { pause: Pause }) {
           : 'ChurchTools antwortet gerade nicht.'}
       </span>{' '}
       {/* Nicht im `status`: Sonst läse ein Screenreader jede Sekunde vor. */}
-      <b>Weiter in {restText(pause.bis - jetzt)} …</b>
+      <b className={styles.rest}>Weiter in {restText(pause.bis - jetzt)} …</b>
       <br />
       Du musst nichts tun. Lass das hier einfach offen.
     </div>

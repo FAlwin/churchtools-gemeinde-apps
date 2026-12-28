@@ -34,9 +34,7 @@ const warten = () => act(async () => {});
 
 function zeigen({
   schritte = [] as AssistentSchritt[],
-  pruefen = befunde([FEHLT, FEHLT, { art: 'nichtPruefbar' }]) as Parameters<
-    typeof EinrichtungsFenster
-  >[0]['pruefen'],
+  pruefen = befunde([FEHLT, FEHLT, { art: 'nichtPruefbar' }]),
   ausfuehren = vi.fn<Parameters<typeof EinrichtungsFenster>[0]['ausfuehren']>(async () => {}),
 } = {}) {
   const onSchliessen = vi.fn();

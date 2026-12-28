@@ -20,7 +20,10 @@ export function useLauf(): { anzeige: LaufAnzeige; starten: () => Lauf; anhalten
   const [anzeige, setAnzeige] = useState(NICHTS);
   const aktuell = useRef<AbortController | null>(null);
   const anhalten = useCallback(() => aktuell.current?.abort(), []);
-  useEffect(() => anhalten, [anhalten]);
+  // Fenster zu: auch das Warten endet.
+  useEffect(() => {
+    return anhalten;
+  }, [anhalten]);
 
   const starten = useCallback(() => {
     aktuell.current?.abort();

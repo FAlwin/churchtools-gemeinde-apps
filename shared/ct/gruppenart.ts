@@ -35,6 +35,8 @@ export interface SollRecht {
   authId: number;
   name: string;
   dataId: number | null;
+  /** `dataId` ist eine Stufe, und eine höhere schließt sie ein (`valueType: maximum` in den Definitionen, gelesen 28.12.2026). */
+  stufe?: boolean;
 }
 
 /** Wie die Gruppenart angelegt wird (Rest des Körpers ist fest: keine Beiträge, kein Pflicht-Leiter …). */
@@ -244,14 +246,21 @@ export const rechtSchluessel = (r: { authId: number; dataId: number | null }): s
 /** So steht das Häkchen „-- Alle --“ in den Rechten (`dataId: -1`, gemessen 23.12.2026) – es deckt jede einzelne Auswahl ab. */
 export const ALLE_DATEN = -1;
 
-/** Welche Rechte aus `soll` in `rows` fehlen. Geerbte zählen als vorhanden (sie wirken), ebenso „-- Alle --“. */
-export function fehlendeRechte<S extends { authId: number; dataId: number | null }>(
-  rows: readonly RechtRoh[],
-  soll: readonly S[],
-): S[] {
-  const da = new Set(rechteAus(rows).map(rechtSchluessel));
+/**
+ * Welche Rechte aus `soll` in `rows` fehlen. Geerbte zählen als vorhanden (sie wirken), ebenso „-- Alle --“ und bei
+ * Rechten mit Stufen (`stufe`) jede höhere.
+ */
+export function fehlendeRechte<
+  S extends { authId: number; dataId: number | null; stufe?: boolean },
+>(rows: readonly RechtRoh[], soll: readonly S[]): S[] {
+  const ist = rechteAus(rows);
+  const da = new Set(ist.map(rechtSchluessel));
+  const hoeher = (r: S) =>
+    r.stufe === true && ist.some((x) => x.authId === r.authId && (x.dataId ?? 0) > (r.dataId ?? 0));
   const alle = (r: S) => rechtSchluessel({ authId: r.authId, dataId: ALLE_DATEN });
-  return soll.filter((r) => !da.has(rechtSchluessel(r)) && !(r.dataId !== null && da.has(alle(r))));
+  return soll.filter(
+    (r) => !da.has(rechtSchluessel(r)) && !(r.dataId !== null && da.has(alle(r))) && !hoeher(r),
+  );
 }
 
 /**

@@ -54,6 +54,15 @@ const gruppenrecht = (schluessel: string, text: string): FremdesRecht => ({
 export const TEAM_RECHTE: readonly FremdesRecht[] = [
   gruppenrecht('+view service', 'Dienste des Teams sehen'),
   gruppenrecht('+view absence', 'Abwesenheiten des Teams sehen'),
+  // Ohne es nennt ChurchTools der Person die eigene Gruppe nicht, und Ja/Vielleicht bleibt gesperrt (gemessen 28.12.2026).
+  {
+    modul: 'churchdb',
+    schluessel: '+see group',
+    text: 'Gruppeninfos sehen',
+    dataId: 1,
+    gruppenrecht: true,
+    stufe: true,
+  },
 ];
 export const FREI_RECHT = gruppenrecht('+entry free', 'In freie Dienste eintragen');
 export const FREI_WARNUNG =

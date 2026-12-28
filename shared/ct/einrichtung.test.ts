@@ -436,6 +436,21 @@ describe('Rechte außerhalb der Erweiterung', () => {
     expect(await staende([fremd('edit servicegroup', 4)])).toEqual(['ok']);
   });
 
+  it('Recht mit Stufen: Eine höhere zählt und bleibt unberührt, eine niedrigere nicht', async () => {
+    const punkt = fremd('edit servicegroup', 2);
+    if (punkt.art !== 'rechte') throw new Error('kein Rechte-Punkt');
+    const stufe: Punkt = {
+      ...punkt,
+      rechte: punkt.rechte.map((r) => ('modul' in r ? { ...r, stufe: true as const } : r)),
+    };
+    ct.rechteAn.set('status:3', [{ authId: 305, dataId: 3 }]);
+    expect(await staende([stufe, punkt])).toEqual(['ok', 'fehlt']);
+    await los([stufe]);
+    expect(ct.aufrufe).toEqual([]);
+    ct.rechteAn.set('status:3', [{ authId: 305, dataId: 1 }]);
+    expect(await staende([stufe])).toEqual(['fehlt']);
+  });
+
   it('unbekanntes Recht: nur dieser Punkt „nicht prüfbar“', async () => {
     expect(await staende([fremd('gibt es nicht', 4), rechtePunkt])).toEqual([
       'nichtPruefbar',

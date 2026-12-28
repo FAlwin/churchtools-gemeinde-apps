@@ -169,6 +169,7 @@ Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp
 | Daten löschen (`delete custom data`)                                | ✓         |                  | ✓      |               |
 | Dienste sehen (`+view service`)                                     | ✓         |                  |        |               |
 | Abwesenheit sehen (`+view absence`)                                 | ✓         |                  |        |               |
+| Gruppeninfos sehen, ab Stufe 1 (`+see group`)                       | ✓         |                  |        |               |
 | In freie Dienste eintragen (`+entry free`)                          |           | ✓                |        |               |
 | Dienste einzelner Dienstkategorien bearbeiten (`edit servicegroup`) |           |                  |        | ✓             |
 
@@ -182,10 +183,8 @@ Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp
 - **Events von einzelnen Kalendern sehen** (`view events`): mindestens für den Kalender, in dem eure Termine stehen.
 - **Jemand muss planen können:** In der Gruppe eines Dienstes hat mindestens eine Person eine Rolle mit Leitung oder das Planungsrecht.
 
-**Prüft der Assistent noch nicht:** Jedes Mitglied braucht an seinem Gruppentyp oder seiner Gruppenrolle das Gruppenrecht **„Gruppeninfos sehen“**
-(`+see group`). Ohne es nennt ChurchTools der Person die eigene Gruppe nicht, und unter „Verfügbarkeit“ steht „Ja/Vielleicht ist … noch nicht
-eingerichtet“, obwohl die Einrichtung stimmt (gemessen 28.12.2026). Der Gruppentyp „Dienst“ hatte das Recht in unserer Test-Instanz schon, ein
-frisch angelegter Gruppentyp hat es nicht.
+**Wozu „Gruppeninfos sehen“?** Ohne dieses Gruppenrecht nennt ChurchTools der Person die eigene Gruppe nicht. Ja und Vielleicht unter
+„Verfügbarkeit“ bleiben dann gesperrt, auch wenn alles andere stimmt (gemessen 28.12.2026). Eine höhere Stufe zählt mit und bleibt, wie sie ist.
 
 Alles Weitere (Abläufe, Live-Verlauf, Erinnerungen, ProPresenter, Bühne; Schritte 7 bis 10 und 12 bis 16) richtest du noch von Hand ein.
 

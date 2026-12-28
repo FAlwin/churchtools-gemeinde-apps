@@ -63,6 +63,8 @@ export interface FremdesRecht {
   dataId: number | null;
   /** Steht nur in den Definitionen der Gruppenrechte (`scope=internal`) und geht nur an Rollen, nie an Personen. */
   gruppenrecht?: true;
+  /** `dataId` ist eine Stufe: Eine höhere zählt als vorhanden und wird nicht angefasst. */
+  stufe?: true;
 }
 
 export type JedesRecht = RechtSoll | FremdesRecht;
@@ -224,7 +226,13 @@ async function sollMitNummern(
   const ohneAblage: JedesRecht[] = [];
   for (const r of p.rechte) {
     if (istFremd(r)) {
-      soll.push({ authId: await lage.fremdeNummer(r), dataId: r.dataId, name: r.text, quelle: r });
+      soll.push({
+        authId: await lage.fremdeNummer(r),
+        dataId: r.dataId,
+        name: r.text,
+        stufe: r.stufe,
+        quelle: r,
+      });
       continue;
     }
     const dataId = r.kategorie === null ? null : kategorieAusListe(kategorien, r.kategorie);

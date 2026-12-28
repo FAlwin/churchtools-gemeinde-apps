@@ -43,6 +43,7 @@ export function einrichtungDemo(fall: string) {
       rechte.set(`group_type_role/${r.typ}`, [
         { authId: 2020, dataId: null },
         ...[2021, 2025, 2026, 2027, 2028].map((authId) => ({ authId, dataId: -1 })),
+        { authId: 10102, dataId: r.typ === 15 ? 1 : 2 },
         { authId: 10301, dataId: null },
         { authId: 10321, dataId: null },
       ]);
@@ -61,6 +62,7 @@ export function einrichtungDemo(fall: string) {
           modules:
             suche.get('scope') === 'internal'
               ? [
+                  { key: 'churchdb', permissions: [{ authId: 10102, key: '+see group' }] },
                   {
                     key: 'churchservice',
                     permissions: [

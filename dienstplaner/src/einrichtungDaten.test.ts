@@ -119,6 +119,9 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     expect(geschrieben(10302)).toEqual([]);
     expect(geschrieben(305)).toEqual([]);
     expect(JSON.stringify(schreibend)).not.toContain('[-1]');
+    // Jede Rolle, die mitmacht, sieht ihre Gruppe – sonst bliebe „Verfügbarkeit“ gesperrt.
+    expect(geschrieben(10102)).toHaveLength(4);
+    expect(geschrieben(10102)[0].json).toEqual({ authId: 10102, dataId: [1] });
     // Nur an Rollen der Gruppe, nie am Gruppentyp.
     const rechte = schreibend.filter((x) => x.was.includes('/permissions/'));
     expect(rechte.every((x) => x.was.startsWith('PUT /api/permissions/group_role/7'))).toBe(true);

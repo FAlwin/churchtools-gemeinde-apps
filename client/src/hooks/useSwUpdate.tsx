@@ -1,7 +1,7 @@
 /* eslint-disable react-refresh/only-export-components --
    Context + Provider + zugehöriger useSwUpdate-Hook sind bewusst kolokiert (Standard-Muster);
    nur relevant für Fast-Refresh-DX, kein Laufzeitbelang. */
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 
 /** Prüf-Intervall im Vordergrund. Zusätzlich wird bei jeder Rückkehr in den Vordergrund geprüft. */
@@ -14,6 +14,29 @@ interface SwUpdate {
   applyUpdate: () => void;
   /** Blendet den Hinweis-Balken bis zur nächsten Gelegenheit aus. */
   dismiss: () => void;
+  /** Sucht jetzt nach einer neuen Version („Nach Updates suchen“ in den Einstellungen). */
+  pruefeJetzt: () => Promise<PruefErgebnis>;
+}
+
+/** `neu`: eine neue Version liegt bereit · `aktuell`: keine neue · `fehler`: nicht prüfbar (offline, kein Service Worker). */
+export type PruefErgebnis = 'neu' | 'aktuell' | 'fehler';
+
+/** So lange darf eine gefundene Version noch laden, bevor die Suche antwortet. */
+const LADE_FRIST_MS = 15_000;
+
+/** Wartet, bis ein gerade ladender Service Worker fertig ist – erst dann übernimmt „Jetzt laden“ ihn. */
+function fertigGeladen(worker: ServiceWorker): Promise<void> {
+  return new Promise((fertig) => {
+    const frist = setTimeout(fertig, LADE_FRIST_MS);
+    const schauen = () => {
+      if (worker.state === 'installing') return;
+      clearTimeout(frist);
+      worker.removeEventListener('statechange', schauen);
+      fertig();
+    };
+    worker.addEventListener('statechange', schauen);
+    schauen();
+  });
 }
 
 const Ctx = createContext<SwUpdate | null>(null);
@@ -26,12 +49,14 @@ const Ctx = createContext<SwUpdate | null>(null);
  * (vite.config.ts) lädt bewusst nie ungefragt mitten in der Nutzung neu.
  */
 export function SwUpdateProvider({ children }: { children: ReactNode }) {
+  const anmeldung = useRef<ServiceWorkerRegistration | undefined>(undefined);
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW(_url, registration) {
       if (!registration) return;
+      anmeldung.current = registration;
       // Fehler still schlucken: ohne Netz schlägt update() fehl, der nächste Versuch kommt ohnehin.
       const check = () => void registration.update().catch(() => {});
       setInterval(check, CHECK_INTERVAL_MS);
@@ -45,6 +70,21 @@ export function SwUpdateProvider({ children }: { children: ReactNode }) {
     updateReady: needRefresh,
     applyUpdate: () => void updateServiceWorker(true),
     dismiss: () => setNeedRefresh(false),
+    pruefeJetzt: async () => {
+      const reg = anmeldung.current;
+      if (!reg || !navigator.onLine) return 'fehler';
+      try {
+        await reg.update();
+      } catch {
+        // Ohne Netz wirft `update()` – das ist NICHT „du bist aktuell“.
+        return 'fehler';
+      }
+      if (reg.installing) await fertigGeladen(reg.installing);
+      if (!reg.waiting) return 'aktuell';
+      // Wer „Später“ getippt hatte, bekommt den Balken jetzt wieder.
+      setNeedRefresh(true);
+      return 'neu';
+    },
   };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

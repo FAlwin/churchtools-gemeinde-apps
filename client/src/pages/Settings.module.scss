@@ -127,6 +127,49 @@
   }
 }
 
+// Zeile, die nur bei „Scrollen“ erscheint: eingerückt und leicht abgesetzt (28.12.2026).
+.unter > * {
+  padding-left: 28px;
+  background: var(--surface3);
+}
+// Fehlermeldung bzw. Hinweis unter einer Karte (nicht darin).
+.fehlerUnter {
+  margin: 8px 16px 0;
+  font-size: 13px;
+  color: var(--red);
+}
+.gruppenHinweis {
+  margin: 8px 16px 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text2);
+}
+
+// iPad/Rechner: links Übersicht, rechts der Bereich (28.12.2026).
+.zwei {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  align-items: start;
+}
+.links {
+  .profileCard {
+    margin: 18px 16px 0;
+  }
+}
+.bereichTitel {
+  margin: 18px 16px 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+}
+// Die Liste der Bereiche und die einzelnen Zeilen darunter.
+.liste {
+  margin: 18px 16px 0;
+}
+.abstandUnten {
+  height: 12px;
+}
+
 // Theme-Segment sitzt rechts in der Zeile
 .themeSeg {
   flex-shrink: 0;

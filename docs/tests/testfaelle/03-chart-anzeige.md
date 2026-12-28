@@ -435,7 +435,7 @@ einer Gemeinde ohne SongSelect Premium (07.10.2026).
 2. Das Lied **mit ChordPro und PDF** öffnen → die Akkorde erscheinen (Standard).
 3. Bei diesem Lied über den **Titel** auf das PDF umstellen, Lied verlassen, wieder öffnen → das PDF
    bleibt. Zurück auf **Akkorde & Text** stellen.
-4. Als Admin: **Einstellungen → Verwaltung → Liedblatt: Standard-Ansicht** → **PDF zuerst** → Speichern. Die
+4. Als Admin: **Einstellungen › Verwaltung › Standard-Ansicht** → **PDF zuerst** → Speichern. Die
    Zeile zeigt „PDF zuerst".
 5. Ein anderes Lied mit ChordPro **und** PDF öffnen → jetzt erscheint das PDF. Das Lied aus Schritt 3
    zeigt weiter die **Akkorde** (eigene Wahl geht vor).
@@ -459,7 +459,7 @@ einer Gemeinde ohne SongSelect Premium (07.10.2026).
 **Das brauchst du:** Ein iPad und ein iPhone (oder eins von beiden), einen Gottesdienst mit mehreren
 Liedern, davon eins mit Anmerkungen. Wenn vorhanden: ein Bluetooth-Pedal (AirTurn, PageFlip …).
 
-**Das muss passieren:** Mit **Einstellungen → Liedansicht: Scrollen** stehen die Lieder untereinander, jedes Lied
+**Das muss passieren:** Mit **Einstellungen › Blättern und Tippen › Liedansicht: Scrollen** stehen die Lieder untereinander, jedes Lied
 als **eine lange Seite** so breit wie der Bildschirm – quer am iPad **eine**, nicht zwei. Keine Lücken: weder
 am Ende einer früheren A4-Seite noch zwischen Outro und CCLI-Angabe (#607). Die Anmerkungen stehen an derselben Stelle wie beim Blättern. Ein Pedal-Tritt holt **den nächsten Teil** an
 den oberen Rand – bzw. die nächste Stelle mit `----` (#609). Ist ein Teil länger als der Bildschirm, geht es erst
@@ -469,7 +469,7 @@ Trennbalken und der blaue Strich links, der beim letzten Teil bis zum Ende des L
 halten löst keinen Dauerlauf aus. Ein Tipp aufs Blatt blendet die Leisten aus und wieder ein. Die
 Einstellung gilt nur auf diesem Gerät.
 
-1. **Einstellungen → Während des Spielens → Liedansicht: Scrollen** wählen.
+1. **Einstellungen › Blättern und Tippen › Liedansicht: Scrollen** wählen.
 2. Einen Gottesdienst öffnen, ein Lied antippen. Mit dem Finger nach unten wischen: Die Kopfzeile zeigt
    immer das Lied in der Bildmitte, die Ablauf-Leiste oben folgt und scrollt mit. Ganz nach unten wischen: das
    **letzte** Lied ist gewählt, auch wenn es kurz ist; ganz nach oben: das erste (B4, 30.10.2026).
@@ -534,7 +534,7 @@ Text selbst sieht man keine `{flow: …}`-Zeile. `----` erscheint nirgends.
    ist er in der Vorschau unsichtbar; bei **Scrollen** steht dort ein grauer Trennbalken mitten im Vers (wie über jedem
    Teil) – so sieht man vor dem Speichern, dass der Vers geteilt wird (21.12.2026). Nach dem Speichern hält das Pedal
    in der Scroll-Ansicht genau dort.
-8. Speichern, Lied im Ablauf öffnen → mit **Einstellungen › Eigener Ablauf › Wie gesungen** zeigt das Blatt dieselbe
+8. Speichern, Lied im Ablauf öffnen → mit **Einstellungen › Liedblatt › Eigener Ablauf › Wie gesungen** zeigt das Blatt dieselbe
    Reihenfolge, „Als PDF teilen“ ebenso; mit „Wie im Text“ (Standard) steht das Blatt wie im Text (siehe
    TF-CHART-22). Die Vorschau im Editor zeigt den Ablauf immer.
 
@@ -564,7 +564,7 @@ für die ganze Gemeinde.
 nicht in der Anzeige, nicht im geteilten PDF, nicht im Liederheft und nicht in der Editor-Vorschau. Der Liedtext
 rückt oben etwas nach oben. Wieder an → überall wieder da.
 
-1. **Einstellungen → Verwaltung → „Liedblatt: Logo zeigen“** ausschalten.
+1. **Einstellungen › Verwaltung → „Logo zeigen“** ausschalten.
 2. Ein Lied öffnen: oben rechts kein Logo.
 3. Im Lied **Als PDF teilen** → im PDF kein Logo.
 4. Im Ablauf **Als PDF teilen** (Liederheft) → auf keiner Seite ein Logo.
@@ -642,7 +642,7 @@ darf. Für Schritt 6 zusätzlich ein Konto ohne Bearbeiten-Recht. Am besten in d
 Ablauf gilt für alle.
 
 **Das muss passieren:** Hat ein Lied einen eigenen Ablauf, steht das Blatt **standardmäßig wie im Text**: ohne
-„Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. In **Einstellungen › Eigener Ablauf** wählt man
+„Ablauf: …“ oben, jeder Teil einmal in der Reihenfolge des Texts. In **Einstellungen › Liedblatt › Eigener Ablauf** wählt man
 **Mit Ablaufhinweis** (oben „Ablauf: …“, Teile weiter je einmal wie im Text) oder **Wie gesungen** (oben „Ablauf: …“,
 Teile in Ablauf-Reihenfolge, Wiederholungen ausgeschrieben) – auf dem Bildschirm, in „Als PDF teilen“ und im PDF des
 ganzen Termins. Die Auswahl gilt auf allen eigenen Geräten und steht auch im **Lied-Menü › Ablauf (Mehr ›) › Auf meinem
@@ -651,7 +651,7 @@ Blatt** (wirkt sofort, ohne Speichern, auch ohne Bearbeiten-Recht). Im **Lied-Me
 Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinweis, dass der Ablauf für alle gilt, und
 „Speichern“ – die eigene Anzeige steht dort bewusst nicht.
 
-1. Einstellungen → **Eigener Ablauf** steht auf **Wie im Text**. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht
+1. Einstellungen › Liedblatt → **Eigener Ablauf** steht auf **Wie im Text**. Ein Lied mit eigenem Ablauf öffnen → das Blatt steht
    wie im Text, oben kein „Ablauf: …“.
 2. Lied-Menü (Tipp aufs gewählte Lied) → neben „Ablauf“ **Mehr ›** → unter „Für alle“ **Ablauf ändern …** antippen.
    Das Fenster zeigt die Kärtchen. **+ Chorus** → **Speichern** → Meldung „Ablauf gespeichert.“ Das Blatt ändert sich
@@ -660,7 +660,7 @@ Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinwe
    „Ablauf …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
    Wiederholungen ausgeschrieben. Mit einem Konto ohne Bearbeiten-Recht ist **Mehr › Auf meinem Blatt** genauso da.
    3a. **Je Lied (18.12.2026):** Ein zweites Lied mit eigenem Ablauf öffnen → es steht weiter nach der Vorgabe aus
-   Einstellungen (hier „Wie im Text“), nicht nach der Wahl am ersten Lied. Einstellungen → **Eigener Ablauf** → „Wie
+   Einstellungen (hier „Wie im Text“), nicht nach der Wahl am ersten Lied. Einstellungen › Liedblatt → **Eigener Ablauf** → „Wie
    gesungen“ → das zweite Lied folgt, das erste bleibt bei seiner eigenen Wahl. Am ersten Lied **Mehr › Auf meinem Blatt ›
    Vorgabe** (darunter „Wie gesungen – aus Einstellungen“) → es folgt wieder der Vorgabe. Im Ablauf mit beiden Liedern
    zeigt jedes Blatt seine eigene Wahl.
@@ -701,7 +701,7 @@ vor dem Update.
 
 **Das muss passieren:** Oben auf jedem Liedblatt liegt ein helles Band mit feinem Rand: Titel, darunter EINE ruhige
 Zeile „Autor · Tonart E · Takt 4/4 · 72 BPM“ (Autor grau, Werte fett), bei eigenem Ablauf darunter „Ablauf“ in Blau. Der Liedtext beginnt **genau dort
-wie vorher** – die alten Anmerkungen sitzen unverändert auf ihren Zeilen. Unter **Einstellungen › Ablauf darstellen**
+wie vorher** – die alten Anmerkungen sitzen unverändert auf ihren Zeilen. Unter **Einstellungen › Liedblatt › Ablauf darstellen**
 wählt man „Kürzel“: oben steht dann z. B. „Ablauf V · C · V · C²“ (C² = zweimal Chorus), unbekannte Teilnamen bleiben
 ausgeschrieben.
 
@@ -743,7 +743,7 @@ Ablaufs kommt auch der letzte, kurze Teil an den oberen Rand; darunter ist nur s
 In einem hochgeladenen PDF hält das Pedal am Anfang jeder Seite. Eine Zeile `Flow: …` ohne geschweifte Klammern
 (Schreibweise von OnSong) steht nie als Liedtext auf dem Blatt; ihr Ablauf gilt, auch als Kurzform `V1 C V2`.
 
-1. **Einstellungen → Liedansicht: Scrollen**, ein Lied aus dem Ablauf öffnen.
+1. **Einstellungen › Blättern und Tippen › Liedansicht: Scrollen**, ein Lied aus dem Ablauf öffnen.
 2. Zweimal schnell hintereinander treten (oder ↓ ↓): Das Blatt gleitet **zwei** Teile weiter. Dasselbe rückwärts
    (↑ ↑): zwei Teile zurück. Dasselbe mit dem Pfeil **›** unten in der Fußleiste, zweimal schnell getippt.
    Fünfmal schnell hintereinander über ein Liedende hinweg: Das Blatt gleitet ohne Halt bis zum fünften Teil und
@@ -784,8 +784,8 @@ auf. Passt ein Teil nicht aufs Bild, geht es an einer ganzen Zeile weiter. Recht
 Kürzeln des Lieds, ein Tipp springt hin. Alle drei Einstellungen gelten nur für dieses Gerät. Beim **Blättern** und
 beim **Teilen als PDF** ändert sich nichts.
 
-1. **Einstellungen → Während des Spielens:** Unter „Liedansicht“ stehen „Nach dem Sprung aufleuchten“, „Sprungleiste am
-   Rand“ (beide an) und „Weiterschalten: Gleiten · Sofort“ (Gleiten), jeweils mit „neu“. Liedansicht **Scrollen** wählen.
+1. **Einstellungen › Blättern und Tippen:** Erst bei Liedansicht **Scrollen** stehen darunter „Nach dem Sprung aufleuchten“, „Sprungleiste am
+   Rand“ (beide an) und „Weiterschalten: Gleiten · Sofort“ (Gleiten), jeweils mit „neu“ (bei „Blättern“ fehlen die drei).
 2. Ein Lied öffnen: Beim ersten Mal erscheint eine kurze Einführung mit zwei Schritten („Teil für Teil“,
    „Sprungleiste“). Danach nicht mehr – auch nicht nach einem Neustart der App.
 3. Treten: Der nächste Teil steht oben, der blaue Strich wandert mit, der Teil leuchtet etwa zwei Sekunden auf. Am
@@ -831,7 +831,7 @@ ist etwas heller (#27272a) – man sieht, wo das Blatt endet. Das Logo steht ohn
 ist umgekehrt und steht auf demselben Grund wie die übrigen Blätter (heller Text, Farben bleiben erkennbar). Anmerkungen sind gut zu sehen: dunkle Striche und Texte hell. **Gespeichert** bleibt ihre Farbe: Zurück auf
 „Hell“ ist alles wie vorher. „Als PDF teilen“ bleibt immer schwarz auf weiß. Die Einstellung gilt nur für dieses Gerät.
 
-1. **Einstellungen → Darstellung:** Unter „Erscheinungsbild“ steht „Liedblatt: Hell · Dunkel · Wie die App“ mit „neu“, auf
+1. **Einstellungen › Aussehen:** Unter „Erscheinungsbild“ steht „Liedblatt: Hell · Dunkel · Wie die App“ mit „neu“, auf
    **Hell**. **Dunkel** wählen.
 2. Ein Lied öffnen (Blättern): Blatt fast schwarz, die Fläche daneben heller – der Rand ist zu sehen, hoch und quer.
    Schrift weiß, Kopfband dunkelgrau und vom Blatt abgehoben, Ablauf-Kürzel hellblau. Das
@@ -887,7 +887,7 @@ auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter
    transponieren** mit „–“. Antippen → die Liste der Teile, unten der Hinweis auf einen eigenen Teil „Chorus 2“. Einen
    Teil +2 setzen, **‹** führt zurück zu „Tonart wählen“, dort steht jetzt „1 aktiv“. Das Blatt zeigt den Teil höher,
    die Tonart-Kachel „1 Abschn. verschoben“. Zurücksetzen.
-4. **Einstellungen → Liedansicht: Scrollen**, das Lied öffnen, Menü öffnen: Der Satz lautet jetzt „Tippen springt zum
+4. **Einstellungen › Blättern und Tippen › Liedansicht: Scrollen**, das Lied öffnen, Menü öffnen: Der Satz lautet jetzt „Tippen springt zum
    Teil.“ Ein Kürzel weiter hinten antippen → das Menü schließt, die Rolle gleitet zu diesem Teil (Teil oben, kurz
    blau). Bei „Auf meinem Blatt: Wie im Text“ landet das zweite „C“ beim (einzigen) Chorus; bei „Wie gesungen“ beim
    zweiten Chorus auf der Rolle.
@@ -970,13 +970,13 @@ und ein. An den Rändern blättert ein Tipp sofort. Beim Anmerken, mit zwei Fing
 Ist die Einstellung aus, ist alles wie bisher. Nach dreimal „← Ablauf“ innerhalb von 10 Minuten kommt einmal der
 Vorschlag, sie einzuschalten.
 
-1. **Einstellungen → Während des Spielens:** „Doppeltipp schließt das Lied“ mit „neu“ steht auf **aus**. Ein Lied öffnen:
+1. **Einstellungen › Blättern und Tippen:** „Doppeltipp schließt das Lied“ mit „neu“ steht auf **aus**. Ein Lied öffnen:
    Ein Tipp in die Mitte schaltet die Leisten sofort, zwei schnelle Tipps schalten zweimal – das Blatt bleibt offen.
 2. Im Liedblatt dreimal hintereinander über **„← Ablauf“** zurück und das Lied wieder öffnen. Nach dem dritten Mal steht
    im Ablauf unten: „Schneller zurück: Zweimal schnell in die Mitte des Liedblatts tippen schließt es.“ mit **Nein danke**
    und **Einschalten**. Er bleibt stehen, bis man antwortet, und verdeckt nichts Wichtiges – auch am iPhone nicht (das
    Plus und ein Hinweis „Ablauf aktualisiert“ bleiben erreichbar).
-3. **Einschalten** tippen: kurz „Eingeschaltet. Ändern kannst du das unter Einstellungen › Während des Spielens.“ In den
+3. **Einschalten** tippen: kurz „Eingeschaltet. Ändern kannst du das unter Einstellungen › Blättern und Tippen.“ In den
    Einstellungen steht der Schalter jetzt auf **an**. Weitere „← Ablauf“ bringen den Vorschlag nicht mehr.
 4. Ein Lied öffnen (Blättern): **Einmal** in die Mitte tippen → die Leisten gehen kurz danach weg; der Hinweis nennt jetzt
    auch „zweimal schnell schließt das Lied“. Noch einmal → sie kommen zurück. **Zweimal schnell** in die Mitte → zurück im
@@ -1068,7 +1068,7 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
 ### TF-CHART-31 · Striche bleiben an ihrem Teil (Blättern)
 
 **Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen (die Striche werden umgeschrieben) mit
-mindestens drei Teilen und zwei Seiten. **Blättern** (Einstellungen › Liedansicht); die Rolle prüft TF-CHART-32.
+mindestens drei Teilen und zwei Seiten. **Blättern** (Einstellungen › Blättern und Tippen › Liedansicht); die Rolle prüft TF-CHART-32.
 
 **Das muss passieren:** Ein gezeichneter Strich (Kringel um einen Akkord, Pfeil, Wort) bleibt an seiner Zeile und
 seinem Wort, wenn die Schrift größer oder kleiner wird, die Spalten wechseln oder der Ablauf anders gezeigt wird – auch
@@ -1109,7 +1109,7 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
 ### TF-CHART-32 · Striche bleiben an ihrem Teil (Scrollen / Rolle)
 
 **Das brauchst du:** Ein iPad mit der Test-Instanz, ein Lied zum Wegwerfen mit mindestens drei Teilen.
-**Einstellungen › Liedansicht › Scrollen.**
+**Einstellungen › Blättern und Tippen › Liedansicht › Scrollen.**
 
 **Das muss passieren:** Wie TF-CHART-31, nur auf der Rolle: Striche bleiben an Zeile und Wort und wachsen mit der Schrift
 – beim Ansehen und beim Malen. Was auf der Rolle gemalt wird, steht danach beim Blättern an derselben Stelle.
@@ -1123,7 +1123,7 @@ wenn die Zeile dabei umbricht oder der Teil auf eine andere Seite rutscht. Er wi
 4. **Lasso** um den Kringel, etwas verschieben und – während die Auswahl noch schwebt – **Anmerken beenden**: Er
    bleibt, wo abgelegt, und springt auch nicht kurz an die alte Stelle zurück. Dasselbe mit einem frischen Strich, der
    gleich danach beendet wird.
-5. **Einstellungen › Liedansicht › Blättern**, dasselbe Lied: Alle drei Striche stehen bei ihrem Akkord bzw. Wort.
+5. **Einstellungen › Blättern und Tippen › Liedansicht › Blättern**, dasselbe Lied: Alle drei Striche stehen bei ihrem Akkord bzw. Wort.
 6. Zurück auf **Scrollen**, **A−** auf den Anfang: Die ersten beiden stehen wieder dort, wo sie gemalt wurden.
 
 <details><summary>Technisches</summary>
@@ -1218,7 +1218,7 @@ Auf dem zweiten Gerät steht die Live-Ansicht im Dienstplaner offen.
 **Das muss passieren:** Ist „Live“ am Blatt an, schaltet Weiterblättern vom laufenden Lied die Live-Ansicht genau **einen**
 Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, schaltet nichts.
 
-1. Schalter **Einstellungen → Während des Spielens → Live mitschalten** aus: Am Blatt gibt es keinen Knopf „Live“.
+1. Schalter **Einstellungen › Im Gottesdienst › Live mitschalten** aus: Am Blatt gibt es keinen Knopf „Live“.
 2. Schalter an, Blatt öffnen: Der Knopf **Live** ist da und aus. Weiterblättern ändert auf dem zweiten Gerät nichts.
 3. **Live** antippen: Eine kurze Erklärung erscheint, der Knopf bekommt den roten Punkt. Oben steht „Live ist noch nicht
    gestartet“ → **Starten**: Die Live-Ansicht läuft auf dem ersten Punkt.
@@ -1256,7 +1256,7 @@ Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, scha
 **Das muss passieren:** Der Ablauf steht am Liedblatt, ein Tipp auf ein Lied öffnet es, sonst ändert sich nichts – es wird
 nichts live geschaltet.
 
-1. Schalter **Einstellungen → Während des Spielens → Ablauf im Liedblatt** aus: Das Blatt sieht aus wie immer.
+1. Schalter **Einstellungen › Im Gottesdienst › Ablauf im Liedblatt** aus: Das Blatt sieht aus wie immer.
 2. Schalter an, **Handy**: Unten steht der Ablauf statt „Nächstes: …“. Durchwischen ändert nichts und dreht von selbst
    zurück. Tipp auf ein Lied: Sein Blatt erscheint. Tipp auf „Gebet“: nichts.
 3. **iPad und Rechner:** Oben steht „←“ und **Ablauf**. **Ablauf** öffnet die Liste von links, mit Tonart und Tempo bei den

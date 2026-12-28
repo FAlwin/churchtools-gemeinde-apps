@@ -25,7 +25,7 @@ export function ZurueckVorschlag() {
 
   if (bestaetigt) {
     return (
-      <Toast message="Eingeschaltet. Ändern kannst du das unter Einstellungen › Während des Spielens." />
+      <Toast message="Eingeschaltet. Ändern kannst du das unter Einstellungen › Blättern und Tippen." />
     );
   }
   if (!offen) return null;

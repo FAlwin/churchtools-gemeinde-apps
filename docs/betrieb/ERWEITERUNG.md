@@ -54,8 +54,7 @@ eine neue Funktion ein Recht, kommt es hier dazu (eine Prüfung in der CI achtet
 **Reihenfolge:**
 
 1. Erweiterung hochladen, Kürzel genau `musik-app` (siehe oben).
-2. Als Admin in der App unter **Einstellungen → Verwaltung** eine Einstellung ändern (z. B. „Liedblatt:
-   Standard-Ansicht") und bei **„Anmerkungen"** die Musikteam-Gruppe wählen. Dabei legt die App ihre zwei
+2. Als Admin in der App unter **Einstellungen → Verwaltung** eine Einstellung ändern (z. B. „Standard-Ansicht“) und bei **„Anmerkungen"** die Musikteam-Gruppe wählen. Dabei legt die App ihre zwei
    Kategorien an: „Einstellungen der Musik App" und „Team-Notizen der Musik App".
 3. Erst jetzt die Rechte vergeben – vorher stehen die beiden Kategorien nicht zur Auswahl.
 
@@ -116,7 +115,7 @@ Gruppen, die man nicht sieht.
 **Live mitschalten:** Den Knopf „Live“ am Liedblatt sieht, wer die Live-Ansicht dieses Termins steuern darf – dieselbe Regel wie
 im Dienstplaner. Damit jeder Wechsel auch im Verlauf landet, brauchen diese Personen „Dienstplaner“ sehen und **Schritt 10** aus
 [DIENSTPLANER.md](DIENSTPLANER.md) (Ablage „Dienstplaner: Live-Verlauf“). Fehlt das, schaltet die App trotzdem, nur der Verlauf
-hat dort eine Lücke. Einschalten muss es jede Person selbst: **Einstellungen → Während des Spielens → Live mitschalten**.
+hat dort eine Lücke. Einschalten muss es jede Person selbst: **Einstellungen › Im Gottesdienst › Live mitschalten**.
 
 **Beispiel ECG:** Alle Mitglieder (Status „Mitglied") bekommen die App als Liederbuch – Lieder sehen für
 die Kategorien, die alle sehen sollen, aber **keine Abläufe**. Ohne `view agenda` öffnet die App direkt

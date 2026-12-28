@@ -45,7 +45,7 @@ des Bandes.
    der blaue Knopf „Fertig“, daneben „Abschließen“ bzw. hellblau „Öffnen“ (Scheibe S, 26.10.2026).
    4a. **Reiter:** Am iPad/Rechner steht ganz oben klein der App-Name **„Musik-App“** (seit B8c, wie „Dienstplaner“ in den
    anderen Erweiterungen), darunter Termine · Lieder · Abwesenheiten · **Einstellungen** als Text, der gewählte blau unterstrichen
-   („Einstellungen“ – bis 20.11.2026 „Mehr“ – bleibt der letzte Reiter: dort liegen Darstellung, Links, Team-Notizen, Hilfe; die Ablaufvorlagen liegen im **⋯** der Termine); am Handy unten
+   („Einstellungen“ – bis 20.11.2026 „Mehr“ – bleibt der letzte Reiter: dort liegen Aussehen, Links, Team-Notizen, Hilfe; die Ablaufvorlagen liegen im **⋯** der Termine); am Handy unten
    mit Symbolen, der gewählte mit blauer Linie oben, **ohne App-Namen** – die Seite beginnt gleich mit ihrem Kopf.
    4b. **Knöpfe in Listen (Scheibe S2):** In **Lieder** stehen rechts in jeder Zeile **Plus** und **Stift** als
    eckige Knöpfe mit Rahmen (nicht rund); ebenso das Plus in der Liedsuche des Ablaufs. Bei einem Termin ohne Ablauf steht
@@ -130,12 +130,12 @@ nicht bloß auf. Der Hinweistext erscheint nur, solange man zieht.
 oder auf den Schalter selbst. Die Zeilen sehen aus wie vorher (Umbau #407, 23.09.2026: die Seite ist
 in Bausteine geteilt, die Schalter sind jetzt je ein einziger Knopf).
 
-1. Reiter **Einstellungen**. Auf den **Text** „Display aktiv halten" tippen → der Schalter springt um. Noch einmal
+1. **Einstellungen › Im Gottesdienst**. Auf den **Text** „Display aktiv halten" tippen → der Schalter springt um. Noch einmal
    auf den **Schalter** tippen → er springt zurück.
 2. Dasselbe mit „Kommende Gottesdienste offline halten".
-3. Mit Team-Notizen-Recht: dasselbe mit „Meine Anmerkungen teilen".
+3. Mit Team-Notizen-Recht unter **Team-Notizen**: dasselbe mit „Meine Anmerkungen teilen".
 4. Als Admin: Unter **Verwaltung** jede Zeile einmal öffnen und schließen – Organisation / Name,
-   Links, Termin-Arten, Anmerkungen (darin Gruppen- und Rollen-Zuweisung).
+   Links, Standard-Ansicht, Termin-Arten, Anmerkungen (darin Gruppen- und Rollen-Zuweisung).
 5. Mit VoiceOver (optional): Ein Schalter wird als „Taste, ausgewählt" bzw. „nicht ausgewählt"
    angesagt.
 
@@ -156,7 +156,7 @@ in Bausteine geteilt, die Schalter sind jetzt je ein einziger Knopf).
 ChurchTools, Anmeldungen und Dienstplaner. Die Statusleiste oben hat dieselbe Farbe wie die Leiste darunter (keine
 Kante). Die Notenseite bleibt weiß.
 
-1. Reiter **Einstellungen** → **Dunkel**. Das Logo oben hat einen grauen Kreis, keinen blauen.
+1. **Einstellungen › Aussehen** → **Dunkel**. Das Logo oben hat einen grauen Kreis, keinen blauen.
 2. **Termine**, einen Ablauf und ein Lied öffnen: überall grau-schwarz, Datumskacheln dunkelblau wie in ChurchTools.
 3. In der installierten App: oben unter der Uhr kein farbiger Streifen, der sich von der Leiste abhebt.
 4. **Auto** wählen und das Gerät auf hell/dunkel umstellen → die App folgt.
@@ -243,5 +243,37 @@ Liedsuche öffnet am iPad und Handy **ohne** Tastatur, damit die ganze Liederlis
   ohne Tastatur), `ui/lied/LiedSucheKopf.test.tsx` (Finger ohne Autofokus, Maus mit); von Hand bleibt, wie es unter
   dem echten Band und mit der echten Tastatur aussieht
 - **Historie:** #1203 (Alwin am iPad 27.11.2026, am iPad bestätigt 28.11.2026)
+
+</details>
+
+---
+
+### TF-KOPF-08 · Einstellungen: Übersicht mit Unterseiten
+
+**Das brauchst du:** Ein iPhone und ein iPad (oder Rechner); ein Admin-Konto und ein normales Konto.
+
+**Das muss passieren:** Die Einstellungen sind eine **Übersicht**: je Bereich eine Zeile, die sagt, was eingestellt
+ist. Nichts von den bisherigen Einstellungen fehlt, und kein Wert hat sich geändert.
+
+1. Vor dem Update ein paar Werte merken (Liedansicht, Lieder öffnen mit, Display aktiv halten). Nach dem Update zeigt
+   jede Zeile der Übersicht dieselben Werte.
+2. **Handy:** Die Übersicht zeigt Aussehen, Liedblatt, Blättern und Tippen, Im Gottesdienst (Team-Notizen nur mit Recht,
+   Weitere Angebote nur mit Links, Verwaltung nur für Admins), darunter **Einführung ansehen**, **Nach Updates suchen**
+   (mit Version, nur eigene App) und **Abmelden**.
+3. Eine Zeile antippen → Unterseite mit **‹ Einstellungen**. Zurück geht mit diesem Knopf, mit der Zurück-Geste bzw.
+   Zurück-Taste, mit einem erneuten Tipp auf den Reiter **Einstellungen** und über einen anderen Reiter und zurück –
+   immer zur Übersicht. Danach führt „Zurück“ nicht noch einmal in die Unterseite.
+4. **iPad:** Liste links, Bereich rechts; die Liste zeigt eine Änderung sofort.
+5. Unter **Blättern und Tippen**: „Nach dem Sprung aufleuchten“, „Sprungleiste am Rand“ und „Weiterschalten“ gibt es nur
+   bei Liedansicht **Scrollen**.
+6. **Nach Updates suchen** ohne Netz → „Gerade nicht prüfbar“ (nie „neueste Version“).
+7. Hell und dunkel ansehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/pages/Settings.tsx`, `client/src/utils/einstellungenBereiche.ts`, `client/src/hooks/useEinstellungenSeite.ts`, `client/src/components/UpdateSuche.tsx`, `ui/bedienung/EinstellungsListe.tsx`
+- **Automatisiert:** teilweise – `client/src/pages/Settings.test.tsx`, `client/src/utils/einstellungenBereiche.test.ts`, `client/src/components/UpdateSuche.test.tsx`; von Hand bleiben Zurück-Geste am Gerät, das Verhalten in ChurchTools und das Aussehen
+- **Historie:** Alwin, 27.12.2026
 
 </details>

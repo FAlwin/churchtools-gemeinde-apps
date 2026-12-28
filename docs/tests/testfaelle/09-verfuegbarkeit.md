@@ -172,7 +172,7 @@ Termine mit verschiedenen Namen liegen (z. B. „Gottesdienst", „Gebetsabend",
 seit 28.10.2026) steht je Art ein Häkchen, Liste und Zahl folgen den Häkchen, und beim nächsten Öffnen steht der
 Filter noch so.
 
-1. **Als Admin:** Einstellungen → Verwaltung → **„Abwesenheiten: Termin-Arten"**. Zwei Arten anlegen:
+1. **Als Admin:** Einstellungen › Verwaltung → **„Termin-Arten“**. Zwei Arten anlegen:
    Name „Gottesdienst", Suchwort „Gottesdienst"; Name „Gebetsabend", Suchwort „Gebet". Speichern.
    Die Reihe zeigt „2 Arten".
 2. Tab „Abwesenheiten" → „Termine". Rechts steht der Knopf **„Filter“**. Antippen → Menü „Veranstaltungen“ mit

@@ -31,9 +31,9 @@ export interface VerwaltungsFenster {
 export function useVerwaltung(site: SiteConfig, isAdmin: boolean) {
   const [showOrg, setShowOrg] = useState(false);
   const [showLinks, setShowLinks] = useState(false);
-  // Verwaltung → „Abwesenheiten: Termin-Arten" – die Knöpfe des Filters (#400).
+  // Verwaltung → „Termin-Arten“ – die Knöpfe des Filters (#400).
   const [showTerminArten, setShowTerminArten] = useState(false);
-  // Verwaltung → „Liedblatt: Standard-Ansicht" (07.10.2026).
+  // Verwaltung → „Standard-Ansicht“ (07.10.2026).
   const [showAnsicht, setShowAnsicht] = useState(false);
   const [ansichtDraft, setAnsichtDraft] = useState<StandardAnsicht>('akkorde');
   // Verwaltung → „Anmerkungen": Übersicht (showNotes) mit zwei Unter-Sheets
@@ -71,7 +71,7 @@ export function useVerwaltung(site: SiteConfig, isAdmin: boolean) {
     );
   }
 
-  // Verwaltung → „Liedblatt: Logo zeigen“ (19.10.2026): ein Schalter direkt in der Liste, ohne Fenster.
+  // Verwaltung → „Logo zeigen“ (19.10.2026): ein Schalter direkt in der Liste, ohne Fenster.
   // Während des Speicherns zeigt er schon den neuen Stand; scheitert es, springt er zurück und darunter
   // steht, warum.
   const [logoFehler, setLogoFehler] = useState<unknown>(null);

@@ -20,7 +20,7 @@ export function BlattWahl({ className }: { className?: string }) {
   );
 }
 
-/** Die Zeile in den Einstellungen (Gruppe „Darstellung“) samt Erklärung. */
+/** Die Zeile in den Einstellungen (Bereich „Aussehen“) samt Erklärung. */
 export function BlattEinstellung() {
   return (
     <>
@@ -32,8 +32,7 @@ export function BlattEinstellung() {
       </div>
       <p className={einst.installHint}>
         „Dunkel“ zeigt das Liedblatt weiß auf Schwarz, etwa für den Bildschirm auf der Bühne. Teilen
-        und Drucken bleiben hell. Gilt nur für dieses Gerät. Du findest es auch im Liedblatt unter
-        „Aussehen“.
+        und Drucken bleiben immer hell. Du findest es auch im Liedblatt unter „Aussehen“.
       </p>
     </>
   );

@@ -64,10 +64,16 @@ describe('laufMitWarten', () => {
 
   it('Bremse ohne Ende: hört nach fünf Pausen auf; eine sehr lange beginnt gar nicht erst', async () => {
     const immer = vi.fn(() => Promise.reject(fehler(429, 0)));
-    const e = verfolge(lauf().schritt(immer));
+    const l = lauf();
+    const e = verfolge(l.schritt(immer));
     await vi.advanceTimersByTimeAsync(60_000);
     expect(e.fehler).toMatchObject({ status: 429 });
     expect(immer).toHaveBeenCalledTimes(MAX_BREMSEN + 1);
+    // Aufgebraucht bleibt aufgebraucht, auch wenn dazwischen etwas klappt.
+    await l.schritt(() => Promise.resolve());
+    const danach = verfolge(l.schritt(immer));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(danach.fertig).toBe(true);
 
     const lang = verfolge(lauf().schritt(() => Promise.reject(fehler(429, LAENGSTE_PAUSE_MS + 1))));
     await vi.advanceTimersByTimeAsync(0);

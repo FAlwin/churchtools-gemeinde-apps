@@ -5,7 +5,6 @@
   Rechte. Sie nimmt nie ein Recht weg.
 - **Sehen, ob alles stimmt:** Unter „Einstellungen → Einrichtung“ steht, wem welches Recht fehlt, und „Beheben …“ holt es nach. Dafür
   genügt „Berechtigungen verwalten“, „Gruppen verwalten“ braucht es nicht.
-- Wer schon von Hand eingerichtet hat, muss nichts tun. Alles läuft weiter wie bisher.
 
 ### Behoben (Organigramm)
 

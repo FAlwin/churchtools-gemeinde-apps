@@ -220,6 +220,9 @@ describe('Prüfliste als Kacheln', () => {
     expect(
       within(screen.getByRole('region', { name: 'Für alle' })).getByText('Termine sehen'),
     ).toBeTruthy();
+    expect(
+      within(screen.getByRole('region', { name: 'Für alle' })).queryByText(/^Rolle/),
+    ).toBeNull();
     unmount();
     liste({});
     expect(screen.queryByText('Termine sehen')).toBeNull();

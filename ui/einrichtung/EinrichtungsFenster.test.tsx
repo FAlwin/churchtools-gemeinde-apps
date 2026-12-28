@@ -28,8 +28,11 @@ const PUNKTE: Punkt[] = [
   },
 ];
 const FEHLT: PunktStand = { art: 'fehlt', rechte: [{ recht: 'modulSehen', kategorie: null }] };
-const befunde = (staende: PunktStand[]) => async (): Promise<Befund[]> =>
-  staende.map((stand, i) => ({ punkt: PUNKTE[i], stand }));
+type Pruefen = Parameters<typeof EinrichtungsFenster>[0]['pruefen'];
+const befunde =
+  (staende: PunktStand[]): Pruefen =>
+  async () =>
+    staende.map((stand, i) => ({ punkt: PUNKTE[i], stand }));
 const warten = () => act(async () => {});
 
 function zeigen({
@@ -355,7 +358,7 @@ describe('EinrichtungsFenster: ChurchTools macht Pause', () => {
     const lesen = vi
       .fn()
       .mockRejectedValueOnce(new ChurchToolsBremst(30_000))
-      .mockResolvedValue(await befunde([FEHLT])());
+      .mockResolvedValue(PUNKTE.slice(0, 1).map((punkt) => ({ punkt, stand: FEHLT })));
     zeigen({
       pruefen: (_p, lauf) => {
         lauf.fortschritt(34, 112);

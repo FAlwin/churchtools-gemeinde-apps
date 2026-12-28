@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { render, screen, cleanup, within, fireEvent } from '@testing-library/react';
+import { useState } from 'react';
 import type { SetlistSong, SongArrangementOption } from '@shared/types/index';
 import { DEFAULT_SETTINGS, type SongSettings } from '../utils/chartSettings';
 import { SongMenu } from './SongMenu';
@@ -11,8 +12,8 @@ import { SongMenu } from './SongMenu';
  *
  * Zwei Dinge sind hier wichtig und waren vorher nirgends festgehalten:
  *
- * 1. **Jede Auswahl schließt das Menü.** Vorher stand `setShowSongMenu(false)` elf Mal in den
- *    Handlern; ein vergessener Aufruf hätte das Menü offen über der Änderung stehen lassen.
+ * 1. **Eine Umstellung lässt das Menü offen** (28.12.2026: Anzeige, „Auf meinem Blatt“, Arrangement, Version) – **was
+ *    etwas anderes öffnet, schließt es** (erst schließen, dann handeln).
  * 2. **Was bei einem Dokument NICHT erscheinen darf.** Zeigt das Lied ein hochgeladenes PDF/Bild,
  *    sind Ablauf, Editor und die Versionsliste sinnlos – sie beziehen sich alle auf den ChordPro-Text,
  *    der gerade nicht zu sehen ist.
@@ -250,7 +251,7 @@ describe('SongMenu – Ablauf der GEZEIGTEN Version (#1216)', () => {
 });
 
 describe('SongMenu – Seite „Ablauf“ (OS5: „Ablauf ändern“ nur hier)', () => {
-  it('eigener Ablauf: „Auf meinem Blatt“ gilt sofort NUR für dieses Lied und schließt – kein Speichern', async () => {
+  it('eigener Ablauf: „Auf meinem Blatt“ gilt sofort NUR für dieses Lied, das Menü bleibt – kein Speichern', async () => {
     const { ablaufAnzeige, ablaufJeLied } = await import('../utils/eigenerAblauf');
     const h = setup({ song: MIT_FLOW(), canEdit: false });
     tippe('Mehr ›');
@@ -259,7 +260,12 @@ describe('SongMenu – Seite „Ablauf“ (OS5: „Ablauf ändern“ nur hier)',
     expect(ablaufJeLied(7)).toBe('hinweis');
     expect(ablaufAnzeige(7)).toBe('hinweis');
     expect(ablaufAnzeige()).toBe('text'); // die Vorgabe für alle anderen Lieder bleibt (#1406)
-    expect(h.onClose).toHaveBeenCalledTimes(1);
+    expect(h.onClose).not.toHaveBeenCalled();
+    // Der Haken sitzt sofort an der neuen Stufe, die Seite bleibt.
+    expect(
+      screen.getByText('Mit Ablaufhinweis').closest('button')?.querySelector('svg'),
+    ).toBeTruthy();
+    expect(screen.getByText('Vorgabe').closest('button')?.querySelector('svg')).toBeNull();
     expect(screen.queryByText('Speichern')).toBeNull();
   });
 
@@ -268,13 +274,15 @@ describe('SongMenu – Seite „Ablauf“ (OS5: „Ablauf ändern“ nur hier)',
       await import('../utils/eigenerAblauf');
     setAblaufVorgabe('gesungen');
     setAblaufJeLied(7, 'text');
-    setup({ song: MIT_FLOW(), canEdit: false });
+    const h = setup({ song: MIT_FLOW(), canEdit: false });
     tippe('Mehr ›');
     expect(screen.getByText('Vorgabe').closest('button')?.textContent).toContain(
       'Wie gesungen – aus Einstellungen',
     );
     fireEvent.click(screen.getByText('Vorgabe'));
     expect(ablaufJeLied(7)).toBeNull();
+    expect(h.onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Vorgabe').closest('button')?.querySelector('svg')).toBeTruthy();
   });
 
   it('„Ablauf ändern …“ nur mit Recht – öffnet das Fenster und schließt', () => {
@@ -425,7 +433,7 @@ describe('SongMenu – Anzeige', () => {
     expect(knoepfe.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
   });
 
-  it('mit Dateien: jede Datei in derselben Reihe; ein Tipp zeigt sie und schließt', () => {
+  it('mit Dateien: jede Datei in derselben Reihe; ein Tipp zeigt sie, das Menü bleibt', () => {
     const h = setup({ song: song({ documents: [PDF, JPG] as never }), set: { viewSource: 98 } });
     expect(
       reihe()
@@ -439,7 +447,7 @@ describe('SongMenu – Anzeige', () => {
     ).toBe('true');
     fireEvent.click(reihe().getByRole('button', { name: /Noten/ }));
     expect(h.onChange).toHaveBeenCalledWith({ viewSource: 99 });
-    expect(h.onClose).toHaveBeenCalledTimes(1);
+    expect(h.onClose).not.toHaveBeenCalled();
   });
 
   it('„Nur Text“ schaltet Anzeige UND Textmodus in EINEM Schritt', () => {
@@ -448,11 +456,11 @@ describe('SongMenu – Anzeige', () => {
     const h = setup({ song: song({ documents: [PDF] as never }), set: { viewSource: 99 } });
     fireEvent.click(reihe().getByRole('button', { name: /Nur Text/ }));
     expect(h.onChange).toHaveBeenCalledWith({ viewSource: 'chords', lyricsOnly: true });
-    expect(h.onClose).toHaveBeenCalledTimes(1);
+    expect(h.onClose).not.toHaveBeenCalled();
   });
 });
 
-describe('SongMenu – jede Auswahl schließt das Menü', () => {
+describe('SongMenu – Schließen', () => {
   it('„Als PDF teilen“ löst die Aktion aus UND schließt', () => {
     const h = setup();
     tippe(/Als PDF teilen/);
@@ -460,12 +468,12 @@ describe('SongMenu – jede Auswahl schließt das Menü', () => {
     expect(h.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('ein Versionswechsel meldet den Schlüssel und schließt', () => {
+  it('ein Versionswechsel meldet den Schlüssel, das Menü bleibt', () => {
     const h = setup();
     tippe(/^Arrangement/);
     screen.getByText('Akustik').click();
     expect(h.onSelectVersion).toHaveBeenCalledWith('akustik');
-    expect(h.onClose).toHaveBeenCalledTimes(1);
+    expect(h.onClose).not.toHaveBeenCalled();
   });
 
   it('„Neue Version…“ löst die Aktion aus UND schließt', () => {
@@ -601,6 +609,7 @@ describe('SongMenu – Arrangement umschalten (#320)', () => {
     tippe(/^Arrangement/);
     screen.getByText('Unplugged').click();
     expect(props.onChange).toHaveBeenCalledWith({ arrangementId: 2 });
+    expect(props.onClose).not.toHaveBeenCalled();
   });
 
   it('merkt die Wahl auf das Ablauf-Arrangement als „keine Wahl"', () => {
@@ -705,5 +714,74 @@ describe('SongMenu – eigene Einträge im Ablauf (24.12.2026)', () => {
     setup({ song: MIT_FLOW() });
     tippe('Mehr ›');
     expect(schalter()).toBeNull();
+  });
+});
+
+/**
+ * Das Menü bleibt offen (28.12.2026) – dann müssen Haken und Kacheln sofort den neuen Stand zeigen. Der Rahmen hält die
+ * Einstellungen wie das Blatt; das Lied bleibt absichtlich das alte, wie beim Arrangement, solange es noch lädt.
+ */
+describe('SongMenu – zeigt sofort den neuen Stand', () => {
+  const arrs = [
+    { arrangementId: 1, arrangementName: 'Band', key: null, bpm: null, isDefault: true },
+    { arrangementId: 2, arrangementName: 'Unplugged', key: null, bpm: null, isDefault: false },
+  ] as unknown as SongArrangementOption[];
+  const nichts = () => {};
+
+  function Rahmen() {
+    const [set, setSet] = useState<SongSettings>(DEFAULT_SETTINGS);
+    return (
+      <SongMenu
+        song={song()}
+        set={set}
+        curKey="C"
+        shapeKey="C"
+        arrangements={arrs}
+        ablaufArrangementId={1}
+        sections={[]}
+        versions={VERSIONS}
+        currentVersion={VERSIONS.find((v) => v.key === set.versionKey) ?? VERSIONS[0]}
+        isOriginal={set.versionKey === 'original'}
+        hasVersions
+        canEditSong={false}
+        onChange={(patch) => setSet((s) => ({ ...s, ...patch }))}
+        onSelectVersion={(versionKey) => setSet((s) => ({ ...s, versionKey }))}
+        onClose={nichts}
+        onOpenKeyPicker={nichts}
+        onOpenCapoPicker={nichts}
+        onSharePdf={nichts}
+        onEditCurrent={nichts}
+        onOpenFiles={nichts}
+        onOpenAblauf={nichts}
+        onStilAendern={nichts}
+        onEditSong={nichts}
+        onEditNotenblatt={nichts}
+        onNewVersion={nichts}
+        onDeleteVersion={nichts}
+        onRenameVersion={nichts}
+      />
+    );
+  }
+  const haken = (name: string) => !!screen.getByText(name).closest('button')?.querySelector('svg');
+
+  it('Anzeige: der gewählte Knopf wechselt', () => {
+    render(<Rahmen />);
+    tippe(/Nur Text/);
+    expect(screen.getByRole('button', { name: /Nur Text/ }).getAttribute('aria-pressed')).toBe(
+      'true',
+    );
+  });
+
+  it('Arrangement und Version: Haken sofort, auch die Kachel – noch bevor das Arrangement geladen ist', () => {
+    render(<Rahmen />);
+    tippe(/^Arrangement/);
+    fireEvent.click(screen.getByText('Unplugged'));
+    expect(haken('Unplugged')).toBe(true);
+    expect(haken('Band')).toBe(false);
+    fireEvent.click(screen.getByText('Akustik'));
+    expect(haken('Akustik')).toBe(true);
+    expect(haken('Original')).toBe(false);
+    tippe('Zurück');
+    expect(kacheln()[2]).toBe('ArrangementUnpluggedVersion: Akustik');
   });
 });

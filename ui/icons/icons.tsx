@@ -42,6 +42,13 @@ export type IconName =
   | 'link'
   | 'kette'
   | 'external'
+  | 'palette'
+  | 'file-music'
+  | 'pointer'
+  | 'church'
+  | 'message-square-text'
+  | 'external-link'
+  | 'shield-check'
   | 'share'
   | 'trash'
   | 'heading'
@@ -501,6 +508,70 @@ export function Icon({ name, size = 22, stroke = 2, style, className }: IconProp
         <svg {...p}>
           <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
           <path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" />
+        </svg>
+      );
+    // Bereiche der Einstellungen (Musik-App). Zeichnungen aus Lucide 1.8.0 (lucide.dev), Lizenz ISC: `LUCIDE-LICENSE.txt`.
+    case 'palette':
+      return (
+        <svg {...p}>
+          <path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" />
+          <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" />
+          <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" />
+          <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" />
+          <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />
+        </svg>
+      );
+    case 'file-music':
+      return (
+        <svg {...p}>
+          <path d="M11.65 22H18a2 2 0 0 0 2-2V8a2.4 2.4 0 0 0-.706-1.706l-3.588-3.588A2.4 2.4 0 0 0 14 2H6a2 2 0 0 0-2 2v10.35" />
+          <path d="M14 2v5a1 1 0 0 0 1 1h5" />
+          <path d="M8 20v-7l3 1.474" />
+          <circle cx="6" cy="20" r="2" />
+        </svg>
+      );
+    case 'pointer':
+      return (
+        <svg {...p}>
+          <path d="M22 14a8 8 0 0 1-8 8" />
+          <path d="M18 11v-1a2 2 0 0 0-2-2a2 2 0 0 0-2 2" />
+          <path d="M14 10V9a2 2 0 0 0-2-2a2 2 0 0 0-2 2v1" />
+          <path d="M10 9.5V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v10" />
+          <path d="M18 11a2 2 0 1 1 4 0v3a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15" />
+        </svg>
+      );
+    case 'church':
+      return (
+        <svg {...p}>
+          <path d="M10 9h4" />
+          <path d="M12 7v5" />
+          <path d="M14 21v-3a2 2 0 0 0-4 0v3" />
+          <path d="m18 9 3.52 2.147a1 1 0 0 1 .48.854V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6.999a1 1 0 0 1 .48-.854L6 9" />
+          <path d="M6 21V7a1 1 0 0 1 .376-.782l5-3.999a1 1 0 0 1 1.249.001l5 4A1 1 0 0 1 18 7v14" />
+        </svg>
+      );
+    case 'message-square-text':
+      return (
+        <svg {...p}>
+          <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" />
+          <path d="M7 11h10" />
+          <path d="M7 15h6" />
+          <path d="M7 7h8" />
+        </svg>
+      );
+    case 'external-link':
+      return (
+        <svg {...p}>
+          <path d="M15 3h6v6" />
+          <path d="M10 14 21 3" />
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+        </svg>
+      );
+    case 'shield-check':
+      return (
+        <svg {...p}>
+          <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
+          <path d="m9 12 2 2 4-4" />
         </svg>
       );
     case 'external':

@@ -22,10 +22,13 @@ export interface EinstellungsEintrag<T extends string> {
 export function EinstellungsListe<T extends string>({
   eintraege,
   aktiv,
+  strich,
   onOeffnen,
 }: {
   eintraege: readonly EinstellungsEintrag<T>[];
   aktiv?: T;
+  /** Strichstärke der Symbole; ohne Angabe die Vorgabe von `Icon`. */
+  strich?: number;
   onOeffnen: (id: T) => void;
 }) {
   return (
@@ -33,7 +36,7 @@ export function EinstellungsListe<T extends string>({
       {eintraege.map((e) => (
         <li key={e.id} className={e.id === aktiv ? styles.aktiv : undefined}>
           <KlickZeile className={styles.zeile} onClick={() => onOeffnen(e.id)}>
-            <Icon name={e.icon} size={22} className={styles.symbol} />
+            <Icon name={e.icon} size={22} stroke={strich} className={styles.symbol} />
             <span className={styles.text}>
               <b>
                 {e.titel}

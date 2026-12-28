@@ -31,6 +31,13 @@ async function liedMenueVersion(page: Page) {
   await page.getByRole('button', { name: /^Arrangement/ }).click();
 }
 
+/** Seit 28.12.2026 lässt eine Wahl das Menü offen – man schließt es selbst. */
+async function menueSchliessen(page: Page) {
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 test('das Arrangement lässt sich umschalten – lokal, mit neuem Notenblatt', async ({ page }) => {
   await page.addInitScript((touren: string[]) => {
     for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
@@ -68,6 +75,7 @@ test('das Arrangement lässt sich umschalten – lokal, mit neuem Notenblatt', a
   await page.getByText('Standard', { exact: true }).click();
   await expect(info).toContainText('Standard', { timeout: 20_000 });
   await expect(info).toContainText('G');
+  await menueSchliessen(page);
 
   // ── Umschalten über das Lied-Menü ──────────────────────────────────────────
   await liedMenueVersion(page);
@@ -77,6 +85,7 @@ test('das Arrangement lässt sich umschalten – lokal, mit neuem Notenblatt', a
   // dass das Blatt neu geladen wurde.
   await expect(info).toContainText('Unplugged', { timeout: 20_000 });
   await expect(info).toContainText('D');
+  await menueSchliessen(page);
 
   // ── Die Wahl überlebt einen Neustart, gilt aber nur lokal ──────────────────
   const gemerkt = await page.evaluate(() => localStorage.getItem('worship_arr_501'));

@@ -20,10 +20,11 @@
  *
  * Eine Unterseite, auf der nur EIN Punkt stünde, entfällt.
  *
- * Das Menü **schließt sich selbst** nach jeder Auswahl. Vorher stand `setShowSongMenu(false)` elf Mal
- * in den Klick-Handlern; ein vergessener Aufruf hätte das Menü offen über der Änderung stehen lassen.
- * Die Rückrufe hier sind reine Aktionen und müssen sich um das Schließen nicht kümmern. Der Weg in eine
- * Unterseite und zurück ist keine Auswahl und schließt nicht.
+ * **Eine Umstellung lässt das Menü offen** (Alwin, 28.12.2026, Muster Pages/Keynote): Anzeige, „Auf meinem Blatt“,
+ * Arrangement und Version – man bleibt auf derselben Seite und sieht den neuen Stand. Er war mehrmals stutzig, weil das
+ * Menü nach einer Auswahl weg war. **Von selbst schließt** es nur, wenn etwas anderes aufgeht (Tonart, Kapo, Editor,
+ * Dateien, Teilen …) oder ein Kürzel zum Teil springt – dort verdeckte es die Stelle. Das erledigt `pick`; die
+ * Rückrufe hier müssen sich um das Schließen nicht kümmern. Sonst schließt man es selbst (X, daneben, Escape).
  */
 import { useState, type ReactNode } from 'react';
 import type { SetlistSong, ChordProSection, SongArrangementOption } from '@shared/types/index';
@@ -243,7 +244,8 @@ export function SongMenu({
   const ablaufVorgabe = useEigenerAblauf();
   const eigeneImBlatt = useEigeneImBlatt();
   /**
-   * Jede Auswahl schließt das Menü – siehe Kopfkommentar.
+   * Für alles, was **etwas anderes öffnet** (oder zu einer Stelle springt): schließen, dann handeln. Eine bloße
+   * Umstellung ruft ihren Rückruf direkt auf, das Menü bleibt offen – siehe Kopfkommentar.
    *
    * ⚠️ **Erst schließen, DANN handeln.** Die umgekehrte Reihenfolge war lange harmlos, weil jedes
    * Overlay seine eigene Boolean-Flagge hatte. Seit alle Overlays EIN Zustandsfeld teilen (#283)
@@ -262,6 +264,14 @@ export function SongMenu({
   const mitTeilen = !showsChords || sections.length > 0;
   const mitBearbeiten = canEditSong && showsChords;
   const mitArrangements = arrangements.length > 1;
+  /**
+   * Die Wahl selbst, nicht `song.arrangementId`: Das Lied wird erst ersetzt, wenn das andere Arrangement geladen ist –
+   * Haken und Kachel müssen aber sofort stimmen, das Menü bleibt ja offen. Gibt es das gemerkte Arrangement nicht mehr,
+   * gilt das gezeigte.
+   */
+  const gewaehltesArrangement =
+    arrangements.find((a) => a.arrangementId === (set.arrangementId ?? ablaufArrangementId))
+      ?.arrangementId ?? song.arrangementId;
   const mitVersionen = showsChords && (hasVersions || canEditSong);
   const dokumente = song.documents;
   const abschnitteAktiv = Object.keys(set.secShift).length;
@@ -305,10 +315,7 @@ export function SongMenu({
             <Gruppe titel="Auf meinem Blatt">
               {/* Je Lied (Alwin, 18.12.2026, #1406): „Vorgabe“ folgt Einstellungen „Eigener Ablauf“, die drei Stufen
                   gelten nur für dieses Lied. */}
-              <Zeile
-                an={ablaufEigene === null}
-                onClick={pick(() => setAblaufJeLied(song.id, null))}
-              >
+              <Zeile an={ablaufEigene === null} onClick={() => setAblaufJeLied(song.id, null)}>
                 Vorgabe
                 <span className={styles.unterzeile}>
                   {ABLAUF_ANZEIGEN.find((a) => a.value === ablaufVorgabe)?.label} – aus
@@ -319,7 +326,7 @@ export function SongMenu({
                 <Zeile
                   key={a.value}
                   an={a.value === ablaufEigene}
-                  onClick={pick(() => setAblaufJeLied(song.id, a.value))}
+                  onClick={() => setAblaufJeLied(song.id, a.value)}
                 >
                   {a.label}
                 </Zeile>
@@ -452,15 +459,15 @@ export function SongMenu({
             {arrangements.map((a) => (
               <Zeile
                 key={a.arrangementId}
-                an={a.arrangementId === song.arrangementId}
-                onClick={pick(() =>
-                  // Das Arrangement aus dem Ablauf wird als „keine Wahl" gespeichert, nicht als
-                  // seine Nummer: Ändert das Team den Ablauf später, folgt die App wieder – statt an
-                  // einer Nummer festzuhalten, die einmal die richtige war.
+                an={a.arrangementId === gewaehltesArrangement}
+                // Das Arrangement aus dem Ablauf wird als „keine Wahl" gespeichert, nicht als seine Nummer:
+                // Ändert das Team den Ablauf später, folgt die App wieder – statt an einer Nummer
+                // festzuhalten, die einmal die richtige war.
+                onClick={() =>
                   onChange({
                     arrangementId: a.arrangementId === ablaufArrangementId ? null : a.arrangementId,
-                  }),
-                )}
+                  })
+                }
               >
                 {a.arrangementName}
               </Zeile>
@@ -473,8 +480,9 @@ export function SongMenu({
               const zeile = (
                 <Zeile
                   key={v.key}
-                  an={set.versionKey === v.key}
-                  onClick={pick(() => onSelectVersion(v.key))}
+                  // Die GEZEIGTE Version: Kennt ein anderes Arrangement die gemerkte nicht, gilt das Original.
+                  an={currentVersion.key === v.key}
+                  onClick={() => onSelectVersion(v.key)}
                 >
                   {v.name}
                   {(hasOwnNotes(song.id, v.key, false, song.arrangementId) ||
@@ -538,7 +546,7 @@ export function SongMenu({
 
   // ── Übersicht ──
   const arrangementName =
-    arrangements.find((a) => a.arrangementId === song.arrangementId)?.arrangementName ||
+    arrangements.find((a) => a.arrangementId === gewaehltesArrangement)?.arrangementName ||
     song.arrangementName;
   const anzeige: Anzeige =
     set.viewSource === 'chords' ? (set.lyricsOnly ? 'text' : 'akkorde') : `datei-${set.viewSource}`;
@@ -570,15 +578,13 @@ export function SongMenu({
     })),
   ];
   const anzeigeWaehlen = (wert: Anzeige) =>
-    pick(() =>
-      onChange(
-        wert === 'akkorde'
-          ? { viewSource: 'chords', lyricsOnly: false }
-          : wert === 'text'
-            ? { viewSource: 'chords', lyricsOnly: true }
-            : { viewSource: Number(wert.slice('datei-'.length)) },
-      ),
-    )();
+    onChange(
+      wert === 'akkorde'
+        ? { viewSource: 'chords', lyricsOnly: false }
+        : wert === 'text'
+          ? { viewSource: 'chords', lyricsOnly: true }
+          : { viewSource: Number(wert.slice('datei-'.length)) },
+    );
 
   return (
     <Fenster titel={song.title} onClose={onClose}>

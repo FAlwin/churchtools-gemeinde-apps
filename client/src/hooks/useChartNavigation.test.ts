@@ -220,3 +220,78 @@ describe('useChartNavigation – wer hat geblättert? (`zug`)', () => {
     });
   });
 });
+
+describe('useChartNavigation – ein Neuaufbau der Seiten hält das Lied (28.12.2026)', () => {
+  /** Auf Seite `start` stehen, dann die Seiten neu bauen (z. B. A−). */
+  function umbauen(start: number, vorher: StreamOwner[], nachher: StreamOwner[]) {
+    const h = renderHook(
+      (p: { o: StreamOwner[] }) =>
+        useChartNavigation({ owners: p.o, startIndex: 0, blockedRef: { current: false } }),
+      { initialProps: { o: vorher } },
+    );
+    act(() => h.result.current.setPage(start));
+    const zug = h.result.current.zug;
+    h.rerender({ o: nachher });
+    const r = h.result.current;
+    return { activeIdx: r.activeIdx, pageIdx: r.pageIdx, gezaehlt: r.zug - zug };
+  }
+  /** Dieselben Seiten mit anderen Lied-Nummern je Platz – so sieht ein geänderter Ablauf aus. */
+  const ablauf = (ids: number[], proLied: number[]) =>
+    owners(proLied).map((o) => ({ ...o, songId: ids[o.songIdx] }));
+
+  it('wird das aktive Lied kürzer, bleibt es – ohne als Blättern zu zählen', () => {
+    expect(umbauen(1, owners([2, 1]), owners([1, 1]))).toEqual({
+      activeIdx: 0,
+      pageIdx: 0,
+      gezaehlt: 0,
+    });
+  });
+
+  it('wird ein Lied davor kürzer, bleibt man auf derselben Seite des aktiven', () => {
+    // Mittlere Seite des zweiten Lieds (Index 3 = seine zweite von drei).
+    expect(umbauen(3, owners([2, 3, 1]), owners([1, 3, 1])).activeIdx).toBe(2);
+  });
+
+  it('wird ein Lied davor länger, ebenso', () => {
+    expect(umbauen(2, owners([1, 3, 1]), owners([2, 3, 1])).activeIdx).toBe(3);
+  });
+
+  it('dasselbe Lied zweimal im Ablauf: es bleibt beim zweiten Mal', () => {
+    const vorher = ablauf([7, 8, 7], [2, 1, 2]);
+    expect(umbauen(3, vorher, ablauf([7, 8, 7], [1, 1, 2])).activeIdx).toBe(2);
+  });
+
+  it.each([
+    ['ein Lied davor eingefügt', ablauf([99, 100, 101], [2, 1, 1])],
+    ['das Lied davor entfernt', ablauf([101], [2])],
+    ['die Lieder vertauscht', ablauf([101, 100], [1, 2])],
+    ['das aktive Lied entfernt', ablauf([100, 102], [1, 2])],
+  ])('geänderter Ablauf (%s): es bleibt bei der Seitennummer', (_was, nachher) => {
+    // Aktiv ist Seite 1 = Lied 101 auf dem zweiten Platz.
+    expect(umbauen(1, ablauf([100, 101], [1, 2]), nachher).activeIdx).toBe(
+      Math.min(1, nachher.length - 1),
+    );
+  });
+
+  it('Querformat, linke Hälfte aktiv: sie bleibt links', () => {
+    landscape.mockReturnValue(true);
+    expect(umbauen(3, owners([3, 1, 2]), owners([1, 1, 2]))).toMatchObject({
+      activeIdx: 1,
+      pageIdx: 1,
+    });
+  });
+
+  it('Querformat, rechte Hälfte aktiv: sie bleibt rechts', () => {
+    landscape.mockReturnValue(true);
+    const h = renderHook(
+      (p: { o: StreamOwner[] }) =>
+        useChartNavigation({ owners: p.o, startIndex: 0, blockedRef: { current: false } }),
+      { initialProps: { o: owners([2, 2, 2]) } },
+    );
+    // Links Seite 2, angetippt ist die rechte (3) – mitten im Ablauf, nicht am Ende geklemmt.
+    act(() => h.result.current.setPage(2));
+    act(() => h.result.current.setActivePage(3));
+    h.rerender({ o: owners([1, 2, 2]) });
+    expect([h.result.current.pageIdx, h.result.current.activeIdx]).toEqual([1, 2]);
+  });
+});

@@ -113,6 +113,7 @@ export const BEREICH_INFO: Record<
   live: { titel: 'Live-Ansicht', icon: 'play', geltung: 'alle' },
   propresenter: { titel: 'ProPresenter', icon: 'link', geltung: 'alle' },
   bildschirme: { titel: 'Bildschirme', icon: 'vollbild', geltung: 'alle' },
+  einrichtung: { titel: 'Einrichtung', icon: 'zahnrad', geltung: 'alle' },
 };
 
 /** Die Überschrift eines Blocks der Übersicht (bei `gruppe` steht stattdessen die Wahl der Dienstgruppe). */

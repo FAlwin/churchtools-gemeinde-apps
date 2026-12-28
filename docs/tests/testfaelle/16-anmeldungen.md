@@ -742,7 +742,7 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
    (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
 3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**.
 4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
-   stehen da; „Genau“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
+   stehen da; „Mehr“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
 5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
 6. **Einstellungen → Einrichtung:** alles eingerichtet; beim Formular stehen Adresse, Seite und erlaubte Herkunft.
 7. In ChurchTools der gewählten Rolle **ein** Recht nehmen (z. B. „Daten in Kategorie bearbeiten“ an den Vorlagen), Prüfliste neu

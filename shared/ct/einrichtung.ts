@@ -18,6 +18,7 @@ import {
   fehlendeRechte,
   GruppenartFehler,
   listeHolen,
+  modulRechtVerlangen,
   rechteErgaenzenAn,
   rechtTraegerLesen,
   zielSchluessel,
@@ -48,6 +49,28 @@ export interface RechtSoll {
   kategorie: string | null;
 }
 
+/**
+ * Ein Recht **außerhalb** der eigenen Erweiterung (ER-3): am Kernmodul (z. B. eine Dienstkategorie planen) oder in der Gruppe
+ * der Rolle (`gruppenrecht`, z. B. „Dienste sehen“). Die Nummer liest der Kern je Instanz aus den Definitionen; kennt
+ * ChurchTools das Recht nicht, ist nur der Punkt „nicht prüfbar“.
+ */
+export interface FremdesRecht {
+  modul: string;
+  schluessel: string;
+  /** Wie es in Vorschau, Prüfliste und Meldungen heißt. */
+  text: string;
+  /** Wofür es gilt (z. B. die Dienstgruppe). Pflicht bei Rechten mit Auswahl: ohne entstünde eine leere Zeile. */
+  dataId: number | null;
+  /** Steht nur in den Definitionen der Gruppenrechte (`scope=internal`) und geht nur an Rollen, nie an Personen. */
+  gruppenrecht?: true;
+  /** `dataId` ist eine Stufe: Eine höhere zählt als vorhanden und wird nicht angefasst. */
+  stufe?: true;
+}
+
+export type JedesRecht = RechtSoll | FremdesRecht;
+
+const istFremd = (r: JedesRecht): r is FremdesRecht => 'modul' in r;
+
 interface PunktBasis {
   /** Bleibt gleich, solange der Punkt dasselbe meint – darunter merkt sich die App bewusst Weggelassenes. */
   id: string;
@@ -70,7 +93,7 @@ export interface RechtePunkt extends PunktBasis {
    * findet der Kern sie. Fehlt die Angabe, ist ein fehlendes Recht „nicht prüfbar“.
    */
   gruppe?: number;
-  rechte: readonly RechtSoll[];
+  rechte: readonly JedesRecht[];
 }
 
 /** Etwas, das nur die App selbst kennt (z. B. der gewählte Kalender). `stimmt` liest frisch und wirft bei Lesefehlern. */
@@ -83,6 +106,8 @@ export interface EigenerPunkt extends PunktBasis {
    * mit, wird beim Durchführen aber nie angefasst; „Beheben …“ gibt es dafür nicht.
    */
   vonHand?: true;
+  /** Wohin man dafür in ChurchTools muss. */
+  link?: { text: string; adresse: string };
   stimmt(): Promise<boolean>;
   tun(): Promise<void>;
 }
@@ -101,7 +126,8 @@ const RECHT_TEXT: Record<keyof DatenRechteNummern, string> = {
 };
 
 /** Ein Recht in Worten: „Erweiterung sehen“, „Gemeinde-Stream: Zugang – Daten sehen“. */
-export function rechtText(r: RechtSoll, ablagen: readonly KategorieAngabe[]): string {
+export function rechtText(r: JedesRecht, ablagen: readonly KategorieAngabe[]): string {
+  if (istFremd(r)) return r.text;
   if (r.kategorie === null) return RECHT_TEXT[r.recht];
   const name = ablagen.find((k) => k.kuerzel === r.kategorie)?.name ?? r.kategorie;
   return `${name} – ${RECHT_TEXT[r.recht]}`;
@@ -127,6 +153,8 @@ export interface ModulLage {
    * zählen nicht: Sie gehören der Erweiterung, aber nicht zu dieser Einrichtung (Anmeldungen: die Nachweise).
    */
   versteckte: boolean;
+  /** Die Nummer eines Rechts außerhalb der Erweiterung. Wirft, wenn ChurchTools es nicht kennt oder nicht nennt. */
+  fremdeNummer(r: FremdesRecht): Promise<number>;
 }
 
 interface Auswahlzeile {
@@ -175,21 +203,41 @@ export async function modulLageLesen(
   const versteckte = auswahlIds(definitionen, nummern.kategorieSehen, fremd).some(
     (id) => !sichtbar.has(id),
   );
-  return { nummern, kategorien, versteckte };
+  const gruppenrechte = merkeVersprechen<unknown>();
+  const fremdeNummer = async (r: FremdesRecht) =>
+    modulRechtVerlangen(
+      r.gruppenrecht
+        ? await gruppenrechte.hole('', () => ct.holen('/permissions/definitions?scope=internal'))
+        : definitionen,
+      r.modul,
+      r.schluessel,
+      r.text,
+    ).authId;
+  return { nummern, kategorien, versteckte, fremdeNummer };
 }
 
 /** Die Rechte eines Punkts mit Nummern. `ohneAblage`: Rechte an Ablagen, die es (noch) nicht gibt. */
-function sollMitNummern(
+async function sollMitNummern(
   p: RechtePunkt,
-  nummern: DatenRechteNummern,
+  lage: Pick<ModulLage, 'nummern' | 'fremdeNummer'>,
   kategorien: readonly KategorieEintrag[],
-): { soll: (SollRecht & { quelle: RechtSoll })[]; ohneAblage: RechtSoll[] } {
-  const soll: (SollRecht & { quelle: RechtSoll })[] = [];
-  const ohneAblage: RechtSoll[] = [];
+): Promise<{ soll: (SollRecht & { quelle: JedesRecht })[]; ohneAblage: JedesRecht[] }> {
+  const soll: (SollRecht & { quelle: JedesRecht })[] = [];
+  const ohneAblage: JedesRecht[] = [];
   for (const r of p.rechte) {
+    if (istFremd(r)) {
+      soll.push({
+        authId: await lage.fremdeNummer(r),
+        dataId: r.dataId,
+        name: r.text,
+        stufe: r.stufe,
+        quelle: r,
+      });
+      continue;
+    }
     const dataId = r.kategorie === null ? null : kategorieAusListe(kategorien, r.kategorie);
     if (r.kategorie !== null && dataId === null) ohneAblage.push(r);
-    else soll.push({ authId: nummern[r.recht], dataId, name: RECHT_TEXT[r.recht], quelle: r });
+    else soll.push({ authId: lage.nummern[r.recht], dataId, name: RECHT_TEXT[r.recht], quelle: r });
   }
   return { soll, ohneAblage };
 }
@@ -199,7 +247,7 @@ function sollMitNummern(
 export type PunktStand =
   | { art: 'ok' }
   /** `rechte`: welche genau fehlen (nur bei Rechte-Punkten). */
-  | { art: 'fehlt'; rechte: readonly RechtSoll[] }
+  | { art: 'fehlt'; rechte: readonly JedesRecht[] }
   /** `versteckt`: Es gibt Ablagen der Erweiterung, die man nicht sehen darf – erneut prüfen hilft da nicht. */
   | { art: 'nichtPruefbar'; versteckt?: true }
   /** Fehlt, wurde aber bewusst abgewählt – zählt nicht als offen. */
@@ -263,7 +311,7 @@ async function punktPruefen(
       ? { art: 'nichtPruefbar', versteckt: true }
       : { art: 'fehlt', rechte: [] };
   }
-  const { soll, ohneAblage } = sollMitNummern(p, lage.nummern, lage.kategorien);
+  const { soll, ohneAblage } = await sollMitNummern(p, lage, lage.kategorien);
   const fehlen = (await offeneRechte(ct, p, soll)).map((r) => r.quelle);
   // Was nachweislich fehlt, wird gemeldet – auch wenn eine andere Ablage nicht zu sehen ist.
   if (fehlen.length === 0 && ohneAblage.length > 0 && lage.versteckte)
@@ -300,6 +348,22 @@ export async function einrichtungPruefen(
     befunde.push({ punkt, stand });
   }
   return befunde;
+}
+
+/**
+ * Was nach einem Lauf als weggelassen gemerkt bleibt: das jetzt Abgewählte und früher Weggelassenes, das jetzt nicht
+ * eingerichtet wird. Was es nicht mehr gibt (`bekannt`), fällt heraus – außer die Punkte ließen sich nicht lesen (`null`).
+ */
+export function weggelassenNach(
+  frueher: readonly string[],
+  abgewaehlt: readonly string[],
+  eingerichtet: readonly string[],
+  bekannt: readonly string[] | null,
+): string[] {
+  const bleibt = frueher.filter(
+    (id) => !eingerichtet.includes(id) && (bekannt === null || bekannt.includes(id)),
+  );
+  return [...new Set([...bleibt, ...abgewaehlt])];
 }
 
 /** Das Etikett über der Prüfliste. Was nachweislich fehlt, geht vor „nicht prüfbar“. */
@@ -379,7 +443,7 @@ export async function einrichtungAusfuehren(
   for (const punkt of folge) {
     if (punkt.art === 'ablage') continue;
     if (punkt.art === 'rechte') {
-      const { soll, ohneAblage } = sollMitNummern(punkt, lage.nummern, kategorien);
+      const { soll, ohneAblage } = await sollMitNummern(punkt, lage, kategorien);
       if (ohneAblage.length > 0)
         throw new GruppenartFehler(
           'anders',

@@ -141,12 +141,16 @@ export function ppStand(g: {
   };
 }
 
+/** Geprüft wird erst auf der Unterseite – die Übersicht behauptet nichts. */
+export const EINRICHTUNG_STAND: Stand = { text: 'Ablagen und Rechte prüfen' };
+
 export const BILDSCHIRME_STAND: Stand = { text: 'Adresse für Bühne, Infoscreen oder ProPresenter' };
 
 /**
  * **Welche Bereiche jemand in der Übersicht sieht** – wie vor EO-1 die Abschnitte: „Meine Anzeige“ und „Live-Ansicht“ alle;
  * die drei Dienstgruppen-Bereiche nur Planer mit mindestens einer planbaren Dienstgruppe (Zauberstab zusätzlich nur mit
- * Anschluss); „ProPresenter“ nur, wenn sich Rechner melden oder das Lesen scheitert – wer einrichten darf, auch ohne Brücke (`ppZeigen` in `ppLage.ts`); „Bildschirme“ nur Planer.
+ * Anschluss); „ProPresenter“ nur, wenn sich Rechner melden oder das Lesen scheitert – wer einrichten darf, auch ohne Brücke (`ppZeigen` in `ppLage.ts`); „Bildschirme“ nur Planer;
+ * „Einrichtung“ nur, wer in ChurchTools Berechtigungen verwalten oder Ablagen anlegen darf (ER-3).
  * In der Reihenfolge von `EINSTELLUNGEN_BEREICHE`.
  */
 export function sichtbareBereiche(g: {
@@ -154,6 +158,7 @@ export function sichtbareBereiche(g: {
   dienstgruppen: boolean;
   zauber: boolean;
   propresenter: boolean;
+  einrichtung: boolean;
 }): EinstellungenBereich[] {
   const sichtbar: Record<EinstellungenBereich, boolean> = {
     anzeige: true,
@@ -163,6 +168,7 @@ export function sichtbareBereiche(g: {
     live: true,
     propresenter: g.propresenter,
     bildschirme: g.darfAendern,
+    einrichtung: g.einrichtung,
   };
   return EINSTELLUNGEN_BEREICHE.filter((b) => sichtbar[b]);
 }

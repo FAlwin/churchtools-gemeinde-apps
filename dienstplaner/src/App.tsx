@@ -1,3 +1,4 @@
+import { Einrichtung, type EinrichtungProps } from './Einrichtung';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { LiedZugriffKontext } from '@ui/lied/liedZugriff';
@@ -155,6 +156,12 @@ function Dienstplaner() {
   }, []);
 
   useEffect(laden, [laden]);
+  /** Nach dem Einrichten: die eigenen Rechte neu lesen, ohne die Seite wegzunehmen (sie kann Ungespeichertes haben). */
+  const auffrischen = useCallback(() => {
+    ladeStart().then(setStart, (e: unknown) => {
+      console.warn('[einrichtung] Rechte nicht neu gelesen:', e);
+    });
+  }, []);
 
   // Die zuletzt angenommene Adresse – `hashchange` kennt die alte nicht mehr.
   const angenommen = useRef(window.location.hash);
@@ -345,6 +352,15 @@ function Dienstplaner() {
     }
   };
   const wechseln = (id: ReiterId) => gehen(adresseFuer(id));
+  // Der Assistent (ER-3) – auf der Startseite und unter Einstellungen › Einrichtung derselbe.
+  const einrichtung = (s: Start): EinrichtungProps => ({
+    start: s,
+    fertigKnopf: darfPlanen ? 'Planen öffnen' : 'Fertig',
+    onGelaufen: auffrischen,
+    onFertigNeu: () => {
+      if (darfPlanen) wechseln('planen');
+    },
+  });
   // „Verwerfen und wechseln“: die Seite verliert ihren Stand mit dem Gehen – erst dann gilt sie als ungeändert.
   const verwerfenUndGehen = () => {
     const adresse = ziel;
@@ -484,6 +500,7 @@ function Dienstplaner() {
               {start && hauptSicht && aktiv === 'start' && (
                 <Startseite
                   start={start}
+                  einrichtung={einrichtung(start)}
                   termine={termineSicht}
                   antworten={antworten}
                   tausch={tausch}
@@ -594,6 +611,11 @@ function Dienstplaner() {
                   // Übersicht und Unterseiten sind nur andere Adressen derselben Seite: Der Wechsel fragt nie nach (die
                   // Adresswächter oben prüfen `istEinstellungenAdresse`), und die Seite bleibt montiert.
                   bereich={einstellungenBereichAusAdresse(hash)}
+                  einrichtung={
+                    (start.verwalten === true || start.kategorienAnlegen === true) && (
+                      <Einrichtung {...einrichtung(start)} />
+                    )
+                  }
                   onBereich={(b) => {
                     window.location.hash = adresseFuerEinstellungen(b);
                   }}

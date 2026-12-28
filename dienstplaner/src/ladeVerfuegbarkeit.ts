@@ -168,7 +168,8 @@ export function verfuegbarkeitHinweis(v: Verfuegbarkeit): string | null {
   if (v.lesefehler) return 'Ja/Vielleicht geht gerade nicht: ' + grundSatz(v.lesefehler);
   if (v.bereit.length > 0) return null;
   if (v.gruppen.length === 0) {
-    return 'Ja/Vielleicht gibt es für dich noch nicht, weil du in keiner Dienstgruppe bist – Nein geht schon.';
+    // Nicht „du bist in keiner“: Ohne „Gruppeninfos sehen“ nennt ChurchTools die eigene Gruppe nicht (gemessen 28.12.2026).
+    return 'Ja/Vielleicht gibt es für dich noch nicht: ChurchTools zeigt dir keine eigene Gruppe mit Diensten – Nein geht schon.';
   }
   return 'Ja/Vielleicht ist für deine Dienstgruppen noch nicht eingerichtet – Nein geht schon.';
 }

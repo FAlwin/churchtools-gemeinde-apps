@@ -22,7 +22,7 @@ import { ladeMeineDienste } from './ladeBeiwerk';
 import { AbfrageBand, type FertigBand } from './AbfrageBand';
 import { austrittFuerEigene, useBand } from './useAbfragen';
 import { HILFE_VERFUEGBARKEIT } from './hilfeTexte';
-import { adresseFuer } from './reiter';
+import { adresseFuerEinstellungen, adresseFuer } from './reiter';
 import {
   useZusagenGruppen,
   useZusagenTermineVon,
@@ -35,7 +35,6 @@ import type { Zeitraum } from '@shared/ct/zeitraum';
 import {
   einrichtbareGruppen,
   ladeVerfuegbarkeit,
-  richteAntwortenEin,
   speichereFertig,
   speichereVerfuegbarkeit,
   verfuegbarkeitHinweis,
@@ -229,9 +228,8 @@ function useZusagen(
       einrichtbar.length > 0
         ? {
             gruppen: einrichtbar.map((g) => g.name),
-            los: async () => {
-              await richteAntwortenEin(einrichtbar);
-              neu();
+            onOeffnen: () => {
+              window.location.hash = adresseFuerEinstellungen('einrichtung');
             },
           }
         : undefined,

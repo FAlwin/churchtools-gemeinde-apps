@@ -83,8 +83,9 @@ describe('EinrichtungsFenster', () => {
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: /Ablage/ }).disabled).toBe(true);
     expect(screen.queryByRole('checkbox', { name: /Gäste/ })).toBeNull();
     expect(screen.getByText(/Ließ sich nicht prüfen/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Rechte für Mitglieder genau ansehen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr zu Rechte für Mitglieder' }));
     expect(screen.getByText('Erweiterung sehen')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Weniger zu Rechte für Mitglieder' })).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /Mitglieder/ }));
     fireEvent.click(screen.getByRole('button', { name: '1 Punkt einrichten' }));
     await warten();
@@ -209,4 +210,47 @@ describe('EinrichtungsFenster', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fenster schließen' }));
     expect(onSchliessen).toHaveBeenCalledWith(true);
   });
+});
+
+describe('EinrichtungsFenster: was die App nur prüfen kann', () => {
+  const hand: Punkt = {
+    art: 'eigen',
+    id: 'h',
+    titel: 'Recht „Events“ sehen',
+    zeilen: ['Du gibst es in ChurchTools.'],
+    vonHand: true,
+    link: { text: 'ChurchTools öffnen', adresse: 'https://ct.test/' },
+    stimmt: () => Promise.resolve(false),
+    tun: () => Promise.resolve(),
+  };
+
+  it.each([
+    ['fehlt', 'fehlt'],
+    ['nichtPruefbar', 'nicht prüfbar'],
+  ] as const)(
+    '%s: ohne Häkchen, wird nie ausgeführt und hält „startklar“ nicht auf',
+    async (art, wort) => {
+      const stand: PunktStand = art === 'fehlt' ? { art, rechte: [] } : { art };
+      const { ausfuehren } = zeigen({
+        pruefen: () =>
+          Promise.resolve([
+            { punkt: PUNKTE[0], stand: FEHLT },
+            { punkt: hand, stand },
+          ]),
+      });
+      await warten();
+      expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+      expect(screen.getByText('Das bleibt für dich')).toBeTruthy();
+      expect(screen.getByText(wort)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'ChurchTools öffnen' }).getAttribute('href')).toBe(
+        'https://ct.test/',
+      );
+      fireEvent.click(screen.getByRole('button', { name: '1 Punkt einrichten' }));
+      await warten();
+      const [punkte, abgewaehlt, , vollstaendig] = ausfuehren.mock.calls[0];
+      expect([punkte.map((p) => p.id), abgewaehlt, vollstaendig]).toEqual([['a'], [], true]);
+      expect(screen.getByText('Alles startklar')).toBeTruthy();
+      expect(screen.getByText('Recht „Events“ sehen')).toBeTruthy();
+    },
+  );
 });

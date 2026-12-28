@@ -42,6 +42,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import type { WerKannSperre } from './useSperren';
+import { adresseFuerEinstellungen } from './reiter';
 import styles from './WerKann.module.scss';
 
 /** Welcher freie Platz – alles, was das Fach zum Laden und für die Überschrift braucht. */
@@ -83,7 +84,7 @@ export interface FreierPlatz {
 export type Eintragen =
   | { art: 'laedt' }
   | { art: 'gesperrt'; text: string; onNochmal?: () => void }
-  | { art: 'einrichten'; gruppe: string; onEinrichten: () => Promise<void> }
+  | { art: 'einrichten'; gruppe: string }
   | {
       art: 'bereit';
       onWahl: (ziel: Besetzung, erwartet: number | null) => Promise<EntwurfErgebnis>;
@@ -556,9 +557,6 @@ export function WerKann({
 
 /** Was unter der Liste steht, wenn (noch) nicht eingetragen werden kann – auch im Fenster am belegten Platz. */
 export function EintragenStand({ eintragen, laeuft }: { eintragen?: Eintragen; laeuft: boolean }) {
-  const [einrichten, setEinrichten] = useState<
-    { art: 'bereit' } | { art: 'laeuft' } | { art: 'fehler'; text: string }
-  >({ art: 'bereit' });
   if (!eintragen) {
     return <p className={styles.hinweis}>Eintragen kann hier nur, wer diesen Dienst plant.</p>;
   }
@@ -578,39 +576,21 @@ export function EintragenStand({ eintragen, laeuft }: { eintragen?: Eintragen; l
       </div>
     );
   }
-  const los = async () => {
-    setEinrichten({ art: 'laeuft' });
-    try {
-      await eintragen.onEinrichten();
-      setEinrichten({ art: 'bereit' });
-    } catch (e) {
-      setEinrichten({
-        art: 'fehler',
-        text: e instanceof Error ? e.message : 'Einrichten hat nicht geklappt.',
-      });
-    }
-  };
   return (
     <div className={styles.konflikt}>
       <p>
-        <b>Entwürfe für „{eintragen.gruppe}“ einrichten.</b> Für diese Dienstgruppe gibt es in
-        ChurchTools noch keinen Platz für Entwürfe – oder du darfst ihn nur nicht sehen. Dann bitte
-        erst nach dem Recht fragen, sonst entsteht ein zweiter. Danach stellst du in ChurchTools
-        ein, welche Planer ihn sehen und ändern dürfen.
+        <b>Für „{eintragen.gruppe}“ gibt es noch keinen Platz für Entwürfe</b>, oder du darfst ihn
+        nicht sehen. Die Einrichtung prüft das und legt an, was fehlt.
       </p>
       <button
         type="button"
         className={`${styles.knopf} ${styles.primaer}`}
-        disabled={einrichten.art === 'laeuft'}
-        onClick={() => void los()}
+        onClick={() => {
+          window.location.hash = adresseFuerEinstellungen('einrichtung');
+        }}
       >
-        {einrichten.art === 'laeuft' ? 'Wird eingerichtet …' : 'Einrichten'}
+        Zur Einrichtung
       </button>
-      {einrichten.art === 'fehler' && (
-        <p className={styles.fehler} role="alert">
-          {einrichten.text}
-        </p>
-      )}
     </div>
   );
 }

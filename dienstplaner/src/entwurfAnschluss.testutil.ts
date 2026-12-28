@@ -52,7 +52,6 @@ export const nachgebaut = (a: Partial<EntwurfAnschluss> = {}): EntwurfAnschluss 
   laden: vi.fn(() => Promise.resolve(daten())),
   speichern: vi.fn(),
   entfernen: vi.fn(),
-  einrichten: vi.fn(() => Promise.resolve()),
   personenliste: vi.fn(),
   sperren: vi.fn(),
   senden: vi.fn(),

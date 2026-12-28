@@ -391,7 +391,7 @@ export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunk
         const { authId } = await q.rechtNummer(PLANER_RECHT);
         if ((await q.personenMit(authId, d.id)).some((p) => alle.has(p))) return true;
         if (offen) throw offen;
-        return 'Gib in der Gruppe jemandem eine Rolle mit Leitung, oder wähle unter „Wer plant?“ eine weitere Rolle.';
+        return 'Gib in der Gruppe jemandem eine Rolle mit Leitung oder eine der Rollen, die du unter „Wer plant?“ gewählt hast.';
       },
     );
   });

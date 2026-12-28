@@ -124,6 +124,8 @@
     min-width: 0;
     margin: 0;
     font-size: 15px;
+    // ChurchTools setzt Überschriften auf die Schriftstärke des Texts zurück.
+    font-weight: 700;
   }
 
   > .leise {

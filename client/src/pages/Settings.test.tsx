@@ -215,6 +215,23 @@ describe('Einstellungen – Unterseiten am Handy', () => {
   });
 });
 
+describe('Einstellungen – ein Bereich ohne Recht', () => {
+  it('ein gemerkter Bereich, den man nicht sehen darf, zeigt am Handy die Übersicht', () => {
+    alsHandy();
+    window.history.replaceState({ einstellungenBereich: 'verwaltung' }, '');
+    zeige();
+    expect(screen.getByRole('button', { name: /^Aussehen/ })).toBeTruthy();
+    expect(screen.queryByText('Links verwalten')).toBeNull();
+  });
+
+  it('am iPad steht dann „Aussehen“ offen', () => {
+    window.history.replaceState({ einstellungenBereich: 'verwaltung' }, '');
+    zeige();
+    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeTruthy();
+    expect(screen.queryByText('Links verwalten')).toBeNull();
+  });
+});
+
 describe('Einstellungen – was nicht wirkt, ist ausgeblendet', () => {
   it('Aufleuchten, Sprungleiste und Weiterschalten gibt es nur bei „Scrollen“', () => {
     localStorage.clear();

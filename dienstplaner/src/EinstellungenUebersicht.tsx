@@ -1,8 +1,6 @@
 import type { ReactNode } from 'react';
-import { Etikett } from '@ui/bedienung/Etikett';
-import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import { EinstellungsListe } from '@ui/bedienung/EinstellungsListe';
 import { KopfZurueck } from '@ui/bedienung/KopfKnopf';
-import { Icon } from '@ui/icons/icons';
 import {
   BEREICH_INFO,
   BEREICH_TITEL_ID,
@@ -56,37 +54,17 @@ export function EinstellungenUebersicht({
             ) : (
               <h3 className={styles.blockTitel}>{BLOCK_TITEL[geltung]}</h3>
             )}
-            <ul className={styles.liste}>
-              {zeilen.map((b) => {
-                const info = BEREICH_INFO[b];
-                const stand = staende[b];
-                return (
-                  <li key={b}>
-                    <KlickZeile className={styles.zeile} onClick={() => onOeffnen(b)}>
-                      <Icon name={info.icon} size={22} className={styles.symbol} />
-                      <span className={styles.text}>
-                        <b>
-                          {info.titel}
-                          {ungespeichert[b] && (
-                            <span
-                              className={styles.ungespeichert}
-                              role="img"
-                              aria-label="nicht gespeichert"
-                            />
-                          )}
-                        </b>
-                        <small>{stand.text}</small>
-                      </span>
-                      {stand.etikett && (
-                        <span className={styles.etikett}>
-                          <Etikett ton={stand.etikett.ton}>{stand.etikett.text}</Etikett>
-                        </span>
-                      )}
-                    </KlickZeile>
-                  </li>
-                );
-              })}
-            </ul>
+            <EinstellungsListe
+              eintraege={zeilen.map((b) => ({
+                id: b,
+                icon: BEREICH_INFO[b].icon,
+                titel: BEREICH_INFO[b].titel,
+                stand: staende[b].text,
+                etikett: staende[b].etikett,
+                ungespeichert: ungespeichert[b],
+              }))}
+              onOeffnen={onOeffnen}
+            />
           </div>
         );
       })}

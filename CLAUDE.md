@@ -536,6 +536,10 @@ des Lied-Menüs hält das Blatt (`menueSeite`), damit „‹“ aus Dateien/Abla
 jedes `…-polster` das Gegenstück). Seit B3 (30.10.2026) ist die Fußleiste „‹ Zurück“ · „Nächstes
 Lied: …“ · „Weiter ›“ aus `KopfKnopf` (`symbolHinten`), am Handy nur Pfeile + „Nächstes: …“; die Punktreihe ist weg
 (Springen über die Ablauf-Leiste), die Seitenangabe bleibt als Schild auf dem Blatt (`PageDeck`). Routing in `App.tsx` über `tab` + `view` (rechteabhängig).
+**Einstellungen = Übersicht mit Unterseiten** (28.12.2026): Bereiche und Stand-Texte in `utils/einstellungenBereiche.ts`, Liste
+`ui/bedienung/EinstellungsListe` (auch Dienstplaner), am Handy Unterseite mit „‹ Einstellungen“, am iPad Liste links und
+Bereich rechts; welcher Bereich offen ist, hält `App` (`hooks/useEinstellungenSeite`: Verlaufseintrag nur am Handy, ohne
+Änderung der Adresse). Eine neue Einstellung gehört in einen Bereich, nicht auf die erste Seite.
 
 **Abwesenheiten sind terminfein, nicht tagesfein (22.09.2026).** Ein Haken an einem Termin trägt in
 ChurchTools das **Zeitfenster dieses Termins** ein (`startTime`/`endTime`, ISO-Zeitpunkte) – nur so
@@ -597,7 +601,7 @@ speichern + `restoreVisibleZoom`), `useKeyboardInsets` (iOS-Tastatur-Hub), `useS
 (Blätter-Animation) und `usePointerStrokes` (Zeichen-Engine Stift/Marker/Radierer inkl. aller
 Touch-Regeln); `composePane` bleibt bewusst in PageDeck.
 
-**Scroll-Modus (#551, 14.10.2026):** Einstellungen → Liedansicht: **Blättern / Scrollen**, je Gerät
+**Scroll-Modus (#551, 14.10.2026):** Einstellungen › Blättern und Tippen → Liedansicht: **Blättern / Scrollen**, je Gerät
 (`devicePrefs.getLiedansicht`, `worship:liedansicht`). Scrollen zeigt die Seiten untereinander, jede in voller
 Breite, nahtlos (`components/ScrollDeck.tsx`). **Seit #607 ist jedes Lied dort EINE lange Seite** („Rolle“:
 `generateChordPdf(…, { rolle: true })`, eine Spalte, kein Umbruch, CCLI direkt unter dem letzten Teil; Höhe per
@@ -702,7 +706,7 @@ neue ganzzahlige Kennung, ohne `quelle` und Anker – den rechnet `aenderungen` 
 (`utils/malwerkzeug.ts`). Demo mit langem Lied: `?demo=chart&lied=lang`. Die Position (`ScrollPosition`
 in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
 Ein Tipp aufs Blatt = Leisten aus/ein. **Doppeltipp in die Mitte schließt das Blatt** (#1419, 21.12.2026, je Gerät
-`worship:doppeltipp-schliesst`, Vorgabe aus; Einstellungen › Während des Spielens, Vorschlag nach 3× „← Ablauf“ in 10 Min.,
+`worship:doppeltipp-schliesst`, Vorgabe aus; Einstellungen › Blättern und Tippen, Vorschlag nach 3× „← Ablauf“ in 10 Min.,
 `utils/zurueckVorschlag.ts`): Zonen und Erkennung EINMAL in `utils/doppeltipp.ts` für Blättern UND Scrollen, Zeitfenster
 300 ms bis zum AUFSETZEN des zweiten Fingers, 80 px Abstand; ist es an, wartet ein einfacher Tipp in die Mitte. Direkt vor
 dem Schließen schluckt `nachklickSchlucken` 0,8 s lang jeden Klick am Dokument – am iPad öffnete der nachgereichte Klick
@@ -980,8 +984,8 @@ Neue Nutzer bekommen beim ersten Mal eine geführte Einführung mit Hinweisblase
   fixiert den Volume-Präfix unabhängig vom CM-Projektnamen (Lehre aus dem Volume-Vorfall, s. u.).
 - **Frontend-Update auf den Geräten (Service Worker, seit v2.5.0):** Nach dem Server-Update holt sich
   jedes Gerät den neuen Frontend-Build selbst – zuverlässig beim **Kaltstart/kompletten Neu-Öffnen**
-  (bzw. Neuladen) und auf Knopfdruck über **„Nach Updates suchen"** im Reiter „Einstellungen“ (lädt eine gefundene
-  Version direkt). Der schwebende **„Neue Version verfügbar"-Balken** ist der passive Bonus-Weg (auf
+  (bzw. Neuladen) und auf Knopfdruck über **„Nach Updates suchen“** auf der ersten Seite der „Einstellungen“ (nur eigene App; eine
+  gefundene Version bietet der Balken zum Laden an). Der schwebende **„Neue Version verfügbar"-Balken** ist der passive Bonus-Weg (auf
   iOS unzuverlässig). Davon getrennt: der ältere Hinweis **„Neue Version X verfügbar – Was ist neu"**
   (`useUpdateCheck`) verlinkt nur die GitHub-Release-Notes. `registerType: 'prompt'` lädt nie
   ungefragt mitten in der Nutzung neu.

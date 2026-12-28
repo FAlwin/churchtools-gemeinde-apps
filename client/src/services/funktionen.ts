@@ -15,6 +15,8 @@ export const funktionen = {
   offline: !istExtension,
   /** „Als App installieren" (PWA). */
   installieren: !istExtension,
+  /** „Nach Updates suchen“ – geht über den Service Worker, den es unter /ccm/… nicht gibt. */
+  updateSuche: !istExtension,
   /** Eigenes Abmelden – in der Extension meldet man sich in ChurchTools ab. */
   abmelden: !istExtension,
   /**

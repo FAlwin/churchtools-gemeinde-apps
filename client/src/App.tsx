@@ -27,6 +27,7 @@ import { useWakeLock } from '@ui/bedienung/useWakeLock';
 import { useAuth } from './hooks/useAuth';
 import { useSiteConfig } from './hooks/useSiteConfig';
 import { useVorlagenSeite } from './hooks/useVorlagenSeite';
+import { useEinstellungenSeite } from './hooks/useEinstellungenSeite';
 import { useAppNav } from './hooks/useAppNav';
 import { useDirektLink } from './hooks/useDirektLink';
 import { useOfflineAutoSync } from './hooks/useOfflineAutoSync';
@@ -215,6 +216,8 @@ export default function App() {
   const [tourActive, setTourActive] = useState(false);
   // Termine → ⋯ → „Ablaufvorlagen“ (E10-V3b, R13): welche Unterseite offen ist und warum sie hier und nicht in `useAppNav` liegt – siehe `useVorlagenSeite`.
   const vorlagenSeite = useVorlagenSeite();
+  // Welcher Bereich der Einstellungen offen ist – hier, damit der erneute Tipp auf den Reiter ihn schließt.
+  const einstellungenSeite = useEinstellungenSeite();
   // Reiter am iPad/Rechner oben (wie ChurchTools „Events“), am Handy unten (Scheibe S, 26.10.2026).
   const handy = useMedienAbfrage(HANDY_BREITE);
 
@@ -652,10 +655,14 @@ export default function App() {
           return;
         }
         vorlagenSeite.reiterGewechselt();
+        einstellungenSeite.zurueck();
         setTab(t);
       }}
       // Der aktive Reiter noch einmal: auch das schließt die Vorlagen (bei „Termine“ der einzige Weg zurück außer „‹ Termine“).
-      onErneut={vorlagenSeite.reiterGewechselt}
+      onErneut={() => {
+        vorlagenSeite.reiterGewechselt();
+        einstellungenSeite.zurueck();
+      }}
     />
   );
 
@@ -760,7 +767,9 @@ export default function App() {
                 auth.user ? `${auth.user.firstName} ${auth.user.lastName}`.trim() : undefined
               }
               onLogout={() => auth.logout()}
+              seite={einstellungenSeite}
               onReplayIntro={() => {
+                einstellungenSeite.zurueck();
                 resetTours();
                 setTab('termine');
                 setTourActive(true);

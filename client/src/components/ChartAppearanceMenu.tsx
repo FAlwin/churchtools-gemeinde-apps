@@ -53,7 +53,7 @@ export function ChartAppearanceMenu({
           </button>
         </div>
 
-        {/* Dunkles Blatt (OS3, Entwurf 4): je Gerät, dieselbe Einstellung wie unter Einstellungen → Liedansicht. */}
+        {/* Dunkles Blatt (OS3, Entwurf 4): je Gerät, dieselbe Einstellung wie unter Einstellungen › Aussehen. */}
         <div className={styles.menuLbl}>Blatt</div>
         <BlattWahl />
 

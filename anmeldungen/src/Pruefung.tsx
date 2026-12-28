@@ -1,6 +1,5 @@
-import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { useLaden } from '@ui/ct/useLaden';
 import { Pruefliste, type PruefAbschnitt } from '@ui/einrichtung/Pruefliste';
+import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import {
   ANMELDUNGEN_ANLEITUNG,
   EINRICHTUNG_KATEGORIEN,
@@ -51,13 +50,12 @@ const ABSCHNITTE: {
 
 /** Die Prüfliste der Grundeinrichtung: geprüft wird erst hier, frisch bei jedem Öffnen. Liest nur. */
 export function Pruefung({ onAssistent }: { onAssistent: (schritt: number | null) => void }) {
-  const { stand, neu } = useLaden(() => ladePruefung(), []);
-  if (stand.art === 'fehler')
-    return (
-      <CenterMessage icon="warnung" text={`Nicht prüfbar: ${stand.fehler.text}`} onRetry={neu} />
-    );
-  if (stand.art !== 'fertig') return <CenterMessage loading text="Wird geprüft …" />;
-  const { befunde, ohneAuswahl, vorgabenOffen, neu: nieFertig } = stand.daten;
+  const { daten, statt, neu } = useLadenMitWarten((lauf) => ladePruefung(lauf), [], {
+    text: 'Wird geprüft …',
+    fehlerText: (text) => `Nicht prüfbar: ${text}`,
+  });
+  if (!daten) return statt;
+  const { befunde, ohneAuswahl, vorgabenOffen, neu: nieFertig } = daten;
   const abschnitte: PruefAbschnitt[] = ABSCHNITTE.map(({ frage, ...a }) => ({
     ...a,
     befunde: befunde.filter((b) => abschnittVon(b.punkt) === a.id),

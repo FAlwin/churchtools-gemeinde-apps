@@ -149,12 +149,10 @@ export function laufPort(
     holen: <T>(pfad: string) => {
       const da = gelesen.get(pfad);
       if (da) return da as Promise<T>;
-      try {
+      const neu = (async () => {
         pruefeHalt();
-      } catch (e) {
-        return Promise.reject(e as Error);
-      }
-      const neu = ct.holen<T>(pfad);
+        return ct.holen<T>(pfad);
+      })();
       gelesen.set(pfad, neu);
       // Ein Fehlschlag wird nicht gemerkt.
       neu.catch(() => {

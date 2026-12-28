@@ -89,6 +89,12 @@ describe('laufMitWarten', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(danach.fertig).toBe(true);
     expect(tun).toHaveBeenCalledTimes(5);
+
+    // Auch wenn dazwischen etwas klappt: Aufgebraucht bleibt aufgebraucht.
+    await l.schritt(() => Promise.resolve());
+    const spaeter = verfolge(l.schritt(tun));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(spaeter.fertig).toBe(true);
   });
 
   it('eine überstandene Störung zählt bei der nächsten nicht mit', async () => {
@@ -223,6 +229,27 @@ describe('Einrichtung mit Warten', () => {
     expect(ct.aufrufe.filter((a) => a.pfad.endsWith('/status/1'))).toEqual([]);
   });
 
+  it('… auch am Gruppentyp, der sonst nur einmal je Lauf gelesen wird', async () => {
+    ct.gruppenRollen.set(5, [{ id: 71, groupTypeRoleId: 8 }]);
+    const punkt: Punkt = {
+      art: 'rechte',
+      id: 'rolle',
+      titel: 'Rolle',
+      ziel: { art: 'group_role', id: 71 },
+      gruppe: 5,
+      rechte: [{ recht: 'modulSehen', kategorie: null }],
+    };
+    schreibenScheitert(1, fehler(429, 10_000));
+    const e = verfolge(
+      einrichtungAusfuehren(ct.port, ct.modulPort, 13, [punkt], { verweigert: '', lauf: lauf() }),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    ct.rechte.set(8, [{ authId: 2020, dataId: null }]);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(e).toEqual({ fertig: true });
+    expect(ct.aufrufe).toEqual([]);
+  });
+
   it('Anhalten mitten in einem Punkt: kein weiterer Aufruf, der Punkt bekommt keinen Haken', async () => {
     const echt = ct.schicken;
     ct.schicken = async (...a) => {
@@ -273,7 +300,12 @@ describe('Einrichtung mit Warten', () => {
   });
 
   it('Prüfen angehalten: wirft, statt „nicht prüfbar“ zu melden', async () => {
-    halt.abort();
+    // Erst beim ersten Status: Ab da fängt die Prüfung Lesefehler je Punkt ab.
+    const echt = ct.holen;
+    ct.holen = <T>(q: string) => {
+      if (q === '/permissions/status/1') halt.abort();
+      return echt<T>(q);
+    };
     await expect(pruefen()).rejects.toBeInstanceOf(Angehalten);
   });
 });

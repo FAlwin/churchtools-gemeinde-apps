@@ -16,6 +16,7 @@ import {
   type Punkt,
 } from '@shared/ct/einrichtung';
 import { GruppenartFehler, rechtTraegerLesen, type RechtZiel } from '@shared/ct/gruppenart';
+import { OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
 import { kategorieSuchen } from '@shared/ct/modulDaten';
 import { datenRechteNummernAus, gruppenRollenAus, rollenLesen } from '@shared/ct/rollenRechte';
 import { dokumentLesen, dokumentSpeichern, type SpeicherGrund } from '@shared/ct/versionierterWert';
@@ -95,9 +96,10 @@ async function kategorieOderFehler(start: Start, was: string): Promise<number> {
   return id;
 }
 
-/** Ein nicht erfolgreiches Speichern als Fehler – abgemeldet bleibt abgemeldet. */
+/** Ein nicht erfolgreiches Speichern als Fehler – abgemeldet und vorübergehend bleiben, was sie sind. */
 function speicherFehler(grund: SpeicherGrund): Error {
-  if (grund === 'abgemeldet') return leseFehler(grund);
+  // Vorübergehendes bleibt vorübergehend: Der Lauf wartet dann und versucht es noch einmal.
+  if (grund === 'abgemeldet' || grund === 'voruebergehend') return leseFehler(grund);
   return new GruppenartFehler(
     'anders',
     grund === 'konflikt'
@@ -257,8 +259,12 @@ export const namenAus = (
 export const kalenderName = (kalender: readonly Kalender[], id: number) =>
   kalender.find((k) => k.id === id)?.name ?? `Kalender ${id}`;
 
-export const pruefen = (start: Start, punkte: readonly Punkt[], weggelassen: readonly string[]) =>
-  einrichtungPruefen(ct(), modulPort, start.modul, punkte, weggelassen);
+export const pruefen = (
+  start: Start,
+  punkte: readonly Punkt[],
+  weggelassen: readonly string[],
+  lauf: Lauf = OHNE_WARTEN,
+) => einrichtungPruefen(ct(), modulPort, start.modul, punkte, weggelassen, undefined, lauf);
 
 /**
  * Durchführen. Die Auswahl wird zuerst mit `fertig: false` gemerkt (sobald die Ablagen da sind) – bricht es danach ab, gibt
@@ -275,6 +281,7 @@ export async function einrichten(
   abgewaehlt: string[],
   onFertig: (id: string) => void,
   vollstaendig = true,
+  lauf: Lauf = OHNE_WARTEN,
 ): Promise<void> {
   // Früher Weggelassenes bleibt gemerkt, solange es noch zur Auswahl gehört und jetzt nicht eingerichtet wird – auch wenn es
   // gerade nicht prüfbar war.
@@ -286,35 +293,41 @@ export async function einrichten(
   const frueher = auswahl.weggelassen.filter((id) => gehoertDazu.has(id) && !jetzt.has(id));
   const weggelassen = [...new Set([...frueher, ...abgewaehlt])];
   const mit = (fertig: boolean): Auswahl => ({ ...auswahl, weggelassen, fertig });
-  const schonFertig = gleicheAuswahl((await auswahlLesen(start)).auswahl, mit(true));
+  const schonFertig = gleicheAuswahl(
+    (await lauf.lesen(() => auswahlLesen(start))).auswahl,
+    mit(true),
+  );
   await einrichtungAusfuehren(ct(), modulPort, start.modul, punkte, {
     verweigert: EINRICHTEN_VERWEIGERT,
     // Ohne Punkte kann nichts mittendrin abbrechen – dann genügt das Speichern am Ende.
     nachAblagen:
       punkte.length && !schonFertig ? () => auswahlSpeichern(start, mit(false)) : undefined,
     onFertig,
+    lauf,
   });
-  if (!schonFertig) await auswahlSpeichern(start, mit(vollstaendig));
+  if (!schonFertig) await lauf.schritt(() => auswahlSpeichern(start, mit(vollstaendig)));
 }
 
 export type PruefStand = { art: 'keine' } | { art: 'liste'; befunde: Befund[]; hinweise: string[] };
 
 /** Für die Prüfliste: Punkte aus der gespeicherten Auswahl und den gespeicherten Einstellungen, frisch geprüft. */
-export async function ladePruefung(start: Start): Promise<PruefStand> {
-  const { auswahl } = await auswahlLesen(start);
+export async function ladePruefung(start: Start, lauf: Lauf = OHNE_WARTEN): Promise<PruefStand> {
+  const { auswahl } = await lauf.lesen(() => auswahlLesen(start));
   if (!auswahl) return { art: 'keine' };
-  const [status, gruppen, kalender, einstellungen, rollen] = await Promise.all([
-    ladeStatus(),
-    ladeGruppen(),
-    ladeKalender(),
-    einstellungenStand(start),
-    gespeicherteRollen(auswahl.gruppe),
-  ]);
+  const [status, gruppen, kalender, einstellungen, rollen] = await lauf.lesen(() =>
+    Promise.all([
+      ladeStatus(),
+      ladeGruppen(),
+      ladeKalender(),
+      einstellungenStand(start),
+      gespeicherteRollen(auswahl.gruppe),
+    ]),
+  );
   const gruppe = gruppen.find((g) => g.id === auswahl.gruppe)?.name ?? null;
   const punkte: Punkt[] = punkteAus(auswahl, namenAus(status, rollen, gruppe));
   const { kalender: id, suchwort } = einstellungen.inhalt;
   if (id !== null) punkte.push(kalenderPunkt(start, id, suchwort, kalenderName(kalender, id)));
-  const befunde = await pruefen(start, punkte, auswahl.weggelassen);
+  const befunde = await pruefen(start, punkte, auswahl.weggelassen, lauf);
   return { art: 'liste', befunde, hinweise: await weitereHinweise(status, punkte) };
 }
 

@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { CenterMessage } from '@ui/bedienung/CenterMessage';
-import { useLaden } from '@ui/ct/useLaden';
 import { EinrichtungsFenster, type AssistentSchritt } from '@ui/einrichtung/EinrichtungsFenster';
 import { einrichtungsMeldung } from '@ui/einrichtung/meldung';
 import { WahlZeile } from '@ui/einrichtung/WahlZeile';
+import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { Sheet } from '@ui/fenster/Sheet';
 import {
   ablagenFuer,
@@ -50,8 +49,12 @@ const titelVon = (aendern: boolean) =>
  */
 export function EinrichtungsAssistent(props: Props) {
   const { start } = props;
-  const { stand, neu } = useLaden(() => ladeStand(start), [start]);
-  if (stand.art === 'fertig') return <Fragen {...props} daten={stand.daten} />;
+  const { daten, statt } = useLadenMitWarten(
+    (lauf) => lauf.lesen(() => ladeStand(start)),
+    [start],
+    { text: 'Wird geladen …' },
+  );
+  if (daten) return <Fragen {...props} daten={daten} />;
   return (
     <Sheet
       title={titelVon(props.aendern)}
@@ -59,11 +62,7 @@ export function EinrichtungsAssistent(props: Props) {
       knoepfe={null}
       onClose={() => props.onSchliessen(false)}
     >
-      {stand.art === 'fehler' ? (
-        <CenterMessage icon="warnung" text={stand.fehler.text} onRetry={neu} />
-      ) : (
-        <CenterMessage loading text="Wird geladen …" />
-      )}
+      {statt}
     </Sheet>
   );
 }
@@ -222,8 +221,8 @@ function Fragen({
       startSchritt={schritt ?? 0}
       punkte={punkte}
       ablagen={ablagenFuer(wahl.map((d) => ({ id: d.id, name: namen.dienstgruppe(d.id) })))}
-      pruefen={(p) => pruefen(p, daten.auswahl.weggelassen)}
-      ausfuehren={(p, abgewaehlt, fertig, vollstaendig) =>
+      pruefen={(p, lauf) => pruefen(p, daten.auswahl.weggelassen, lauf)}
+      ausfuehren={(p, abgewaehlt, fertig, vollstaendig, lauf) =>
         einrichten({
           start,
           auswahl,
@@ -233,6 +232,7 @@ function Fragen({
           merken: schritt !== null || daten.gespeichert,
           vollstaendig,
           onFertig: fertig,
+          lauf,
         })
       }
       meldung={einrichtungsMeldung}

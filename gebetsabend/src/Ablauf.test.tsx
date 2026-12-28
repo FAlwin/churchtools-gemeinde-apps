@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { _vergissModul } from '@ui/ct/modulPort';
 import { _bremseLoesen, _vergissCsrf, verbindungEinrichten } from '@ui/ct/verbindung';
 import { App } from './App';
@@ -22,6 +22,7 @@ beforeEach(() => {
   window.settings = { base_url: 'https://ct.test/' };
 });
 afterEach(() => {
+  vi.useRealTimers();
   window.fetch = echt;
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -101,8 +102,16 @@ describe('Gemeinde-Stream einrichten', () => {
         ? Promise.resolve(new Response('', { status: 503 }))
         : original(input, init);
     };
-    fireEvent.click(await knopf('Neu prüfen'));
-    expect(await screen.findByText(/Nicht prüfbar/)).toBeTruthy();
+    const neuPruefen = await knopf('Neu prüfen');
+    // Erst wird ein paar Mal gewartet, dann steht es da.
+    vi.useFakeTimers();
+    fireEvent.click(neuPruefen);
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText('ChurchTools antwortet gerade nicht.')).toBeTruthy();
+    expect(screen.queryByText('1 Punkt offen')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(25_000));
+    vi.useRealTimers();
+    expect(screen.getByText(/Nicht prüfbar/)).toBeTruthy();
     expect(screen.queryByText('1 Punkt offen')).toBeNull();
     expect(screen.queryByText('in Ordnung')).toBeNull();
   });
@@ -117,6 +126,8 @@ describe('Gemeinde-Stream einrichten', () => {
     fireEvent.click(await knopf('Weiter'));
     fireEvent.click(await knopf('Weiter'));
     fireEvent.click(await knopf(/Punkte einrichten/));
+    // Die Demo setzt einmal aus: Es ginge nach zwei Sekunden von selbst weiter – hier hält jemand an.
+    fireEvent.click(await knopf('Anhalten'));
     expect(await screen.findByText('Angehalten')).toBeTruthy();
     fireEvent.click(await knopf('Fenster schließen'));
     expect(await screen.findByText('Die Einrichtung ist noch nicht fertig.')).toBeTruthy();

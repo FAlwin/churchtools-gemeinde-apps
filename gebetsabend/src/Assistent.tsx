@@ -4,6 +4,7 @@ import { useLaden } from '@ui/ct/useLaden';
 import { EinrichtungsFenster, type AssistentSchritt } from '@ui/einrichtung/EinrichtungsFenster';
 import { einrichtungsMeldung } from '@ui/einrichtung/meldung';
 import { WahlZeile } from '@ui/einrichtung/WahlZeile';
+import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { Sheet } from '@ui/fenster/Sheet';
 import { KATEGORIEN } from '@shared/gebetsabend/einrichten';
 import { punkteAus, type Auswahl } from '@shared/gebetsabend/einrichtungSoll';
@@ -45,10 +46,12 @@ const verschwunden = (ids: readonly number[], da: readonly { id: number }[], was
 /** Der Assistent des Gemeinde-Streams: lädt Status, Gruppen, Kalender und Gespeichertes, dann das gemeinsame Fenster. */
 export function Assistent(props: AssistentProps) {
   // `behalten`: Liest die Seite dahinter gerade neu (`start`), bleiben die Antworten und ein laufender Lauf stehen.
-  const { stand, neu } = useLaden(() => ladeAssistent(props.start), [props.start], {
-    behalten: true,
-  });
-  if (stand.art === 'fertig') return <Fragen {...props} daten={stand.daten} />;
+  const { daten, statt } = useLadenMitWarten(
+    (lauf) => lauf.lesen(() => ladeAssistent(props.start)),
+    [props.start],
+    { text: 'Wird geladen …', behalten: true },
+  );
+  if (daten) return <Fragen {...props} daten={daten} />;
   return (
     <Sheet
       title={titelVon(props.aendern)}
@@ -56,11 +59,7 @@ export function Assistent(props: AssistentProps) {
       knoepfe={null}
       onClose={() => props.onSchliessen(false)}
     >
-      {stand.art === 'fehler' ? (
-        <CenterMessage icon="warnung" text={stand.fehler.text} onRetry={neu} />
-      ) : (
-        <CenterMessage loading text="Wird geladen …" />
-      )}
+      {statt}
     </Sheet>
   );
 }
@@ -237,9 +236,9 @@ function Fragen({
       startSchritt={schritt ?? 0}
       punkte={punkte}
       ablagen={KATEGORIEN}
-      pruefen={(p) => pruefen(start, p, daten.auswahl.weggelassen)}
-      ausfuehren={(p, abgewaehlt, fertig, vollstaendig) =>
-        einrichten(start, auswahl, p, abgewaehlt, fertig, vollstaendig)
+      pruefen={(p, lauf) => pruefen(start, p, daten.auswahl.weggelassen, lauf)}
+      ausfuehren={(p, abgewaehlt, fertig, vollstaendig, lauf) =>
+        einrichten(start, auswahl, p, abgewaehlt, fertig, vollstaendig, lauf)
       }
       meldung={einrichtungsMeldung}
       onSchliessen={onSchliessen}

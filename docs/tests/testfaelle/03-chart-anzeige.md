@@ -614,11 +614,12 @@ oben) und **Werkzeuge** (die Knöpfe Aussehen, Tempo, Anmerken). „Schritt 1 vo
 **Das brauchst du:** Ein iPad (quer und hochkant) oder einen Rechner; einen Termin mit mehreren Liedern.
 
 **Das muss passieren:** In der oberen Leiste des Liedblatts sieht man auf einen Blick, wo die Lieder enden und die
-Werkzeuge beginnen: Eine senkrechte Linie trennt beide, **Zoom** (nur reingezoomt), **Aussehen**, **Tempo** und
-**Anmerken** (mit Pfeil) sitzen gemeinsam auf einer leicht grauen Fläche, mit Trennstrichen zwischen Zoom, Aussehen
-und Tempo sowie Anmerken. Am iPad hochkant steht nur ein kurzer Name („Aa“), damit mehr Lieder Platz haben.
+Werkzeuge beginnen: **Zoom** (nur reingezoomt), **Aussehen**, **Tempo** und **Anmerken** (mit Pfeil) sitzen
+gemeinsam auf einer leicht grauen Fläche. Darin gibt es keine Striche, auch keinen davor: Zoom, „Aussehen und Tempo“
+und Anmerken sind nur durch etwas mehr Abstand getrennt. Am iPad hochkant steht nur ein kurzer Name („Aa“), damit mehr
+Lieder Platz haben.
 
-1. Termin öffnen → ein Lied antippen. Rechts von den Liedern steht die Trennlinie, dahinter die graue Fläche mit den
+1. Termin öffnen → ein Lied antippen. Rechts von den Liedern beginnt ohne Strich die graue Fläche mit den
    Werkzeugen.
 2. iPad quer oder Rechner: Die Knöpfe tragen ihre vollen Namen („Aussehen“, „Anmerken“).
 3. iPad hochkant: „Aa“ statt „Aussehen“; lange Drücken bzw. Maus darauf zeigt den vollen Namen.
@@ -628,9 +629,10 @@ und Tempo sowie Anmerken. Am iPad hochkant steht nur ein kurzer Name („Aa“),
 
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/BlattKopf.tsx`, `client/src/components/BlattKopf.module.scss`, `client/src/utils/werkzeuge.ts`
-- **Automatisiert:** teilweise – `client/src/components/BlattKopf.test.tsx` (Trennlinie, Fläche, kurze Namen unter
+- **Automatisiert:** teilweise – `client/src/components/BlattKopf.test.tsx` (Fläche, keine Striche, kurze Namen unter
   1100 px); von Hand bleibt, ob die Trennung am Gerät gut zu sehen ist
-- **Historie:** #1205 (Alwin am iPad und Mac 27.11.2026, Variante A; am iPad bestätigt 28.11.2026)
+- **Historie:** #1205 (Alwin am iPad und Mac 27.11.2026, Variante A; am iPad bestätigt 28.11.2026); Striche wieder entfernt am
+  28.12.2026
 
 </details>
 

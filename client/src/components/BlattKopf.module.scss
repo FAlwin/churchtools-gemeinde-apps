@@ -75,6 +75,13 @@
   padding: 2px;
   border-radius: var(--r-ctrl);
   background: var(--seg-track);
+
+  // Gruppen: Zoom | Aussehen, Tempo | Anmerken – nur etwas mehr Abstand, ohne Striche (28.12.2026). Nach dem Zoom und
+  // vor dem letzten Werkzeug („Anmerken“, beim Ansehen „Eigene“).
+  > .zoom + *,
+  > :last-child:not(:first-child) {
+    margin-left: 7px;
+  }
 }
 
 // „Live“ (LK2): Die Hülle nimmt nur den Klick mit (`fokusLoesen`), im Raster zählt der Knopf selbst.
@@ -111,29 +118,11 @@
   }
 }
 
-// Senkrechte Linie zwischen Liedleiste und Werkzeugen – man sieht, wo die Lieder enden und die Werkzeuge beginnen.
-.werkzeugTrenner {
-  flex: 0 0 auto;
-  width: 1px;
-  height: 24px;
-  margin: 0 4px;
-  background: var(--track-off);
-}
-
 // Handy: alle Knöpfe gleich breit in einer Reihe unter der Leiste (Spaltenzahl setzt `BlattKopf`).
 .raster {
   display: grid;
   gap: 6px;
   flex: 1 1 100%;
-}
-
-// Gruppen der Werkzeuge: Zoom | Aussehen, Tempo | Anmerken (28.12.2026).
-.gruppenTrenner {
-  flex: 0 0 auto;
-  width: 1px;
-  height: 20px;
-  margin: 0 5px;
-  background: var(--track-off);
 }
 
 // „Zoom zurücksetzen“ mit Prozent: blau, die Ziffern gleich breit – beim Zoomen zittert die Leiste nicht.

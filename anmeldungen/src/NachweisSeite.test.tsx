@@ -112,6 +112,16 @@ describe('Seite „Nachweise“', () => {
     expect(screen.getByText('Vertrauenspersonen: Anna Leitung, Ben Leitung')).toBeTruthy();
   });
 
+  it('was in ChurchTools entzogen ist, steht auf der Seite', async () => {
+    arten.nachweiseSeiteLaden.mockResolvedValue({
+      grundlage: grundlage(true),
+      arten: [FZ],
+      entzogen: ['In ChurchTools steht „X“ als entzogen.'],
+    });
+    oeffnen();
+    expect(await screen.findByText('In ChurchTools steht „X“ als entzogen.')).toBeTruthy();
+  });
+
   it('mit „Berechtigungen verwalten“: „Neue Nachweis-Art“ und „Nachweis-Art bearbeiten“ im ⋯-Menü', async () => {
     seite();
     oeffnen();

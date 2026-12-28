@@ -166,6 +166,25 @@ describe('EinrichtungsFenster', () => {
     expect(screen.queryByText('Das ändert sich in ChurchTools')).toBeNull();
   });
 
+  it('nur Entzogenes: nicht zur Wahl, aber gesagt – und nie „Alles ist schon eingerichtet“', async () => {
+    const entzogen = [{ recht: 'modulSehen', kategorie: null }] as const;
+    zeigen({ pruefen: befunde([{ art: 'ok' }, { art: 'fehlt', rechte: [], entzogen }]) });
+    await warten();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.queryByText('Alles ist schon eingerichtet.')).toBeNull();
+    expect(screen.getByText(/„Erweiterung sehen“ als entzogen/)).toBeTruthy();
+  });
+
+  it('teils entzogen: Der Rest wird eingerichtet, am Ende steht der Entzug noch da', async () => {
+    const entzogen = [{ recht: 'datenSehen', kategorie: null }] as const;
+    const { ausfuehren } = zeigen({ pruefen: befunde([{ art: 'ok' }, { ...FEHLT, entzogen }]) });
+    await warten();
+    fireEvent.click(screen.getByRole('button', { name: '1 Punkt einrichten' }));
+    await warten();
+    expect(ausfuehren).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/„Daten sehen“ als entzogen/)).toBeTruthy();
+  });
+
   it('Schließen in der Vorschau schreibt nichts', async () => {
     const { ausfuehren, onSchliessen } = zeigen();
     await warten();

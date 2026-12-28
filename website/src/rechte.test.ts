@@ -67,6 +67,8 @@ const ROLLEN = [
 ];
 
 let rechte: Recht[];
+/** Was in ChurchTools bewusst entzogen ist. */
+let entzogen: Recht[];
 let aufrufe: string[];
 /** Optionen des Nachbaus: Aufrufnummer, die scheitern soll; Methode, die ChurchTools „übernimmt“, ohne etwas zu tun. */
 let scheitereBei: number | null;
@@ -120,6 +122,7 @@ beforeEach(() => {
   wertFehler = null;
   rechteBeimWertSchreiben = null;
   rechte = [];
+  entzogen = [];
   aufrufe = [];
   hierarchie = [];
   kategorien = [{ ...BAUDIENST_KAT }];
@@ -162,9 +165,11 @@ beforeEach(() => {
       return Promise.resolve((wikiSeiten.get(Number(wikiSeitenPfad[1])) ?? []) as never);
     const rolle = Number(/group_role\/(\d+)$/.exec(pfad)?.[1]);
     return Promise.resolve(
-      rechte
-        .filter((x) => x.rolle === rolle)
-        .map((x) => ({ authId: x.authId, dataId: x.dataId, type: 'grant' })) as never,
+      [rechte, entzogen].flatMap((liste, i) =>
+        liste
+          .filter((x) => x.rolle === rolle)
+          .map((x) => ({ authId: x.authId, dataId: x.dataId, type: i === 0 ? 'grant' : 'revoke' })),
+      ) as never,
     );
   });
   vi.mocked(ctAnfrage).mockImplementation((pfad: string, init) => {
@@ -295,6 +300,15 @@ describe('rechteSetzen', () => {
     await expect(rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }])).rejects.toThrow(
       NichtUebernommen,
     );
+  });
+
+  it('in ChurchTools entzogen: klare Meldung statt „nicht übernommen“, der Entzug wird nicht überschrieben', async () => {
+    entzogen = [r(3290, N.modulSehen)];
+    await expect(
+      rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }]),
+    ).rejects.toMatchObject({ status: 422, message: expect.stringContaining('entzogen') });
+    expect(rechte).not.toContainEqual(r(3290, N.modulSehen));
+    expect(rechte.length).toBeGreaterThan(0);
   });
 
   it('übernimmt ChurchTools ein DELETE nicht: NichtUebernommen', async () => {

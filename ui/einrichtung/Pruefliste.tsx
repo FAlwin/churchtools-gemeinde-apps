@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { gesamtStand, istVonHand, type Befund } from '@shared/ct/einrichtung';
+import { gesamtStand, istBehebbar, type Befund } from '@shared/ct/einrichtung';
 import type { KachelAngabe } from '@shared/ct/einrichtungKacheln';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { Etikett } from '../bedienung/Etikett';
@@ -45,7 +45,7 @@ export function Pruefliste({
 }) {
   const alle = abschnitte.flatMap((a) => [...a.befunde]);
   const gesamt = gesamtStand(alle);
-  const behebbar = alle.some((b) => b.stand.art === 'fehlt' && !istVonHand(b.punkt));
+  const behebbar = alle.some(istBehebbar);
   const beheben = behebbar && <FensterKnopf onClick={onBeheben}>Beheben …</FensterKnopf>;
   const gezeigt = kacheln
     ? abschnitte.map((a) => ({

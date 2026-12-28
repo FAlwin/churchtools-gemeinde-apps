@@ -31,6 +31,17 @@ export class NichtUebernommen extends ApiError {
 }
 
 /**
+ * **In ChurchTools ist ein Recht bewusst entzogen**, das die App braucht. Sie überschreibt das nicht (ein `PUT` täte es), sondern
+ * sagt es: Ändern kann es nur jemand in ChurchTools. Keine Störung, darum 422. Text: `entzogenText` in `shared/ct/gruppenart.ts`.
+ */
+export class Entzogen extends ApiError {
+  constructor(message: string) {
+    super(422, message);
+    this.name = 'Entzogen';
+  }
+}
+
+/**
  * **Unklar, ob ChurchTools es angelegt hat – nicht einfach wiederholen.** Wo ein zweiter Versuch Schaden anrichtet
  * (Protokolle S5-2: jeder Eingeladene bekäme die Einladung doppelt), sagt die Meldung, wo man nachsieht. Ohne eigene
  * Klasse machte `fehlerMeldung` daraus „antwortet gerade nicht – versuch es gleich noch einmal“ (beim Bau von S5-2

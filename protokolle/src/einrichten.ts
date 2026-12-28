@@ -25,6 +25,7 @@ import {
 import {
   darfVerwalten,
   gruppenRollenAus,
+  ENTZOGEN_MELDUNG,
   rechteAusrichten,
   rollenIdsAus,
   rollenLesen,
@@ -44,7 +45,7 @@ import {
 } from '@shared/protokolle/einrichten';
 import { kategorieName } from '@shared/protokolle/gruppen';
 import { kuerzelLesen, kuerzelMitarbeit, kuerzelProtokolle } from '@shared/protokolle/speicher';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import { NUR_ADMIN, vorlagenKategorie } from './vorlagen';
 import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
@@ -229,6 +230,7 @@ export async function gruppeEinrichten(
   const plan = ausgerichtet.plan;
   if (ausgerichtet.fehlt.length || ausgerichtet.nochDa.length)
     throw new NichtUebernommen('die Rechte der Rollen');
+  if (ausgerichtet.entzogen.length) throw new Entzogen(ENTZOGEN_MELDUNG);
 
   // 4. Die Einstellung – erst jetzt, sie ist der Vermerk „eingerichtet“. Scheitert sie, bleiben die gerade
   // gesetzten Zusatzrechte ungemerkt (und werden später nicht entzogen) – lieber das als ein falsches „eingerichtet“.

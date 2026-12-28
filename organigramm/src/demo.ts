@@ -461,7 +461,7 @@ const rechtZeile = (r: { authId: number; dataId: number | null }) => ({
   authId: r.authId,
   dataId: r.dataId,
   isInherited: false,
-  type: 'group',
+  type: 'grant',
 });
 
 /** Den Speicher der Demo füllen: Basis-Typen, und – außer bei `?demo=neu` – eine fertige Einrichtung wie „Einrichten“ sie hinterlässt. */

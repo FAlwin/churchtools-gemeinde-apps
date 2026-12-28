@@ -100,6 +100,8 @@ export interface AnlegeFehler {
 
 export interface Nachbau {
   rechte: Map<number, Set<string>>;
+  /** An jeder Rolle bewusst entzogen (Schlüssel wie bei `rechte`). */
+  entzogen: Set<string>;
   kategorien: { id: number; shorty: string; name: string }[];
   werte: Map<number, { id: number; value: string }[]>;
   naechste: number;
@@ -259,6 +261,7 @@ export function nachbauStarten(): Nachbau {
   _bremseLoesen();
   const s: Nachbau = {
     rechte: new Map(),
+    entzogen: new Set(),
     kategorien: [],
     werte: new Map(),
     naechste: 50,
@@ -917,9 +920,10 @@ export function nachbauStarten(): Nachbau {
       s.rechte.set(rolle, set);
       if (m === 'GET')
         return json(200, {
-          data: [...set].map((x) => {
+          data: [...set, ...s.entzogen].map((x) => {
             const [a, d] = x.split(':');
-            return { authId: Number(a), dataId: d === '-' ? null : Number(d), type: 'grant' };
+            const type = s.entzogen.has(x) ? 'revoke' : 'grant';
+            return { authId: Number(a), dataId: d === '-' ? null : Number(d), type };
           }),
         });
       const k = schl(body.authId as number, (body.dataId as number[] | undefined)?.[0]);

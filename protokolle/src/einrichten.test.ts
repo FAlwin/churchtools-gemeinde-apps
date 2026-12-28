@@ -204,6 +204,16 @@ describe('gruppeEinrichten', () => {
     expect(einstellungen()).toEqual([]);
   });
 
+  it('ein Recht ist in ChurchTools entzogen: gesagt statt überschrieben – und KEINE Einstellung', async () => {
+    ct.entzogen.add(schl(N.dat, 50));
+    await expect(gruppeEinrichten(MODUL, GRUPPE, WAHL)).rejects.toMatchObject({
+      status: 422,
+      message: expect.stringContaining('entzogen'),
+    });
+    expect(ct.rechte.get(LEITER)?.has(schl(N.dat, 50))).toBe(false);
+    expect(einstellungen()).toEqual([]);
+  });
+
   it('Einstellung mit 201 quittiert, aber nicht gespeichert: NichtUebernommen statt „eingerichtet“', async () => {
     ct.schluckeWert = (v) => v.includes('"einstellung"');
     await expect(gruppeEinrichten(MODUL, GRUPPE, WAHL)).rejects.toThrow(

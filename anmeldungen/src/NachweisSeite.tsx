@@ -118,7 +118,7 @@ export function NachweisSeite({
       </div>
     );
 
-  const { grundlage, arten } = stand.daten;
+  const { grundlage, arten, entzogen } = stand.daten;
   const darf = grundlage.darfEinrichten;
   // Der Stand je Art für heute; `null` = für dich nicht sichtbar.
   const karten = arten.map((a) => ({ art: a, personen: personenMitStand(a, heute) }));
@@ -143,6 +143,11 @@ export function NachweisSeite({
         Eine Nachweis-Art ist zum Beispiel das Führungszeugnis: Wer dafür eingetragen ist, bekommt
         eine Aufforderung, und die Vertrauenspersonen halten fest, wann sie es eingesehen haben.
       </p>
+      {entzogen?.map((text) => (
+        <p key={text} className={v.hinweis} role="status">
+          {text}
+        </p>
+      ))}
       {arten.length > 0 && (
         <Werkzeugzeile
           handy={handy}

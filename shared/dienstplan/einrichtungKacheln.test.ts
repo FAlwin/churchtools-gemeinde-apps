@@ -258,6 +258,21 @@ describe('Lauf und Ende', () => {
     expect(urteil(teils).saetze).toContain('Einen Punkt hast du weggelassen.');
   });
 
+  it('in ChurchTools entzogen: Die Kachel ist nie „bereit“, auch nicht nach dem Lauf', () => {
+    const vorher = lage({ 'mitmachen:72': 'fehlt' }).map(
+      (b): Befund =>
+        b.stand.art === 'fehlt'
+          ? { ...b, stand: { ...b.stand, entzogen: b.stand.rechte.slice(0, 1) } }
+          : b,
+    );
+    const nur = nachLauf(vorher, new Set(['mitmachen:72']), []);
+    for (const b of [vorher, nur]) {
+      expect(staende(b)).toEqual(['fehlt', 'ok', 'ok']);
+      expect(urteil(b).titel).toBe('1 von 3 Dienstgruppen braucht etwas');
+      expect(kachelLagen(K, b)[0].luecken.length).toBeGreaterThan(0);
+    }
+  });
+
   it('abgewählte Dienstgruppe: Ihre Ablagen entstehen, im Zähler steht sie nicht', () => {
     const folge = PUNKTE.filter((p) => p.art === 'ablage' || p.id === 'mitmachen:72');
     const { kacheln } = laufKacheln(K, folge, new Set());

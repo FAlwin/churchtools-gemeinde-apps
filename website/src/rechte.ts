@@ -21,6 +21,7 @@
 import {
   datenRechteNummernAus,
   gruppenRollenAus,
+  ENTZOGEN_MELDUNG,
   rechteAusrichten,
   rechteDerRollen,
   rollenLesen,
@@ -63,7 +64,7 @@ import {
 } from '@shared/ct/modulDaten';
 import type { RohHierarchie } from '@shared/organigramm/gruppen';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 
@@ -280,7 +281,7 @@ export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<W
 
 /**
  * Die Rechte dieser Rollen ausrichten und nachlesen – der eine Weg für die Website und jede Untergruppe. Wirft
- * `NichtUebernommen` (mit `was`), wenn ChurchTools nach dem Setzen etwas anderes hat.
+ * `NichtUebernommen` (mit `was`), wenn ChurchTools nach dem Setzen etwas anderes hat – und `Entzogen`, wenn dort etwas entzogen ist.
  */
 async function ausrichten(
   rollen: readonly RollenStufe[],
@@ -297,6 +298,7 @@ async function ausrichten(
     verweigert: NUR_ADMIN,
   });
   if (a.fehlt.length > 0 || a.nochDa.length > 0) throw new NichtUebernommen(was);
+  if (a.entzogen.length > 0) throw new Entzogen(ENTZOGEN_MELDUNG);
 }
 
 /** Nur Rollen, die die Wahl nennt UND die zu dieser Gruppe gehören – alles andere bleibt unberührt. */
@@ -385,7 +387,7 @@ export async function untergruppeRechteSetzen(
       'die Rechte der Website-Rollen',
     );
   } catch (e) {
-    if (e instanceof ApiError && e.status === 401) throw e;
+    if (e instanceof Entzogen || (e instanceof ApiError && e.status === 401)) throw e;
     throw new WebsiteNichtNachgezogen(unter.name);
   }
   await leitungFesthalten(kat.entwuerfe, leitungsRollen(rollen), unter.id);

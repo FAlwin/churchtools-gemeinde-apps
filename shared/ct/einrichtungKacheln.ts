@@ -6,7 +6,7 @@
  * Eine Kachel ist nur eine Sicht: Gewählt, gezählt und geschrieben wird immer der einzelne Punkt. Gehört er zu zwei Kacheln
  * (eine Gruppe besetzt zwei Dienstgruppen), steht er in beiden und zählt einmal.
  */
-import { istVonHand, type Befund, type Punkt } from './einrichtung';
+import { entzogenBei, istVonHand, type Befund, type Punkt } from './einrichtung';
 
 export interface Kachel {
   id: string;
@@ -179,7 +179,7 @@ export function kachelUebersicht(k: KachelAngabe, befunde: readonly Befund[]): K
   return { stand, titel, saetze, kacheln, einheitlich };
 }
 
-/** Wie es nach einem Lauf steht: Eingerichtetes stimmt, Abgewähltes ist weggelassen, der Rest bleibt, wie er geprüft wurde. */
+/** Wie es nach einem Lauf steht: Eingerichtetes stimmt (bis auf Entzogenes), Abgewähltes ist weggelassen, der Rest bleibt, wie er geprüft wurde. */
 export function nachLauf(
   befunde: readonly Befund[],
   fertig: ReadonlySet<string>,
@@ -187,7 +187,9 @@ export function nachLauf(
 ): Befund[] {
   return befunde.map((b) =>
     fertig.has(b.punkt.id)
-      ? { ...b, stand: { art: 'ok' } }
+      ? entzogenBei(b).length > 0
+        ? { ...b, stand: { art: 'fehlt', rechte: [], entzogen: entzogenBei(b) } }
+        : { ...b, stand: { art: 'ok' } }
       : abgewaehlt.includes(b.punkt.id)
         ? { ...b, stand: { art: 'weggelassen' } }
         : b,

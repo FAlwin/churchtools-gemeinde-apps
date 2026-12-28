@@ -5,7 +5,8 @@
  *
  * **Regeln** (Alwin, 17.12.2026):
  *  - Prüfen **liest nur**. Geschrieben wird erst in `einrichtungAusfuehren`, und das ruft die Oberfläche nur nach der Vorschau.
- *  - **Nie entziehen** – Rechte werden nur ergänzt (`rechteErgaenzenAn`).
+ *  - **Nie entziehen** – Rechte werden nur ergänzt (`rechteErgaenzenAn`). Was in ChurchTools als entzogen steht, bleibt so und
+ *    wird gemeldet.
  *  - **Jeder Schritt wird nachgelesen**, ein 204 zählt nicht. ChurchTools nimmt sogar ein Recht an einer Ablage an, die es
  *    nicht gibt (gemessen 23.12.2026) – darum kommen die Nummern der Ablagen immer aus der frischen Liste.
  *  - **„Nicht prüfbar“ ist nie „fehlt“.** Ein Lesefehler führt nie zu einem Schreibvorgang.
@@ -15,11 +16,13 @@
  */
 import { ctId } from './ctId';
 import {
+  entzogenText,
   fehlendeRechte,
   GruppenartFehler,
   listeHolen,
   modulRechtVerlangen,
   rechteErgaenzenAn,
+  rechteLage,
   rechtTraegerLesen,
   zielSchluessel,
   type CtPort,
@@ -249,8 +252,11 @@ async function sollMitNummern(
 
 export type PunktStand =
   | { art: 'ok' }
-  /** `rechte`: welche genau fehlen (nur bei Rechte-Punkten). */
-  | { art: 'fehlt'; rechte: readonly JedesRecht[] }
+  /**
+   * `rechte`: welche genau fehlen (nur bei Rechte-Punkten). `entzogen`: welche in ChurchTools bewusst entzogen sind – die
+   * fehlen auch, aber die App setzt sie nicht.
+   */
+  | { art: 'fehlt'; rechte: readonly JedesRecht[]; entzogen?: readonly JedesRecht[] }
   /** `versteckt`: Es gibt Ablagen der Erweiterung, die man nicht sehen darf – erneut prüfen hilft da nicht. */
   | { art: 'nichtPruefbar'; versteckt?: true }
   /** Fehlt, wurde aber bewusst abgewählt – zählt nicht als offen. */
@@ -260,6 +266,22 @@ export interface Befund {
   punkt: Punkt;
   stand: PunktStand;
 }
+
+/** Was an diesem Punkt in ChurchTools bewusst entzogen ist. */
+export const entzogenBei = (b: Befund): readonly JedesRecht[] =>
+  b.stand.art === 'fehlt' ? (b.stand.entzogen ?? []) : [];
+
+/** Der Satz dazu. */
+export const entzogenSatz = (b: Befund, ablagen: readonly KategorieAngabe[]): string => {
+  const e = entzogenBei(b);
+  return entzogenText(e.map((r) => `„${rechtText(r, ablagen)}“`).join(', '), e.length);
+};
+
+/** Fehlt etwas, das die App ergänzen kann? Nicht bei Punkten von Hand und nicht, wenn nur Entzogenes fehlt. */
+export const istBehebbar = (b: Befund): boolean =>
+  b.stand.art === 'fehlt' &&
+  !istVonHand(b.punkt) &&
+  (b.stand.rechte.length > 0 || entzogenBei(b).length === 0);
 
 /** Die Rolle des Gruppentyps, die zu einer Rolle in einer Gruppe gehört. Wirft, wenn sie sich nicht finden lässt. */
 async function typRolleLesen(ct: Pick<CtPort, 'holen'>, p: RechtePunkt): Promise<number> {
@@ -280,18 +302,19 @@ async function typRolleLesen(ct: Pick<CtPort, 'holen'>, p: RechtePunkt): Promise
 /**
  * **Was am Ziel eines Punkts wirklich fehlt** – die eine Rechnung für Prüfen und Durchführen. Bei einer Rolle in einer Gruppe
  * zählt auch, was an derselben Rolle des Gruppentyps steht. Gelesen wird die nur, wenn an der Gruppenrolle etwas fehlt; jeder
- * Lesefehler wirft (nie „fehlt“).
+ * Lesefehler wirft (nie „fehlt“). `entzogen`: steht an der Gruppenrolle als entzogen – das bleibt, auch wenn der Typ es gibt.
  */
 async function offeneRechte<S extends SollRecht>(
   ct: Pick<CtPort, 'holen'>,
   p: RechtePunkt,
   soll: readonly S[],
-): Promise<S[]> {
+): Promise<{ fehlt: S[]; entzogen: S[] }> {
   const an = (art: RechtZiel['art'], id: number) =>
     listeHolen<RechtRoh>(ct, `/permissions/${art}/${id}`, p.titel);
-  const offen = fehlendeRechte(await an(p.ziel.art, p.ziel.id), soll);
-  if (offen.length === 0 || p.ziel.art !== 'group_role') return offen;
-  return fehlendeRechte(await an('group_type_role', await typRolleLesen(ct, p)), offen);
+  const lage = rechteLage(await an(p.ziel.art, p.ziel.id), soll);
+  if (lage.fehlt.length === 0 || p.ziel.art !== 'group_role') return lage;
+  const typ = await an('group_type_role', await typRolleLesen(ct, p));
+  return { ...lage, fehlt: fehlendeRechte(typ, lage.fehlt) };
 }
 
 async function punktPruefen(
@@ -307,11 +330,14 @@ async function punktPruefen(
       : { art: 'fehlt', rechte: [] };
   }
   const { soll, ohneAblage } = await sollMitNummern(p, lage, lage.kategorien);
-  const fehlen = (await offeneRechte(ct, p, soll)).map((r) => r.quelle);
+  const offen = await offeneRechte(ct, p, soll);
+  const fehlen = offen.fehlt.map((r) => r.quelle);
+  const entzogen = offen.entzogen.map((r) => r.quelle);
   // Was nachweislich fehlt, wird gemeldet – auch wenn eine andere Ablage nicht zu sehen ist.
-  if (fehlen.length === 0 && ohneAblage.length > 0 && lage.versteckte)
+  if (fehlen.length + entzogen.length === 0 && ohneAblage.length > 0 && lage.versteckte)
     return { art: 'nichtPruefbar', versteckt: true };
   const alle = lage.versteckte ? fehlen : [...fehlen, ...ohneAblage];
+  if (entzogen.length) return { art: 'fehlt', rechte: alle, entzogen };
   return alle.length ? { art: 'fehlt', rechte: alle } : { art: 'ok' };
 }
 
@@ -344,7 +370,8 @@ export async function einrichtungPruefen(
       if (e instanceof Angehalten) throw e;
       stand = { art: 'nichtPruefbar' };
     }
-    if (stand.art === 'fehlt' && weggelassen.includes(punkt.id)) stand = { art: 'weggelassen' };
+    if (istBehebbar({ punkt, stand }) && weggelassen.includes(punkt.id))
+      stand = { art: 'weggelassen' };
     befunde.push({ punkt, stand });
   }
   return befunde;
@@ -446,8 +473,9 @@ async function punktEinrichten(
         '',
       );
     // Was schon am Gruppentyp steht, wird nicht noch einmal gesetzt – sonst täte der Lauf mehr, als die Vorschau zeigt.
-    const offen = await offeneRechte(ct, punkt, soll);
-    if (offen.length > 0) await rechteErgaenzenAn(ct, punkt.ziel, offen, `(${punkt.titel})`);
+    // Entzogenes bleibt, wie es ist: Die Vorschau hat es gesagt, der Lauf geht weiter.
+    const { fehlt } = await offeneRechte(ct, punkt, soll);
+    if (fehlt.length > 0) await rechteErgaenzenAn(ct, punkt.ziel, fehlt, `(${punkt.titel})`);
   } else if (!(await punkt.stimmt())) {
     await punkt.tun();
     if (!(await punkt.stimmt()))

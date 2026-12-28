@@ -14,6 +14,7 @@ import {
   ausnahmenEnthalten,
   ausnahmenZusammenfuehren,
   ausnahmeSetzen,
+  beginnJePunkt,
   enthaelt,
   korrekturenEnthalten,
   korrekturenZusammenfuehren,
@@ -1449,5 +1450,278 @@ describe('laeufeAus – nachgetragene Dauer: die Punkte davor rücken', () => {
     // Der laufende oder ein nie gelaufener Punkt: keine Vorschau.
     expect(nachtragenVorschau(v, {}, D, 60)).toBeNull();
     expect(nachtragenVorschau(v, {}, liste[4].id, 60)).toBeNull();
+  });
+});
+
+describe('beginnJePunkt – welcher Lauf der Beginn war (Gottesdienst 27.12.2026)', () => {
+  const [A, B, C, D, E] = liste.map((p) => p.id);
+  const TAG = T0 - 9 * 60 * MIN;
+  /** Klicks `[Stelle, Sekunden nach T0]`; heraus kommt der tatsächliche Beginn je Punkt, wieder in Sekunden nach T0. */
+  const beginne = (
+    klicks: readonly (readonly [stelle: number, sek: number])[],
+    e: {
+      liste?: readonly LivePunkt[];
+      korrekturen?: { punkt: number; zeit: number; sek: number }[];
+      vermerk?: Record<number, Partial<Wechsel>>;
+    } = {},
+  ) => {
+    const verlauf = klicks.map(([stelle, sek], i) => ({
+      ...wechselAus(liste, stelle, T0 + sek * 1000),
+      ...e.vermerk?.[i],
+    }));
+    const heute = e.liste ?? liste;
+    const { laeufe } = laeufeAus(verlauf, {
+      ab: TAG,
+      liste: heute,
+      korrekturen: e.korrekturen,
+    });
+    const letzter = laeufe[laeufe.length - 1];
+    const platz = heute.findIndex((p) => p.id === letzter.punktId);
+    const m = beginnJePunkt({
+      liste: heute,
+      laeufe,
+      stand: wirksamerStand(standVon(letzter.stelle, letzter.oeffnung), laeufe),
+      stelle: platz >= 0 ? platz + 1 : heute.length + 1,
+      konto: 0,
+      termintag: TAG,
+    });
+    return new Map(
+      [...m].flatMap(([id, b]) =>
+        b.art === 'tatsaechlich' ? [[id, (b.ms - T0) / 1000] as const] : [],
+      ),
+    );
+  };
+
+  it('der Fall vom 27.12.: 40 s zu früh auf „Abschluss“, zurück, 43 Minuten Predigt, dann erst Abschluss', () => {
+    const um = (h: number, m: number, s: number) => T0 + ((h - 10) * 3600 + m * 60 + s) * 1000;
+    const punkte = liveListe(
+      (
+        [
+          ['Wohin sonst', um(10, 41, 0), 240],
+          ['Predigt', um(10, 45, 0), 1800],
+          ['Abschluss', um(11, 15, 0), 300],
+        ] as const
+      ).map(([title, ms, duration], i) => ({
+        id: 200 + i,
+        title,
+        type: 'text',
+        duration,
+        startTimes: { [String(EVENT)]: new Date(ms).toISOString() },
+      })),
+      EVENT,
+    );
+    const verlauf = [
+      wechselAus(punkte, 1, um(10, 37, 35)),
+      wechselAus(punkte, 2, um(10, 40, 0)),
+      wechselAus(punkte, 3, um(10, 40, 10)),
+      wechselAus(punkte, 2, um(10, 40, 50)),
+      wechselAus(punkte, 3, um(11, 23, 44)),
+      wechselAus(punkte, 4, um(11, 27, 14)),
+    ];
+    const { laeufe } = laeufeAus(verlauf, { ab: TAG, liste: punkte });
+    const sicht = beginnJePunkt({
+      liste: punkte,
+      laeufe,
+      stand: standVon(4, um(11, 27, 14)),
+      stelle: 4,
+      konto: null,
+      termintag: TAG,
+    });
+    expect([...sicht].map(([id, b]) => [id, b.ms, b.richtung])).toEqual([
+      [200, um(10, 37, 35), 'frueher'],
+      [201, um(10, 40, 50), 'frueher'], // die ersten 10 Sekunden waren nur durchgeklickt
+      [202, um(11, 23, 44), 'spaeter'],
+    ]);
+  });
+
+  it('zu früh auf den nächsten Punkt: gilt schon, während er läuft', () => {
+    expect(
+      beginne([
+        [1, 100],
+        [2, 200],
+        [1, 240],
+        [2, 900],
+      ]).get(B),
+    ).toBe(900);
+  });
+
+  it('mitten im Punkt 45 s versehentlich auf „Zurück“: sein Beginn bleibt', () => {
+    const b = beginne([
+      [1, 100],
+      [2, 500],
+      [1, 1100],
+      [2, 1145],
+      [3, 1500],
+    ]);
+    expect(b.get(B)).toBe(500);
+    expect(b.get(A)).toBe(100);
+  });
+
+  it('kurz auf einen viel früheren Punkt und direkt weiter: niemand dazwischen verliert seinen Beginn', () => {
+    const b = beginne([
+      [1, 100],
+      [2, 500],
+      [3, 900],
+      [4, 1300],
+      [1, 1700],
+      [4, 1760],
+      [5, 2000],
+    ]);
+    expect([...b]).toEqual([
+      [A, 100],
+      [B, 500],
+      [C, 900],
+      [D, 1300],
+      [E, 2000],
+    ]);
+  });
+
+  it('von einem späteren Punkt unterbrochen: der Beginn bleibt, auch wenn der spätere länger dran war', () => {
+    expect(
+      beginne([
+        [2, 500],
+        [3, 600],
+        [2, 1200],
+        [3, 1300],
+      ]).get(B),
+    ).toBe(500);
+  });
+
+  it('mehrere Punkte zu früh: beide beginnen erst beim zweiten Mal', () => {
+    const b = beginne([
+      [1, 100],
+      [2, 200],
+      [3, 240],
+      [1, 280],
+      [2, 900],
+      [3, 1300],
+    ]);
+    expect(b.get(B)).toBe(900);
+    expect(b.get(C)).toBe(1300);
+  });
+
+  it('zweimal zu früh: erst der dritte Lauf ist der Beginn', () => {
+    expect(
+      beginne([
+        [1, 100],
+        [2, 200],
+        [1, 240],
+        [2, 500],
+        [1, 540],
+        [2, 1000],
+      ]).get(B),
+    ).toBe(1000);
+  });
+
+  it('zu früh gelaufen und danach nicht noch einmal: der einzige Lauf bleibt der Beginn', () => {
+    expect(
+      beginne([
+        [1, 100],
+        [2, 500],
+        [1, 540],
+        [3, 1500],
+      ]).get(B),
+    ).toBe(500);
+  });
+
+  it('nach dem Ende zurück: der letzte Punkt behält seinen Beginn, auch wenn erst ein früherer kommt', () => {
+    expect(
+      beginne([
+        [4, 1000],
+        [5, 1400],
+        [ENDE, 1600],
+        [5, 1700],
+        [ENDE, 1800],
+      ]).get(E),
+    ).toBe(1400);
+    // Das „Ende“ stand 10 Minuten: Die 5 Minuten auf D danach machen den Beginn von E nicht verfrüht.
+    expect(
+      beginne([
+        [4, 1000],
+        [5, 1400],
+        [ENDE, 1600],
+        [4, 2200],
+        [5, 2500],
+      ]).get(E),
+    ).toBe(1400);
+  });
+
+  it('kurz ausprobiert und zurück auf „nicht gestartet“ (ohne Zurücksetzen): der echte Start zählt', () => {
+    expect(
+      beginne([
+        [1, -1800],
+        [0, -1740],
+        [1, 120],
+        [2, 500],
+      ]).get(A),
+    ).toBe(120);
+  });
+
+  it('nach „Zurücksetzen“ zählt nur, was danach lief', () => {
+    expect(
+      beginne(
+        [
+          [1, -1800],
+          [0, -600],
+          [1, 120],
+        ],
+        { vermerk: { 1: { reset: true } } },
+      ).get(A),
+    ).toBe(120);
+  });
+
+  it('„Neu starten“ ändert den Beginn nicht', () => {
+    expect(
+      beginne(
+        [
+          [2, 500],
+          [3, 800],
+          [2, 810],
+          [3, 1200],
+        ],
+        { vermerk: { 2: { neu: true } } },
+      ).get(B),
+    ).toBe(500);
+  });
+
+  it('umsortiert: früher und später zählen nach dem heutigen Ablauf; gelöschte Punkte zählen nicht', () => {
+    const klicks = [
+      [1, 100],
+      [2, 600],
+      [1, 640],
+      [2, 1200],
+      [4, 1500],
+    ] as const;
+    expect(beginne(klicks).get(B)).toBe(1200);
+    // C, B, A: A steht heute hinter B, ist also für B ein späterer Punkt und macht seinen Beginn nicht verfrüht.
+    const [a, b, c, ...rest] = liste;
+    expect(beginne(klicks, { liste: [c, b, a, ...rest] }).get(B)).toBe(600);
+    expect(beginne(klicks, { liste: [b, c, ...rest] }).get(B)).toBe(600);
+  });
+
+  it('nachgetragene Dauer: der spätere Lauf bleibt der Beginn und rückt mit', () => {
+    // B lief 40 s zu früh und dann 200 s; nachgetragen sind 300 s – der zweite Lauf bekommt 260 s, sein Ende bleibt.
+    expect(
+      beginne(
+        [
+          [1, 100],
+          [2, 200],
+          [1, 240],
+          [2, 900],
+          [3, 1100],
+        ],
+        { korrekturen: [{ punkt: B, zeit: 1, sek: 300 }] },
+      ).get(B),
+    ).toBe(840);
+  });
+
+  it('ein Lauf vor dem Termintag ist nie der Beginn', () => {
+    expect(
+      beginne([
+        [2, -20 * 3600],
+        [1, 100],
+        [2, 500],
+      ]).get(B),
+    ).toBe(500);
   });
 });

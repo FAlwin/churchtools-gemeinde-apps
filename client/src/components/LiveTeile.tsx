@@ -1,12 +1,10 @@
-import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
-import { Sheet } from '@ui/fenster/Sheet';
-import type { LivePunkt } from '@shared/ct/liveAgenda';
 import type { SetlistSong } from '@shared/types/index';
 import type { LiveBlatt } from '../hooks/useLiveBlatt';
 import { fokusLoesen } from '../utils/fokusLoesen';
 import { punktName } from '../utils/liveBlatt';
+import { AblaufMenue } from './AblaufMenue';
 import { Toast } from './Toast';
 import styles from './LiveTeile.module.scss';
 
@@ -166,77 +164,55 @@ export function LiveMeldungZeile({ live, platzMachen }: { live: LiveBlatt; platz
 }
 
 /**
- * **Der Ablauf, von links hereingeschoben** (iPad, Entwurf v7): Ein Tipp auf ein Lied öffnet nur das Blatt, erst „Live hierher“
- * schaltet.
+ * **Der Ablauf bei „Live“**: dasselbe Menü wie ohne (`AblaufMenue`), dazu „läuft“ und „Live hierher“ – ein Tipp auf ein Lied
+ * öffnet nur das Blatt, erst „Live hierher“ schaltet.
  */
 export function LiveAblauf({
   live,
   songs,
-  punkte,
+  lieder,
   onClose,
 }: {
   live: LiveBlatt;
   songs: readonly SetlistSong[];
   /** Zu jedem Lied die ID seines Ablaufpunkts. */
-  punkte: readonly number[];
+  lieder: readonly number[];
   onClose: () => void;
 }) {
   const jetzt = live.sicht?.jetzt?.id;
   const darfSchalten = live.sicht?.art === 'laeuft' || live.sicht?.art === 'nicht-gestartet';
-  const zeile = (p: LivePunkt) => {
-    const nr = punkte.indexOf(p.id);
-    const lied = nr >= 0 ? songs[nr] : null;
+  const rechts = (id: number, lied: boolean) => {
+    const p = live.punkte.find((x) => x.id === id);
+    if (id === jetzt)
+      return (
+        <span className={styles.laeuft}>
+          <LivePunktZeichen /> läuft
+        </span>
+      );
     // Ein Lied ohne Dauer hängt am Punkt davor – dorthin geht „Live hierher“ dort, nicht an jedem Lied einzeln.
-    const ziel = p.liedOhneDauer ? null : p;
+    if (!p || p.liedOhneDauer || !darfSchalten) return null;
     return (
-      <div
-        key={p.id}
-        className={`${styles.zeile}${p.id === jetzt ? ' ' + styles.zeileLaeuft : ''}`}
+      <TextKnopf
+        ariaLabel={`Live hierher: ${punktName(p)}`}
+        onClick={() => {
+          onClose();
+          live.schalte(p, lied ? p.id : 'passend');
+        }}
       >
-        {lied ? (
-          <KlickZeile
-            className={`${styles.zeileText} ${styles.zeileLied}${p.id === live.gewaehlterPunkt ? ' ' + styles.zeileOffen : ''}`}
-            onClick={() => {
-              onClose();
-              live.zeige(p.id);
-            }}
-          >
-            <span>
-              {nr + 1} {lied.title}
-              <small>
-                {[lied.targetKey || lied.originalKey, lied.bpm && `${lied.bpm} bpm`]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </small>
-            </span>
-          </KlickZeile>
-        ) : (
-          <span className={styles.zeileText}>{punktName(p)}</span>
-        )}
-        {p.id === jetzt ? (
-          <span className={styles.laeuft}>
-            <LivePunktZeichen /> läuft
-          </span>
-        ) : (
-          ziel &&
-          darfSchalten && (
-            <TextKnopf
-              ariaLabel={`Live hierher: ${punktName(p)}`}
-              onClick={() => {
-                onClose();
-                live.schalte(ziel, lied ? p.id : 'passend');
-              }}
-            >
-              Live hierher
-            </TextKnopf>
-          )
-        )}
-      </div>
+        Live hierher
+      </TextKnopf>
     );
   };
   return (
-    <Sheet title="Ablauf" onClose={onClose} knoepfe={null} vonLinks>
-      {live.punkte.map(zeile)}
-    </Sheet>
+    <AblaufMenue
+      punkte={live.punkte.map((p) => ({ id: p.id, name: punktName(p) }))}
+      songs={songs}
+      lieder={lieder}
+      offen={live.gewaehlterPunkt}
+      markiert={jetzt}
+      rechts={rechts}
+      onLied={live.zeige}
+      onClose={onClose}
+    />
   );
 }

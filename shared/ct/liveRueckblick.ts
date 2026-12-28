@@ -27,6 +27,7 @@ import {
   abweichungen,
   ausgenommen,
   gelaufenJePunkt,
+  beginnLauf,
   laeufeAus,
   type Ausnahme,
   type Korrektur,
@@ -423,10 +424,17 @@ export function rueckblickAus(
         null,
       );
   const mit = (z: RueckblickZeile | null) => (z ? { punkt: z.punkt, sek: z.abweichungSek! } : null);
-  // Beginn: der erste gelaufene Punkt nach dem Vorlauf (Soundcheck, Countdown …), sonst der erste überhaupt.
+  // Beginn: der erste gelaufene Punkt nach dem Vorlauf (Soundcheck, Countdown …), sonst der erste überhaupt. Ging es danach
+  // noch einmal länger in den Vorlauf zurück, war der Klick verfrüht (`beginnLauf`).
   const punktLaeufe = laeufe.filter((l) => l.punktId !== null);
   const vonListe = (l: Lauf) => liste.find((p) => p.id === l.punktId);
-  const ersterLauf = punktLaeufe.find((l) => vonListe(l)?.vorBeginn === false) ?? punktLaeufe[0];
+  const ersterLauf =
+    beginnLauf(
+      laeufe,
+      liste,
+      liste.findIndex((p) => !p.vorBeginn),
+      (l) => vonListe(l)?.vorBeginn === false,
+    ) ?? punktLaeufe[0];
   const ersterPlan = ersterLauf ? (vonListe(ersterLauf)?.planBeginn ?? null) : null;
   const plan = planEnde(liste);
   return {

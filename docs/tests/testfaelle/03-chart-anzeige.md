@@ -1248,3 +1248,32 @@ Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, scha
 - **Historie:** LK1/LK2 (26.12.2026)
 
 </details>
+
+### TF-CHART-36 · Ablauf im Liedblatt (ohne Live)
+
+**Das brauchst du:** einen Termin mit Ablauf, mindestens drei Liedern und einem Punkt ohne Lied (z. B. Gebet). Handy und iPad.
+
+**Das muss passieren:** Der Ablauf steht am Liedblatt, ein Tipp auf ein Lied öffnet es, sonst ändert sich nichts – es wird
+nichts live geschaltet.
+
+1. Schalter **Einstellungen → Während des Spielens → Ablauf im Liedblatt** aus: Das Blatt sieht aus wie immer.
+2. Schalter an, **Handy**: Unten steht der Ablauf statt „Nächstes: …“. Durchwischen ändert nichts und dreht von selbst
+   zurück. Tipp auf ein Lied: Sein Blatt erscheint. Tipp auf „Gebet“: nichts.
+3. **iPad und Rechner:** Oben steht „←“ und **Ablauf**. **Ablauf** öffnet die Liste von links, mit Tonart und Tempo bei den
+   Liedern. Tipp auf ein Lied öffnet es, „←“ führt zurück zum Ablauf. Unten steht weiter „Nächstes Lied: …“.
+4. Steht dasselbe Lied **zweimal** im Ablauf: Der Tipp auf das zweite führt zum zweiten.
+5. **iPad quer:** Tipp auf das Lied rechts wählt es nur aus, das Blatt bleibt stehen.
+6. **Scrollen:** Menü und Fußleiste gehen genauso, das Blatt scrollt zum Lied.
+7. Ein Lied aus der **Liederliste** öffnen: kein Ablauf.
+8. Zusätzlich „Live mitschalten“ an und **Live** am Blatt an: alles wie in TF-CHART-35. Live wieder aus: Der einfache Ablauf
+   steht wieder da, ohne roten Punkt, „läuft“ und „Live hierher“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Warum:** Wischen und Größen zeigt erst das Gerät
+- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/AblaufMenue.tsx`, `client/src/utils/blattAblauf.ts`, `client/src/utils/liveBlatt.ts`, `ui/bedienung/TextRad.tsx`
+- **Automatisiert:** weitgehend – `blattAblauf.test.ts`, `e2e/chart-ablauf.spec.ts` (auch: keine Live-Anfrage)
+- **Historie:** 27.12.2026
+
+</details>

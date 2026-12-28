@@ -128,6 +128,8 @@ interface ScrollDeckProps {
   dunkel?: boolean;
 }
 
+/** Abstand zur Grenze, ab der das nächste bzw. vorige Lied gilt, wenn ein Neuaufbau die Stelle nachstellt (px). */
+const SPIEL = 24;
 const OHNE_NOTIZLAGE = (): NotizLage | null => null;
 const OHNE_TEILNAMEN = (): string | null => null;
 
@@ -278,26 +280,22 @@ export function ScrollDeck({
     laufend.current = null;
     const pos = positionRef.current;
     springeZu({ ...pos, seite: Math.min(pos.seite, pages.length - 1) });
-    // Ist das Lied in der Bildmitte kürzer geworden („Nur Text“ bei offenem Lied-Menü), läge an derselben Stelle schon
-    // das nächste – dann wechselte mit dem ersten Scrollen das gewählte Lied. Also nur so weit, dass es in der Mitte
-    // bleibt – und das Ende der Seiten nicht ins Bild rückt, denn dort gilt das letzte Blatt (`seiteInDerMitte`).
+    // Ist durch den Neuaufbau ein anderes Lied in die Bildmitte gerückt (das Lied wurde kürzer, oder eines darüber
+    // länger), ginge mit dem ersten Scrollen die Wahl auf dieses über. Dann zurück ins gemerkte – mit etwas Reserve,
+    // damit ein kleiner Wisch es nicht gleich wieder verliert. Passt die Mitte noch, bleibt die Stelle unberührt.
     const el = rootRef.current;
     const box = seitenRefs.current[pos.mitte];
-    if (el && box && box.offsetHeight > 0 && pos.mitte < pages.length - 1) {
-      const hoechstens = Math.min(
-        oben(pos.mitte) + box.offsetHeight - el.clientHeight / 2 - 1,
-        inhaltHoehe() - el.clientHeight - 2,
-      );
-      if (el.scrollTop > hoechstens) el.scrollTop = Math.max(0, hoechstens);
-    }
-    // Und umgekehrt: Ist ein Lied darüber länger geworden, rutschte das vorige in die Mitte zurück. Am Ende der Seiten
-    // nicht – dort gilt ohnehin das letzte Blatt.
-    if (el && box && box.offsetHeight > 0 && el.scrollTop + el.clientHeight < inhaltHoehe() - 1) {
-      const mindestens = Math.min(
-        oben(pos.mitte) - el.clientHeight / 2 + 1,
-        inhaltHoehe() - el.clientHeight,
-      );
-      if (el.scrollTop < mindestens) el.scrollTop = mindestens;
+    if (el && box && box.offsetHeight > 0) {
+      const halb = el.clientHeight / 2;
+      const unten = inhaltHoehe() - el.clientHeight;
+      if (pos.mitte < pages.length - 1) {
+        // Ab hier gälte das nächste Lied – oder das letzte, weil das Ende der Seiten zu sehen ist (`seiteInDerMitte`).
+        const grenze = Math.min(oben(pos.mitte + 1) - halb, unten - 1);
+        if (el.scrollTop >= grenze) el.scrollTop = Math.max(0, grenze - SPIEL);
+      }
+      // Darunter gälte das vorige. Am Ende der Seiten nicht – dort gilt ohnehin das letzte Blatt.
+      const anfang = Math.min(oben(pos.mitte) - halb, unten);
+      if (el.scrollTop < anfang && el.scrollTop < unten - 1) el.scrollTop = anfang + SPIEL;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei neuem Seitenstand, nicht bei jeder Position
   }, [loading, pages]);

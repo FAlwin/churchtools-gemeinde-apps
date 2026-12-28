@@ -180,8 +180,8 @@ describe('ScrollDeck – Bedienung', () => {
     d.positionRef.current = { seite: 0, versatz: 650, mitte: 0 };
     erste = 700;
     d.neuAufbauen();
-    // Bildmitte = 399 + 300 < 700: noch in der ersten Seite. Ohne Begrenzung stünde man bei 650.
-    expect(d.deck.scrollTop).toBe(399);
+    // Ab 400 gälte die zweite Seite (700 − halbe Höhe); mit Reserve davor. Ohne Begrenzung stünde man bei 650.
+    expect(d.deck.scrollTop).toBe(376);
   });
 
   it('wird ein Lied darüber länger, rutscht es nicht wieder in die Mitte (28.12.2026)', () => {
@@ -205,7 +205,26 @@ describe('ScrollDeck – Bedienung', () => {
     erste = 1000;
     d.neuAufbauen();
     // Bei 500 läge die Bildmitte (800) noch in der ersten Seite.
-    expect(d.deck.scrollTop).toBe(701);
+    expect(d.deck.scrollTop).toBe(724);
+  });
+
+  it('passt die Bildmitte nach dem Neuaufbau noch, bleibt die Stelle unberührt – auch dicht an der Grenze', () => {
+    const box = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box(this) === 1 ? 1000 : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.dataset.testid === 'scroll-inhalt' ? 2000 : 1000;
+    });
+    const d = zeige({});
+    Object.defineProperty(d.deck, 'clientHeight', { value: 600 });
+    d.positionRef.current = { seite: 0, versatz: 695, mitte: 0 };
+    d.neuAufbauen();
+    expect(d.deck.scrollTop).toBe(695);
   });
 
   it('ein Tipp aufs Blatt schaltet die Leisten', () => {

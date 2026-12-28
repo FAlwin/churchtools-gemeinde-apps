@@ -464,9 +464,9 @@ export function BlattKopf({
       const kopfRect = el.getBoundingClientRect();
       const mitte = r.left + r.width / 2 - kopfRect.left;
       const voll = offenesWerkzeug === 'tempo' && aufbau !== 'breit';
-      const breite = offenesWerkzeug === 'tempo' ? 340 : 320;
-      // „Notizen von …“ und „Aussehen“ teilen die Maße.
-      const halb = offenesWerkzeug === 'tempo' ? breite / 2 + 8 : 180;
+      // „Notizen von …“ ist eine schmale Liste (`.notizenFenster`) – mit den Maßen von „Aussehen“ zeigte die Spitze daneben.
+      const breite = { tempo: 340, team: 300, aussehen: 320 }[offenesWerkzeug];
+      const halb = offenesWerkzeug === 'aussehen' ? 180 : breite / 2 + 8;
       // Dieselbe Begrenzung wie im `clamp` darunter – daraus folgt, wie weit der Zeiger neben der Fenstermitte sitzt.
       const fensterMitte = Math.min(Math.max(mitte, halb), kopfRect.width - halb);
       const werte = voll

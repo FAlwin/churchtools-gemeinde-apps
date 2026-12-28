@@ -23,14 +23,17 @@ function lageAm(anker: FensterAnker, fenster: HTMLElement): React.CSSProperties 
   if (!eltern || !anker.element.isConnected) return null;
   const e = eltern.getBoundingClientRect();
   const a = anker.element.getBoundingClientRect();
-  const breite = Math.min(BREITE, e.width - 2 * RAND);
+  // Neben der Leiste: an ihrer linken Kante, nicht an der des Knopfs – mehrspaltig läge es sonst über ihr.
+  const leiste = anker.element.closest('[data-malleiste]')?.getBoundingClientRect() ?? a;
+  // Daneben gibt es nur den Platz links der Leiste (zweispaltig am Handy gut 220px) – schmaler statt darüber.
+  const platz =
+    anker.richtung === 'links' ? leiste.left - e.left - ABSTAND - RAND : e.width - 2 * RAND;
+  const breite = Math.min(BREITE, platz);
   const hoechstens =
     anker.richtung === 'oben' ? a.top - e.top - ABSTAND - RAND : e.height - 2 * RAND;
   const hoehe = Math.min(fenster.offsetHeight, hoechstens);
   const mitteX = a.left + a.width / 2 - e.left;
   const mitteY = a.top + a.height / 2 - e.top;
-  // Neben der Leiste: an ihrer linken Kante, nicht an der des Knopfs – mehrspaltig läge es sonst über ihr.
-  const leiste = anker.element.closest('[data-malleiste]')?.getBoundingClientRect() ?? a;
   const links =
     anker.richtung === 'links' ? leiste.left - e.left - ABSTAND - breite : mitteX - breite / 2;
   const oben =
@@ -41,6 +44,7 @@ function lageAm(anker: FensterAnker, fenster: HTMLElement): React.CSSProperties 
     left,
     top,
     width: breite,
+    minWidth: 0,
     right: 'auto',
     translate: '0',
     '--anker-hoehe': `${hoechstens}px`,

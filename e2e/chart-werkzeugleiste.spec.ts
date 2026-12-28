@@ -129,3 +129,54 @@ test.describe('Werkzeugleiste', () => {
     await expect(page.getByRole('dialog', { name: 'Notizen von Anna Probe' })).toBeInViewport();
   });
 });
+
+test.describe('Werkzeugleiste am Handy', () => {
+  for (const [width, height] of [
+    [360, 700],
+    [375, 667],
+    [844, 390],
+  ] as const) {
+    test(`${width}×${height}: die Liste liegt neben der Mal-Leiste und bleibt im Bild`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await vorbereiten(page, 'blaettern');
+      // Viele Personen: die Liste scrollt in sich.
+      await page.route('**/api/annotations/sharers*', (r) =>
+        r.fulfill({
+          json: Array.from({ length: 15 }, (_, i) => ({
+            id: 5 + i,
+            name: `Person ${i + 1}`,
+            songs: [999001],
+          })),
+        }),
+      );
+      const imBild = async () => {
+        const f = (await fenster(page).boundingBox())!;
+        expect(f.x).toBeGreaterThanOrEqual(0);
+        expect(f.y).toBeGreaterThanOrEqual(0);
+        expect(f.x + f.width).toBeLessThanOrEqual(width);
+        expect(f.y + f.height).toBeLessThanOrEqual(height);
+        await fenster(page)
+          .getByRole('button', { name: /Person 15/ })
+          .scrollIntoViewIfNeeded();
+        await expect(fenster(page).getByRole('button', { name: /Person 15/ })).toBeInViewport();
+        return f;
+      };
+      await pfeil(page).click();
+      await imBild();
+      // Die Spitze zeigt auf den Pfeil.
+      const p = (await pfeil(page).boundingBox())!;
+      const z = (await fenster(page).locator('[data-zeiger]').boundingBox())!;
+      expect(Math.abs(z.x + z.width / 2 - (p.x + p.width / 2))).toBeLessThan(8);
+      await page.keyboard.press('Escape');
+
+      await page.getByRole('button', { name: 'Anmerken', exact: true }).click();
+      await expect(page.getByRole('button', { name: 'Stift' })).toBeVisible();
+      const leiste = (await page.locator('[data-malleiste]').boundingBox())!;
+      await pfeil(page).click();
+      const f = await imBild();
+      expect(f.x + f.width).toBeLessThanOrEqual(leiste.x);
+    });
+  }
+});

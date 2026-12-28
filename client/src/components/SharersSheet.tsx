@@ -74,6 +74,7 @@ export function SharersSheet({
 }: SharersSheetProps) {
   return (
     <WerkzeugFenster
+      className={styles.notizenFenster}
       titel={pickerPerson ? `Notizen von ${pickerPerson.name}` : 'Notizen von …'}
       onClose={onClose}
       anker={anker}

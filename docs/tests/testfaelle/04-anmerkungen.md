@@ -572,7 +572,7 @@ bisher. Beim Ansehen wird bei B nichts gespeichert.
 
 1. **Konto A**, Schrift normal: im Lied einen Kringel um ein Wort im zweiten Teil malen und eine Text-Notiz dazu setzen.
    Teilen ist an (Einstellungen).
-2. **Konto B**: im selben Lied **A+** zweimal (deutlich andere Schrift als A), Lied-Menü › **Notizen von …** › A › die
+2. **Konto B**: im selben Lied **A+** zweimal (deutlich andere Schrift als A), **Pfeil neben „Anmerken“** („Notizen von …“) › A › die
    Ebene wählen.
 3. Das Blatt behält B's Schrift und Spalten. Kringel und Notiz stehen bei ihrem Wort – nicht auf A's Höhe.
 4. **Zusammenführen** › Übernehmen: Kringel und Notiz stehen bei B an derselben Stelle wie eben, B's Schrift bleibt.

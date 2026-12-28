@@ -31,4 +31,9 @@
 
 .laeuft {
   color: var(--blue-ink);
+
+  > span {
+    width: 20px;
+    height: 20px;
+  }
 }

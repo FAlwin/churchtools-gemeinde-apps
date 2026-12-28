@@ -41,6 +41,7 @@ export function KachelLauf({
             key={x.id}
             zeichen={zeichen(x.art)}
             titel={x.titel}
+            unter={x.nurAblagen ? 'nur die Ablagen' : undefined}
             leise={x.art === 'offen'}
           />
         ))}

@@ -64,16 +64,12 @@ export function kachelLagen(k: KachelAngabe, befunde: readonly Befund[]): Kachel
       // Eine geteilte Rolle, der nur etwas für die andere Kachel fehlt, macht diese nicht rot.
       return k.luecken(b, x.id).length ? stand : 'ok';
     });
-    const weggelassen = staende.filter((s) => s === 'weggelassen').length;
-    // Ein einzelnes Weggelassenes ändert die Kachel nicht, erst wenn alles Wählbare weg ist.
-    const waehlbar = eigene.filter((b) => b.punkt.art === 'rechte').length;
-    const zaehlt = staende.filter((s) => s !== 'weggelassen' || weggelassen === waehlbar);
     return {
       ...x,
-      stand: schlimmster(zaehlt),
+      stand: schlimmster(staende),
       befunde: eigene,
       luecken: lueckenSaetze(k, eigene, x.id),
-      weggelassen,
+      weggelassen: staende.filter((s) => s === 'weggelassen').length,
     };
   });
 }
@@ -143,8 +139,8 @@ export function kachelUebersicht(k: KachelAngabe, befunde: readonly Befund[]): K
       else if (fehlt === n)
         titel = `In allen ${n} ${k.einheit.viele} fehlt ${luecken.length === 1 ? 'dasselbe' : 'etwas'}`;
       else titel = `${von(fehlt)} ${fehlt === 1 ? 'braucht' : 'brauchen'} etwas`;
-      // Bei einzelnen steht der Grund in ihrer Zeile.
-      if (fehlt === 0 || fehlt === n) {
+      // Bei einzelnen steht der Grund in ihrer Zeile – fehlt mehreren dasselbe, sagt es trotzdem ein Satz.
+      if (fehlt === 0 || fehlt === n || (fehlt > 1 && luecken.length === 1)) {
         saetze.push(...luecken.slice(0, HOECHSTENS));
         if (luecken.length > HOECHSTENS)
           saetze.push(`Und ${luecken.length - HOECHSTENS} weitere, siehe unten.`);
@@ -153,7 +149,8 @@ export function kachelUebersicht(k: KachelAngabe, befunde: readonly Befund[]): K
     case 'vonHand': {
       const zahl = befunde.filter((b) => standVon(b) === 'vonHand').length;
       titel = zahl === 1 ? 'Ein Schritt bleibt für dich' : `${zahl} Schritte bleiben für dich`;
-      saetze.push('Alles, was die App selbst einrichten kann, ist eingerichtet.');
+      if (befunde.every((b) => ['ok', 'vonHand'].includes(standVon(b))))
+        saetze.push('Alles, was die App selbst einrichten kann, ist eingerichtet.');
       break;
     }
     case 'nichtPruefbar':
@@ -207,7 +204,7 @@ export function laufKacheln(
   k: KachelAngabe,
   folge: readonly Punkt[],
   fertig: ReadonlySet<string>,
-): { kacheln: (Kachel & { art: LaufArt })[]; gemeinsam: LaufArt | null } {
+): { kacheln: (Kachel & { art: LaufArt; nurAblagen: boolean })[]; gemeinsam: LaufArt | null } {
   const dran = folge.find((p) => !fertig.has(p.id));
   const art = (punkte: readonly Punkt[], laeuft: boolean): LaufArt =>
     punkte.every((p) => fertig.has(p.id)) ? 'ok' : laeuft ? 'laeuft' : 'offen';
@@ -216,7 +213,16 @@ export function laufKacheln(
   return {
     kacheln: k.liste.flatMap((x) => {
       const eigene = folge.filter((p) => k.zu(p.id).includes(x.id));
-      return eigene.length ? [{ ...x, art: art(eigene, x.id === erste) }] : [];
+      return eigene.length
+        ? [
+            {
+              ...x,
+              art: art(eigene, x.id === erste),
+              // Abgewählt: Ihre Ablagen legt die App trotzdem an, eingerichtet wird sie damit nicht.
+              nurAblagen: eigene.every((p) => p.art === 'ablage'),
+            },
+          ]
+        : [];
     }),
     gemeinsam: alle.length ? art(alle, dran !== undefined && erste === undefined) : null,
   };
@@ -228,7 +234,7 @@ export function laufTitel(
   punkte: readonly Punkt[],
   fertig: ReadonlySet<string>,
 ): string {
-  const { kacheln } = laufKacheln(k, punkte, fertig);
+  const kacheln = laufKacheln(k, punkte, fertig).kacheln.filter((x) => !x.nurAblagen);
   if (kacheln.length === 0) return 'Wird eingerichtet …';
   const n = kacheln.filter((x) => x.art === 'ok').length;
   return kacheln.length === 1

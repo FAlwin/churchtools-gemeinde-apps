@@ -12,6 +12,7 @@ import {
   kachelLagen,
   kachelUebersicht,
   laufKacheln,
+  laufTitel,
   nachLauf,
 } from '../ct/einrichtungKacheln';
 import { dienstgruppenKacheln } from './einrichtungKacheln';
@@ -173,6 +174,20 @@ describe('Urteil', () => {
     expect(staende(b)).toEqual(['fehlt', 'ok', 'ok']);
   });
 
+  it('mehreren fehlt dasselbe, eine schert aus: Der gemeinsame Satz bleibt', () => {
+    const b = lage(
+      {
+        ...alleMit('mitmachen'),
+        ...Object.fromEntries(['71', '72', '73'].map((r) => [`mitmachen:${r}`, 'weggelassen'])),
+      },
+      an('dienstplaner-live-verlauf'),
+    );
+    expect(urteil(b).titel).toBe('2 von 3 Dienstgruppen brauchen etwas');
+    expect(urteil(b).saetze[0]).toBe(
+      'In der Live-Ansicht fehlen Zeitkonto und Rückblick, bei 6 Rollen.',
+    );
+  });
+
   it('geteilte Rolle: Fehlt nur etwas für Musik, bleibt Gebet bereit; Gemeinsames trifft beide', () => {
     const nurMusik = lage({ 'mitmachen:92': 'fehlt' }, an('dienstplaner-antworten-2'));
     expect(staende(nurMusik)).toEqual(['ok', 'fehlt', 'ok']);
@@ -206,13 +221,23 @@ describe('Urteil', () => {
     const b = lage({ [leitungPunktId(1)]: 'fehlt', [EVENTS_PUNKT]: 'fehlt' });
     expect(staende(b)).toEqual(['vonHand', 'ok', 'ok']);
     expect(urteil(b).titel).toBe('2 Schritte bleiben für dich');
+    const satz = 'Alles, was die App selbst einrichten kann, ist eingerichtet.';
+    expect(urteil(b).saetze).toEqual([satz]);
+    for (const art of ['weggelassen', 'nichtPruefbar'] as const)
+      expect(urteil(lage({ [EVENTS_PUNKT]: 'fehlt', 'mitmachen:72': art })).saetze).not.toContain(
+        satz,
+      );
   });
 
-  it('ganz weggelassene Dienstgruppe steht als weggelassen da, eine einzelne Rolle nicht', () => {
+  it('Weggelassenes macht eine Dienstgruppe nie „bereit“ – auch nicht, wenn nur ein Teil fehlt', () => {
     const weg = (p: Punkt) => p.art === 'rechte' && K.zu(p.id).includes('1');
     const b = lage(Object.fromEntries(PUNKTE.filter(weg).map((p) => [p.id, 'weggelassen'])));
     expect(staende(b)).toEqual(['weggelassen', 'ok', 'ok']);
-    expect(staende(lage({ 'mitmachen:72': 'weggelassen' }))).toEqual(['ok', 'ok', 'ok']);
+    // Alle machen nicht mit, das Planen stimmt noch: auch das ist nicht „bereit“.
+    const teil = Object.fromEntries(
+      ['71', '72', '73'].map((r) => [`mitmachen:${r}`, 'weggelassen' as const]),
+    );
+    expect(staende(lage(teil))).toEqual(['weggelassen', 'ok', 'ok']);
   });
 });
 
@@ -231,6 +256,15 @@ describe('Lauf und Ende', () => {
       stand: 'vonHand',
     });
     expect(urteil(teils).saetze).toContain('Einen Punkt hast du weggelassen.');
+  });
+
+  it('abgewählte Dienstgruppe: Ihre Ablagen entstehen, im Zähler steht sie nicht', () => {
+    const folge = PUNKTE.filter((p) => p.art === 'ablage' || p.id === 'mitmachen:72');
+    const { kacheln } = laufKacheln(K, folge, new Set());
+    expect(kacheln.map((x) => x.nurAblagen)).toEqual([false, true, true]);
+    expect(laufTitel(K, folge, new Set())).toBe('„Technik“ wird eingerichtet …');
+    const zwei = PUNKTE.filter((p) => folge.includes(p) || p.id === 'mitmachen:82');
+    expect(laufTitel(K, zwei, new Set())).toBe('0 von 2 Dienstgruppen fertig');
   });
 
   it('immer läuft höchstens eine Kachel, und eine geteilte Rolle gehört zu beiden', () => {

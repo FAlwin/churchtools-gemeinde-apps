@@ -8,6 +8,10 @@
   font-size: 14.5px;
   color: var(--text);
   overflow-wrap: anywhere;
+
+  a {
+    color: var(--blue-ink);
+  }
 }
 
 .kopf {
@@ -108,10 +112,6 @@
   padding-left: 40px;
   font-size: 13.5px;
   color: var(--text2);
-
-  a {
-    color: var(--blue);
-  }
 }
 
 .urteil {

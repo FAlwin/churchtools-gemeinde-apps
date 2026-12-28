@@ -56,9 +56,9 @@ function unterzeile(x: KachelLage): string {
     case 'nichtPruefbar':
       return 'nicht prüfbar';
     case 'weggelassen':
-      return 'weggelassen';
+      return `${x.weggelassen} weggelassen`;
     default:
-      return x.weggelassen ? `${x.weggelassen} weggelassen` : (x.unter ?? 'in Ordnung');
+      return x.unter ?? 'in Ordnung';
   }
 }
 

@@ -48,6 +48,32 @@ export function useChartNavigation({
   const lastPage = Math.max(0, owners.length - 1);
   // Max. linke Seite: im 2-up stoppt die Navigation eine Seite früher (Paar bleibt voll).
   const maxLeft = landscape && owners.length > 1 ? owners.length - 2 : lastPage;
+
+  // **Ein Neuaufbau der Seiten hält das Lied** (28.12.2026): Schriftgröße, Spalten, „Nur Text“, Datei, Abgleich – alles,
+  // was die Seitenzahl ändert, läuft hier durch. Vorher blieb nur die Seitennummer stehen, und dort stand dann womöglich
+  // das nächste Lied: Der zweite Tipp auf A− stellte das falsche um. Beim Rendern nachgezogen (nicht erst im Effekt),
+  // damit kein Bild lang das falsche Lied gilt. Steht das Lied nicht mehr an seinem Platz im Ablauf (entfernt, davor
+  // eingefügt, verschoben), bleibt es bei der Seitennummer.
+  const [aufbau, setAufbau] = useState(owners);
+  if (aufbau !== owners) {
+    setAufbau(owners);
+    const alt = Math.min(activePage, aufbau.length - 1);
+    const vorher = aufbau[alt];
+    if (vorher) {
+      // Die letzte Seite des Lieds, die nicht hinter der bisherigen liegt.
+      let ziel = -1;
+      owners.forEach((o, i) => {
+        const gleich = o.songIdx === vorher.songIdx && o.songId === vorher.songId;
+        if (gleich && (ziel < 0 || o.localPage <= vorher.localPage)) ziel = i;
+      });
+      if (ziel >= 0 && ziel !== activePage) {
+        // Im 2-up bleibt die aktive Seite in ihrer Hälfte.
+        const rechts = landscape && alt > Math.min(streamPage, Math.max(0, aufbau.length - 2));
+        setStreamPage(Math.min(Math.max(0, ziel - (rechts ? 1 : 0)), maxLeft));
+        setActivePage(ziel);
+      }
+    }
+  }
   // Linke Seite auf maxLeft klemmen (nicht nur lastPage): schrumpft der Strom (z. B. Lied per
   // 2-Spalten-Einstellung von 2 auf 1 Seite), rutscht das Fenster aufs letzte volle Paar →
   // die letzte Seite steht im Querformat RECHTS neben ihrem Vorgänger, nie allein links.

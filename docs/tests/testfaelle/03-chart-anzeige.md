@@ -1294,6 +1294,7 @@ schließt es nur, wenn etwas anderes aufgeht oder ein Kürzel zum Teil springt.
    läuft. Dann eine Version antippen → Haken wandert. **‹** → die Kachel nennt beides.
 4. **Zweite Seite (Blättern):** Beim langen Lied auf die zweite Seite blättern, Menü öffnen, „Nur Text“ → das Menü gehört
    weiter zum selben Lied, nicht zum nächsten.
+   4a. Ebenso mit einem **mehrseitigen PDF**: letzte PDF-Seite, Menü, „Akkorde & Text“ → weiter dasselbe Lied.
 5. **Scrollen:** Beim langen Lied bis kurz vor sein Ende scrollen, Menü öffnen, „Nur Text“, **X**, ein wenig scrollen →
    gewählt ist weiter dasselbe Lied.
 6. **Tonart**, **Kapo**, **Als PDF teilen**, **Bearbeiten ›** → Einträge, „Neue Version…“, „⋯“ › Umbenennen, „Anmerkungen

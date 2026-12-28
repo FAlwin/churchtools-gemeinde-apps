@@ -21,7 +21,7 @@ const PUNKTE: Punkt[] = [
     art: 'ablage',
     id: 'gemeinsam',
     titel: 'Ablage Gemeinsam',
-    kategorie: { kuerzel: 'g', name: 'G' },
+    kategorie: { kuerzel: 'g', name: 'G', beschreibung: '' },
   },
   rolle('nord'),
   rolle('sued'),

@@ -2513,14 +2513,14 @@ Dienstgruppe ohne Ablagen mit einer eigenen Test-Gruppe. Ohne Test-Instanz in de
 
 **Das muss passieren:** Drei Fragen, eine Vorschau, danach stehen Ablagen und Rechte in ChurchTools. Ohne Klick in der Vorschau ändert sich nichts.
 
-1. **Einstellungen › Einrichtung** öffnen: Bestehende Dienstgruppen stehen auf „in Ordnung“, auch wenn ihre Rechte am Gruppentyp stehen.
-2. Bei „Ablagen“ **„Ändern …“**, die Test-Dienstgruppe dazunehmen, zweimal „Weiter“: Alle Rollen machen mit, nur Leitungen planen.
+1. **Einstellungen › Einrichtung** öffnen: Bestehende Dienstgruppen haben einen Haken, auch wenn ihre Rechte am Gruppentyp stehen.
+2. **„Wer macht mit, wer plant? Ändern …“**, die Test-Dienstgruppe dazunehmen, zweimal „Weiter“: Alle Rollen machen mit, nur Leitungen planen.
    „Sich selbst in freie Dienste eintragen“ ist **nicht** angehakt.
-3. Eine Rolle ohne Leitung zum Planen dazunehmen, „Weiter“: Die Vorschau zeigt für sie zusätzlich **„Planungsrecht“**.
-4. Fenster schließen, in ChurchTools nachsehen: nichts angelegt. Dann noch einmal bis zur Vorschau und **„… Punkte einrichten“**.
+3. Eine Rolle ohne Leitung zum Planen dazunehmen, „Weiter“: Unter **„Einzeln ansehen und wählen“** steht für sie zusätzlich **„Planungsrecht“**.
+4. Fenster schließen, in ChurchTools nachsehen: nichts angelegt. Dann noch einmal bis zur Vorschau und **„1 Dienstgruppe einrichten“**.
 5. In ChurchTools: zwei neue Ablagen; Rechte nur an den gewählten Rollen dieser Gruppe, nicht am Gruppentyp, nie „Alle“.
 6. Noch einmal durchlaufen: „Was die App einrichten kann, ist schon eingerichtet.“
-7. Fehlt jemandem „Events sehen“, steht es unter „Termine sehen“ mit Rolle und Zahl der Personen.
+7. Fehlt jemandem „Events sehen“, steht es unter „Für alle Dienstgruppen“ mit Rolle und Zahl der Personen.
 8. In „Wer kann?“ einer Dienstgruppe ohne Ablage: **„Zur Einrichtung“** führt hierher.
 9. Mit einem Konto ohne „Berechtigungen verwalten“: keine Karte auf der Startseite. Der Bereich „Einrichtung“ fehlt; darf das Konto Kategorien
    erstellen, steht dort „Dir fehlt noch ein Recht“.
@@ -2543,8 +2543,8 @@ genauso für die Anmeldungen und den Gemeinde-Stream, dasselbe Fenster.
 
 1. „Einrichten“, dreimal „Weiter“: In der Vorschau steht „Wird geprüft … 5 von 12“ (Zahlen je nach Auswahl), dann
    **„ChurchTools macht kurz Pause. Weiter in 0:20 …“**. Danach erscheint die Vorschau von selbst.
-2. **„… Punkte einrichten“:** Oben zählt „3 von 12 erledigt“ mit. Bei der Pause steht derselbe Hinweis, danach geht es am selben Punkt weiter bis
-   „Dienstplaner ist startklar“.
+2. **„… Dienstgruppen einrichten“:** Oben zählt „3 von 26 Schritten erledigt“ mit. Bei der Pause steht derselbe Hinweis und nichts dreht sich,
+   danach geht es am selben Punkt weiter. In der Demo endet es mit „3 Schritte bleiben für dich“.
 3. Noch einmal von vorn, in der Pause **„Anhalten“**: „Angehalten“ ohne rote Meldung. **„Weiter einrichten“** macht weiter.
 4. Noch einmal, in der Pause das Fenster mit dem X schließen: Im Hintergrund wird nichts mehr eingerichtet. Ist die Pause um,
    steht auf der Startseite „Die Einrichtung ist noch nicht fertig“ mit „Weiter einrichten“.
@@ -2565,9 +2565,9 @@ genauso für die Anmeldungen und den Gemeinde-Stream, dasselbe Fenster.
 
 **Das muss passieren:** Der „Live-Verlauf“ ist ein Teil der Einrichtung. Es entsteht keine eigene Zeile je Rolle.
 
-1. **Einstellungen › Einrichtung:** Unter „Ablagen“ steht „Dienstplaner: Live-Verlauf“.
-2. Fehlt sie, zeigt **„Beheben …“** in der Vorschau die Ablage und bei „Mitmachen“ unter **„Mehr“** vier Rechte daran: Ablage sehen, Daten
-   sehen, erstellen und bearbeiten. **Löschen ist nicht dabei.**
+1. **Einstellungen › Einrichtung:** Unter „Für alle Dienstgruppen“ (aufklappen, wenn alles in Ordnung ist) steht „Dienstplaner: Live-Verlauf“.
+2. Fehlt sie, zeigt **„Beheben …“** unter **„Einzeln ansehen und wählen“** die Ablage und bei „Mitmachen“ unter **„Mehr“** vier Rechte
+   daran: Ablage sehen, Daten sehen, erstellen und bearbeiten. **Löschen ist nicht dabei.**
 3. Nach dem Einrichten in ChurchTools: Die Rechte stehen an den Rollen der Gruppe. Noch einmal prüfen: nichts offen.
 4. Stehen die vier Rechte schon am Gruppentyp, ist von Anfang an nichts offen.
 5. Eine Rolle, die früher bei „Mitmachen“ abgewählt wurde, bleibt „weggelassen“.
@@ -2577,6 +2577,33 @@ genauso für die Anmeldungen und den Gemeinde-Stream, dasselbe Fenster.
 - **Priorität:** normal
 - **Betrifft:** `shared/dienstplan/einrichtungSoll.ts`, `shared/dienstplan/liveVerlaufSpeicher.ts`
 - **Automatisiert:** teilweise – `shared/dienstplan/einrichtungAufrufe.test.ts`, `shared/dienstplan/einrichtungSoll.test.ts`; von Hand bleibt der Lauf gegen das echte ChurchTools
+- **Historie:** 28.12.2026
+
+</details>
+
+### TF-ABLAUF-87 · Einrichtung nach Dienstgruppen
+
+**Vorbereitung:** Demo mit neun Dienstgruppen: `?demo=einrichtenluecke`, `?demo=einrichteneinzeln`, `?demo=einrichtenbereit`, `?demo=einrichtengross`;
+jeweils **Einstellungen › Einrichtung**. Die Gruppe „Fürbitte“ gehört dort zu „Gebet“ und zu „Moderation“.
+
+**Das muss passieren:** Man sieht sofort, was fehlt und bei wem. „Alle … sind bereit“ steht nur da, wenn es stimmt.
+
+1. `einrichtenluecke`: **„In allen 9 Dienstgruppen fehlt dasselbe“**, darunter ein Satz zur Live-Ansicht „bei allen, die mitmachen“, neun Kacheln.
+2. **„Beheben …“**, bei „Gebet“ den Haken wegnehmen: „Moderation“ zeigt „8 von 12 gewählt“, der Knopf „8 Dienstgruppen einrichten“. Unter
+   **„Einzeln ansehen und wählen“** steht bei den Rollen aus „Fürbitte“ „gilt auch für …“.
+3. Einrichten: Eine Kachel nach der anderen wird fertig. Am Ende **„Eingerichtet, wie du es gewählt hast“** mit der Liste des Weggelassenen,
+   nicht „Alle … sind bereit“.
+4. `einrichteneinzeln`: „2 von 9 Dienstgruppen brauchen etwas“. Technik und Musik stehen mit Grund, Rolle und Gruppe oben, Küche mit **„?“** und
+   „nicht prüfbar“, die übrigen in einer Zeile. Nach „Beheben“ steht „Noch nicht fertig“.
+5. `einrichtenbereit`: „Alle 9 Dienstgruppen sind bereit“, kein „Beheben“; „Für alle Dienstgruppen“ ist eine Zeile.
+6. Alles auch am Handy und dunkel: zwei Kacheln nebeneinander, kein waagerechtes Scrollen.
+7. Anmeldungen und Gemeinde-Stream: Ihre Einrichtung sieht aus wie bisher, ohne Kacheln.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/einrichtungKacheln.ts`, `shared/dienstplan/einrichtungKacheln.ts`, `ui/einrichtung/KachelUrteil.tsx`, `ui/einrichtung/KachelVorschau.tsx`, `ui/einrichtung/KachelLauf.tsx`, `ui/einrichtung/EinrichtungsFenster.tsx`, `ui/einrichtung/Pruefliste.tsx`
+- **Automatisiert:** teilweise – `shared/dienstplan/einrichtungKacheln.test.ts`, `ui/einrichtung/Kacheln.test.tsx`; von Hand bleibt das Aussehen
 - **Historie:** 28.12.2026
 
 </details>

@@ -1,6 +1,13 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
-import { istVonHand, punktZeilen, rechtText } from '@shared/ct/einrichtung';
+import { inReihenfolge, istVonHand } from '@shared/ct/einrichtung';
+import {
+  kachelUebersicht,
+  kachelZahl,
+  laufTitel,
+  nachLauf,
+  type KachelAngabe,
+} from '@shared/ct/einrichtungKacheln';
 import { Angehalten, type Lauf } from '@shared/ct/lauf';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { TextKnopf } from '../bedienung/TextKnopf';
@@ -12,7 +19,10 @@ import { Details } from './Details';
 import { AngehaltenHinweis, LaufStand, PauseHinweis } from './LaufStand';
 import { StandZeichen } from './StandZeichen';
 import { useLauf } from './useLauf';
-import { WahlZeile } from './WahlZeile';
+import { KachelKopf } from './KachelUrteil';
+import { KachelLauf } from './KachelLauf';
+import { KachelVorschau } from './KachelVorschau';
+import { VorschauZeile } from './VorschauZeile';
 import styles from './Einrichtung.module.scss';
 
 /** Eine Frage im Assistenten. */
@@ -37,6 +47,8 @@ interface Props {
   /** Aus der aktuellen Auswahl. */
   punkte: readonly Punkt[];
   ablagen: readonly KategorieAngabe[];
+  /** Zeigt Vorschau, Durchlauf und Ende nach den Einheiten der App (Dienstgruppen). Ohne: Punkt für Punkt. */
+  kacheln?: KachelAngabe;
   pruefen: (punkte: readonly Punkt[], lauf: Lauf) => Promise<Befund[]>;
   /** `vollstaendig: false`: Etwas ließ sich nicht prüfen und blieb liegen – dann ist die Einrichtung danach nicht fertig. */
   ausfuehren: (
@@ -59,6 +71,8 @@ interface Auftrag {
   unklar: string[];
   /** Bleibt für Menschen: was die App nur prüfen kann. */
   vonHand: Befund[];
+  /** Alles, was die Vorschau geprüft hat – daraus wird das Urteil am Ende. */
+  befunde: Befund[];
 }
 
 type Phase =
@@ -67,7 +81,13 @@ type Phase =
   | { art: 'laeuft'; auftrag: Auftrag }
   /** `meldung: null`: Der Mensch hat angehalten – kein Fehler. */
   | { art: 'angehalten'; auftrag: Auftrag; meldung: Fehlermeldung | null }
-  | { art: 'fertig'; zahl: number; unklar: string[]; vonHand: Befund[] };
+  | { art: 'fertig'; auftrag: Auftrag };
+
+/** „3 Dienstgruppen einrichten“; betrifft das Gewählte keine einzelne, nur „Einrichten“. */
+const kachelKnopf = (k: KachelAngabe, gewaehlt: readonly Befund[]) => {
+  const n = kachelZahl(k, gewaehlt);
+  return n === 0 ? 'Einrichten' : `${n} ${n === 1 ? k.einheit.eine : k.einheit.viele} einrichten`;
+};
 
 const punkteText = (n: number) => `${n} ${n === 1 ? 'Punkt' : 'Punkte'}`;
 
@@ -84,6 +104,7 @@ export function EinrichtungsFenster({
   startSchritt = 0,
   punkte,
   ablagen,
+  kacheln,
   pruefen,
   ausfuehren,
   meldung,
@@ -96,7 +117,6 @@ export function EinrichtungsFenster({
   /** Zählt bei jedem Betreten der Vorschau – dort wird frisch geprüft. 0 = noch nie. */
   const [nr, setNr] = useState(schritte.length ? 0 : 1);
   const [wahl, setWahl] = useState<Record<string, boolean>>({});
-  const [offen, setOffen] = useState<ReadonlySet<string>>(new Set());
   const [fertigIds, setFertigIds] = useState<ReadonlySet<string>>(new Set());
   const laeuft = useRef(false);
   const gelaufen = useRef(false);
@@ -159,12 +179,7 @@ export function EinrichtungsFenster({
         auftrag.unklar.length === 0,
         starten(),
       );
-      setPhase({
-        art: 'fertig',
-        zahl: auftrag.punkte.length,
-        unklar: auftrag.unklar,
-        vonHand: auftrag.vonHand,
-      });
+      setPhase({ art: 'fertig', auftrag });
     } catch (e) {
       setPhase({
         art: 'angehalten',
@@ -176,12 +191,8 @@ export function EinrichtungsFenster({
     }
   };
 
-  const umschalten = (id: string) =>
-    setOffen((alt) => {
-      const neu = new Set(alt);
-      if (!neu.delete(id)) neu.add(id);
-      return neu;
-    });
+  const waehlen = (ids: readonly string[], neu: boolean) =>
+    setWahl((w) => ({ ...w, ...Object.fromEntries(ids.map((id) => [id, neu])) }));
 
   const weg = (n: number) => (
     <p className={styles.leise}>
@@ -248,54 +259,28 @@ export function EinrichtungsFenster({
                   Noch ist nichts gespeichert. Was du nicht möchtest, wählst du ab. Bestehende
                   Rechte bleiben, wie sie sind.
                 </p>
-                <ul className={styles.liste}>
-                  {zeigen.map((b) => {
-                    const p = b.punkt;
-                    const rechte = b.stand.art === 'fehlt' ? b.stand.rechte : [];
-                    const zeilen =
-                      p.art === 'rechte' && rechte.length
-                        ? rechte.map((r) => rechtText(r, ablagen))
-                        : punktZeilen(p, ablagen);
-                    const tut =
-                      p.art === 'ablage'
-                        ? 'wird angelegt, nötig'
-                        : !an(b)
-                          ? 'nicht gewählt'
-                          : p.art === 'eigen'
-                            ? 'wird gespeichert'
-                            : rechte.length === 1
-                              ? '1 Recht kommt dazu'
-                              : 'Rechte kommen dazu';
-                    return (
-                      <li key={p.id}>
-                        <div className={styles.zeile}>
-                          <WahlZeile
-                            an={an(b)}
-                            gesperrt={p.art === 'ablage'}
-                            onWechsel={(neu) => setWahl((w) => ({ ...w, [p.id]: neu }))}
-                          >
-                            <b>{p.titel}</b>
-                            <small>{tut}</small>
-                          </WahlZeile>
-                          <TextKnopf
-                            onClick={() => umschalten(p.id)}
-                            ariaLabel={`${offen.has(p.id) ? 'Weniger' : 'Mehr'} zu ${p.titel}`}
-                            ariaExpanded={offen.has(p.id)}
-                          >
-                            {offen.has(p.id) ? 'Weniger' : 'Mehr'}
-                          </TextKnopf>
-                        </div>
-                        {offen.has(p.id) && (
-                          <ul className={styles.details}>
-                            {zeilen.map((z) => (
-                              <li key={z}>{z}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+                {kacheln ? (
+                  <KachelVorschau
+                    kacheln={kacheln}
+                    befunde={befunde}
+                    zeigen={zeigen}
+                    ablagen={ablagen}
+                    an={an}
+                    onWahl={waehlen}
+                  />
+                ) : (
+                  <ul className={styles.liste}>
+                    {zeigen.map((b) => (
+                      <VorschauZeile
+                        key={b.punkt.id}
+                        befund={b}
+                        ablagen={ablagen}
+                        an={an(b)}
+                        onWechsel={(neu) => waehlen([b.punkt.id], neu)}
+                      />
+                    ))}
+                  </ul>
+                )}
               </>
             )}
             {versteckt && (
@@ -340,10 +325,15 @@ export function EinrichtungsFenster({
                 abgewaehlt: zeigen.filter((b) => !an(b)).map((b) => b.punkt.id),
                 unklar: unklar.map((b) => b.punkt.titel),
                 vonHand,
+                befunde,
               })
             }
           >
-            {gewaehlt.length ? `${punkteText(gewaehlt.length)} einrichten` : 'Fertig'}
+            {gewaehlt.length === 0
+              ? 'Fertig'
+              : kacheln
+                ? kachelKnopf(kacheln, gewaehlt)
+                : `${punkteText(gewaehlt.length)} einrichten`}
           </FensterKnopf>
         )}
       </>
@@ -353,7 +343,13 @@ export function EinrichtungsFenster({
     const erledigt = phase.auftrag.punkte.filter((p) => fertigIds.has(p.id)).length;
     inhalt = (
       <>
-        <h3 className={styles.kopf}>{halt ? 'Angehalten' : 'Wird eingerichtet …'}</h3>
+        <h3 className={styles.kopf}>
+          {halt
+            ? 'Angehalten'
+            : kacheln
+              ? laufTitel(kacheln, phase.auftrag.punkte, fertigIds)
+              : 'Wird eingerichtet …'}
+        </h3>
         {halt ? (
           <>
             {halt.meldung && (
@@ -370,20 +366,30 @@ export function EinrichtungsFenster({
         <p>
           <b>
             {erledigt} von {phase.auftrag.punkte.length}
+            {kacheln && ' Schritten'}
           </b>{' '}
           erledigt
         </p>
-        <ul className={styles.liste}>
-          {phase.auftrag.punkte.map((p) => (
-            <li key={p.id} className={styles.zeile}>
-              <StandZeichen
-                stand={fertigIds.has(p.id) ? 'ok' : 'offen'}
-                label={fertigIds.has(p.id) ? 'erledigt' : 'noch offen'}
-              />
-              <span>{p.titel}</span>
-            </li>
-          ))}
-        </ul>
+        {kacheln ? (
+          <KachelLauf
+            kacheln={kacheln}
+            folge={inReihenfolge(phase.auftrag.punkte)}
+            fertig={fertigIds}
+            steht={halt !== null || anzeige.pause !== null}
+          />
+        ) : (
+          <ul className={styles.liste}>
+            {phase.auftrag.punkte.map((p) => (
+              <li key={p.id} className={styles.zeile}>
+                <StandZeichen
+                  stand={fertigIds.has(p.id) ? 'ok' : 'offen'}
+                  label={fertigIds.has(p.id) ? 'erledigt' : 'noch offen'}
+                />
+                <span>{p.titel}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       </>
     );
     if (!halt)
@@ -405,7 +411,7 @@ export function EinrichtungsFenster({
           {halt.meldung ? 'Erneut versuchen' : 'Weiter einrichten'}
         </FensterKnopf>
       );
-  } else if (phase.unklar.length > 0) {
+  } else if (phase.auftrag.unklar.length > 0) {
     // Nie „startklar“, solange etwas ungeprüft liegen blieb.
     inhalt = (
       <>
@@ -415,28 +421,48 @@ export function EinrichtungsFenster({
           gespeichert.
         </p>
         <ul className={styles.liste}>
-          {phase.unklar.map((t) => (
+          {phase.auftrag.unklar.map((t) => (
             <li key={t} className={styles.zeile}>
               <StandZeichen stand="unklar" />
               <span>{t}</span>
             </li>
           ))}
         </ul>
+        {kacheln && (
+          <>
+            <Weggelassen
+              befunde={nachLauf(phase.auftrag.befunde, new Set(), phase.auftrag.abgewaehlt)}
+            />
+            <VonHand befunde={phase.auftrag.vonHand} ablagen={ablagen} />
+          </>
+        )}
       </>
     );
     knoepfe = <FensterKnopf onClick={vorschauBetreten}>Erneut prüfen</FensterKnopf>;
   } else {
-    inhalt = (
+    const { punkte: getan, abgewaehlt, vonHand: bleibt } = phase.auftrag;
+    const jetzt = nachLauf(phase.auftrag.befunde, new Set(getan.map((p) => p.id)), abgewaehlt);
+    inhalt = kacheln ? (
+      <>
+        <KachelKopf uebersicht={kachelUebersicht(kacheln, jetzt)} />
+        <p>
+          {getan.length > 0 && 'Alles Eingerichtete ist in ChurchTools nachgeprüft. '}
+          Den Stand findest du später unter Einstellungen, Einrichtung.
+        </p>
+        <Weggelassen befunde={jetzt} />
+        <VonHand befunde={bleibt} ablagen={ablagen} />
+      </>
+    ) : (
       <>
         <StandZeichen stand="ok" />
         <h3 className={styles.kopf}>{fertigTitel}</h3>
         <p>
-          {phase.zahl === 0
+          {getan.length === 0
             ? 'Deine Auswahl ist gespeichert.'
-            : `${punkteText(phase.zahl)} ${phase.zahl === 1 ? 'ist' : 'sind'} eingerichtet und in ChurchTools nachgeprüft.`}{' '}
+            : `${punkteText(getan.length)} ${getan.length === 1 ? 'ist' : 'sind'} eingerichtet und in ChurchTools nachgeprüft.`}{' '}
           Den Stand findest du später unter Einstellungen, Einrichtung.
         </p>
-        <VonHand befunde={phase.vonHand} ablagen={ablagen} />
+        <VonHand befunde={bleibt} ablagen={ablagen} />
       </>
     );
     knoepfe = <FensterKnopf onClick={onFertig}>{fertigKnopf}</FensterKnopf>;
@@ -464,6 +490,25 @@ export function EinrichtungsFenster({
     >
       <div className={styles.inhalt}>{inhalt}</div>
     </Sheet>
+  );
+}
+
+/** Was in der Vorschau (jetzt oder früher) abgewählt wurde. */
+function Weggelassen({ befunde }: { befunde: readonly Befund[] }) {
+  const weg = befunde.filter((b) => b.stand.art === 'weggelassen');
+  if (weg.length === 0) return null;
+  return (
+    <section aria-label="Das hast du weggelassen">
+      <h4 className={styles.unterkopf}>Das hast du weggelassen</h4>
+      <ul className={styles.liste}>
+        {weg.map((b) => (
+          <li key={b.punkt.id} className={styles.zeile}>
+            <StandZeichen stand="weggelassen" />
+            <span>{b.punkt.titel}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

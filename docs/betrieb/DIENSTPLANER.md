@@ -152,10 +152,18 @@ ChurchTools zwei Rechte: **„Berechtigungen verwalten“** und bei der Erweiter
    gilt dann auch in ChurchTools selbst.
 3. **Wer plant?** Vorgeschlagen sind die Rollen mit Leitung. Sie planen in ChurchTools schon ohne weiteres Recht; nur eine zusätzlich
    gewählte Rolle ohne Leitung bekommt das Planungsrecht für diese Dienstgruppe.
-4. **Vorschau:** Jede Änderung steht einzeln da und lässt sich abwählen. Erst danach wird geschrieben und jeder Schritt nachgelesen.
+4. **Vorschau:** Je Dienstgruppe eine Kachel mit Häkchen. Unter **„Einzeln ansehen und wählen“** steht jede Änderung einzeln und lässt sich
+   abwählen. Erst danach wird geschrieben und jeder Schritt nachgelesen. Beim Einrichten wird eine Dienstgruppe nach der anderen fertig.
+
+**Einstellungen › Einrichtung** zeigt den Stand nach Dienstgruppen. Fehlt überall dasselbe, steht oben ein Satz, was fehlt und bei wem;
+fehlt nur einzelnen etwas, stehen sie mit dem Grund oben und die übrigen zusammengefasst darunter. Was zu keiner Dienstgruppe gehört
+(Einstellungen, Live-Verlauf, Termine sehen), steht unter **„Für alle Dienstgruppen“**. Ein **„?“** heißt „nicht prüfbar“: ChurchTools hat
+keine Auskunft gegeben, ob etwas fehlt, ist offen. **„Alle … sind bereit“** steht nur da, wenn nichts fehlt, nichts ungeprüft, nichts
+weggelassen und nichts von Hand offen ist. Besetzt eine Gruppe zwei Dienstgruppen, stehen ihre Rollen in beiden („gilt auch für …“); sie
+werden einmal gezählt und einmal eingerichtet, und ein Häkchen gilt für beide.
 
 Die Rechte gehen an die **Rollen der einzelnen Gruppe**, nicht an den Gruppentyp. **Wer schon am Gruppentyp eingerichtet hat** (Schritte
-1 bis 5 und 11 unten), muss nichts ändern: Diese Rechte zählen mit. Entzogen wird nie etwas; ein zweiter Durchlauf ändert nichts.
+1 bis 5, 10 und 11 unten), muss nichts ändern: Diese Rechte zählen mit. Entzogen wird nie etwas; ein zweiter Durchlauf ändert nichts.
 
 **Das setzt der Assistent** (✓ = der Punkt der Vorschau, der das Recht setzt; ein Test vergleicht die Tabelle mit dem Code):
 
@@ -473,7 +481,7 @@ in den Einstellungen an ist, Verantwortliche und Leitungen der steuernden Dienst
 **Mails** („Erinnern“, „Vertretung suchen“) brauchen kein eigenes Recht: ChurchTools lässt jeden Personen zu einem
 Termin anschreiben, die er dort sehen darf; Absender ist die Person selbst.
 
-**Neue Dienstgruppe in ChurchTools:** unter **Einstellungen › Einrichtung** bei „Ablagen“ auf „Ändern …“ tippen und die Dienstgruppe
+**Neue Dienstgruppe in ChurchTools:** unter **Einstellungen › Einrichtung** auf „Wer macht mit, wer plant? Ändern …“ tippen und die Dienstgruppe
 dazunehmen. Das legt ihre beiden Ablagen an und gibt den Rollen die Rechte darauf; von Hand sind es Schritt 2 und 3. Ein neuer Dienst mit einer schon eingerichteten Gruppe braucht nichts. Bekommt
 ein Dienst eine **neue Gruppe**, steht sie in der Prüfliste als offen (die Rechte gelten je Gruppe). Nur wer am Gruppentyp eingerichtet hat,
 muss dafür nichts tun.

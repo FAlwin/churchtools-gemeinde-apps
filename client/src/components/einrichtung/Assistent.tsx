@@ -197,7 +197,8 @@ function GruppenWahl({
 }: {
   name: string;
   wahl: TeamWahl;
-  rollen: Parameters<typeof rollenZurWahl>[0] | undefined;
+  /** `undefined`: lädt noch, `null`: für einen selbst nicht sichtbar. */
+  rollen: ReturnType<RollenJe['get']>;
   gescheitert: boolean;
   onNochmal: () => void;
   onRolle: (rolle: number, an: boolean) => void;
@@ -218,7 +219,14 @@ function GruppenWahl({
           Entfernen
         </TextKnopf>
       </div>
-      {!rollen && !gescheitert && <p className={styles.leise}>Rollen werden geladen …</p>}
+      {rollen === undefined && !gescheitert && (
+        <p className={styles.leise}>Rollen werden geladen …</p>
+      )}
+      {rollen === null && (
+        <p className={styles.leise}>
+          Die Rollen dieser Gruppe sind für dich nicht sichtbar. Was gespeichert ist, bleibt.
+        </p>
+      )}
       {gescheitert && (
         <p role="alert" className={styles.fehler}>
           Die Rollen ließen sich gerade nicht laden.{' '}

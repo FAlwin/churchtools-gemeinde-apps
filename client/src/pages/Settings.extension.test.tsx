@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render as rendern, screen, within } from '@testing-library/react';
+import { fireEvent, render as rendern, screen, within } from '@testing-library/react';
 import { DEFAULT_SITE_CONFIG } from '@shared/types/index';
 import type { ReactNode } from 'react';
-import type { KurzStand } from '../services/ctEinrichtung';
+import type { Punkt } from '@shared/ct/einrichtung';
+import type { KurzStand, PruefStand } from '../services/ctEinrichtung';
 
 /**
  * **„Einstellungen" (früher „Mehr") in der ChurchTools-Erweiterung** (#336): Was es dort nicht gibt, erscheint nicht – kein
@@ -26,7 +27,22 @@ vi.mock('../services/funktionen', async (original) => ({
   },
 }));
 const kurzStand = vi.fn<() => Promise<KurzStand>>();
-vi.mock('../services/ctEinrichtung', () => ({ kurzStand: () => kurzStand() }));
+const ladePruefung = vi.fn<() => Promise<PruefStand>>();
+vi.mock('../services/ctEinrichtung', () => ({
+  kurzStand: () => kurzStand(),
+  ladePruefung: () => ladePruefung(),
+}));
+const PUNKT: Punkt = {
+  art: 'rechte',
+  id: 'nutzer:status:1',
+  titel: 'Status „Mitglied“',
+  ziel: { art: 'status', id: 1 },
+  rechte: [],
+};
+const liste = (art: 'ok' | 'fehlt' | 'nichtPruefbar'): PruefStand => ({
+  art: 'liste',
+  befunde: [{ punkt: PUNKT, stand: art === 'fehlt' ? { art, rechte: [] } : { art } }],
+});
 vi.mock('../hooks/useSiteConfig', () => ({
   useUpdateSiteConfig: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useGroups: () => ({
@@ -143,10 +159,31 @@ describe('„Einstellungen" in der ChurchTools-Erweiterung', () => {
   describe('Einrichtung (ER-5a)', () => {
     const zeile = () => screen.getByRole('button', { name: /^Einrichtung/ });
 
-    it('eingerichtet: Etikett an der Zeile, nichts in der Übersicht', async () => {
+    it('einmal fertig, heute noch nicht geprüft: kein Etikett, auch kein grünes', async () => {
       zeigeBereich('verwaltung');
-      expect(await within(zeile()).findByText('eingerichtet')).toBeTruthy();
+      await vi.waitFor(() => expect(kurzStand).toHaveBeenCalled());
+      expect(await within(zeile()).findByText(/Prüfen, ob/)).toBeTruthy();
+      expect(screen.queryByText('eingerichtet')).toBeNull();
       expect(screen.queryByText('offen')).toBeNull();
+    });
+
+    it.each<[string, PruefStand | Error, string | null]>([
+      ['alles in Ordnung', liste('ok'), 'eingerichtet'],
+      ['ein Recht fehlt', liste('fehlt'), 'offen'],
+      ['nicht prüfbar', liste('nichtPruefbar'), null],
+      ['eigene Rechte fehlen', { art: 'zugang', punkt: PUNKT }, 'offen'],
+      ['ChurchTools antwortet nicht', new Error('weg'), null],
+    ])('nach der Prüfung – %s', async (_name, ergebnis, etikett) => {
+      if (ergebnis instanceof Error) ladePruefung.mockRejectedValue(ergebnis);
+      else ladePruefung.mockResolvedValue(ergebnis);
+      zeigeBereich('verwaltung');
+      fireEvent.click(zeile());
+      const fenster = await screen.findByRole('dialog', {}, { timeout: 4000 }); // wird nachgeladen
+      await vi.waitFor(() => expect(ladePruefung).toHaveBeenCalled());
+      fireEvent.click(await within(fenster).findByRole('button', { name: 'Fenster schließen' }));
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      for (const text of ['eingerichtet', 'offen'])
+        expect(within(zeile()).queryAllByText(text)).toHaveLength(text === etikett ? 1 : 0);
     });
 
     it('nicht eingerichtet: „offen“ an der Zeile und schon in der Übersicht', async () => {

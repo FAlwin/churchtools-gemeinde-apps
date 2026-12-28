@@ -489,7 +489,7 @@ export function Settings({
           <Einrichtung
             onSchliessen={einrichtung.schliessen}
             onGeaendert={einrichtung.neuLaden}
-            onGeprueft={einrichtung.setLuecke}
+            onGeprueft={einrichtung.setGeprueft}
           />
         </Suspense>
       )}

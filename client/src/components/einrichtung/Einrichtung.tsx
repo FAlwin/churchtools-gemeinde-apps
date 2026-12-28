@@ -8,6 +8,7 @@ import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Sheet } from '@ui/fenster/Sheet';
 import { ladePruefung, pruefen, zugangGeben, type PruefStand } from '../../services/ctEinrichtung';
+import type { Pruefergebnis } from '../../hooks/useEinrichtung';
 import { Assistent } from './Assistent';
 import { WeitereRechte } from './WeitereRechte';
 import styles from './Einrichtung.module.scss';
@@ -38,12 +39,20 @@ type Ansicht =
   | { art: 'assistent'; schritt: number | null }
   | { art: 'zugang' };
 
+/** Nicht prüfbar ist weder in Ordnung noch offen. */
+function ergebnisVon(d: PruefStand): Pruefergebnis {
+  if (d.art === 'ohneAuswahl') return null;
+  if (d.art !== 'liste') return 'offen';
+  const { art } = gesamtStand(d.befunde);
+  return art === 'nichtPruefbar' ? null : art;
+}
+
 interface Props {
   onSchliessen: () => void;
   /** Etwas wurde (vielleicht) geschrieben – Einstellungen und Rechte neu laden. */
   onGeaendert: () => void;
-  /** Das Ergebnis der vollen Prüfung, für das Etikett in der Zeile. */
-  onGeprueft: (offen: boolean) => void;
+  /** Das Ergebnis jeder Prüfung, für das Etikett in der Zeile. */
+  onGeprueft: (ergebnis: Pruefergebnis) => void;
 }
 
 /**
@@ -54,10 +63,16 @@ export default function Einrichtung({ onSchliessen, onGeaendert, onGeprueft }: P
   const [ansicht, setAnsicht] = useState<Ansicht>({ art: 'pruefung' });
   const { daten, statt, neu } = useLadenMitWarten(
     (lauf) =>
-      ladePruefung(lauf).then((d) => {
-        if (d.art === 'liste') onGeprueft(gesamtStand(d.befunde).art === 'offen');
-        return d;
-      }),
+      ladePruefung(lauf).then(
+        (d) => {
+          onGeprueft(ergebnisVon(d));
+          return d;
+        },
+        (e: unknown) => {
+          onGeprueft(null);
+          throw e;
+        },
+      ),
     // Bei jeder Rückkehr zur Prüfliste frisch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],

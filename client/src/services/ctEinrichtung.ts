@@ -238,20 +238,21 @@ export function teamPunkt(team: readonly TeamWahl[], namen: readonly string[]): 
 
 // ── Laden ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Die Rollen einer Gruppe. Gibt es sie nicht mehr (oder nicht für einen selbst), ist die Liste leer; Aussetzer werfen. */
-export async function ladeRollen(gruppe: number): Promise<RolleRoh[]> {
+/** Die Rollen einer Gruppe. Gelöschte Gruppe: leer. Nicht sichtbar für einen selbst: `null`. Aussetzer werfen. */
+export async function ladeRollen(gruppe: number): Promise<RolleRoh[] | null> {
   try {
     return (await rollenLesen(modulPort, gruppe)) ?? [];
   } catch (e) {
-    if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return [];
+    if (e instanceof ApiError && e.status === 404) return [];
+    if (e instanceof ApiError && e.status === 403) return null;
     throw e;
   }
 }
 
-export type RollenJe = ReadonlyMap<number, readonly RolleRoh[]>;
+export type RollenJe = ReadonlyMap<number, readonly RolleRoh[] | null>;
 
 async function ladeRollenJe(gruppen: readonly number[]): Promise<RollenJe> {
-  const je = new Map<number, RolleRoh[]>();
+  const je = new Map<number, RolleRoh[] | null>();
   for (const g of gruppen) je.set(g, await ladeRollen(g));
   return je;
 }

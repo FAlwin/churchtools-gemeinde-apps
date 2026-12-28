@@ -192,6 +192,15 @@ describe('läuft schon', () => {
     expect(ct.geschrieben).toEqual([`PUT /permissions/status/${MITGLIED}`]);
   });
 
+  it('Rollen der Team-Gruppe nicht sichtbar (403): „nicht prüfbar“, nie „Rolle fehlt“; gelöscht (404): offen', async () => {
+    const ct = demoCt('fertig');
+    ct.stoerung.set(`GET /groups/${MUSIKTEAM}/roles`, 403);
+    expect(gesamtStand(await befunde())).toEqual({ art: 'nichtPruefbar' });
+    ct.stoerung.set(`GET /groups/${MUSIKTEAM}/roles`, 404);
+    expect(gesamtStand(await befunde())).toEqual({ art: 'offen', zahl: 1 });
+    expect(ct.geschrieben).toEqual([]);
+  });
+
   it('ein Ziel lässt sich nicht lesen: „nicht prüfbar“, nie „fehlt“', async () => {
     const ct = demoCt('luecke');
     ct.stoerung.set(`GET /permissions/status/${MITGLIED}`, 503);

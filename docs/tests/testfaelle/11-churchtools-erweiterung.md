@@ -422,7 +422,7 @@ ob alles stimmt. Ohne deinen Klick ändert sich in ChurchTools nichts, und es wi
    nachsehen: Der Status und die Rolle haben genau die Rechte aus der Anleitung, nirgends „-- Alle --“.
 5. Läuft die App schon von Hand eingerichtet: kein rotes „offen“. **Einrichtung → Auswahl festlegen …** übernimmt die
    heutigen Gruppen; fehlt kein Recht, wird auch keines vergeben. Links und Standard-Ansicht sind danach unverändert.
-6. In ChurchTools dem Status bei „Einstellungen der Musik App“ das Recht „Daten in Kategorie sehen“ nehmen, dann
+6. Nach dem Schließen steht an der Zeile grün **eingerichtet** (vor der ersten Prüfung steht dort nichts). In ChurchTools dem Status bei „Einstellungen der Musik App“ das Recht „Daten in Kategorie sehen“ nehmen, dann
    **Einrichtung** öffnen → „1 Punkt offen“, genau dieses Recht ist genannt. **Beheben …** stellt es wieder her.
 7. Als zweite Admin-Person ohne Rechte an den Ablagen: rotes „offen“, **Rechte geben …** → danach steht die Prüfliste da.
    In ChurchTools gibt es weiter genau zwei Ablagen der Musik App.

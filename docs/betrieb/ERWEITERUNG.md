@@ -55,7 +55,8 @@ eine neue Funktion ein Recht, kommt es hier dazu (eine Prüfung in der CI achtet
 
 1. Erweiterung hochladen, Kürzel genau `musik-app` (siehe oben).
 2. Als Admin die App öffnen: **Einstellungen → Verwaltung → Einrichtung**. Dafür brauchst du in ChurchTools
-   „Berechtigungen verwalten“ und bei der Musik App „Kategorien erstellen“ – fehlt etwas davon, sagt die App es.
+   „Personen administrieren“ (damit darfst du Berechtigungen verwalten; ohne siehst du „Verwaltung“ nicht) und bei der
+   Musik App „Kategorien erstellen“ (fehlt es, sagt die App es).
 3. Zwei Fragen beantworten: Wer nutzt die App (nach Status)? Wer nutzt Team-Notizen (Gruppen und Rollen)?
 4. In der Vorschau steht jede Änderung einzeln. Erst mit **Einrichten** legt die App ihre zwei Ablagen an
    („Einstellungen der Musik App“ und „Team-Notizen der Musik App“) und vergibt die Rechte aus der Tabelle unten.

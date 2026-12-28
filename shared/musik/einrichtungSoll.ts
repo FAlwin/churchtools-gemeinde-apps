@@ -101,18 +101,21 @@ export interface TeamRolle {
   typRolle: number;
   /** `group_role` – daran hängen die Rechte. `null`: In dieser Gruppe gibt es die Rolle nicht (mehr). */
   rolle: number | null;
+  /** Die Rollen dieser Gruppe darf man nicht sehen – ob es die Rolle gibt, ist offen. */
+  verborgen?: true;
 }
 
 /**
  * **Von der Rolle in den Einstellungen zur Rolle für die Rechte.** Die Einstellungen merken sich die Rolle am Gruppentyp
  * (so steht sie an den Mitgliedschaften), Rechte gehen an die Rolle in der Gruppe – beides sind Zahlen, verwechselt gäbe es
- * Rechte an einer fremden Rolle. `rollen`: `GET /groups/{id}/roles` je Gruppe.
+ * Rechte an einer fremden Rolle. `rollen`: `GET /groups/{id}/roles` je Gruppe,
+ * `null` = nicht sichtbar.
  *
  * Nur gewählte Gruppen zählen, und nur ihre freigegebenen Rollen – leer heißt niemand (wie `computeTeamNotesAllowed`).
  */
 export function teamRollenAus(
   einstellung: { musicianGroupIds: readonly number[]; noteRoles?: readonly NoteRolePerm[] },
-  rollen: ReadonlyMap<number, readonly RolleRoh[]>,
+  rollen: ReadonlyMap<number, readonly RolleRoh[] | null>,
 ): TeamRolle[] {
   return einstellung.musicianGroupIds.flatMap((gruppe) => {
     const erlaubt = einstellung.noteRoles?.find((r) => r.groupId === gruppe)?.roles ?? [];
@@ -120,6 +123,7 @@ export function teamRollenAus(
       gruppe,
       typRolle,
       rolle: ctId(rollen.get(gruppe)?.find((r) => ctId(r.groupTypeRoleId) === typRolle)?.id),
+      ...(rollen.get(gruppe) === null && { verborgen: true as const }),
     }));
   });
 }
@@ -168,6 +172,17 @@ const rolleWeg = (id: string, titel: string): EigenerPunkt => ({
   tun: () => Promise.resolve(),
 });
 
+/** Die Rollen der Gruppe sind für einen selbst nicht sichtbar: nicht prüfbar, nie „fehlt“ – und nichts zu tun. */
+const rolleVerborgen = (id: string, titel: string): EigenerPunkt => ({
+  art: 'eigen',
+  id,
+  titel,
+  zeilen: ['Die Rollen dieser Gruppe sind für dich in ChurchTools nicht sichtbar.'],
+  vonHand: true,
+  stimmt: () => Promise.reject(new Error('Rollen nicht sichtbar')),
+  tun: () => Promise.resolve(),
+});
+
 /**
  * Ablagen und Rechte für alle, die die App nutzen. Dazu gibt die App zwei eigene Punkte: die Wahl der Team-Gruppen (sie steht
  * in ihren Einstellungen) und den Zugang der Person, die einrichtet (`eigenerZugang.ts`).
@@ -195,6 +210,7 @@ export function punkteAus(e: Eingabe, namen: Namen): Punkt[] {
     ...e.team.map((r): Punkt => {
       const id = `team:${r.gruppe}:${r.typRolle}`;
       const titel = `„${namen.rolle(r) ?? `Rolle ${r.typRolle}`}“ in „${namen.gruppe(r.gruppe) ?? `Gruppe ${r.gruppe}`}“`;
+      if (r.verborgen) return rolleVerborgen(id, titel);
       if (r.rolle === null) return rolleWeg(id, titel);
       return {
         art: 'rechte',

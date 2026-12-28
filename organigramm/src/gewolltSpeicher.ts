@@ -19,16 +19,11 @@ import {
   type Gewolltes,
   type GewolltErgebnis,
 } from '@shared/organigramm/gewollt';
+import { GEWOLLT_KATEGORIE } from '@shared/organigramm/ablagen';
 import { dokumentGenau, grundAus, modulId, port, type KategorieDokument } from './speicher';
 
 export const NUR_LEITUNG =
   'Abhaken dürfen Leitungen, denen in ChurchTools die Kategorie „Geprüfte Hinweise“ zum Bearbeiten freigegeben ist. Beim ersten Haken muss sie ein Admin anlegen.';
-export const GEWOLLT_KATEGORIE = {
-  kuerzel: 'gewollt',
-  name: 'Geprüfte Hinweise',
-  beschreibung:
-    'Angelegt von der Erweiterung „Organigramm“ – lesen: alle mit dem Reiter Hinweise; ändern: Leitungen.',
-};
 
 /** Frisch lesen – vier Fälle, die nie ineinander übergehen (`dokumentGenau`): da, keine, unlesbar, fehler. */
 export const ladeGewollt = (): Promise<KategorieDokument<Gewolltes>> =>

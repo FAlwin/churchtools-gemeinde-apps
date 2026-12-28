@@ -67,11 +67,17 @@ export function RollenWahl({
   children?: ReactNode;
 }) {
   const name = (id: number) => alle.find((x) => x.id === id)?.name;
+  // Ein Typ heißt oft wie eine Gruppe („Dienst“) – darum steht das Wort dabei.
+  const titel = (id: number) => {
+    const n = name(id);
+    if (n === undefined) return `${was} ${id}`;
+    return was === 'Gruppentyp' ? `Gruppentyp „${n}“` : n;
+  };
   return (
     <>
       {wahl.map((g) => (
         <fieldset key={g.id} className={styles.wahlGruppe}>
-          <legend>{name(g.id) ?? `${was} ${g.id}`}</legend>
+          <legend>{titel(g.id)}</legend>
           {laedt && !rollen[g.id] && <p className={styles.leise}>Wird geladen …</p>}
           {rollen[g.id] &&
             mitVerschwundenen(

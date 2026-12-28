@@ -83,6 +83,7 @@ const START = {
     { id: 53, name: 'Kinder & Jugend', typId: 2, statusId: 1, farbe: null },
   ],
   eltern: new Map([[52, [53]]]),
+  ablagenAnlegen: false,
   typNamen: new Map([[20, 'Gruppenwechsel']]),
 } as unknown as Start;
 const BEREICH: KjZugang = { art: 'bereich' };

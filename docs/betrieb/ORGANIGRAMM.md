@@ -34,6 +34,50 @@ eigenen Server.
 > ⚠️ Es gibt eine andere Organigramm-Erweiterung mit dem Kürzel `organigram` (ohne zweites „m“, von Dritten).
 > Beide können nebeneinander installiert sein, heißen dann aber im Menü gleich – im Namen unterscheiden.
 
+## Einrichten (geführt, ab ER-5b)
+
+Das Organigramm läuft auch ohne Einrichtung. Sie sorgt dafür, dass alle es öffnen können, die es sollen, und dass für alle gilt,
+was Gruppen-Admins ausblenden. Du brauchst in ChurchTools **zwei Rechte**: **„Kategorien erstellen“** bei der Erweiterung
+„Organigramm“ und **„Berechtigungen verwalten“**. Fehlt dir eines, sagt der Hinweis über dem Organigramm, welches. (Ist die Ablage
+schon da, genügt „Berechtigungen verwalten“.) Wer keines der beiden hat, sieht keinen Hinweis.
+
+1. Das Organigramm öffnen und im Hinweis auf **Einrichten …** tippen.
+2. **Wer darf das Organigramm öffnen?** Wähle Status, Rollen von Gruppentypen (gelten in jeder Gruppe dieses Typs, auch in
+   künftigen) und Rollen einzelner Gruppen. Angehakt ist nur, wer heute schon Zugang hat; in einer neuen Gemeinde niemand.
+3. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
+   wählst du ab (nur die Ablage ist nötig). Erst der Knopf darunter speichert.
+
+Rechte werden nur ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts. Bremst ChurchTools, wartet die App und macht
+danach selbst weiter.
+
+**Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“, auch ohne „Gruppen verwalten“) zeigt die
+Ablage und alle, die das Organigramm heute öffnen dürfen, und sagt genau, wem welches Recht fehlt. **Beheben …** zeigt wieder erst
+die Vorschau. „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
+
+- Deine Auswahl wird **nicht gespeichert**, sondern jedes Mal aus ChurchTools abgelesen. Wen du abwählst, obwohl er schon Zugang
+  hat, der steht später wieder in der Liste. Zugang wegnehmen geht nur in ChurchTools.
+- Rollen, die gerade **niemand hat**, nennt ChurchTools dabei nicht. Sie fehlen in der Prüfliste, auch wenn sie Zugang haben.
+- „Kinder & Jugend“ hat eine eigene Einrichtung (siehe „Einrichtung (O9-5c)“). Die Rechte an „Geprüfte Hinweise“ und „Plan“ gibst
+  du weiter von Hand (siehe „Was die Erweiterung speichert“).
+
+### Rechte an der Erweiterung
+
+**Diese Tabelle ist die eine Stelle für die Rechte, die die Einrichtung setzt** – ein Test vergleicht beides. Alle, die das
+Organigramm öffnen, bekommen dieselben:
+
+| Recht                                               | Was das Organigramm zeigt |
+| --------------------------------------------------- | :-----------------------: |
+| Die Erweiterung sehen (`view`) – gilt für die ganze |             ✓             |
+| Kategorien sehen (`view custom category`)           |             ✓             |
+| Daten in Kategorie sehen (`view custom data`)       |             ✓             |
+| Daten in Kategorie erstellen (`create custom data`) |             –             |
+| Daten in Kategorie bearbeiten (`edit custom data`)  |             –             |
+| Daten in Kategorie löschen (`delete custom data`)   |             –             |
+
+Unter **„Einstellungen“** speichern darf, wer an dieser Kategorie Daten erstellen, bearbeiten und löschen darf. Wer die Ablage
+anlegt, bekommt das von ChurchTools von selbst; **weiteren Gruppen-Admins gibst du es von Hand**, immer nur an „Was das
+Organigramm zeigt“, nie an „-- Alle --“.
+
 ## Rechte
 
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit deren
@@ -42,6 +86,7 @@ Sitzung. **Ein eigenes Rechte-System gibt es nicht.** Gemessen an der Test-Insta
 | Wer                             | Sieht / darf                                                                                | Woher (ChurchTools)                           |
 | ------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | alle mit Zugang zur Erweiterung | die Gruppen, die ChurchTools ihnen zeigt, und den Baum                                      | Erweiterung „Organigramm“ sehen               |
+| wer einrichten darf             | „Einstellungen“ → „Einrichtung“, sonst nichts zusätzlich (ER-5b)                            | „Berechtigungen verwalten“                    |
 | Mitglied einer Gruppe           | deren Mitglieder **und die aller Untergruppen** – nicht die der Obergruppe                  | Mitgliedschaft (Rechte wirken nur nach unten) |
 | Leitung einer Gruppe            | Personen aufnehmen, Rollen ändern (O6) – **nicht** austragen, umhängen oder Gruppen anlegen | Rolle mit Leitung                             |
 | Leitung einer Gruppe            | Reiter Personen und Hinweise für diese Gruppe **samt Untergruppen** (O3)                    | Rolle mit Leitung                             |
@@ -570,10 +615,11 @@ ein Lauf von „Stufen ändern“ stellt ältere, noch versteckte um; die Seite 
   „Nochmal versuchen“. Beim Schließen nach einem Schreiben lädt die Seite die Einrichtung und die Gruppen neu.
 
 **Leserechte der Leitungen (O9-F12):** „Einrichten“ setzt sie **nicht**. Im Schritt „Fertig“ steht der Kasten „Damit die
-Leitungen den Reiter sehen“ – nur Text: **„Organigramm“ sehen**, die Kategorien **„Gruppenwechsel“** und **„Was das
-Organigramm zeigt“** (Kategorie sehen und Daten sehen) und der **Ferienkalender** (z. B. „Schulferien NRW“) sehen, und zwar an
-den **Leitern der Stufen-Gruppen** und der **Leitung der Bereichsgruppe**. Das setzt ein Admin in ChurchTools (siehe „Rechte
-am Gruppentyp der Kindergruppen“ oben).
+Leitungen den Reiter sehen“ – nur Text, und zwar für die **Leiter der Stufen-Gruppen** und die **Leitung der Bereichsgruppe**.
+**„Organigramm“ sehen** und das Leserecht an **„Was das Organigramm zeigt“** setzt die geführte Einrichtung nach Vorschau, wenn man
+dort diese Rollen auswählt (**Einstellungen → Einrichtung**, siehe „Einrichten“ oben). Die Kategorie **„Gruppenwechsel“**
+(Kategorien sehen und Daten sehen) und den **Ferienkalender** (z. B. „Schulferien NRW“) setzt ein Admin weiter selbst in
+ChurchTools (siehe „Rechte am Gruppentyp der Kindergruppen“ oben).
 
 **Wechseltage nachtragen** (Knopf bei ⚠ „Wechseltage in den Regeln“ und auf der Seite „Wechseltage“ beim gelben Hinweis): Ein
 kurzes Fenster Vorschau › Fertig. Es zeigt die neuen Jahre aus dem Ferienkalender und schreibt **nur die Regeln** aller Stufen
@@ -586,7 +632,9 @@ nachgelesen. Andere Rechte an der Rolle bleiben.
 
 **Demo** (`npm run dev -w organigramm`, `…/ccm/organigramm/?demo=…`): Schreiben spielt nur im Speicher der Demo, nichts geht
 nach außen. `?demo=neu` (Einrichten durchklicken), `?demo=rechte` („Rechte setzen …“), `?demo=nachtragen` („Nachtragen …“),
-`?demo=schreibfehler` (das erste Schreiben der Regeln scheitert einmal – „Nochmal versuchen“).
+die geführte Einrichtung: `?demo=zugangneu` (noch nichts da), `?demo=zugangrecht` und `?demo=zugangnurkat` (je ein Recht fehlt),
+`?demo=zugangoffen` (Leserechte fehlen), `?demo=zugangunklar` (nicht prüfbar), `?demo=zugangfertig`, `?demo=zugangohnegruppen`
+(ohne „Gruppen verwalten“); `?demo=schreibfehler` (das erste Schreiben der Regeln scheitert einmal – „Nochmal versuchen“).
 
 **Grenzen:** Das Umhängen der Wechsel-Gruppen bei einer anderen Bereichsgruppe gibt es nicht (O9-F11: von Hand in ChurchTools).
 Beim Anpassen einer vorhandenen Routine schickt der Lauf die Schritt-Nummern mit; ob ChurchTools damit auch bei laufenden
@@ -630,12 +678,12 @@ Umbenennen, Archivieren) und wer zuletzt gespeichert hat. Alles andere liegt in 
 > die Erweiterung die mit der kleinsten Nummer.
 
 Ab O7b-7 liegt dort auch **„Was das Organigramm zeigt“**: ein Eintrag in der Kategorie **„Was das Organigramm zeigt“**
-(Kürzel `sichtbar`), angelegt beim ersten Speichern unter „Einstellungen“. Darin stehen nur die IDs der für alle
+(Kürzel `sichtbar`), angelegt von der geführten Einrichtung oder beim ersten Speichern unter „Einstellungen“. Darin stehen nur die IDs der für alle
 ausgeblendeten Gruppentypen und Gruppen, die Stufe „Personen für alle ohne Leitung“ (seit #915 C, Feld `personen`)
 und wer zuletzt gespeichert hat.
 
-> **Rechte dieser Kategorie – anders als beim Plan:** **Daten sehen** brauchen **alle**, die das Organigramm öffnen
-> (sonst sehen sie alles, auch was ausgeblendet sein soll); **Daten anlegen, ändern, löschen** nur die Gruppen-Admins.
+> **Rechte dieser Kategorie – anders als beim Plan:** Lesen müssen sie **alle**, die das Organigramm öffnen (sonst sehen sie
+> alles, auch was ausgeblendet sein soll). Welche Rechte das sind und wer schreiben darf, steht unter „Rechte an der Erweiterung“.
 > Dieselbe Vorsicht wie oben: den anderen Admins das Sehrecht geben, bevor sie zum ersten Mal speichern.
 
 Ab O10-3 liegen dort auch die **Haken „gewollt“** des Hinweises „Gruppen unter mehreren Obergruppen“: ein Eintrag in der

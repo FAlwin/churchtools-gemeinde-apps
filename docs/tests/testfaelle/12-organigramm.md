@@ -1042,3 +1042,38 @@ einem grauen, gestrichelten Kasten mit Schloss „Gruppe, die du nicht sehen kan
 - **Historie:** #1263 (O10-4)
 
 </details>
+
+### TF-ORG-29 · Organigramm geführt einrichten und prüfen
+
+**Das brauchst du:** Die Test-Instanz mit einem **frischen** Modul „Organigramm“ (noch keine Kategorie „Was das Organigramm zeigt“),
+ein Admin-Konto mit „Kategorien erstellen“ und „Berechtigungen verwalten“ und ein zweites Konto ohne Admin-Rechte, das die
+Erweiterung noch nicht sieht. Dazu Rechner und Handy (375 px).
+
+**Das muss passieren:** Die Einrichtung zeigt vorher jede Änderung und schreibt erst nach dem Klick. Danach öffnet das zweite Konto
+das Organigramm. Ein zweiter Durchlauf ändert nichts, und nie verschwindet ein Recht.
+
+1. Als Admin öffnen: Über dem Organigramm steht „noch nicht eingerichtet“ mit **Einrichten …**; das Organigramm darunter läuft.
+2. **Einrichten …**: Angehakt ist nur, wer heute schon Zugang hat. Einen **Status**, eine Rolle eines **Gruppentyps** und eine Rolle
+   einer **einzelnen Gruppe** wählen. **Weiter.**
+3. Die Vorschau nennt die Ablage und je Auswahl einen Punkt. Einen Punkt **abwählen**, dann einrichten: Alle anderen bekommen einen
+   Haken, am Ende steht „Das Organigramm ist eingerichtet“. Der Hinweis über dem Organigramm ist weg.
+4. In ChurchTools nachsehen: Die Kategorie gibt es **einmal**; die gewählten Rollen haben „Organigramm sehen“ sowie „Kategorien
+   sehen“ und „Daten sehen“ nur an „Was das Organigramm zeigt“, **nie** an „-- Alle --“. Der abgewählte Punkt hat nichts bekommen.
+5. Mit dem zweiten Konto öffnen: Das Organigramm ist da, ohne Hinweis und ohne „Einstellungen“.
+6. Als Admin **Einstellungen → Einrichtung**: „Eingerichtet“. **Ändern …**, nichts ändern, **Weiter**: „Nichts zu ändern“.
+7. In ChurchTools einer Rolle, die jemand hat, „Daten sehen“ wegnehmen, dann **Neu prüfen**: Die Liste nennt genau diese Rolle und
+   dieses Recht. **Beheben …** holt es nach Vorschau zurück.
+8. Dem Admin „Kategorien erstellen“ wegnehmen und mit einem frischen Modul öffnen: Der Hinweis nennt genau dieses Recht. Ebenso nur
+   ohne „Berechtigungen verwalten“.
+9. Ein Konto mit „Berechtigungen verwalten“, aber **ohne „Gruppen verwalten“**: „Einstellungen“ öffnet nur die Einrichtung, keine
+   Haken zum Ausblenden.
+10. Unter **Einstellungen** einen Haken setzen, **nicht** speichern, zu **Einrichtung** und zurück: Der Haken steht noch da.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/organigramm/zugangSoll.ts`, `shared/organigramm/ablagen.ts`, `shared/ct/einrichtungAuswahl.ts`, `ui/einrichtung/traeger.ts`, `ui/einrichtung/ZugriffWahl.tsx`, `organigramm/src/zugangDaten.ts`, `organigramm/src/ZugangAssistent.tsx`, `organigramm/src/ZugangEinrichtung.tsx`, `organigramm/src/ZugangHinweis.tsx`, `organigramm/src/EinstellungenFenster.tsx`, `organigramm/src/App.tsx`, `organigramm/src/demoZugang.ts`
+- **Automatisiert:** größtenteils – `zugangSoll.test.ts` (Soll gegen die Anleitung, Hinweise), `zugangDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Durchlauf, Aussetzer ohne Schreiben), `Zugang.test.tsx` (Assistent, Prüfliste, Hinweise, wer „Einstellungen“ sieht); echte Rechte und ob ChurchTools das Schreiben mit genau diesen zwei Rechten annimmt, zeigt nur die Test-Instanz
+- **Historie:** ER-5b (28.12.2026)
+
+</details>

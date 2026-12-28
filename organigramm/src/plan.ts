@@ -14,6 +14,7 @@ import {
   type LeseErgebnis,
   type SpeicherErgebnis,
 } from '@shared/ct/versionierterWert';
+import { PLAN_KATEGORIE } from '@shared/organigramm/ablagen';
 import { PLAN_ART, planAus, type PlanAenderungen } from '@shared/organigramm/plan';
 import { dokumentAusKategorie, modulId, port } from './speicher';
 
@@ -21,17 +22,11 @@ export { _vergissModul } from './speicher';
 
 const NUR_ADMIN =
   'Den Plan dürfen nur Gruppen-Admins ändern – und wer in ChurchTools die Kategorie „Plan“ bearbeiten darf.';
-const KATEGORIE = {
-  kuerzel: 'plan',
-  name: 'Plan „neue Gliederung“',
-  beschreibung: 'Angelegt von der Erweiterung „Organigramm“ – nur für Gruppen-Admins.',
-};
-
 export type PlanStand = LeseErgebnis<PlanAenderungen>;
 
 /** Den Plan frisch lesen. Keine Kategorie (noch nie gespeichert) = kein Plan. */
 export function ladePlan(): Promise<PlanStand> {
-  return dokumentAusKategorie(KATEGORIE.kuerzel, PLAN_ART, planAus);
+  return dokumentAusKategorie(PLAN_KATEGORIE.kuerzel, PLAN_ART, planAus);
 }
 
 /** Speichern – `erwartet` ist die gesehene Version (`null` = Plan neu anlegen). */
@@ -41,14 +36,14 @@ export async function speicherePlan(
   erwartet: number | null,
 ): Promise<SpeicherErgebnis<PlanAenderungen>> {
   const modul = await modulId();
-  const kategorie = await kategorieSicherstellen(port, modul, KATEGORIE, NUR_ADMIN);
+  const kategorie = await kategorieSicherstellen(port, modul, PLAN_KATEGORIE, NUR_ADMIN);
   return dokumentSpeichern(port, modul, kategorie, PLAN_ART, aenderungen, von, erwartet, NUR_ADMIN);
 }
 
 /** Den Plan verwerfen – nur, wenn noch die gesehene Version dasteht. ChurchTools selbst bleibt, wie es ist. */
 export async function verwerfePlan(erwartet: number): Promise<SpeicherErgebnis<PlanAenderungen>> {
   const modul = await modulId();
-  const kategorie = await kategorieSuchen(port, modul, KATEGORIE.kuerzel);
+  const kategorie = await kategorieSuchen(port, modul, PLAN_KATEGORIE.kuerzel);
   if (kategorie === null) return { ok: true, daten: null };
   return dokumentEntfernen(port, modul, kategorie, PLAN_ART, erwartet, NUR_ADMIN);
 }

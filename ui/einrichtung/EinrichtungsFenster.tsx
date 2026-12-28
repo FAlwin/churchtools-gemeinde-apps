@@ -42,6 +42,8 @@ interface Props {
   fertigWeg?: string;
   /** Steht am Ende darunter, z. B. was die App nicht einrichtet. */
   fertigZusatz?: ReactNode;
+  /** Steht am Ende, wenn nichts einzurichten war – für Apps, die keine Auswahl speichern. */
+  ohneAenderung?: string;
   /** Beschriftung des letzten Knopfs, z. B. „Übertragung öffnen“. */
   fertigKnopf: string;
   /** Leer = nur die Vorschau (Beheben). */
@@ -105,6 +107,7 @@ export function EinrichtungsFenster({
   fertigTitel,
   fertigWeg = 'Einstellungen, Einrichtung',
   fertigZusatz,
+  ohneAenderung = 'Deine Auswahl ist gespeichert.',
   fertigKnopf,
   schritte,
   startSchritt = 0,
@@ -464,7 +467,7 @@ export function EinrichtungsFenster({
         <h3 className={styles.kopf}>{fertigTitel}</h3>
         <p>
           {getan.length === 0
-            ? 'Deine Auswahl ist gespeichert.'
+            ? ohneAenderung
             : `${punkteText(getan.length)} ${getan.length === 1 ? 'ist' : 'sind'} eingerichtet und in ChurchTools nachgeprüft.`}{' '}
           Den Stand findest du später unter {fertigWeg}.
         </p>

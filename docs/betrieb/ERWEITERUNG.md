@@ -65,9 +65,9 @@ Danach zeigt dieselbe Stelle, ob noch alles stimmt, und behebt auf Wunsch, was f
 Seite einmal selbst und geben sich dort ihre Rechte. Wer schon von Hand eingerichtet hat, muss nichts ändern;
 **Auswahl festlegen** schaltet nur die Prüfung ein.
 
-**Von Hand** geht es auch: erst unter **Verwaltung** eine Einstellung ändern (dabei legt die App die Ablage „Einstellungen
-der Musik App“ an; „Team-Notizen der Musik App“ entsteht, sobald jemand mit dem Recht dazu zum ersten Mal teilt), dann die
-Rechte nach der Tabelle vergeben – vorher stehen die Ablagen nicht zur Auswahl.
+**Von Hand** geht es auch: erst unter **Verwaltung** eine Einstellung ändern und bei **„Anmerkungen“** die Musikteam-Gruppe
+wählen (dabei legt die App ihre zwei Ablagen an), dann die Rechte nach der Tabelle vergeben – vorher stehen die Ablagen
+nicht zur Auswahl.
 
 ### Rechte der Erweiterung „Musik App"
 

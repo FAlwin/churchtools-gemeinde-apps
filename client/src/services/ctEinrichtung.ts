@@ -155,8 +155,6 @@ const gleich = (a: Auswahl | null, b: Auswahl) =>
 
 async function auswahlSpeichern(auswahl: Auswahl): Promise<void> {
   const stand = await auswahlLesen();
-  // Unverändert: nichts schreiben – ein zweiter Durchlauf hinterlässt keine Spur.
-  if (gleich(stand.auswahl, auswahl)) return;
   if (stand.kategorie === null) throw ablageFehlt();
   const r = await dokumentSpeichern(
     versionPort,

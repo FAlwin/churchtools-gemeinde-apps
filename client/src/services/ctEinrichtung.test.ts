@@ -240,6 +240,30 @@ describe('weitere Admins', () => {
     expect(gesamtStand(await befunde())).toEqual({ art: 'ok' });
   });
 
+  /** Nimmt der angemeldeten Person ein Recht. */
+  const ohne = (ct: DemoCt, authId: number) =>
+    ct.zeilen.set(
+      `person:${ICH}`,
+      ct.zeilen.get(`person:${ICH}`)!.filter((z) => z.authId !== authId),
+    );
+
+  it('sieht die Ablage, aber nicht ihre Daten: „offen“ und „Rechte geben“, kein stiller Rückfall', async () => {
+    const ct = demoCt('fertig');
+    ohne(ct, NUMMERN.datenSehen);
+    expect(await kurzStand()).toBe('offen');
+    expect((await ladePruefung()).art).toBe('zugang');
+  });
+
+  it('nur „Kategorien erstellen“ fehlt: ein offener Punkt in der Liste, „Beheben“ gibt genau das', async () => {
+    const ct = demoCt('fertig');
+    ohne(ct, ABLAGEN_ANLEGEN);
+    const offen = (await befunde()).filter((b) => b.stand.art !== 'ok');
+    expect(offen.map((b) => b.punkt.id)).toEqual([`verwaltung:person:${ICH}`]);
+    await durchlauf();
+    expect(ct.geschrieben).toEqual([`PUT /permissions/person/${ICH}`]);
+    expect(gesamtStand(await befunde())).toEqual({ art: 'ok' });
+  });
+
   it('solange die Ablage verborgen ist, schreibt der Team-Punkt nichts und legt keine zweite an', async () => {
     const ct = demoCt('zugang');
     const punkt = teamPunkt(TEAM, ['Musikteam']);

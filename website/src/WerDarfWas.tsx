@@ -206,7 +206,9 @@ function StufenBereich({
           e instanceof Entzogen
         ) {
           setTeilweise(true);
-          setEigene(null);
+          // Nach einem Entzug zeigt ChurchTools die Rolle als „weicht ab“, und vorbelegt wäre dann der Vorschlag – vielleicht eine
+          // höhere Stufe. Darum bleibt die Wahl stehen.
+          setEigene(e instanceof Entzogen ? wahl : null);
           onGesetzt();
         }
       },

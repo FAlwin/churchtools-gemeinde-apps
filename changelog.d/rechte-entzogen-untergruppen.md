@@ -4,5 +4,6 @@
   „gilt in den Untergruppen“ als zwei verschiedene Rechte. Die Apps hielten beides für dasselbe und meldeten ein Recht als
   vorhanden, das im Team selbst nicht wirkt.
 - **In ChurchTools entzogene Rechte werden nicht mehr überschrieben.** Bisher zählten sie in der Prüfliste als vorhanden, und
-  Website und Protokolle setzten sie beim Einrichten stillschweigend neu. Jetzt bleiben sie, wie sie sind, und die App sagt es:
-  in der Vorschau, in der Prüfliste und auf der Seite „Nachweise“. Alles Übrige wird trotzdem eingerichtet.
+  Website und Protokolle setzten sie beim Einrichten stillschweigend neu. Jetzt bleiben sie, wie sie sind. Alles Übrige wird
+  trotzdem eingerichtet, und die App sagt, was entzogen ist: in Vorschau und Prüfliste, auf der Seite „Nachweise“, beim
+  Einrichten einer Gruppe in den Protokollen und unter „Wer darf was“ in der Website.

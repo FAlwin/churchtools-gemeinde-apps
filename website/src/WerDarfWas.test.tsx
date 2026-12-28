@@ -238,6 +238,31 @@ describe('Wer darf was – Untergruppen (W3b-4a)', () => {
     expect(r.ladeWerDarfWas).toHaveBeenCalledTimes(2);
   });
 
+  it('nach einem Entzug bleibt die gewählte Stufe stehen – nie der Vorschlag, der mehr erlauben könnte', async () => {
+    const vorher = {
+      rollen: TECHNIK_ROLLEN,
+      ist: [
+        { rolle: 3401, stufe: 'redakteur' as const },
+        { rolle: 3402, stufe: 'keine' as const },
+      ],
+      untergruppen: [],
+      bildablage: true,
+      baudienst: true,
+    };
+    r.ladeWerDarfWas.mockReset();
+    r.ladeWerDarfWas.mockResolvedValueOnce(vorher).mockResolvedValue({
+      ...vorher,
+      ist: [{ rolle: 3401, stufe: 'abweicht' }, vorher.ist[1]],
+    });
+    r.rechteSetzen.mockRejectedValueOnce(new Entzogen('X steht als entzogen.'));
+    render(<WerDarfWas gruppe={344} kategorien={KAT} />);
+    const feldLeiter = await screen.findByLabelText<HTMLSelectElement>(/Technik-Leiter/);
+    expect(feldLeiter.value).toBe('redakteur');
+    fireEvent.click(screen.getByRole('button', { name: 'Rechte setzen' }));
+    await screen.findByText(/Weicht ab/);
+    expect(screen.getByLabelText<HTMLSelectElement>(/Technik-Leiter/).value).toBe('redakteur');
+  });
+
   it('während ein Bereich setzt, warten die anderen (beide ändern die Rechte der Website-Rollen)', async () => {
     let fertig: () => void = () => {};
     r.untergruppeRechteSetzen.mockReturnValueOnce(new Promise<void>((ok) => (fertig = ok)));

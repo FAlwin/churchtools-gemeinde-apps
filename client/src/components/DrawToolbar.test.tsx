@@ -187,3 +187,20 @@ describe('DrawToolbar – „Bei jedem Chorus zeigen“ (OSN N3b)', () => {
     );
   });
 });
+
+describe('DrawToolbar – „Notizen von …“ unten in der Leiste', () => {
+  it('ohne Recht gibt es den Knopf nicht', () => {
+    setup();
+    expect(screen.queryByLabelText('Notizen von …')).toBeNull();
+  });
+
+  it('meldet den Knopf als Anker – und lässt das Werkzeug, wie es ist', () => {
+    const onOeffnen = vi.fn();
+    const p = setup({ notizen: { offen: false, onOeffnen } });
+    const knopf = screen.getByLabelText('Notizen von …');
+    expect(knopf.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(knopf);
+    expect(onOeffnen).toHaveBeenCalledWith(knopf);
+    expect(p.setDrawTool).not.toHaveBeenCalled();
+  });
+});

@@ -10,6 +10,7 @@ import {
   type Blatt,
   type Flaeche,
 } from '../utils/zoomAusschnitt';
+import { GEZOOMT_AB, zoomSkalaMelden } from '../utils/zoomAnzeige';
 
 interface UseZoomOrchestrationParams {
   /** Basis-Schlüssel für den gespeicherten Zoom einer Seite (ohne Layout-Suffix). */
@@ -212,6 +213,7 @@ export function useZoomOrchestration({
       onInit: (ref) => {
         beobachte(j, ref.instance?.wrapperComponent);
         if (gestureSlot.current === j) return;
+        zoomSkalaMelden(j, 1); // neue Ebene: erst 100 %, ein gespeicherter Zoom meldet sich über onTransformed
         letzterAusschnitt.current[j] = null; // neue Ebene (Blättern/Drehen): alter Ausschnitt gilt nicht
         const saved = zoom.loadZoom(pageIndex + j);
         if (saved) zoom.zoomAnwenden(ref, j, saved);
@@ -232,7 +234,8 @@ export function useZoomOrchestration({
       },
       onTransformed: (_ref, state) => {
         zoom.persistZoom(j);
-        const z = state.scale > 1.01;
+        zoomSkalaMelden(j, state.scale);
+        const z = state.scale > GEZOOMT_AB;
         setZoomedSlots((prev) => {
           if (prev[j] === z) return prev;
           const next: [boolean, boolean] = [prev[0], prev[1]];

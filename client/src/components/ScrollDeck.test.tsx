@@ -52,6 +52,7 @@ function zeige(p: {
   onTippAbbrechen?: () => void;
   onTippRunter?: (x: number, y: number) => void;
   malen?: typeof MALEN;
+  onMalenBeendet?: () => void;
   notizLageFor?: (n: number) => NotizLage | null;
   strict?: boolean;
   festmachenRef?: MutableRefObject<((songId: number) => void) | null>;
@@ -70,6 +71,7 @@ function zeige(p: {
       notizLageFor={p.notizLageFor}
       festmachenRef={p.festmachenRef}
       malen={p.malen}
+      onMalenBeendet={p.onMalenBeendet}
       seite={0}
       onSeite={vi.fn()}
       positionRef={positionRef}
@@ -79,12 +81,15 @@ function zeige(p: {
       schrittRef={schrittRef}
     />
   );
-  const { rerender } = render(deckMit(p.pages ?? [seite(), seite()]), {
+  const seiten = p.pages ?? [seite(), seite()];
+  const { rerender } = render(deckMit(seiten), {
     wrapper: p.strict ? StrictMode : undefined,
   });
   return {
     schrittRef,
     positionRef,
+    /** Dieselben Seiten noch einmal zeichnen – liest `p` neu (z. B. Malen aus). */
+    nochmal: () => rerender(deckMit(seiten)),
     deck: screen.getByTestId('scroll-deck'),
     /** Neuaufbau der Seiten (neue Leinwände, gleiche Maße) – wie nach neu geladenen Einstellungen. */
     neuAufbauen: () => rerender(deckMit([seite(), seite()])),
@@ -466,6 +471,19 @@ describe('ScrollDeck – malen (#608)', () => {
     expect(seiten()[0].querySelector('[data-testid="rollen-malen"][data-beenden]')).not.toBeNull();
     expect(seiten()[0].className).toMatch(/gedimmt/);
     expect(seiten()[1].className).not.toMatch(/gedimmt/);
+  });
+});
+
+describe('ScrollDeck – „Malen beendet“ erst nach dem Speichern', () => {
+  it('meldet sich, wenn die Mal-Ebene fertig ist – nicht im selben Zug wie das Ausschalten', async () => {
+    const onMalenBeendet = vi.fn();
+    const p: Parameters<typeof zeige>[0] = { malen: MALEN, onMalenBeendet };
+    const z = zeige(p);
+    await screen.findByTestId('rollen-malen');
+    p.malen = undefined;
+    z.nochmal();
+    expect(onMalenBeendet).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(onMalenBeendet).toHaveBeenCalledTimes(1));
   });
 });
 

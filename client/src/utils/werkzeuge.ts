@@ -20,6 +20,9 @@ export const WERKZEUG_NAME: Record<WerkzeugId, string> = {
  * Hochformat und einzelne Knöpfe je Lied im Querformat). Die Bedingungen sind die der früheren Einzelknöpfe:
  * Ein Dokument statt Akkorden kennt weder Aussehen noch Team-Notizen; beim Ansehen fremder Notizen
  * gibt es nur den Weg zurück; „Zoom zurücksetzen" nur, wenn reingezoomt ist.
+ *
+ * **Reihenfolge** (28.12.2026): Zoom ganz vorn, dann Aussehen und Tempo, dann Anmerken. „Notizen von …“ ist nur noch
+ * beim Ansehen ein eigener Knopf („Eigene“) – sonst liegt es hinter „Anmerken“ (`hatNotizenWahl`).
  */
 export function verfuegbareWerkzeuge(b: {
   zeigtDokument: boolean;
@@ -28,13 +31,21 @@ export function verfuegbareWerkzeuge(b: {
   teamNotizen: boolean;
 }): WerkzeugId[] {
   const ids: WerkzeugId[] = [];
+  if (b.gezoomt) ids.push('zoom');
   if (!b.zeigtDokument && !b.ansehen) ids.push('aussehen');
   // Tempo bewusst auch ohne gepflegtes Tempo (#145): Genau dann will man eins antippen.
   if (!b.ansehen) ids.push('tempo');
-  if (b.gezoomt) ids.push('zoom');
-  if (b.teamNotizen && !b.zeigtDokument) ids.push('team');
+  if (b.ansehen && hatNotizenWahl(b)) ids.push('team');
   if (!b.ansehen) ids.push('anmerken');
   return ids;
+}
+
+/**
+ * **Darf man hier fremde Notizen wählen?** EINE Regel für den Pfeil an „Anmerken“, den Knopf in der Mal-Leiste und
+ * „Eigene“: nur mit Recht und nicht bei einem gezeigten Dokument.
+ */
+export function hatNotizenWahl(b: { zeigtDokument: boolean; teamNotizen: boolean }): boolean {
+  return b.teamNotizen && !b.zeigtDokument;
 }
 
 /** Kurzwort unter dem Symbol im 4er-Raster am Handy (Scheibe B1). Der volle Name bleibt für Screenreader. */
@@ -49,15 +60,13 @@ export const WERKZEUG_KURZ: Record<WerkzeugId, string> = {
 /**
  * **Knappe Werkzeuge am iPad hochkant** (Variante A „Reiterleiste“, Alwin 27.11.2026): Im breiten Aufbau teilen sich Lieder und
  * Werkzeuge EINE Zeile – je kürzer die Werkzeuge, desto mehr Lieder sind zu sehen. Unter dieser Kopfbreite zeigt „Aussehen“
- * nur das Symbol „Aa“ und „Notizen von …“ nur „Notizen“. Gemessen an der Kopfbreite wie `kopfAufbau`: ein iPad hochkant
- * (744–1032 pt) ist knapp, ein Rechnerfenster ab ~1200 px und das iPad quer (≥ 1180 pt) behalten die vollen Namen.
+ * nur das Symbol „Aa“. Gemessen an der Kopfbreite wie `kopfAufbau`: ein iPad hochkant (744–1032 pt) ist knapp, ein
+ * Rechnerfenster ab ~1200 px und das iPad quer (≥ 1180 pt) behalten die vollen Namen.
  * `title` und `aria-label` behalten immer den vollen Namen.
  */
 export const KNAPP_UNTER_BREITE = 1100;
-/** Welche Werkzeuge knapp nur ihr Symbol zeigen … */
+/** Welche Werkzeuge knapp nur ihr Symbol zeigen. */
 export const KNAPP_NUR_SYMBOL: readonly WerkzeugId[] = ['aussehen'];
-/** … und welche nur ihr Kurzwort (`WERKZEUG_KURZ`). */
-export const KNAPP_KURZWORT: readonly WerkzeugId[] = ['team'];
 
 /** Ist der breite Kopf so schmal, dass die Werkzeuge knapp beschriftet werden? Ohne Messung (0, jsdom): nein. */
 export function werkzeugeKnapp(breite: number): boolean {

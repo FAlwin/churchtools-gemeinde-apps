@@ -192,6 +192,8 @@ ChurchTools-Weboberfläche):
   Music Stand mit einem Zeiger unter seinem Kopfknopf und ist am Handy so breit wie der Kopf – man stellt ein und
   sieht dabei das Blatt. Es ist eine schmale Spalte (340 px); Seltenes steht auf Unterseiten mit „‹“ (Alwin,
   24.12.2026). Baustein: `client/src/components/WerkzeugFenster.tsx`; andere Fenster bleiben Modale.
+  **Dazu „Notizen von …“ (Alwin, 28.12.2026):** die Personen-Liste hängt ebenso an ihrem Knopf – unter dem Pfeil neben
+  „Anmerken“, neben dem Personen-Knopf der Mal-Leiste (`anker` an `WerkzeugFenster`).
 - **`Sheet` mit `knoepfe`** bekommt diesen Aufbau; Kopf und Fuß stehen, der Inhalt dazwischen scrollt (die _eine_
   Scrollfläche des Fensters). Umgezogen wurde App für App (Dienstplaner F2, Musik-App F3, Anmeldungen F4,
   Organigramm und Protokolle F5); seit F5 hat **jedes** Fenster `knoepfe`. Der Test `ui/fenster/fensterAufbau.test.ts`

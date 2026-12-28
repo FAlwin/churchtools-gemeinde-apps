@@ -10,7 +10,7 @@ In Schritt 4 liegen beide übereinander. Nach Schritt 5 ist deren Version aktiv 
 und Schriftgröße übernommen – **deine Tonart und dein Kapo bleiben aber deine**.
 
 1. Das Lied öffnen.
-2. Oben rechts **Werkzeuge → Notizen von …** tippen. Solange man fremde Notizen ansieht, ist der
+2. Oben rechts den **Pfeil neben „Anmerken“** tippen („Notizen von …“). Solange man fremde Notizen ansieht, ist der
    Knopf oben rechts ein **blaues Personen-Symbol** – ein Tipp darauf führt zurück zu den eigenen.
 3. Die Person auswählen und hinschauen.
 4. **Zusammenführen** einschalten und hinschauen.
@@ -36,7 +36,7 @@ und Schriftgröße übernommen – **deine Tonart und dein Kapo bleiben aber dei
 
 **Das brauchst du:** Ein Konto **ohne** das Team-Notizen-Recht.
 
-**Das muss passieren:** Im Werkzeuge-Menü fehlt **„Notizen von …"** ganz. Keine Fehlermeldung,
+**Das muss passieren:** Neben „Anmerken“ fehlt der Pfeil, und in der Mal-Leiste fehlt der Personen-Knopf. Keine Fehlermeldung,
 kein leerer Eintrag.
 
 1. Mit diesem Konto anmelden.
@@ -49,6 +49,34 @@ kein leerer Eintrag.
 - **Betrifft:** `server/src/services/ctCapabilities.ts`, `server/src/controllers/teamNotesController.ts`, `client/src/pages/ChordChart.tsx`, `client/src/utils/chartPageKeys.ts`
 - **Automatisiert:** teilweise – `server/src/services/churchtools.capabilities.test.ts`
 - **Historie:** #149, #152
+
+</details>
+
+### TF-TEAM-03 · Werkzeugleiste: Zoom vorn, Notizen am Pfeil und in der Mal-Leiste
+
+**Das brauchst du:** Ein zweites Konto, das bei dem Lied Notizen teilt; dein Konto darf Team-Notizen sehen. iPad und
+Handy, Liedansicht einmal **Blättern**, einmal **Scrollen**.
+
+**Das muss passieren:** Die Zahl beim Zoom stimmt, ohne dass das Blatt ruckelt; beim Wählen einer Person aus der
+Mal-Leiste geht kein Strich und kein Text verloren.
+
+1. Ins Blatt zoomen: Ganz vorn in der Leiste steht die Größe in Prozent (blau), sie läuft beim Zoomen mit. Im
+   Querformat mit verschieden großen Seiten gilt die Seite, die gerade aktiv ist. Antippen → Blatt wieder normal.
+2. **Klick starten:** Der Puls ist am Metronom-Symbol zu sehen, nichts rückt.
+3. **Pfeil neben „Anmerken"**: Darunter geht das kleine Fenster „Notizen von …" auf. **Anmerken** selbst malt sofort.
+4. **Anmerken**, einen Strich und einen Text setzen (Text noch offen), dann unten in der Mal-Leiste den
+   **Personen-Knopf**: Die Liste steht direkt daneben mit Spitze auf den Knopf.
+5. Fenster ohne Wahl schließen: Du malst weiter.
+6. Erneut öffnen, Person und ggf. Version wählen: Das Malen endet, du siehst ihre Notizen. **Zurück zu den eigenen
+   Notizen**: Strich und Text von Schritt 4 sind noch da.
+7. Am Handy quer: Die Liste bleibt im Bild und lässt sich bei vielen Personen scrollen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/BlattKopf.tsx`, `client/src/components/DrawToolbar.tsx`, `client/src/components/SharersSheet.tsx`, `client/src/components/WerkzeugFenster.tsx`, `client/src/hooks/useNachDemMalen.ts`, `client/src/utils/zoomAnzeige.ts`, `client/src/utils/leistenSpalten.ts`
+- **Automatisiert:** teilweise – `client/src/components/BlattKopf.test.tsx`, `client/src/components/DrawToolbar.test.tsx`, `client/src/hooks/useNachDemMalen.test.tsx`, `e2e/chart-werkzeugleiste.spec.ts`
+- **Historie:** Werkzeugleiste 28.12.2026
 
 </details>
 

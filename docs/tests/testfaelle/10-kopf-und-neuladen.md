@@ -61,7 +61,8 @@ des Bandes.
    **iPad quer und hochkant:** erste Zeile **„← Ablauf“**, der Termin („Gottesdienst – Sonntag, 01. Nov · 10:00“), in der
    Erweiterung ganz rechts Vollbild. Darunter in **einer** Zeile links die **Lied-Leiste** (alle Lieder nummeriert,
    mit Trennstrichen; die sichtbaren grau, das gewählte blau unterstrichen mit Tonart · Fassung · Tempo und Pfeil) und
-   rechts die Knöpfe **Aussehen, Tempo, Anmerken** (mit Recht „Notizen von …“, reingezoomt „Zoom zurücksetzen“).
+   rechts die Knöpfe **Aussehen, Tempo, Anmerken** (mit Recht ein kleiner Pfeil neben „Anmerken“ für „Notizen von …“;
+   reingezoomt ganz vorn die Größe in Prozent, z. B. „130 %“ = Zoom zurücksetzen).
    **Handy hochkant:** keine Titelzeile – Zurück und Vollbild als Symbol links und rechts der Leiste, darunter die
    Knöpfe als Raster mit Symbol und Kurzwort. **Handy quer:** alles in einer Zeile, Knöpfe nur als Symbol – das Blatt
    bleibt so groß wie vorher.
@@ -71,7 +72,7 @@ des Bandes.
    - **Querformat:** das zweite sichtbare Lied antippen → es ist gewählt, das Blatt bleibt stehen, kein Vollbild. Das
      gewählte noch einmal antippen → das Lied-Menü öffnet als Fenster **in der Mitte** (TF-EINST-21).
    - **Tempo** → das Fenster öffnet unter dem Knopf, der Knopf ist hellblau; Puls an → „Tempo“ blau umrandet.
-     **Anmerken** → der Knopf heißt „Anmerken beenden“ (Haken). **Notizen von …** → nur noch „Zurück zu den eigenen
+     **Anmerken** → der Knopf heißt „Anmerken beenden“ (Haken). **Pfeil neben „Anmerken“** → Person wählen → nur noch „Zurück zu den eigenen
      Notizen“; das gewählte Lied öffnet dann kein Lied-Menü.
    - Kein Fenster liegt über der Kopfkarte; der Hinweis „Ablauf geändert“ steht darunter.
    - **Aus der Liederliste** ein Lied öffnen → „← Lieder“, der Liedname als Titel, in der Leiste nur dieses Lied

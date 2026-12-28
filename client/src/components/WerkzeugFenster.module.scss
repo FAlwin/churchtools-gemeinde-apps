@@ -39,3 +39,32 @@ div.rahmen {
   padding-right: max(10px, env(safe-area-inset-right, 0px));
   padding-bottom: max(10px, var(--unten-strich, 0px));
 }
+
+.titel {
+  margin: 2px 4px 8px;
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+// ── An einem Knopf außerhalb der Kopfleiste (Mal-Leiste, Leiste beim Ansehen) ──
+// Lage und Zeiger misst die Komponente; die Höhe begrenzt der Platz am Anker.
+div.links .innen,
+div.oben .innen {
+  max-height: max(60px, var(--anker-hoehe, 320px));
+  padding: 10px;
+}
+
+div.links .zeiger {
+  left: auto;
+  right: -7px;
+  top: clamp(16px, var(--zeiger-oben, 50%), calc(100% - 16px));
+  margin: -6px 0 0;
+  transform: rotate(135deg);
+}
+
+div.oben .zeiger {
+  top: auto;
+  bottom: -7px;
+  transform: rotate(225deg);
+}

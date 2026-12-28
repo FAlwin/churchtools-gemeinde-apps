@@ -54,14 +54,14 @@ interface ImportPreviewBarProps {
   /** Die angezeigte Vorschau wirklich übernehmen – nur aus „Zusammenführen"/„Ersetzen" möglich. */
   onImport: (mode: 'merge' | 'replace') => void;
   /** Andere Person wählen (zurück auf Stufe 1 des Wählers). */
-  onPickOther: () => void;
+  onPickOther: (knopf: HTMLElement) => void;
   /**
    * Anderes Arrangement / andere Version DERSELBEN Person.
    *
    * Eigener Knopf, weil der Weg dorthin sonst über „Andere Person" führt – man müsste dieselbe
    * Person noch einmal auswählen, obwohl man sie gar nicht wechseln will. Von Alwin gewünscht.
    */
-  onPickLevel: () => void;
+  onPickLevel: (knopf: HTMLElement) => void;
   onStop: () => void;
 }
 
@@ -104,7 +104,7 @@ export function ImportPreviewBar({
       {/* Ebene zuerst, dann Person: die kleinere Änderung steht links von der größeren. */}
       <button
         className={styles.pvIcon}
-        onClick={onPickLevel}
+        onClick={(e) => onPickLevel(e.currentTarget)}
         title="Anderes Arrangement / andere Version"
         aria-label="Anderes Arrangement oder andere Version wählen"
       >
@@ -112,7 +112,7 @@ export function ImportPreviewBar({
       </button>
       <button
         className={styles.pvIcon}
-        onClick={onPickOther}
+        onClick={(e) => onPickOther(e.currentTarget)}
         title="Andere Person"
         aria-label="Andere Person wählen"
       >

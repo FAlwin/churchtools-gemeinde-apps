@@ -127,6 +127,47 @@
   flex: 1 1 100%;
 }
 
+// Gruppen der Werkzeuge: Zoom | Aussehen, Tempo | Anmerken (28.12.2026).
+.gruppenTrenner {
+  flex: 0 0 auto;
+  width: 1px;
+  height: 20px;
+  margin: 0 5px;
+  background: var(--track-off);
+}
+
+// „Zoom zurücksetzen“ mit Prozent: blau, die Ziffern gleich breit – beim Zoomen zittert die Leiste nicht.
+.zoom {
+  display: contents;
+
+  > button {
+    color: var(--blue);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+// „Anmerken“ und der Pfeil („Notizen von …“): zwei Knöpfe, die wie einer aussehen – kein Strich dazwischen.
+.paar {
+  display: flex;
+  min-width: 0;
+}
+.kopf .paar > button:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 5px;
+  border-right-width: 0;
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.kopf .paar > button + button {
+  flex: 0 0 auto;
+  min-width: 34px;
+  padding-inline: 5px 9px;
+  border-left-width: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
 .aa {
   font-size: 15px;
   line-height: 1;
@@ -308,10 +349,21 @@
   color: var(--text3);
 }
 
-// Metronom samt Schlag-Punkt im Tempo-Knopf.
+// Metronom samt Schlag-Punkt im Tempo-Knopf. Der Punkt liegt AUF dem Symbol: keine Lücke zum Wort/zur Zahl, und beim
+// Start des Klicks rückt nichts.
 .tempoSymbol {
+  position: relative;
   display: inline-flex;
   align-items: center;
+
+  > span {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    margin: 0;
+    // Zwischen den Schlägen unsichtbar – ein grauer Punkt stünde sonst immer auf dem Metronom.
+    background: transparent;
+  }
 }
 
 // Signal „Puls“: Der ganze Knopf leuchtet auf dem Schlag mit.

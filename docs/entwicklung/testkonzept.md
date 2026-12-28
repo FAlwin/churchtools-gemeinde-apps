@@ -371,8 +371,8 @@ Namensraum `worship:` statt im Konto-Namensraum), `utils/streamCompose` (#251 �
 des Seitenstroms: Reihenfolge, `localPage` je Lied neu gezählt, Versions-Schlüssel je Ebene, ein Lied
 ohne Seiten verschiebt die Zuordnung der anderen NICHT, und der Rückfall von einem nicht ladbaren
 Dokument auf die Akkorde wird **gemeldet** statt still),
-`components/SongMenu` (#198: **jede Auswahl schließt das Menü** – der Aufruf stand vorher elf Mal
-einzeln da; und was bei einem angezeigten Dokument NICHT erscheinen darf, weil es sich auf den
+`components/SongMenu` (#198: **eine Umstellung lässt das Menü offen** und zeigt sofort den neuen
+Stand, **was etwas anderes öffnet, schließt es vorher**; und was bei einem angezeigten Dokument NICHT erscheinen darf, weil es sich auf den
 ChordPro-Text bezieht), `components/ChartAppearanceMenu` (A−/A+ nicht vertauscht, an den Grenzen
 bleibt der Wert stehen), `components/SharersSheet` (beide Stufen, und **beide leeren Fälle sagen
 einen Satz dazu** – eine stumme leere Liste ist eine Sackgasse), `chartSettings.stepFontSize`

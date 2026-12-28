@@ -278,6 +278,18 @@ export function ScrollDeck({
     laufend.current = null;
     const pos = positionRef.current;
     springeZu({ ...pos, seite: Math.min(pos.seite, pages.length - 1) });
+    // Ist das Lied in der Bildmitte kürzer geworden („Nur Text“ bei offenem Lied-Menü), läge an derselben Stelle schon
+    // das nächste – dann wechselte mit dem ersten Scrollen das gewählte Lied. Also nur so weit, dass es in der Mitte
+    // bleibt – und das Ende der Seiten nicht ins Bild rückt, denn dort gilt das letzte Blatt (`seiteInDerMitte`).
+    const el = rootRef.current;
+    const box = seitenRefs.current[pos.mitte];
+    if (el && box && box.offsetHeight > 0 && pos.mitte < pages.length - 1) {
+      const hoechstens = Math.min(
+        oben(pos.mitte) + box.offsetHeight - el.clientHeight / 2 - 1,
+        inhaltHoehe() - el.clientHeight - 2,
+      );
+      if (el.scrollTop > hoechstens) el.scrollTop = Math.max(0, hoechstens);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur bei neuem Seitenstand, nicht bei jeder Position
   }, [loading, pages]);
 

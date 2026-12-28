@@ -21,6 +21,11 @@ interface UseChartNavigationArgs {
    * „Live mitschalten“ (LK2). `true` = erledigt, hier passiert nichts mehr. Leer = blättern wie immer.
    */
   vorDemBlaettern?: MutableRefObject<((richtung: PedalRichtung) => boolean) | null>;
+  /**
+   * Ein Fenster zum aktiven Lied ist offen: Baut ein Umstellen die Seiten neu, bleibt dieses Lied aktiv, auch wenn es
+   * jetzt weniger Seiten hat. Sonst stellte das offene Lied-Menü plötzlich das nächste Lied um (28.12.2026).
+   */
+  liedHalten?: boolean;
 }
 
 /**
@@ -33,6 +38,7 @@ export function useChartNavigation({
   blockedRef,
   pedal,
   vorDemBlaettern,
+  liedHalten = false,
 }: UseChartNavigationArgs) {
   // Seiten-Position im Strom: linke (erste) sichtbare Seite + aktive Seite (angetippte Hälfte).
   const [streamPage, setStreamPage] = useState(0);
@@ -48,6 +54,27 @@ export function useChartNavigation({
   const lastPage = Math.max(0, owners.length - 1);
   // Max. linke Seite: im 2-up stoppt die Navigation eine Seite früher (Paar bleibt voll).
   const maxLeft = landscape && owners.length > 1 ? owners.length - 2 : lastPage;
+
+  // Neuaufbau der Seiten: beim Rendern nachziehen (nicht erst im Effekt), damit kein Bild lang das falsche Lied gilt.
+  const [aufbau, setAufbau] = useState(owners);
+  if (aufbau !== owners) {
+    setAufbau(owners);
+    const vorher = liedHalten ? aufbau[Math.min(activePage, aufbau.length - 1)] : undefined;
+    const jetzt = owners[Math.min(activePage, lastPage)];
+    if (vorher && jetzt && jetzt.songIdx !== vorher.songIdx) {
+      // Die letzte Seite des Lieds, die nicht hinter der bisherigen liegt.
+      let ziel = -1;
+      owners.forEach((o, i) => {
+        if (o.songIdx === vorher.songIdx && (ziel < 0 || o.localPage <= vorher.localPage)) ziel = i;
+      });
+      if (ziel >= 0) {
+        const rechts = landscape ? 1 : 0;
+        const links = Math.min(Math.max(streamPage, ziel - rechts), ziel, maxLeft);
+        setStreamPage(links);
+        setActivePage(ziel);
+      }
+    }
+  }
   // Linke Seite auf maxLeft klemmen (nicht nur lastPage): schrumpft der Strom (z. B. Lied per
   // 2-Spalten-Einstellung von 2 auf 1 Seite), rutscht das Fenster aufs letzte volle Paar →
   // die letzte Seite steht im Querformat RECHTS neben ihrem Vorgänger, nie allein links.

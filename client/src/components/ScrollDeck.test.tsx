@@ -84,6 +84,7 @@ function zeige(p: {
   });
   return {
     schrittRef,
+    positionRef,
     deck: screen.getByTestId('scroll-deck'),
     /** Neuaufbau der Seiten (neue Leinwände, gleiche Maße) – wie nach neu geladenen Einstellungen. */
     neuAufbauen: () => rerender(deckMit([seite(), seite()])),
@@ -157,6 +158,30 @@ describe('ScrollDeck – Bedienung', () => {
     deck.scrollTop = 500;
     neuAufbauen();
     expect(deck.scrollTop).toBe(0);
+  });
+
+  it('wird das Lied in der Bildmitte kürzer, bleibt es dort – das nächste rückt nicht nach (28.12.2026)', () => {
+    // Zwei Seiten à 1000 px, Bildschirm 600. Man steht kurz vor dem Ende der ersten, dann schrumpft sie auf 700.
+    let erste = 1000;
+    const box = (e: HTMLElement) => [...(e.parentElement?.children ?? [])].indexOf(e);
+    vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return box(this) === 1 ? erste : 0;
+    });
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.dataset.testid === 'scroll-inhalt') return erste + 1000;
+      return box(this) === 0 ? erste : 1000;
+    });
+    const d = zeige({});
+    Object.defineProperty(d.deck, 'clientHeight', { value: 600 });
+    d.positionRef.current = { seite: 0, versatz: 650, mitte: 0 };
+    erste = 700;
+    d.neuAufbauen();
+    // Bildmitte = 399 + 300 < 700: noch in der ersten Seite. Ohne Begrenzung stünde man bei 650.
+    expect(d.deck.scrollTop).toBe(399);
   });
 
   it('ein Tipp aufs Blatt schaltet die Leisten', () => {

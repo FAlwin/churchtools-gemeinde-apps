@@ -656,7 +656,7 @@ Ablauf für alle ein, ohne den Editor zu öffnen: dieselben Kärtchen, der Hinwe
 2. Lied-Menü (Tipp aufs gewählte Lied) → neben „Ablauf“ **Mehr ›** → unter „Für alle“ **Ablauf ändern …** antippen.
    Das Fenster zeigt die Kärtchen. **+ Chorus** → **Speichern** → Meldung „Ablauf gespeichert.“ Das Blatt ändert sich
    nicht („Wie im Text“).
-3. Lied-Menü → **Mehr ›** → unter „Auf meinem Blatt“ „Mit Ablaufhinweis“ → das Menü schließt, das Blatt zeigt sofort oben
+3. Lied-Menü → **Mehr ›** → unter „Auf meinem Blatt“ „Mit Ablaufhinweis“ → das Menü bleibt offen, der Haken sitzt dort, **X** → das Blatt zeigt oben
    „Ablauf …“, die Teile bleiben je einmal wie im Text. „Wie gesungen“ → die Teile stehen in Ablauf-Reihenfolge,
    Wiederholungen ausgeschrieben. Mit einem Konto ohne Bearbeiten-Recht ist **Mehr › Auf meinem Blatt** genauso da.
    3a. **Je Lied (18.12.2026):** Ein zweites Lied mit eigenem Ablauf öffnen → es steht weiter nach der Vorgabe aus
@@ -891,12 +891,12 @@ auf der Seite Ablauf. „Tonart wählen“ sieht aus wie vorher und hat darunter
    Teil.“ Ein Kürzel weiter hinten antippen → das Menü schließt, die Rolle gleitet zu diesem Teil (Teil oben, kurz
    blau). Bei „Auf meinem Blatt: Wie im Text“ landet das zweite „C“ beim (einzigen) Chorus; bei „Wie gesungen“ beim
    zweiten Chorus auf der Rolle.
-5. **Mehr ›**: Seite Ablauf mit „Dieses Lied“, **Auf meinem Blatt** (Wahl wirkt sofort und schließt) und – mit Recht –
+5. **Mehr ›**: Seite Ablauf mit „Dieses Lied“, **Auf meinem Blatt** (Wahl wirkt sofort, das Menü bleibt offen) und – mit Recht –
    **Für alle › Ablauf ändern …**. Ohne Recht fehlt dieser Teil. Unter **Bearbeiten ›** steht kein „Ablauf ändern“ mehr.
 6. Lied **ohne** eigenen Ablauf: Gruppe heißt **Teile · kein eigener Ablauf**, jeder Teil einmal. Mit Recht: **Mehr ›** →
    „Das Lied hat noch keinen eigenen Ablauf …“ und **Ablauf anlegen …**. Ohne Recht gibt es kein „Mehr ›“.
 7. **Anzeige**: „Akkorde & Text“, „Nur Text“ und das PDF mit Symbol und Namen in einer Reihe; das Gezeigte ist gewählt.
-   PDF antippen → Menü schließt, das PDF ist zu sehen. Menü wieder öffnen: keine Ablauf-Gruppe (gehört zu den Akkorden).
+   PDF antippen → das Menü bleibt offen, dahinter steht das PDF, die Ablauf-Gruppe ist weg (gehört zu den Akkorden).
 8. **Arrangement**-Kachel: öffnet „Arrangement & Version“ wie bisher. Ohne Recht, mit einem Arrangement und ohne
    Versionen ist die Kachel nur eine Anzeige.
 9. **Kapo**-Kachel: öffnet die Kapo-Seite (TF-CHART-28).
@@ -1275,5 +1275,38 @@ nichts live geschaltet.
 - **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/AblaufMenue.tsx`, `client/src/utils/blattAblauf.ts`, `client/src/utils/liveBlatt.ts`, `ui/bedienung/TextRad.tsx`
 - **Automatisiert:** weitgehend – `blattAblauf.test.ts`, `e2e/chart-ablauf.spec.ts` (auch: keine Live-Anfrage)
 - **Historie:** 27.12.2026
+
+</details>
+
+### TF-CHART-37 · Lied-Menü bleibt nach einer Umstellung offen
+
+**Das brauchst du:** Ein iPad und ein iPhone, einen Gottesdienst mit einem langen Lied (zwei Seiten, mit „Nur Text“ nur
+eine), direkt danach ein weiteres Lied. Ein Lied mit eigenem Ablauf, mit zwei Arrangements, einer eigenen Version und
+einem PDF.
+
+**Das muss passieren:** Wer im Lied-Menü etwas umstellt, bleibt im Menü und sieht dort sofort den neuen Stand. Von selbst
+schließt es nur, wenn etwas anderes aufgeht oder ein Kürzel zum Teil springt.
+
+1. **Anzeige:** „Nur Text“, dann „Akkorde & Text“ und das PDF antippen → das Menü bleibt jedes Mal offen, der gewählte
+   Knopf wechselt, dahinter ändert sich das Blatt.
+2. **Mehr › Auf meinem Blatt:** alle drei Stufen und „Vorgabe“ antippen → der Haken wandert, die Seite bleibt.
+3. **Arrangement**-Kachel: anderes Arrangement antippen → Haken sofort dort, auch wenn „Arrangement wird geladen“ noch
+   läuft. Dann eine Version antippen → Haken wandert. **‹** → die Kachel nennt beides.
+4. **Zweite Seite (Blättern):** Beim langen Lied auf die zweite Seite blättern, Menü öffnen, „Nur Text“ → das Menü gehört
+   weiter zum selben Lied, nicht zum nächsten.
+5. **Scrollen:** Beim langen Lied bis kurz vor sein Ende scrollen, Menü öffnen, „Nur Text“, **X**, ein wenig scrollen →
+   gewählt ist weiter dasselbe Lied.
+6. **Tonart**, **Kapo**, **Als PDF teilen**, **Bearbeiten ›** → Einträge, „Neue Version…“, „⋯“ › Umbenennen, „Anmerkungen
+   übernehmen“, „Ablauf ändern …“ → das Menü ist weg, nur das Neue ist offen.
+7. **X**, Tipp daneben und Escape (Tastatur) schließen wie bisher.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/SongMenu.tsx`, `client/src/components/ScrollDeck.tsx`, `client/src/hooks/useChartNavigation.ts`, `client/src/pages/ChordChart.tsx`
+- **Automatisiert:** weitgehend – `SongMenu.test.tsx` (bleibt offen, neuer Stand, erst schließen dann öffnen),
+  `useChartNavigation.test.ts` (selbes Lied nach dem Neuaufbau), `ScrollDeck.test.tsx` (kürzer gewordenes Lied bleibt in
+  der Mitte), `e2e/chart-arrangement-wechsel.spec.ts`. Von Hand bleiben das iPad und das echte zweite Arrangement
+- **Historie:** 28.12.2026 (Muster Pages/Keynote) – das Menü war nach jeder Auswahl weg
 
 </details>

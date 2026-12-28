@@ -220,3 +220,43 @@ describe('useChartNavigation – wer hat geblättert? (`zug`)', () => {
     });
   });
 });
+
+describe('useChartNavigation – Neuaufbau bei offenem Lied-Fenster (28.12.2026)', () => {
+  /** Lied A hat zwei Seiten, B eine – A wird kürzer („Nur Text“), während man auf seiner zweiten Seite steht. */
+  function umbauen(liedHalten: boolean, start: number, vorher: number[], nachher: number[]) {
+    const h = renderHook(
+      (p: { o: StreamOwner[] }) =>
+        useChartNavigation({
+          owners: p.o,
+          startIndex: 0,
+          blockedRef: { current: false },
+          liedHalten,
+        }),
+      { initialProps: { o: owners(vorher) } },
+    );
+    act(() => h.result.current.setPage(start));
+    const zug = h.result.current.zug;
+    h.rerender({ o: owners(nachher) });
+    return { ...h.result.current, gezaehlt: h.result.current.zug - zug };
+  }
+
+  it('bleibt beim selben Lied, wenn es kürzer wird – ohne als Blättern zu zählen', () => {
+    const r = umbauen(true, 1, [2, 1], [1, 1]);
+    expect([r.activeIdx, r.pageIdx, r.gezaehlt]).toEqual([0, 0, 0]);
+  });
+
+  it('auch wenn ein früheres Lied dasselbe ist: ein Lied davor wird kürzer, das aktive bleibt', () => {
+    const r = umbauen(true, 2, [2, 1, 1], [1, 1, 1]);
+    expect(r.activeIdx).toBe(1);
+  });
+
+  it('ohne offenes Fenster bleibt es wie bisher bei der Seitenzahl', () => {
+    expect(umbauen(false, 1, [2, 1], [1, 1]).activeIdx).toBe(1);
+  });
+
+  it('Querformat: die linke Seite wandert mit, das Lied bleibt sichtbar', () => {
+    landscape.mockReturnValue(true);
+    const r = umbauen(true, 2, [3, 2], [1, 2]);
+    expect([r.pageIdx, r.activeIdx]).toEqual([0, 0]);
+  });
+});

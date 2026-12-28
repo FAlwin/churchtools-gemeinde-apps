@@ -76,6 +76,8 @@ interface PunktBasis {
   /** Bleibt gleich, solange der Punkt dasselbe meint – darunter merkt sich die App bewusst Weggelassenes. */
   id: string;
   titel: string;
+  /** Kurz, was danach geht („darf die App nutzen“) – steht in der Vorschau statt „Rechte kommen dazu“. */
+  zweck?: string;
 }
 
 /** Eine Ablage (Kategorie im Speicher der Erweiterung), die es geben muss. */

@@ -405,3 +405,37 @@ vier Farben (grau, blau, grün, rot).
 - **Historie:** Ruhige Bedienung B8b (20.11.2026, Entwurf „Restliche Bildschirme“ v2, R8/R9/E24)
 
 </details>
+
+### TF-EXT-14 · Musik-App geführt einrichten
+
+**Das brauchst du:** Die Test-Instanz mit dem aktuellen Paket der Musik-App, zwei Personen mit Admin-Recht und eine Person
+mit dem Status „Mitglied“. Für Schritt 1 bis 4 eine Musik-App, die noch nie eingerichtet wurde (sonst mit Schritt 5 anfangen).
+
+**Das muss passieren:** Die App führt mit zwei Fragen durch die Einrichtung, zeigt jede Änderung vorher und prüft danach,
+ob alles stimmt. Ohne deinen Klick ändert sich in ChurchTools nichts, und es wird nie ein Recht weggenommen.
+
+1. Als Admin **Einstellungen** öffnen: An „Verwaltung“ steht rot **offen**, darin an der Zeile **Einrichtung** ebenso.
+2. **Einrichtung → Einrichten …**: „Mitglied“ ist vorgeschlagen. **Weiter**, eine Gruppe wählen, eine Rolle anhaken,
+   **Weiter**.
+3. Vorschau ansehen, **Mehr** öffnen. Fenster schließen → in ChurchTools ist nichts angelegt.
+4. Noch einmal bis zur Vorschau, dann einrichten → „Die Musik App ist startklar“. In ChurchTools unter Berechtigungen
+   nachsehen: Der Status und die Rolle haben genau die Rechte aus der Anleitung, nirgends „-- Alle --“.
+5. Läuft die App schon von Hand eingerichtet: kein rotes „offen“. **Einrichtung → Auswahl festlegen …** übernimmt die
+   heutigen Gruppen; fehlt kein Recht, wird auch keines vergeben. Links und Standard-Ansicht sind danach unverändert.
+6. Nach dem Schließen steht an der Zeile grün **eingerichtet** (vor der ersten Prüfung steht dort nichts). In ChurchTools dem Status bei „Einstellungen der Musik App“ das Recht „Daten in Kategorie sehen“ nehmen, dann
+   **Einrichtung** öffnen → „1 Punkt offen“, genau dieses Recht ist genannt. **Beheben …** stellt es wieder her.
+7. Als zweite Admin-Person ohne Rechte an den Ablagen: rotes „offen“, **Rechte geben …** → danach steht die Prüfliste da.
+   In ChurchTools gibt es weiter genau zwei Ablagen der Musik App.
+8. Als Mitglied: Die App läuft wie bisher, von der Einrichtung ist nichts zu sehen. In der Musik-App mit eigenem
+   Server gibt es die Zeile „Einrichtung“ auch für Admins nicht.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/components/einrichtung/Einrichtung.tsx`, `client/src/components/einrichtung/Assistent.tsx`, `client/src/hooks/useEinrichtung.ts`, `client/src/services/ctEinrichtung.ts`, `shared/musik/einrichtungSoll.ts`, `shared/musik/eigenerZugang.ts`
+- **Automatisiert:** teilweise – `ctEinrichtung.test.ts` (ganzer Lauf, zweiter Durchlauf, Abbruch, Lücke, nicht prüfbar, zweite
+  Admin-Person), `einrichtungSoll.test.ts` (Soll gegen die Tabelle der Anleitung), `Settings.extension.test.tsx` (Zeile und Etikett);
+  ob ChurchTools die Rechte an einer Ablage annimmt, die man selbst nicht sieht (Schritt 7), zeigt nur dieser Fall
+- **Historie:** ER-5a (28.12.2026)
+
+</details>

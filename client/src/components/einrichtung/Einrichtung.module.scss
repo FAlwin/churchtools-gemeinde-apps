@@ -1,0 +1,54 @@
+// Einrichtung in ChurchTools (ER-5a) – Aufbau wie in den anderen Erweiterungen, Werte aus ui/design.
+@use '@ui/design/mixins' as m;
+
+.inhalt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.leise {
+  font-size: 13.5px;
+  color: var(--text2);
+
+  a {
+    color: var(--blue-ink);
+    font-weight: 700;
+  }
+}
+
+.fehler {
+  font-size: 14px;
+  color: var(--red);
+}
+
+.gruppe {
+  padding: 4px 12px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+}
+
+.gruppenKopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.auswahl {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.feld {
+  @include m.eingabefeld;
+  height: var(--knopf-hoehe);
+  padding: 0 10px;
+  font-size: 15px;
+}

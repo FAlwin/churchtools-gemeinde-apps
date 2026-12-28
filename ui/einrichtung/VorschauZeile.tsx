@@ -32,11 +32,12 @@ export function VorschauZeile({
       ? 'wird angelegt, nötig'
       : !an
         ? 'nicht gewählt'
-        : p.art === 'eigen'
-          ? 'wird gespeichert'
-          : rechte.length === 1
-            ? '1 Recht kommt dazu'
-            : 'Rechte kommen dazu';
+        : (p.zweck ??
+          (p.art === 'eigen'
+            ? 'wird gespeichert'
+            : rechte.length === 1
+              ? '1 Recht kommt dazu'
+              : 'Rechte kommen dazu'));
   return (
     <li>
       <div className={styles.zeile}>

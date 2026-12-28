@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render as rendern, screen, within } from '@testing-library/react';
 import { DEFAULT_SITE_CONFIG } from '@shared/types/index';
+import type { ReactNode } from 'react';
+import type { Punkt } from '@shared/ct/einrichtung';
+import type { KurzStand, PruefStand } from '../services/ctEinrichtung';
 
 /**
  * **„Einstellungen" (früher „Mehr") in der ChurchTools-Erweiterung** (#336): Was es dort nicht gibt, erscheint nicht – kein
@@ -19,9 +23,26 @@ vi.mock('../services/funktionen', async (original) => ({
     abwesenheiten: false,
     liedtextSuche: false,
     hinweisAufServerVariante: true,
-    einstellungenInChurchTools: true,
+    einrichtung: true,
   },
 }));
+const kurzStand = vi.fn<() => Promise<KurzStand>>();
+const ladePruefung = vi.fn<() => Promise<PruefStand>>();
+vi.mock('../services/ctEinrichtung', () => ({
+  kurzStand: () => kurzStand(),
+  ladePruefung: () => ladePruefung(),
+}));
+const PUNKT: Punkt = {
+  art: 'rechte',
+  id: 'nutzer:status:1',
+  titel: 'Status „Mitglied“',
+  ziel: { art: 'status', id: 1 },
+  rechte: [],
+};
+const liste = (art: 'ok' | 'fehlt' | 'nichtPruefbar'): PruefStand => ({
+  art: 'liste',
+  befunde: [{ punkt: PUNKT, stand: art === 'fehlt' ? { art, rechte: [] } : { art } }],
+});
 vi.mock('../hooks/useSiteConfig', () => ({
   useUpdateSiteConfig: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
   useGroups: () => ({
@@ -57,7 +78,14 @@ vi.mock('../components/UpdateSuche', () => ({ UpdateSuche: () => <div>Update-Suc
 const { Settings } = await import('./Settings');
 const { PROJEKT_ADRESSE } = await import('../services/funktionen');
 
-function zeige(): void {
+const render = (ui: ReactNode) =>
+  rendern(<QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>);
+
+beforeEach(() => {
+  kurzStand.mockReset().mockResolvedValue('fertig');
+});
+
+function zeige(isAdmin = true): void {
   render(
     <Settings
       site={{ ...DEFAULT_SITE_CONFIG, orgName: 'ECG Donrath' }}
@@ -67,7 +95,7 @@ function zeige(): void {
       setThemePref={vi.fn()}
       wakePref={false}
       onToggleWake={vi.fn()}
-      isAdmin
+      isAdmin={isAdmin}
       canUseGlobalNotes={false}
       userName="Alwin Friesen"
       onLogout={vi.fn()}
@@ -78,7 +106,7 @@ function zeige(): void {
 }
 
 /** Am iPad-Aufbau (jsdom): Die Zeile der Übersicht öffnet den Bereich rechts – der Zustand kommt hier von außen. */
-function zeigeBereich(bereich: 'verwaltung' | 'gottesdienst'): void {
+function zeigeBereich(bereich: 'verwaltung' | 'gottesdienst', isAdmin = true): void {
   render(
     <Settings
       site={{ ...DEFAULT_SITE_CONFIG, orgName: 'ECG Donrath' }}
@@ -88,7 +116,7 @@ function zeigeBereich(bereich: 'verwaltung' | 'gottesdienst'): void {
       setThemePref={vi.fn()}
       wakePref={false}
       onToggleWake={vi.fn()}
-      isAdmin
+      isAdmin={isAdmin}
       canUseGlobalNotes={false}
       userName="Alwin Friesen"
       onLogout={vi.fn()}
@@ -126,8 +154,63 @@ describe('„Einstellungen" in der ChurchTools-Erweiterung', () => {
     expect(screen.getByText('Anmerkungen')).toBeTruthy();
     expect(screen.queryByText('Organisation / Name')).toBeNull();
     expect(screen.queryByText('Termin-Arten')).toBeNull();
-    // Ohne Leserecht an der Kategorie bekommen Musiker die Einstellungen nicht – das steht dabei.
-    expect(screen.getByText(/view custom data/)).toBeTruthy();
+  });
+
+  describe('Einrichtung (ER-5a)', () => {
+    const zeile = () => screen.getByRole('button', { name: /^Einrichtung/ });
+
+    it('einmal fertig, heute noch nicht geprüft: kein Etikett, auch kein grünes', async () => {
+      zeigeBereich('verwaltung');
+      await vi.waitFor(() => expect(kurzStand).toHaveBeenCalled());
+      expect(await within(zeile()).findByText(/Prüfen, ob/)).toBeTruthy();
+      expect(screen.queryByText('eingerichtet')).toBeNull();
+      expect(screen.queryByText('offen')).toBeNull();
+    });
+
+    it.each<[string, PruefStand | Error, string | null]>([
+      ['alles in Ordnung', liste('ok'), 'eingerichtet'],
+      ['ein Recht fehlt', liste('fehlt'), 'offen'],
+      ['nicht prüfbar', liste('nichtPruefbar'), null],
+      ['eigene Rechte fehlen', { art: 'zugang', punkt: PUNKT }, 'offen'],
+      ['ChurchTools antwortet nicht', new Error('weg'), null],
+    ])('nach der Prüfung – %s', async (_name, ergebnis, etikett) => {
+      if (ergebnis instanceof Error) ladePruefung.mockRejectedValue(ergebnis);
+      else ladePruefung.mockResolvedValue(ergebnis);
+      zeigeBereich('verwaltung');
+      fireEvent.click(zeile());
+      const fenster = await screen.findByRole('dialog', {}, { timeout: 4000 }); // wird nachgeladen
+      await vi.waitFor(() => expect(ladePruefung).toHaveBeenCalled());
+      fireEvent.click(await within(fenster).findByRole('button', { name: 'Fenster schließen' }));
+      await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      for (const text of ['eingerichtet', 'offen'])
+        expect(within(zeile()).queryAllByText(text)).toHaveLength(text === etikett ? 1 : 0);
+    });
+
+    it('nicht eingerichtet: „offen“ an der Zeile und schon in der Übersicht', async () => {
+      kurzStand.mockResolvedValue('offen');
+      zeigeBereich('verwaltung');
+      expect(await within(zeile()).findByText('offen')).toBeTruthy();
+      expect(
+        within(screen.getByRole('button', { name: /^Verwaltung/ })).getByText('offen'),
+      ).toBeTruthy();
+    });
+
+    it('ChurchTools antwortet nicht: die Zeile bleibt, behauptet aber nichts', async () => {
+      kurzStand.mockRejectedValue(new Error('weg'));
+      zeigeBereich('verwaltung');
+      await vi.waitFor(() => expect(kurzStand).toHaveBeenCalled());
+      expect(zeile()).toBeTruthy();
+      expect(screen.queryByText('offen')).toBeNull();
+      expect(screen.queryByText('eingerichtet')).toBeNull();
+    });
+
+    it('ohne Admin-Recht: keine Zeile, keine Abfrage', async () => {
+      zeige(false);
+      await Promise.resolve();
+      expect(screen.queryByText('offen')).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Einrichtung/ })).toBeNull();
+      expect(kurzStand).not.toHaveBeenCalled();
+    });
   });
 
   it('der eine Hinweis mit „Mehr erfahren" zur Projektseite', () => {

@@ -1,7 +1,8 @@
 import type { SiteConfig } from '@shared/types/index';
+import { Etikett } from '@ui/bedienung/Etikett';
+import { KlickZeile } from '@ui/bedienung/KlickZeile';
+import type { EinrichtungsHook } from '../hooks/useEinrichtung';
 import type { Verwaltung } from '../hooks/useVerwaltung';
-import { KATEGORIE_NAME } from '../services/ctEinstellungen';
-import { TEILEN_KATEGORIE } from '../services/ctTeilen';
 import { funktionen } from '../services/funktionen';
 import { speicherFehler } from '../utils/speicherFehler';
 import { SchalterZeile } from './SchalterZeile';
@@ -11,10 +12,18 @@ import styles from '../pages/Settings.module.scss';
 
 /**
  * Die Zeilen der Verwaltung (Einstellungen › Verwaltung) – nur für Admins (#407: aus `pages/Settings.tsx`
- * herausgelöst). Drei Gruppen (28.12.2026). Jede Zeile öffnet ein Fenster aus `VerwaltungFenster`. Was es in dieser
+ * herausgelöst). Drei Gruppen (28.12.2026), in ChurchTools dazu die Einrichtung (ER-5a). Jede Zeile öffnet ein Fenster aus `VerwaltungFenster`. Was es in dieser
  * Auslieferung (noch) nicht gibt, fehlt – eine Einstellung ohne Wirkung wäre ein toter Knopf (`funktionen.ts`).
  */
-export function VerwaltungZeilen({ site, v }: { site: SiteConfig; v: Verwaltung }) {
+export function VerwaltungZeilen({
+  site,
+  v,
+  einrichtung,
+}: {
+  site: SiteConfig;
+  v: Verwaltung;
+  einrichtung: EinrichtungsHook;
+}) {
   const arten = (site.terminArten ?? []).length;
   return (
     <>
@@ -71,18 +80,20 @@ export function VerwaltungZeilen({ site, v }: { site: SiteConfig; v: Verwaltung 
           </button>
         )}
       </EinstellungsGruppe>
-      {funktionen.einstellungenInChurchTools && (
-        <p className={styles.gruppenHinweis}>
-          Damit alle diese Einstellungen bekommen, brauchen sie in ChurchTools für die Musik App die
-          Rechte „view custom category" und „view custom data" für „{KATEGORIE_NAME}".
-          {site.musicianGroupIds.length > 0 && (
-            <>
-              {' '}
-              Für Team-Notizen zusätzlich für „{TEILEN_KATEGORIE.name}" dieselben zwei sowie „create
-              custom data" und „delete custom data".
-            </>
-          )}
-        </p>
+      {einrichtung.zeile && (
+        <EinstellungsGruppe titel="ChurchTools" ort={ORT_GEMEINDE}>
+          <KlickZeile className={styles.setRow} onClick={einrichtung.oeffnen}>
+            <span className={styles.textMitHinweis}>
+              <span className={styles.setLabel}>Einrichtung</span>
+              <span className={styles.zeilenHinweis}>{einrichtung.zeile.hinweis}</span>
+            </span>
+            {einrichtung.zeile.etikett && (
+              <Etikett ton={einrichtung.zeile.etikett.ton}>
+                {einrichtung.zeile.etikett.text}
+              </Etikett>
+            )}
+          </KlickZeile>
+        </EinstellungsGruppe>
       )}
     </>
   );

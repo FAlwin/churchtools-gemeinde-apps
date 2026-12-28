@@ -9,8 +9,16 @@
  * jeder mit Schreibrecht an der Kategorie ändern kann.
  */
 import { z } from 'zod';
+import type { KategorieAngabe } from './modulDaten';
 import { sichererLink } from './sichereAdresse';
 import { DEFAULT_SITE_CONFIG, SITE_CONFIG_GRENZEN, type SiteConfig } from '../types/index';
+
+/** Die Ablage der Einstellungen in der Erweiterung, wie sie in ChurchTools erscheint. Das Kürzel nie ändern. */
+export const EINSTELLUNGEN_KATEGORIE: KategorieAngabe = {
+  kuerzel: 'musikapp-einstellungen',
+  name: 'Einstellungen der Musik App',
+  beschreibung: 'Von der Musik App angelegt – bitte nicht löschen.',
+};
 
 /** Nur echte Web-Links zulassen – verhindert `javascript:`/`data:`-XSS in gerenderten Links. */
 const linkSchema = z.object({

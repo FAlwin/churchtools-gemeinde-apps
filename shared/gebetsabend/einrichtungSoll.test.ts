@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import type { RechtSoll } from '../ct/einrichtung';
 import { DATEN_RECHT_SCHLUESSEL } from '../ct/rollenRechte';
+import { statusAus } from '../ct/status';
 import { KATEGORIEN } from './einrichten';
 import {
   abschnittVon,
@@ -10,7 +11,6 @@ import {
   punkteAus,
   RECHTE_TECHNIK,
   RECHTE_ZUHOEREN,
-  statusAus,
   vorschlag,
 } from './einrichtungSoll';
 

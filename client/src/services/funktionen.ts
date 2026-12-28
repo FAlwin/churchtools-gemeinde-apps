@@ -25,10 +25,10 @@ export const funktionen = {
    */
   gemeindeName: !istExtension,
   /**
-   * Die Einstellungen liegen im Datenbereich der Erweiterung (3b-4) – und erreichen Musiker nur, wenn
-   * ihre Gruppe die Kategorie sehen darf. Das sagt die Verwaltung dazu.
+   * Die geführte Einrichtung in ChurchTools (ER-5a): Ablagen und Rechte der Erweiterung. Auf dem eigenen Server gibt es
+   * beides nicht.
    */
-  einstellungenInChurchTools: istExtension,
+  einrichtung: istExtension,
   /** Abwesenheiten samt Termin-Arten – in der Extension ab 3b-3. */
   abwesenheiten: !istExtension,
   /**
@@ -52,3 +52,7 @@ export const funktionen = {
  */
 export const PROJEKT_ADRESSE =
   'https://github.com/FAlwin/churchtools-gemeinde-apps#f%C3%BCr-andere-gemeinden';
+
+/** Der Vorschlag für Rechte, die nicht zur Erweiterung selbst gehören (Lieder, Abläufe …). Überschrift umbenannt → mitziehen. */
+export const RECHTE_ANLEITUNG =
+  'https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/ERWEITERUNG.md#weitere-rechte--vorschlag';

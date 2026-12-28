@@ -1,4 +1,4 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SiteConfig } from '@shared/types/index';
 import type { Theme, ThemePref } from '../types/index';
 import { SeitenGeruest } from '../components/SeitenGeruest';
@@ -27,6 +27,7 @@ import {
   sichtbareBereiche,
   type EinstellungenBereich,
 } from '../utils/einstellungenBereiche';
+import { useEinrichtung } from '../hooks/useEinrichtung';
 import { useVerwaltung } from '../hooks/useVerwaltung';
 import { useSharing } from '../hooks/useSharing';
 import { isOfflineAutoEnabled, setOfflineAutoEnabled } from '../services/offlineAuto';
@@ -58,6 +59,9 @@ import { useEigeneImBlatt, useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import styles from './Settings.module.scss';
 import { funktionen } from '../services/funktionen';
 import { ServerVarianteHinweis } from '../components/ServerVarianteHinweis';
+
+/** Erst beim Öffnen geladen: Die meisten brauchen sie nie, auf dem eigenen Server gibt es sie nicht. */
+const Einrichtung = lazy(() => import('../components/einrichtung/Einrichtung'));
 
 interface SettingsProps {
   site: SiteConfig;
@@ -128,6 +132,7 @@ export function Settings({
   const handy = useMedienAbfrage(HANDY_BREITE);
   const { blatt } = useBlatt();
   const verwaltung = useVerwaltung(site, isAdmin);
+  const einrichtung = useEinrichtung(isAdmin);
   const [autoOffline, setAutoOffline] = useState(isOfflineAutoEnabled());
   const [liedansicht, setLiedansichtState] = useState(getLiedansicht);
   const [liveMitschalten, setLiveMitschaltenState] = useState(getLiveMitschalten);
@@ -189,6 +194,10 @@ export function Settings({
     teilen: sharing,
     links: site.links,
   });
+
+  // In der Übersicht nur, wenn etwas zu tun ist.
+  const einrichtungOffen =
+    einrichtung.zeile?.etikett?.ton === 'rot' ? einrichtung.zeile.etikett : undefined;
 
   const inhalt: Record<EinstellungenBereich, () => ReactNode> = {
     aussehen: () => (
@@ -406,7 +415,7 @@ export function Settings({
       </EinstellungsGruppe>
     ),
 
-    verwaltung: () => <VerwaltungZeilen site={site} v={verwaltung} />,
+    verwaltung: () => <VerwaltungZeilen site={site} v={verwaltung} einrichtung={einrichtung} />,
   };
 
   const profil = (
@@ -423,7 +432,12 @@ export function Settings({
     <div className={styles.liste}>
       <EinstellungsListe
         strich={1.75}
-        eintraege={sichtbar.map((b) => ({ id: b, ...BEREICHE[b], stand: staende[b] }))}
+        eintraege={sichtbar.map((b) => ({
+          id: b,
+          ...BEREICHE[b],
+          stand: staende[b],
+          ...(b === 'verwaltung' && einrichtungOffen && { etikett: einrichtungOffen }),
+        }))}
         aktiv={handy ? undefined : (offen ?? undefined)}
         onOeffnen={(b) => {
           seite.oeffnen(b, handy);
@@ -467,7 +481,20 @@ export function Settings({
     </>
   );
 
-  const fenster = <VerwaltungFenster site={site} isAdmin={isAdmin} v={verwaltung} />;
+  const fenster = (
+    <>
+      <VerwaltungFenster site={site} isAdmin={isAdmin} v={verwaltung} />
+      {einrichtung.offen && (
+        <Suspense fallback={null}>
+          <Einrichtung
+            onSchliessen={einrichtung.schliessen}
+            onGeaendert={einrichtung.neuLaden}
+            onGeprueft={einrichtung.setGeprueft}
+          />
+        </Suspense>
+      )}
+    </>
+  );
 
   if (handy && offen) {
     return (

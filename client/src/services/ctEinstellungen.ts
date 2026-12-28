@@ -14,7 +14,7 @@
  * Der Gemeindename steht nicht im Wert: Er kommt aus ChurchTools (`/api/info`).
  */
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from '@shared/types/index';
-import { einstellungenPruefen } from '@shared/ct/einstellungen';
+import { EINSTELLUNGEN_KATEGORIE, einstellungenPruefen } from '@shared/ct/einstellungen';
 import { ApiError } from './api';
 import {
   inhaltAus,
@@ -30,8 +30,8 @@ import {
 } from './ctModulDaten';
 
 /** Kürzel und Name der Kategorie, wie sie in ChurchTools erscheint (Administration → Erweiterung). */
-export const KATEGORIE_KUERZEL = 'musikapp-einstellungen';
-export const KATEGORIE_NAME = 'Einstellungen der Musik App';
+export const KATEGORIE_KUERZEL = EINSTELLUNGEN_KATEGORIE.kuerzel;
+export const KATEGORIE_NAME = EINSTELLUNGEN_KATEGORIE.name;
 /** Kennung im Wert – damit ein fremder Wert in derselben Kategorie nicht für unserer gehalten wird. */
 const ART = 'musikapp-einstellungen';
 const FASSUNG = 1;
@@ -69,15 +69,23 @@ function unserWert(werte: Wert[]): Wert | null {
  */
 export async function gespeicherteEinstellungen(): Promise<Ablage['config'] | null> {
   try {
-    const modul = await modulId();
-    const kategorie = await kategorieSuchen(modul, KATEGORIE_KUERZEL);
-    if (kategorie === null) return null;
-    const wert = unserWert(await werteLesen(modul, kategorie));
-    return wert ? ablageAus(wert) : null;
+    return await einstellungenLesen();
   } catch (e) {
     if (istDauerhaftLeer(e)) return null;
     throw e;
   }
+}
+
+/**
+ * Dasselbe, aber **jeder** Lesefehler wirft, auch ein fehlendes Recht – für die Einrichtung, die danach schreibt: Aus „darf ich
+ * nicht lesen“ dürfen dort keine Vorgaben werden. `null` nur ohne Ablage oder ohne gespeicherten Wert.
+ */
+export async function einstellungenLesen(): Promise<Ablage['config'] | null> {
+  const modul = await modulId();
+  const kategorie = await kategorieSuchen(modul, KATEGORIE_KUERZEL);
+  if (kategorie === null) return null;
+  const wert = unserWert(await werteLesen(modul, kategorie));
+  return wert ? ablageAus(wert) : null;
 }
 
 /**
@@ -109,15 +117,7 @@ export async function einstellungenSpeichern(eingabe: SiteConfig): Promise<SiteC
   }
 
   const modul = await modulId();
-  const kategorie = await kategorieSicherstellen(
-    modul,
-    {
-      kuerzel: KATEGORIE_KUERZEL,
-      name: KATEGORIE_NAME,
-      beschreibung: 'Von der Musik App angelegt – bitte nicht löschen.',
-    },
-    VERWEIGERT,
-  );
+  const kategorie = await kategorieSicherstellen(modul, EINSTELLUNGEN_KATEGORIE, VERWEIGERT);
 
   const vorhanden = unserWert(await werteLesen(modul, kategorie));
   if (vorhanden) await wertAendern(modul, kategorie, vorhanden.id, text, VERWEIGERT);

@@ -6,6 +6,7 @@ import {
   einrichtenStand,
   type EinrichtungsLage,
 } from '@shared/anmeldung/einrichtungSoll';
+import { WEG_ZUR_ERLAUBTEN_HERKUNFT } from '@shared/anmeldung/erlaubteHerkunft';
 import { WEG_ZUR_EINRICHTUNG } from '@shared/anmeldung/einstellungenKategorie';
 import s from './Startseite.module.scss';
 
@@ -83,7 +84,7 @@ export function ErstEinrichten({
           </li>
           <li>
             In ChurchTools die Adresse als <b>erlaubte Herkunft</b> eintragen – sonst darf das
-            Formular nicht mit ChurchTools sprechen.
+            Formular nicht mit ChurchTools sprechen: {WEG_ZUR_ERLAUBTEN_HERKUNFT}.
           </li>
           <li>Hier unter „Einstellungen“ die Adresse eintragen.</li>
         </ol>

@@ -113,7 +113,12 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
       expect(gm.pruefeFormularSeite).toHaveBeenCalledWith('https://anmeldung.beispiel.de/'),
     );
     expect(await screen.findByText(/Die Seite antwortet/)).toBeTruthy();
-    expect(screen.getByText(/fehlt in ChurchTools bei den erlaubten Herkünften/)).toBeTruthy();
+    // Mit dem Klickweg dorthin – sonst findet den Punkt niemand (Rückmeldung 29.12.2026).
+    expect(
+      screen.getByText(
+        /fehlt in ChurchTools bei den erlaubten Herkünften.*Integrationen → Cross-Origin Resource Sharing/,
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
       expect(gm.speichereGemeindeEinstellungen).toHaveBeenCalledWith({

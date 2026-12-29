@@ -196,6 +196,73 @@ describe('Schritt mit Bedingung – übersprungen', () => {
     expect(seiteSichtbar(f, seiten(f)[3], keiner)).toBe(false);
   });
 
+  /** „Abschluss“ (Schritt je Person, nur mit Geburtsdatum), dahinter unter dem Kasten die Pflichtfrage „Fahrt“. */
+  function mitFrageDarunter(): Formular {
+    const f = freizeit();
+    feld(f, 's4').bed = wenn('birth', 'ausgefuellt');
+    f.anmeldung.splice(
+      f.anmeldung.findIndex((x) => x.id === 'price'),
+      0,
+      frage('fahrt', 'text', { zustand: 'pflicht', unterKasten: true }),
+    );
+    return f;
+  }
+  const jonas = { pname: { vor: 'Jonas', nach: 'Beispiel' } };
+  const maria = { pname: { vor: 'Maria', nach: 'Beispiel' }, birth: '1988-04-12' };
+
+  it('Pflichtfrage unter dem Kasten in einem Schritt je Person: zu sehen und verlangt, sobald die Seite erscheint', () => {
+    const f = mitFrageDarunter();
+    const e = { wer: 'familie' as const, formular: f };
+    // Es genügt, dass der Schritt für irgendeine Person gilt – hier die zweite.
+    const a = antworten({ mit: 'Nein' }, [jonas, maria]);
+    const seite = seiten(f)[3];
+    expect(ids(seite.unten)).toContain('fahrt');
+    expect(seiteSichtbar(f, seite, a)).toBe(true);
+    expect(feldSichtbar(f, feld(f, 'fahrt'), a)).toBe(true);
+    expect(pruefeAntworten(e, a)).toContain('anmeldung.fahrt');
+    expect(
+      leeren(f, antworten({ mit: 'Nein', fahrt: 'Bus' }, [jonas, maria])).anmeldung.fahrt,
+    ).toBe('Bus');
+    // Gilt er für niemanden, fehlt die Seite – und mit ihr die Frage.
+    const keiner = antworten({ mit: 'Nein', fahrt: 'Bus' }, [jonas]);
+    expect(seiteSichtbar(f, seite, keiner)).toBe(false);
+    expect(feldSichtbar(f, feld(f, 'fahrt'), keiner)).toBe(false);
+    expect(pruefeAntworten(e, keiner)).not.toContain('anmeldung.fahrt');
+    expect(leeren(f, keiner).anmeldung.fahrt).toBeUndefined();
+  });
+
+  it('eine Frage je Person, die an der Frage unter dem Kasten hängt, sieht dieselbe Antwort bei allen Personen', () => {
+    const f = mitFrageDarunter();
+    f.person.splice(1, 0, frage('sitz', 'text', { bed: wenn('fahrt', 'ist', 'Bus') }));
+    const a = antworten({ mit: 'Nein', fahrt: 'Bus' }, [jonas, maria]);
+    // Jonas hat kein Geburtsdatum – „Fahrt“ ist trotzdem gefragt (Maria), also gilt die Antwort auch für ihn.
+    expect([0, 1].map((i) => feldSichtbar(f, feld(f, 'sitz'), a, i))).toEqual([true, true]);
+  });
+
+  it('ein Schritt, der an einer Frage aus ihm selbst hängt, bringt die Prüfung nicht zum Stehen', () => {
+    const f = mitFrageDarunter();
+    feld(f, 's4').bed = {
+      modus: 'eine',
+      regeln: [
+        { feld: 'fahrt', op: 'ausgefuellt' },
+        { feld: 'fahrt', op: 'ist', wert: 'Bus' },
+      ],
+    };
+    // Zählt mit und bricht ab, statt den Testlauf aufzuhängen.
+    let zugriffe = 0;
+    const bed = feld(f, 's4').bed;
+    Object.defineProperty(feld(f, 's4'), 'bed', {
+      get() {
+        if (++zugriffe > 1000) throw new Error('Die Prüfung dreht sich im Kreis.');
+        return bed;
+      },
+    });
+    // Acht Personen: Der Kreis darf auch nicht je Person neu beginnen.
+    const a = antworten({ mit: 'Nein', fahrt: 'Bus' }, Array(8).fill(maria));
+    expect(feldSichtbar(f, feld(f, 'fahrt'), a)).toBe(false);
+    expect(seiteSichtbar(f, seiten(f)[3], a)).toBe(false);
+  });
+
   it('die Bedingung eines Schritts darf nur auf Fragen davor schauen – sonst kaputt', () => {
     const f = freizeit();
     feld(f, 's2').bed = wenn('allergy', 'ausgefuellt');

@@ -239,11 +239,14 @@ function antwortVon(b: Blick, q: Feld): Antwort {
   return b.person === undefined ? undefined : b.a.personen[b.person]?.[q.id];
 }
 
-function regelErfuellt(b: Blick, ziel: Feld, r: Regel, tiefe: number): boolean {
+/** Der Weg der Prüfung bis hierher – welche Fragen (und für wen) gerade geprüft werden. Erkennt einen Kreis. */
+type Weg = readonly string[];
+
+function regelErfuellt(b: Blick, ziel: Feld, r: Regel, weg: Weg): boolean {
   const q = [...b.f.anmeldung, ...b.f.person].find((x) => x.id === r.feld);
   // Kaputte Regel (Quelle weg oder an falscher Stelle) gilt als nicht erfüllt – `bedingungFehler` meldet sie.
   if (!q || !quelleErlaubt(b.f, ziel, q)) return false;
-  if (!sichtbarIntern(b, q, tiefe + 1)) return false;
+  if (!sichtbarIntern(b, q, weg)) return false;
   const w = antwortVon(b, q);
   switch (r.op) {
     case 'ist':
@@ -261,26 +264,49 @@ function regelErfuellt(b: Blick, ziel: Feld, r: Regel, tiefe: number): boolean {
   }
 }
 
-function erfuellt(b: Blick, ziel: Feld, bed: Bedingung, tiefe: number): boolean {
+function erfuellt(b: Blick, ziel: Feld, bed: Bedingung, weg: Weg): boolean {
   if (bed.regeln.length === 0) return true;
   return bed.modus === 'alle'
-    ? bed.regeln.every((r) => regelErfuellt(b, ziel, r, tiefe))
-    : bed.regeln.some((r) => regelErfuellt(b, ziel, r, tiefe));
+    ? bed.regeln.every((r) => regelErfuellt(b, ziel, r, weg))
+    : bed.regeln.some((r) => regelErfuellt(b, ziel, r, weg));
 }
 
-function sichtbarIntern(b: Blick, x: Feld, tiefe: number): boolean {
-  // Quellen stehen immer davor – mehr Stufen als Felder kann es nicht geben. Die Grenze schützt vor kaputten Daten.
-  if (tiefe > 200) return false;
-  if (x.bed && !erfuellt(b, x, x.bed, tiefe)) return false;
+function sichtbarIntern(blick: Blick, x: Feld, bisher: Weg): boolean {
+  // Eine Anmeldungsfrage gibt es nur einmal, egal für welche Person gerade geprüft wird – sonst zählte derselbe Kreis
+  // (unten) je Person als neuer Weg, und bei vielen Personen liefe die Prüfung wieder sehr lange.
+  const einmal = ortVon(blick.f, x.id)?.teil === 'anmeldung';
+  const b = einmal ? { ...blick, person: undefined } : blick;
+  // Ein Kreis (z. B. ein Schritt, der an einer Frage aus ihm selbst hängt) ist nie erfüllt. Ohne diese Bremse liefe die
+  // Prüfung endlos: Mit mehreren Regeln oder Personen verdoppelt sie sich in jeder Runde.
+  const hier = `${x.id}/${b.person ?? ''}`;
+  if (bisher.includes(hier)) return false;
+  const weg = [...bisher, hier];
+  if (x.bed && !erfuellt(b, x, x.bed, weg)) return false;
   // F2a: Wird der Schritt übersprungen (Bedingung am Schritt), ist auch jedes Feld darin nicht zu sehen – dieselbe
   // Stelle für Pflicht, Leeren beim Absenden, Nachprüfung und Anzeige.
   const s = schrittVon(b.f, x);
-  return !s || sichtbarIntern(b, s, tiefe + 1);
+  if (!s) return true;
+  return einmal ? schrittIntern(b, s, weg) : sichtbarIntern(b, s, weg);
+}
+
+/** Wird der Schritt gezeigt? Bei den Fragen je Person genügt es, wenn er für irgendeine Person gilt. */
+function schrittIntern(b: Blick, s: Feld, weg: Weg): boolean {
+  return ortVon(b.f, s.id)?.teil === 'person' && b.a.personen.length > 0
+    ? b.a.personen.some((_, person) => sichtbarIntern({ ...b, person }, s, weg))
+    : sichtbarIntern(b, s, weg);
+}
+
+/**
+ * **Wird der Schritt gezeigt?** Die EINE Regel für seine Seite (`seiteSichtbar`) und für die Anmeldungsfragen darin,
+ * die unter dem Kasten stehen. Vorher hatte jede ihre eigene: Die Seite erschien, die Pflichtfrage darauf nicht.
+ */
+export function schrittGezeigt(f: Formular, s: Feld, a: Antworten): boolean {
+  return schrittIntern({ f, a }, s, []);
 }
 
 /** **Ist die Frage gerade zu sehen?** `person` = Index der Person bei Fragen je Person. */
 export function feldSichtbar(f: Formular, x: Feld, a: Antworten, person?: number): boolean {
-  return sichtbarIntern({ f, a, person }, x, 0);
+  return sichtbarIntern({ f, a, person }, x, []);
 }
 
 /** **Ist diese Antwort gerade wählbar?** Ohne Bedingung immer. */
@@ -292,7 +318,7 @@ export function antwortFrei(
   person?: number,
 ): boolean {
   const bed = x.antwortBed?.[antwort];
-  return !bed || erfuellt({ f, a, person }, x, bed, 0);
+  return !bed || erfuellt({ f, a, person }, x, bed, []);
 }
 
 export interface UngueltigeAntwort {

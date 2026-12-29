@@ -80,7 +80,7 @@ export interface FremdesRecht {
 
 export type JedesRecht = RechtSoll | FremdesRecht;
 
-const istFremd = (r: JedesRecht): r is FremdesRecht => 'modul' in r;
+export const istFremd = (r: JedesRecht): r is FremdesRecht => 'modul' in r;
 
 /** Womit ein Punkt der App selbst nachsehen kann – mit demselben Stand, den der Kern gerade liest. */
 export interface Blick {
@@ -142,9 +142,14 @@ export interface EigenerPunkt extends PunktBasis {
   unklarVonHand?: true;
   /** Wohin man dafür in ChurchTools muss. */
   link?: { text: string; adresse: string };
-  stimmt(b: Blick): Promise<boolean>;
+  stimmt(): Promise<boolean>;
+  /** Braucht es den Punkt gerade gar nicht? Gefragt nur, wenn er nicht stimmt; dann zählt er als eingerichtet. */
+  entfaellt?(b: Blick): Promise<boolean>;
   tun(): Promise<void>;
 }
+
+const eigenerStimmt = async (p: EigenerPunkt, b: Blick): Promise<boolean> =>
+  (await p.stimmt()) || (await p.entfaellt?.(b)) === true;
 
 export type Punkt = AblagePunkt | RechtePunkt | EigenerPunkt;
 
@@ -442,7 +447,9 @@ async function standLesen(
   p: Punkt,
 ): Promise<PunktStand> {
   if (p.art === 'eigen')
-    return (await p.stimmt(blickAuf(ct, lage))) ? { art: 'ok' } : { art: 'fehlt', rechte: [] };
+    return (await eigenerStimmt(p, blickAuf(ct, lage)))
+      ? { art: 'ok' }
+      : { art: 'fehlt', rechte: [] };
   if (p.art === 'ablage') {
     if (kategorieAusListe(lage.kategorien, p.kategorie.kuerzel) !== null) return { art: 'ok' };
     return lage.versteckte
@@ -605,14 +612,14 @@ async function punktEinrichten(
     return;
   }
   const blick = blickAuf(ct, { ...lage, kategorien: [...kategorien] });
-  if (!(await punkt.stimmt(blick))) {
+  if (!(await eigenerStimmt(punkt, blick))) {
     try {
       await punkt.tun();
     } finally {
       // Die App schreibt an diesem Anschluss vorbei – das Gemerkte gilt danach nicht mehr.
       ct.vergiss();
     }
-    if (!(await punkt.stimmt(blick)))
+    if (!(await eigenerStimmt(punkt, blick)))
       throw new GruppenartFehler(
         'nichtUebernommen',
         `ChurchTools hat „${punkt.titel}“ nicht übernommen. Bitte noch einmal versuchen.`,

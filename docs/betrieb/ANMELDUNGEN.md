@@ -399,10 +399,14 @@ verwalten“.)
 1. Die Anmeldungen öffnen und auf **Einrichten** tippen.
 2. **Wer arbeitet mit den Anmeldungen?** Status und/oder Rollen in Gruppen wählen. Wer die Erweiterung in ChurchTools schon
    sehen darf (z. B. die Leitung der Nachweise), steht darunter und wird mit geprüft.
-3. **Was bekommen neue Personen?** Status, Standort und Bereich.
-4. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
+3. **Welche Teams bieten Veranstaltungen an?** Je Team wählen, welche Rollen Veranstaltungen anlegen, einrichten und freigeben,
+   welche die Anmeldungen bearbeiten und in welche Kalender das Team Termine stellt. Nimmst du ein Team dazu, schlägt die App nach
+   den Namen vor: Leiter, Co-Leiter und Organisator richten ein, Mitarbeiter bearbeiten. Kalender sind nie vorgewählt. Du kannst
+   die Frage überspringen und Teams später ergänzen.
+4. **Was bekommen neue Personen?** Status, Standort und Bereich.
+5. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
    wählst du ab (nur die Ablagen sind nötig). Erst der Knopf darunter speichert.
-5. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
+6. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
 
 Lehnt ChurchTools einen Punkt ab (beim Gruppentyp ist mit nur diesen zwei Rechten noch nicht gemessen, ob es reicht), sagt die
 App das; dann öffnet jemand mit allen Rechten die Einrichtung. Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
@@ -411,7 +415,7 @@ ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts.
 **„ChurchTools macht kurz Pause“?** Bei vielen Gruppen stellt die Einrichtung viele Fragen hintereinander, dann bremst ChurchTools für ein
 paar Minuten. Die App wartet und macht danach selbst weiter; lass die Seite offen. **„Anhalten“** geht jederzeit: Was einen Haken hat, ist gespeichert.
 
-**Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Gruppentyp,
+**Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Teams, Gruppentyp,
 Angaben für neue Personen und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
 „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
 Bekommt jemand später „Anmeldungen sehen“, ergänzt die App **nichts mehr von selbst** (bis 26.12.2026 tat sie das still beim
@@ -434,7 +438,38 @@ setzt. Alle, die mit den Anmeldungen arbeiten, bekommen dieselben:
 
 In den **Einstellungen** speichern darf, wer dort Daten erstellen und bearbeiten darf – wer die Ablage anlegt, bekommt das von
 ChurchTools von selbst; weiteren Admins gebt ihr es von Hand. Die Rechte der **Nachweise** richtet die Seite „Nachweise“ ein
-(unverändert), die Rechte **je Team und Kalender** stehen unten.
+(unverändert).
+
+### Rechte je Team
+
+**Diese Tabelle ist die eine Stelle für die Rechte je Team** (ER-6b, 29.12.2026) – auch sie vergleicht ein Test mit dem, was die
+Einrichtung setzt. Welche Rolle was bekommt, wählst du im Schritt „Welche Teams bieten Veranstaltungen an?“.
+
+| Recht je Team                                                                   | Richtet ein | Bearbeitet | Gilt                   |
+| ------------------------------------------------------------------------------- | :---------: | :--------: | ---------------------- |
+| Untergruppen erstellen und kopieren, nur „Anmeldung“ (`+create group`)          |      ✓      |     –      | im Team                |
+| Gruppeninfos sehen, Stufe 3 (`+see group`)                                      |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppenmitglieder sehen, Stufe 3 (`+see persons`)                               |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppenmitgliedsfelder sehen, Stufe 3 (`+see group member fields`)              |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppenmitgliedsfelder bearbeiten, Stufe 3 (`+edit group member fields`)        |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppenmitgliedschaften bearbeiten (`+edit basic group memberships`)            |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppenmitglieder hinzufügen (`+add person`)                                    |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppenmitglieder entfernen (`+remove from group`)                              |      ✓      |     ✓      | in den Veranstaltungen |
+| Gruppeninfos bearbeiten (`+edit group infos`)                                   |      ✓      |     –      | in den Veranstaltungen |
+| Grundeinstellungen bearbeiten (`+edit group basic settings`)                    |      ✓      |     –      | in den Veranstaltungen |
+| Gruppenmitgliedsfelder verwalten (`+admin group member fields`)                 |      ✓      |     –      | in den Veranstaltungen |
+| Routinen verwalten (`+admin routines`)                                          |      ✓      |     –      | in den Veranstaltungen |
+| In den gewählten Kalendern Termine erstellen, bearbeiten etc. (`edit category`) |      ✓      |     –      | überall                |
+
+- **„Eine Ebene von Untergruppen“:** Damit die Rechte in den Veranstaltungen wirken, stellt die App das beim Team ein, falls dort
+  noch „keine“ steht. Eine höhere Einstellung bleibt. Stehen beim Team schon andere Rechte für Untergruppen, wirken sie dann auch –
+  die Vorschau nennt sie vorher.
+- Kann die App diese Einstellung nicht lesen (ChurchTools bietet dafür keinen offiziellen Weg), steht sie unter „Das bleibt für
+  dich“, alles andere läuft weiter. Von Hand geht es mit Schritt 3 unten.
+- Was der Gruppentyp des Teams schon gibt, zählt mit. **Entzogenes** überschreibt die App nie, und sie nimmt nichts weg, auch nicht,
+  wenn du ein Team wieder abwählst.
+- **Die Erweiterung selbst** sehen diese Rollen nur, wenn sie auch bei „Wer arbeitet mit den Anmeldungen?“ dabei sind.
+- Du musst das Team in ChurchTools sehen dürfen, sonst ist es „nicht prüfbar“.
 
 ## In ChurchTools einrichten
 
@@ -461,6 +496,8 @@ erstellen“ aufnehmen_ und _Beiträge aktivieren_ **aus**. Rollen: **Teilnehmer
 **Leiter** (legt ChurchTools selbst an). Die Erweiterung findet die Art über den Namen „Anmeldung“.
 
 Veranstaltungen **ohne** Anmeldung brauchen diese Art nicht – sie bleiben Termine (oder Gruppen anderer Art).
+
+**Schritte 2 bis 4 macht die geführte Einrichtung** (Abschnitt „Rechte je Team“). Von Hand geht es so:
 
 ### 2. Anlegen erlauben (je Gruppe, die Veranstaltungen anbietet)
 

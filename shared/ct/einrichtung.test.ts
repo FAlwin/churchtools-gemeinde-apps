@@ -453,7 +453,8 @@ describe('Rechte für Untergruppen, über den Gruppentyp', () => {
       id: 'e',
       titel: 'E',
       zeilen: [],
-      stimmt: (b) => b.untenVomTyp(rolle),
+      stimmt: () => Promise.resolve(false),
+      entfaellt: (b) => b.untenVomTyp(rolle),
       tun: () => Promise.resolve(),
     };
     typ(1);

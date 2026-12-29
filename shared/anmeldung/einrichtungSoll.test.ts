@@ -70,6 +70,7 @@ describe('Soll gegen die Rechte-Tabelle der Anleitung', () => {
 const AUSWAHL: Auswahl = {
   status: [0, 3],
   gruppen: [{ id: 7, rollen: [71] }],
+  teams: [{ id: 9, einrichten: [91], bearbeiten: [92], kalender: [2] }],
   weggelassen: ['status:0'],
   fertig: true,
 };
@@ -82,7 +83,7 @@ describe('Auswahl', () => {
     expect(auswahlAus(null)).toBeNull();
     expect(
       auswahlAus({ status: [null, 3, -1], gruppen: [{ id: 7, rollen: [] }, null, { id: 0 }] }),
-    ).toEqual({ status: [3], gruppen: [], weggelassen: [], fertig: false });
+    ).toEqual({ status: [3], gruppen: [], teams: [], weggelassen: [], fertig: false });
   });
   it('Vorschlag = wer die Erweiterung heute sieht; sonst niemand, auch nicht „alle Mitglieder“', () => {
     const gruppen = gruppenAusSummary({
@@ -146,7 +147,7 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
         { authId: 99, dataId: 5 },
       ]);
   });
-  const leer: Auswahl = { status: [], gruppen: [], weggelassen: [], fertig: false };
+  const leer: Auswahl = { status: [], gruppen: [], teams: [], weggelassen: [], fertig: false };
   const punkte = (a: Auswahl = leer) =>
     punkteAus(a, TRAEGER, (z) => `${z.art} ${z.id}`, [{ id: 9, rollen: [91] }]);
   const los = (a?: Auswahl) =>

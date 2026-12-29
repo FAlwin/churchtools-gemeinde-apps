@@ -492,3 +492,20 @@ describe('Einstellungen speichern prüft vorher mit dem Schema (W3a-3)', () => {
     expect((await websiteLesen(s.port, 7, 1)).einstellungen?.eigenesCss).toBe(css);
   });
 });
+
+/** #1318: die volle Folge der Aufrufe samt Lesen – damit ein Umbau nichts dazwischen einschiebt oder weglässt. */
+describe('Aufruffolge', () => {
+  it('erstes Speichern und Ändern: lesen, Teile, lesen, Kopf, lesen, alte Teile', async () => {
+    const s = fakeSpeicher();
+    const folge = () => s.log.map((z) => z.art);
+    await seiteSpeichern(s.ort, seite({ id: 'a', pfad: 'a' }), JETZT);
+    expect(folge()).toEqual(['LESEN', 'POST', 'LESEN', 'POST', 'LESEN']);
+    s.neuesLog();
+    await seiteSpeichern(
+      s.ort,
+      seiteMit([baustein('text', { markdown: 'anders' })], { id: 'a', pfad: 'a' }),
+      JETZT,
+    );
+    expect(folge()).toEqual(['LESEN', 'POST', 'LESEN', 'PUT', 'LESEN', 'DELETE']);
+  });
+});

@@ -620,6 +620,11 @@
   }
 }
 
+// Derselbe Kasten über den Karten (ER-6d): bündig mit der Seite.
+.hinweisSeite {
+  margin: 0;
+}
+
 // Eine Zeile im Fenster „Angaben löschen?“: Kästchen, Name mit Grund, „Behalten“.
 .vorschlag {
   display: flex;

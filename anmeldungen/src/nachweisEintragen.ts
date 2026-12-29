@@ -7,8 +7,7 @@
  *   (`navigator.locks`, `ifAvailable`). Ist die Sperre belegt, läuft in diesem Tab nichts. Gibt es keine Web-Sperren (alte
  *   Browser), läuft der Lauf trotzdem: Doppelt eintragen richtet keinen Schaden an (403 „schon drin“, keine zweite Mail, M11),
  *   und der Merkzettel wird vor dem Schreiben frisch gelesen und zusammengeführt.
- * - **Admin zieht nach:** Fehlen der Leiter-Rolle Rechte (z. B. das neue „Gruppen eines Gruppentyps sehen“), ergänzt ein
- *   Admin sie beim Öffnen – wie auf der Seite „Nachweise“.
+ * - **Eingerichtet wird hier nichts** (ER-6d): Fehlt ein Recht oder die Ablage „Nachweis-Stand“, sagt die Meldung, wo es weitergeht.
  * - **Danach der Stand** (N3a) für die Arten mit Neuen – aus einer frischen, vollständigen Lesung.
  *
  * Sichtbar ist höchstens eine stille Meldung. Fehler stören die Erweiterung nie (Konsole).
@@ -27,9 +26,9 @@ import {
   type EintragFehler,
   type EintragPort,
 } from '@shared/anmeldung/nachweisEintragen';
+import { NACHWEIS_STAND_KATEGORIE } from '@shared/anmeldung/nachweise';
 import { anmeldungsArt, leitungsRollen } from './einrichten';
 import { nachweisGrundlageLesen } from './nachweise';
-import { adminNachziehen } from './nachweisArten';
 import { nachweisPersonenLesen } from './nachweisPersonen';
 import { nachweisStandAktualisieren } from './nachweisStandAblage';
 
@@ -60,12 +59,20 @@ export const eintragPort: EintragPort = {
   modulId: () => modulId(WER),
 };
 
+/** Wohin es bei einer Lücke geht: Wer Berechtigungen verwalten darf, sieht selbst nach. */
+const wohin = (admin: boolean) =>
+  admin
+    ? 'Was fehlt, steht unter „Einstellungen“, „Einrichtung“.'
+    : 'Bitte jemanden mit „Berechtigungen verwalten“, in den Anmeldungen unter „Einstellungen“ die Einrichtung zu prüfen.';
+
 /** Die stille Meldung zum Ergebnis – `null`: nichts zu sagen. */
-export function eintragMeldung(r: EintragErgebnis): string | null {
+export function eintragMeldung(r: EintragErgebnis, admin: boolean): string | null {
   const n = [...r.neu.values()].reduce((s, l) => s + l.length, 0);
   if (n > 0) return `${n === 1 ? '1 Person' : `${n} Personen`} zum Nachweis angemeldet.`;
   if (r.abbruch === 'ohneRecht' || r.verweigert.length > 0)
-    return 'Nachweise: Dir fehlt noch ein Recht zum Eintragen. Es kommt, sobald ein Admin die Erweiterung öffnet.';
+    return `Nachweise: Niemand wurde neu eingetragen, dafür fehlt dir in ChurchTools ein Recht. ${wohin(admin)}`;
+  if (r.abbruch === 'ohneAblage')
+    return `Nachweise: Niemand wurde neu eingetragen, die Ablage „${NACHWEIS_STAND_KATEGORIE.name}“ fehlt oder ist für dich nicht sichtbar. ${wohin(admin)}`;
   return null;
 }
 
@@ -74,7 +81,6 @@ async function lauf(): Promise<string | null> {
   const g = await nachweisGrundlageLesen();
   const typId = g.typId;
   if (typId === null) return null;
-  if (g.darfEinrichten && g.rechtFehlt === true) await adminNachziehen();
   const [rollen, anmeldungTyp, ich, leitung] = await Promise.all([
     gruppenartRollen(ctPortMit('Dir fehlt in ChurchTools das Recht dafür.'), typId),
     anmeldungsArt(),
@@ -109,7 +115,7 @@ async function lauf(): Promise<string | null> {
       console.warn('Nachweise: Stand nach dem Eintragen nicht geschrieben', e);
     }
   }
-  return eintragMeldung(r);
+  return eintragMeldung(r, g.darfEinrichten);
 }
 
 let laufend: Promise<string | null> | null = null;

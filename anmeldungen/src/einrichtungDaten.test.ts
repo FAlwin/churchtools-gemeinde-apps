@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ctPortMit } from '@ui/ct/ctPort';
 import { _vergissModul } from '@ui/ct/modulPort';
 import { _bremseLoesen, _vergissCsrf, verbindungEinrichten } from '@ui/ct/verbindung';
 import { bleibtFuerMenschen, istBehebbar, type Punkt } from '@shared/ct/einrichtung';
@@ -15,9 +16,11 @@ import {
   pruefen,
 } from './einrichtungDaten';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { istNachweisPunkt } from '@shared/anmeldung/nachweisSoll';
 import { ladeOffene } from './anmeldenDaten';
 import { ansichtenMerken } from './ansichtenAblage';
 import { gemeindeWert } from './gemeinde';
+import { ladeNachweise } from './nachweisDaten';
 import { alsVorlageSpeichern } from './vorlagenAblage';
 
 /**
@@ -163,8 +166,8 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
   });
 
   it('abgewählt: bleibt gemerkt (auch ein heutiger Träger) und zählt nicht als offen', async () => {
-    await demo('einrichten');
-    const ohne = ['group_type_role:56', 'gruppenart'];
+    await demo('nachweise');
+    const ohne = ['group_type_role:56', 'nachweise:vertrauen'];
     await lauf(WAHL, { ohne });
     expect((await auswahlLesen()).auswahl?.weggelassen).toEqual(ohne);
     const arten = (await ladePruefung()).befunde
@@ -184,6 +187,141 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     const p = await ladePruefung();
     expect(p.befunde.find((b) => b.punkt.id === 'status:3')?.stand.art).toBe('nichtPruefbar');
     expect(schreibend).toEqual([]);
+  });
+});
+
+describe('Nachweise (ER-6d)', () => {
+  const nachweise = (ids: readonly string[]) => ids.filter(istNachweisPunkt);
+
+  it('ohne den Gruppentyp „Nachweis“ steht nichts davon in der Prüfliste', async () => {
+    await demo('einrichten');
+    expect((await ladePruefung()).befunde.filter((b) => istNachweisPunkt(b.punkt.id))).toEqual([]);
+  });
+
+  it('alles da: keine Lücke; Prüfen schreibt nichts', async () => {
+    await demo('admin');
+    const p = await ladePruefung();
+    const eigene = p.befunde.filter((b) => istNachweisPunkt(b.punkt.id));
+    expect(eigene.length).toBeGreaterThan(5);
+    expect(eigene.filter((b) => b.stand.art !== 'ok')).toEqual([]);
+    expect(schreibend).toEqual([]);
+  });
+
+  it('mit Lücken: Die Prüfliste nennt sie, ein Lauf schließt sie, der zweite schreibt nichts', async () => {
+    await demo('nachweise');
+    expect(nachweise(await offeneIds())).toEqual([
+      'nachweise:ablage:nachweis-stand',
+      'nachweise:ablage:nachweis-angaben-62',
+      'nachweise:vertrauen',
+      'nachweise:stand:schreiben',
+      'nachweise:art:62',
+    ]);
+    expect(schreibend).toEqual([]);
+    await lauf();
+    expect(nachweise(await offeneIds())).toEqual([]);
+    expect(schreibend.some((x) => x.startsWith('DELETE'))).toBe(false);
+    schreibend = [];
+    await lauf();
+    expect(schreibend).toEqual([]);
+  });
+
+  it('wer durch den Lauf neu mitarbeitet, darf danach auch den Stand lesen – es bleibt keine neue Lücke', async () => {
+    await demo('admin');
+    await lauf({ status: [3], gruppen: [{ id: 7, rollen: [71] }] });
+    expect(nachweise(await offeneIds())).toEqual([]);
+  });
+
+  it('Vertrauenspersonen, die „Anmeldungen sehen“ erst durch den Lauf bekommen, haben gleich auch die übrigen Rechte dabei', async () => {
+    await demo('admin');
+    const s = await ladeStand();
+    expect(
+      allePunkte({ ...s, traeger: [] }, { ...s.auswahl, status: [], gruppen: [] }, VORGABEN).map(
+        (p) => p.id,
+      ),
+    ).toContain('group_type_role:56');
+  });
+
+  /** Nennt eine Ablage bei den Rechten, die man selbst nicht sieht. */
+  const mitVersteckter = (name: string, fall = 'nachweise') =>
+    demo(fall, (pfad, m) =>
+      m === 'GET' && pfad.endsWith('/permissions/definitions')
+        ? new Response(
+            JSON.stringify({
+              data: {
+                modules: [
+                  {
+                    key: 'anmeldungen',
+                    permissions: [
+                      ['view', 2020],
+                      ['view custom data', 2025],
+                      ['create custom data', 2026],
+                      ['edit custom data', 2027],
+                      ['delete custom data', 2028],
+                    ]
+                      .map(([key, authId]) => ({ key, authId, selections: [] as unknown[] }))
+                      .concat({
+                        key: 'view custom category',
+                        authId: 2021,
+                        selections: [{ dataId: 777, kind: 'value', name }],
+                      }),
+                  },
+                ],
+              },
+            }),
+            { headers: { 'Content-Type': 'application/json' } },
+          )
+        : null,
+    );
+  const ablagen = async () =>
+    Object.fromEntries(
+      (await ladePruefung()).befunde
+        .filter((b) => b.punkt.art === 'ablage')
+        .map((b) => [b.punkt.id, b]),
+    );
+
+  it('unsichtbare Ablage der Nachweise: „nicht prüfbar“ statt „fehlt“, und die Einrichtung gilt trotzdem als fertig', async () => {
+    await mitVersteckter('Nachweis-Stand');
+    const b = (await ablagen())['nachweise:ablage:nachweis-stand'];
+    expect(b.stand).toEqual({ art: 'nichtPruefbar', versteckt: true });
+    expect(bleibtFuerMenschen(b)).toBe(true);
+  });
+
+  it('unsichtbare Ablage der Grundeinrichtung: Die Nachweise bleiben prüfbar', async () => {
+    await mitVersteckter('Vorlagen für Veranstaltungen');
+    expect((await ablagen())['nachweise:ablage:nachweis-stand'].stand.art).toBe('fehlt');
+  });
+
+  it('… und umgekehrt: Eine unsichtbare Ablage der Nachweise hält die Grundeinrichtung nicht auf', async () => {
+    await mitVersteckter('Nachweis-Stand', 'einrichten');
+    expect(Object.values(await ablagen()).map((b) => b.stand.art)).toEqual(Array(3).fill('fehlt'));
+  });
+
+  it('nicht lesbar: ein Punkt „nicht prüfbar“ – nie „gibt es nicht“', async () => {
+    await demo('admin', (pfad) =>
+      pfad.endsWith('/group/grouptypes') ? new Response('{}', { status: 503 }) : null,
+    );
+    expect(await ladeNachweise(ctPortMit(''))).toEqual({ art: 'unklar' });
+  });
+
+  it('die Einladung bleibt ganz am Schluss – scheitert sie, sind auch die Nachweise schon da', async () => {
+    await demo('nachweise');
+    const s = await ladeStand();
+    const alle = allePunkte(s, { ...s.auswahl, einladung: true }, VORGABEN);
+    const letzte = alle.find((p) => p.zuletzt)!;
+    const folge: string[] = [];
+    await einrichten({
+      auswahl: s.auswahl,
+      punkte: [{ ...letzte, stimmt: () => Promise.resolve(true) } as Punkt].concat(
+        alle.filter((p) => istNachweisPunkt(p.id)),
+      ),
+      abgewaehlt: [],
+      bekannt: null,
+      merken: false,
+      vollstaendig: true,
+      onFertig: (id) => folge.push(id),
+    });
+    expect(folge.at(-1)).toBe(letzte.id);
+    expect(folge.length).toBeGreaterThan(5);
   });
 });
 

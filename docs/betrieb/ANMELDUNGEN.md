@@ -460,8 +460,47 @@ setzt. Alle, die mit den Anmeldungen arbeiten, bekommen dieselben:
 | Daten in Kategorie löschen (`delete custom data`)   |               –               |              –               |              –              |
 
 In den **Einstellungen** speichern darf, wer dort Daten erstellen und bearbeiten darf – wer die Ablage anlegt, bekommt das von
-ChurchTools von selbst; weiteren Admins gebt ihr es von Hand. Die Rechte der **Nachweise** richtet die Seite „Nachweise“ ein
-(unverändert).
+ChurchTools von selbst; weiteren Admins gebt ihr es von Hand.
+
+### Rechte für die Nachweise
+
+Nur wenn ihr Nachweise nutzt (es gibt in ChurchTools den Gruppentyp „Nachweis“), steht in der Einrichtung auch der Abschnitt
+**„Nachweise“**. Wer eine Nachweis-Art anlegt oder speichert, richtet dabei alles für sie ein. Fehlt später etwas, zum Beispiel
+nach einem Update oder weil jemand neu „Anmeldungen sehen“ bekommen hat, zeigt es die Prüfliste, und „Beheben …“ holt es nach der
+Vorschau nach. Bis 30.12.2026 geschah das still, sobald ein Admin die Erweiterung öffnete.
+
+**Diese Tabelle ist die eine Stelle für diese Rechte** – ein Test vergleicht sie mit dem, was die Einrichtung setzt.
+„Vertrauenspersonen“ ist die Rolle „Leiter“ des Gruppentyps „Nachweis“, „Wer einen Nachweis braucht“ die Rolle „Teilnehmer“.
+Die Angaben sieht nur die Leitung der jeweiligen Nachweis-Gruppe.
+
+| Wer                          | Recht                                                           | Gilt für                     |
+| ---------------------------- | --------------------------------------------------------------- | ---------------------------- |
+| Vertrauenspersonen           | Gruppeninfos sehen (`+see group`)                               | Stufe 1                      |
+| Vertrauenspersonen           | Gruppenmitglieder sehen (`+see persons`)                        | Stufe 1                      |
+| Vertrauenspersonen           | Gruppenmitgliedsfelder sehen (`+see group member fields`)       | Stufe 4                      |
+| Vertrauenspersonen           | Gruppenmitgliedsfelder bearbeiten (`+edit group member fields`) | Stufe 4                      |
+| Vertrauenspersonen           | Follow-ups durchführen (`+do followup`)                         | die eigene Nachweis-Gruppe   |
+| Vertrauenspersonen           | Gruppenmitglieder hinzufügen (`+add person`)                    | die eigene Nachweis-Gruppe   |
+| Vertrauenspersonen           | Gruppenmitglieder entfernen (`+remove from group`)              | die eigene Nachweis-Gruppe   |
+| Vertrauenspersonen           | Anmeldungen sehen (`view`)                                      | die Erweiterung              |
+| Vertrauenspersonen           | Gruppen eines Gruppentyps sehen (`view groups of grouptype`)    | Gruppentyp „Anmeldung“       |
+| Vertrauenspersonen           | Kategorien sehen (`view custom category`)                       | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Daten in Kategorie sehen (`view custom data`)                   | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Daten in Kategorie erstellen (`create custom data`)             | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Daten in Kategorie bearbeiten (`edit custom data`)              | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Kategorien sehen (`view custom category`)                       | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie sehen (`view custom data`)                   | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie erstellen (`create custom data`)             | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie bearbeiten (`edit custom data`)              | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie löschen (`delete custom data`)               | „Nachweis-Angaben“ ihrer Art |
+| Wer einen Nachweis braucht   | Gruppeninfos sehen (`+see group`)                               | Stufe 1                      |
+| Alle mit „Anmeldungen sehen“ | Kategorien sehen (`view custom category`)                       | „Nachweis-Stand“             |
+| Alle mit „Anmeldungen sehen“ | Daten in Kategorie sehen (`view custom data`)                   | „Nachweis-Stand“             |
+
+Im „Nachweis-Stand“ steht je Person nur, bis wann der Nachweis gilt oder dass er fehlt, nie das Ergebnis.
+
+**Wer Berechtigungen verwaltet, aber die Ablagen der Nachweise nicht sieht**, liest dort „nicht prüfbar“. Das hält die übrige
+Einrichtung nicht auf, und die App legt nichts doppelt an.
 
 ### Rechte je Team
 

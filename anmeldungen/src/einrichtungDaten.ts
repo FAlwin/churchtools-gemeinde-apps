@@ -23,7 +23,9 @@ import {
   weggelassenNach,
   type Befund,
   type EigenerPunkt,
+  type FremdeAblage,
   type Punkt,
+  type RechtePunkt,
 } from '@shared/ct/einrichtung';
 import {
   artRollenNamen,
@@ -39,7 +41,12 @@ import {
   gruppenartSuchen,
   type RechtZiel,
 } from '@shared/ct/gruppenart';
-import { istDauerhaftLeer, kategorieAusListe, kategorienLesen } from '@shared/ct/modulDaten';
+import {
+  istDauerhaftLeer,
+  kategorieAusListe,
+  kategorienLesen,
+  type KategorieAngabe,
+} from '@shared/ct/modulDaten';
 import { modulRechteAus } from '@shared/ct/modulRechte';
 import { darfVerwalten } from '@shared/ct/rollenRechte';
 import { OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
@@ -67,6 +74,12 @@ import {
   type AnmeldenLage,
   type OffeneVeranstaltung,
 } from '@shared/anmeldung/anmeldenSoll';
+import {
+  istNachweisPunkt,
+  nachweisAblagen,
+  nachweisPunkte,
+  type NachweisLage,
+} from '@shared/anmeldung/nachweisSoll';
 import type { RechtsLinks } from '@shared/anmeldung/rechtsLinks';
 import { teamRollen } from '@shared/anmeldung/teamSoll';
 import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
@@ -87,6 +100,7 @@ import {
   type SeitenPruefung,
 } from './gemeinde';
 import { gemerkt, gemerktVergessen } from './gemerkt';
+import { anmeldungTypFrisch, ladeNachweise } from './nachweisDaten';
 import { ladeKalender, punkteDerTeams, teamStandVergessen } from './teamDaten';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
@@ -372,10 +386,15 @@ export interface EinrichtungsStand {
   links: RechtsLinks | undefined;
   /** Freigegebene Veranstaltungen, die noch nicht vorbei sind. `null`: ließen sich nicht lesen. */
   offene: OffeneVeranstaltung[] | null;
+  nachweise: NachweisLage;
 }
 
+/** Die Vertrauenspersonen sehen die Erweiterung spätestens nach dem Lauf – sie zählen gleich mit, sonst fehlte danach wieder etwas. */
+const vertrauen = (l: NachweisLage): RechtZiel[] =>
+  l.art === 'da' ? [{ art: 'group_type_role', id: l.leiter }] : [];
+
 export async function ladeStand(): Promise<EinrichtungsStand> {
-  const [stamm, gruppen, { auswahl }, traeger, wert, kalender, anmelden, offene] =
+  const [stamm, gruppen, { auswahl }, traeger, wert, kalender, anmelden, offene, nachweise] =
     await Promise.all([
       stammdaten(),
       ladeGruppen(),
@@ -385,12 +404,13 @@ export async function ladeStand(): Promise<EinrichtungsStand> {
       ladeKalender(),
       ladeAnmelden(ct()),
       ladeOffene(),
+      ladeNachweise(ct()),
     ]);
   const ziele = traeger?.ziele ?? [];
   const wahl = auswahl ?? vorschlag(ziele, traeger?.gruppen ?? []);
   const [rollen, artRollen, personen, vorgaben] = await Promise.all([
     ladeRollenJe([...wahl.gruppen, ...(traeger?.gruppen ?? []), ...wahl.teams].map((g) => g.id)),
-    oderLeer(ladeArtRollen(ziele)),
+    oderLeer(ladeArtRollen([...ziele, ...vertrauen(nachweise)])),
     oderLeer(ladePersonen(ziele)),
     gemeindeVorgaben(stamm),
   ]);
@@ -414,6 +434,7 @@ export async function ladeStand(): Promise<EinrichtungsStand> {
     einladungGruppe: wert?.einladungGruppe ?? null,
     links: wert?.links,
     offene,
+    nachweise,
   };
 }
 
@@ -425,13 +446,14 @@ export function allePunkte(
   rollen: RollenJe = s.namen.rollen,
 ): Punkt[] {
   const namen = { ...s.namen, rollen };
+  const grund = punkteAus(
+    auswahl,
+    [...(s.traeger ?? []), ...vertrauen(s.nachweise)],
+    (z) => zielName(namen, z, auswahl.gruppen),
+    s.namen.gruppeJeRolle,
+  );
   return [
-    ...punkteAus(
-      auswahl,
-      s.traeger ?? [],
-      (z) => zielName(namen, z, auswahl.gruppen),
-      s.namen.gruppeJeRolle,
-    ),
+    ...grund,
     ...(s.traeger === null ? [ohneTraeger] : []),
     ...punkteDerTeams(auswahl.teams, {
       zielName: (z) => zielName(namen, z, teamRollen(auswahl.teams)),
@@ -444,7 +466,38 @@ export function allePunkte(
     ...anmeldenPunkte(auswahl.anmelden, s.anmelden, (z) => zielName(namen, z, [])),
     ...(auswahl.einladung || s.einladungGruppe !== null ? [einladungPunkt(vorgaben)] : []),
     ...(s.anmelden.art === 'da' ? [kinderAltersgruppe()] : []),
+    ...nachweisPunkte(
+      s.nachweise,
+      grund.filter((p): p is RechtePunkt => p.art === 'rechte'),
+      anmeldungTypFrisch,
+    ),
   ];
+}
+
+/** Wie die Ablagen in Vorschau und Prüfliste heißen. */
+export const alleAblagen = (s: Pick<EinrichtungsStand, 'nachweise'>): KategorieAngabe[] => [
+  ...EINRICHTUNG_KATEGORIEN,
+  ...nachweisAblagen(s.nachweise),
+];
+
+/**
+ * Ein Durchgang des Kerns. `fremd`: Nur die Ablagen des eigenen Teils zählen als „unsichtbar“ – die Nachweise halten die
+ * Grundeinrichtung nicht auf und umgekehrt.
+ */
+interface Teil {
+  punkte: Punkt[];
+  fremd: FremdeAblage;
+}
+const nurNachweise: FremdeAblage = (name) => !fremdeAblage(name);
+
+/** Die Grundeinrichtung, dann die Nachweise; `zuletzt` bleibt auch über die Teile hinweg am Schluss. */
+function teile(punkte: readonly Punkt[]): Teil[] {
+  const von = (passt: (p: Punkt) => boolean) => punkte.filter(passt);
+  return [
+    { punkte: von((p) => !istNachweisPunkt(p.id) && !p.zuletzt), fremd: fremdeAblage },
+    { punkte: von((p) => istNachweisPunkt(p.id)), fremd: nurNachweise },
+    { punkte: von((p) => !istNachweisPunkt(p.id) && !!p.zuletzt), fremd: fremdeAblage },
+  ].filter((t) => t.punkte.length > 0);
 }
 
 export const pruefen = async (
@@ -453,15 +506,27 @@ export const pruefen = async (
   lauf: Lauf = OHNE_WARTEN,
 ): Promise<Befund[]> => {
   teamStandVergessen();
-  return einrichtungPruefen(
-    ct(),
-    modulPort,
-    await lauf.lesen(() => modulId(WER)),
-    punkte,
-    weggelassen,
-    fremdeAblage,
-    lauf,
-  );
+  const modul = await lauf.lesen(() => modulId(WER));
+  const je = new Map<string, Befund>();
+  for (const t of teile(punkte)) {
+    const davor = je.size;
+    const teilLauf: Lauf = {
+      ...lauf,
+      fortschritt: (n) => lauf.fortschritt(davor + n, punkte.length),
+    };
+    for (const b of await einrichtungPruefen(
+      ct(),
+      modulPort,
+      modul,
+      t.punkte,
+      weggelassen,
+      t.fremd,
+      teilLauf,
+    ))
+      je.set(b.punkt.id, b);
+  }
+  // In der Reihenfolge der Punkte, nicht der Teile.
+  return punkte.flatMap((p) => je.get(p.id) ?? []);
 };
 
 /**
@@ -475,7 +540,7 @@ export async function einrichten(a: {
   auswahl: Auswahl;
   punkte: readonly Punkt[];
   abgewaehlt: readonly string[];
-  /** Alle Punkte der Vorschau; `null`, wenn die heutigen Träger nicht lesbar waren. */
+  /** Alle Punkte der Vorschau; `null`, wenn Träger oder Nachweise nicht lesbar waren (dann bleibt Weggelassenes gemerkt). */
   bekannt: readonly string[] | null;
   merken: boolean;
   vollstaendig: boolean;
@@ -494,14 +559,16 @@ export async function einrichten(a: {
   const merken =
     (a.merken || a.abgewaehlt.length > 0) &&
     !gleich((await lauf.lesen(auswahlLesen)).auswahl, mit(true));
-  await einrichtungAusfuehren(ct(), modulPort, await lauf.lesen(() => modulId(WER)), a.punkte, {
-    verweigert: ANLEGEN_VERWEIGERT,
-    // Ohne Punkte kann nichts mittendrin abbrechen – dann genügt das Speichern am Ende.
-    nachAblagen: merken && a.punkte.length ? () => auswahlSpeichern(mit(false)) : undefined,
-    onFertig: a.onFertig,
-    fremd: fremdeAblage,
-    lauf,
-  });
+  const modul = await lauf.lesen(() => modulId(WER));
+  // Ohne Punkte kann nichts mittendrin abbrechen – dann genügt das Speichern am Ende.
+  for (const [i, t] of teile(a.punkte).entries())
+    await einrichtungAusfuehren(ct(), modulPort, modul, t.punkte, {
+      verweigert: ANLEGEN_VERWEIGERT,
+      nachAblagen: merken && i === 0 ? () => auswahlSpeichern(mit(false)) : undefined,
+      onFertig: a.onFertig,
+      fremd: t.fremd,
+      lauf,
+    });
   if (merken) await lauf.schritt(() => auswahlSpeichern(mit(a.vollstaendig)));
 }
 
@@ -517,6 +584,7 @@ export interface PruefStand {
   ohneAnmelden: boolean;
   /** „Anmelden“ ist da, aber kein Status ist dafür ausgewählt – kein Mangel, muss aber gesagt werden (E101). */
   anmeldenNiemand: boolean;
+  ablagen: KategorieAngabe[];
 }
 
 /** Für die Prüfliste – liest nur, frisch. */
@@ -541,5 +609,6 @@ export async function ladePruefung(lauf: Lauf = OHNE_WARTEN): Promise<PruefStand
     vorgabenOffen: !vorgabenVollstaendig(s.vorgaben),
     ohneAnmelden: s.anmelden.art === 'fehlt',
     anmeldenNiemand: niemandFuerAnmelden(s.auswahl.anmelden, s.anmelden),
+    ablagen: alleAblagen(s),
   };
 }

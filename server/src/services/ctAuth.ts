@@ -8,7 +8,7 @@
 import { HttpError } from '../middleware/errorHandler.js';
 import { BASE, ctFetch, ctGet } from './ctHttp.js';
 import { forgetSession, userIdMemo } from './ctSessionMemos.js';
-import { anmeldungAbgelehnt, schluesselAus } from '@shared/ct/anmeldung';
+import { anmeldungAbgelehnt, loginSchritt, schluesselAus } from '@shared/ct/anmeldung';
 import { sitzungsCookieAus } from '@shared/ct/sitzungCookie';
 import { whoamiId } from '@shared/ct/whoami';
 import type { ChurchToolsUser } from './ctTypes.js';
@@ -30,7 +30,7 @@ export function extractSessionCookie(res: Response): string | null {
 
 /**
  * Meldet einen Nutzer bei ChurchTools an und gibt das Session-Cookie + Userinfo zurück.
- * Wirft HttpError(401) bei falschen Zugangsdaten.
+ * Wirft HttpError(401) bei falschen Zugangsdaten und HttpError(403), wenn ein Zwei-Faktor-Schritt fehlt (#1373).
  */
 export async function login(
   username: string,
@@ -46,11 +46,36 @@ export async function login(
   });
 
   // ChurchTools antwortet bei falschen Zugangsdaten mit 400 (auch 401/403 möglich) – Regel in `@shared/ct/anmeldung`.
-  // Den Zwei-Faktor-Schritt (`data.status`) wertet die Musik-App noch nicht aus (#1373).
   if (anmeldungAbgelehnt(res.status)) {
     throw new HttpError(401, 'E-Mail oder Passwort falsch.');
   }
+  if (res.ok) await zweitenSchrittMelden(res);
   return sitzungAusAntwort(res, 'login');
+}
+
+/**
+ * **Eine 200 heißt nicht „angemeldet“** (#1373): Fehlt ein Zwei-Faktor-Schritt, sagt die Meldung das – die App kann
+ * ihn selbst noch nicht. **403, nicht 401/502:** Das Passwort stimmt, und der Client zeigt den Text wörtlich, ohne
+ * „offline“ oder Abmelden. Lässt sich der Rumpf nicht lesen oder ist er unklar, entscheidet wie bisher `whoami`.
+ * Liest nur den Rumpf; die Kopfzeilen (Cookie) bleiben für `sitzungAusAntwort`.
+ */
+async function zweitenSchrittMelden(res: Response): Promise<void> {
+  let daten: unknown;
+  try {
+    daten = ((await res.json()) as { data?: unknown } | null)?.data;
+  } catch {
+    return;
+  }
+  const { art } = loginSchritt(daten);
+  if (art !== 'code' && art !== 'einrichten') return;
+  // Nur die Art des Schritts – nie Personen-ID, Zugangsdaten oder Rumpf.
+  console.warn(`[churchtools] login → 200, zweiter Schritt fehlt: ${art}`);
+  throw new HttpError(
+    403,
+    art === 'code'
+      ? 'Für dein Konto ist die Zwei-Faktor-Anmeldung an. Die App unterstützt sie hier noch nicht. Öffne die Musik App stattdessen in ChurchTools.'
+      : 'Deine Gemeinde verlangt eine Zwei-Faktor-Anmeldung. Richte sie zuerst in ChurchTools ein und öffne die Musik App dann dort.',
+  );
 }
 
 /**

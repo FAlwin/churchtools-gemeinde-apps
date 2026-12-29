@@ -412,6 +412,47 @@ describe('„Anmelden“, Einladung und offene Veranstaltungen (ER-6c)', () => {
     expect(await stand('anmelden:status:3')).toEqual({ art: 'ok' });
   });
 
+  it('scheitert die Einladung, ist alles andere schon da – auch die Teams', async () => {
+    let methode = '';
+    await demo('einrichten', (pfad) =>
+      pfad.endsWith('/api/groups') && methode === 'POST'
+        ? new Response('{}', { status: 422 })
+        : null,
+    );
+    const innen = window.fetch;
+    window.fetch = (ziel, init) => {
+      methode = init?.method ?? 'GET';
+      return innen(ziel, init);
+    };
+    const s = await ladeStand();
+    const teams = [{ id: 9, einrichten: [91], bearbeiten: [92], kalender: [2] }];
+    const auswahl = { ...s.auswahl, ...MIT, teams };
+    const punkte = allePunkte(s, auswahl, s.vorgaben);
+    const fertig: string[] = [];
+    await einrichten({
+      auswahl,
+      punkte: punkte.filter((p) => !(p.art === 'eigen' && p.vonHand)),
+      abgewaehlt: [],
+      bekannt: punkte.map((p) => p.id),
+      merken: true,
+      vollstaendig: true,
+      onFertig: (id) => fertig.push(id),
+    }).catch(() => {});
+    const offen = punkte.map((p) => p.id).filter((id) => !fertig.includes(id));
+    expect(offen).toEqual(['anmelden:einladung', 'anmelden:altersgruppe']);
+  });
+
+  it('abgemeldet bleibt abgemeldet – nicht „nicht prüfbar“', async () => {
+    await demo('', (pfad) =>
+      pfad.endsWith('/api/groups')
+        ? new Response('{}', { status: 401 })
+        : pfad.endsWith('/whoami')
+          ? new Response(JSON.stringify({ data: { id: -1 } }), { status: 200 })
+          : null,
+    );
+    await expect(ladeOffene()).rejects.toMatchObject({ status: 401 });
+  });
+
   it('Altersgruppen nicht lesbar: „nicht prüfbar“, nicht „fehlt“', async () => {
     await demo('einrichten', (pfad) =>
       pfad.endsWith('/group/agegroups') ? new Response('{}', { status: 403 }) : null,

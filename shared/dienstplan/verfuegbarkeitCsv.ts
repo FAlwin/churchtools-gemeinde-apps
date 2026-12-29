@@ -15,6 +15,15 @@ import { gruppenName, type Plan, type PlanGruppe, type PlanSpalte } from './plan
 /** Die Wörter in der Datei – auch für einen späteren Import. */
 export const CSV_ANTWORT = { ja: 'Ja', vielleicht: 'Vielleicht', nein: 'Kann nicht' } as const;
 
+/** Die Spaltenüberschriften in der Datei – auch für den Import. */
+export const CSV_SPALTE = {
+  name: 'Name',
+  datum: 'Datum',
+  uhrzeit: 'Uhrzeit',
+  termin: 'Termin',
+  antwort: 'Antwort',
+} as const;
+
 /** `jeTermin`: eine Zeile je Person, eine Spalte je Termin. `jeZeile`: eine Zeile je Person und Termin. */
 export type CsvForm = 'jeTermin' | 'jeZeile';
 
@@ -70,11 +79,11 @@ export function antwortTabelle(o: {
 export function verfuegbarkeitCsv(t: AntwortTabelle, form: CsvForm): string {
   if (form === 'jeTermin')
     return csvText([
-      ['Name', ...t.termine.map((s) => `${datumText(s.tag)} ${s.uhrzeit} ${s.name}`)],
+      [CSV_SPALTE.name, ...t.termine.map((s) => `${datumText(s.tag)} ${s.uhrzeit} ${s.name}`)],
       ...t.personen.map((p) => [p.name, ...p.werte]),
     ]);
   return csvText([
-    ['Name', 'Datum', 'Uhrzeit', 'Termin', 'Antwort'],
+    Object.values(CSV_SPALTE),
     ...t.personen.flatMap((p) =>
       t.termine.map((s, i) => [p.name, tagPunkt(s.tag), s.uhrzeit, s.name, p.werte[i]]),
     ),

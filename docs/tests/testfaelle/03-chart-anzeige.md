@@ -1194,8 +1194,12 @@ hören. Sonst startet nichts von selbst.
 8. Schalter für alle aus, **Takt läuft weiter**, starten und blättern: Der Takt geht im Tempo des neuen Lieds weiter,
    ohne neues Einzählen. Blätterst du noch **während** des Einzählens, ist danach Stille.
 
-**Bekannt:** Im Querformat mit zwei Seiten steht das letzte Lied am Ende rechts und wird durch Weiterblättern nicht das
-gewählte – es zählt erst ein, wenn du es in der Lied-Leiste antippst.
+9. **iPad quer** mit zwei Seiten bis zum Ende blättern: Rechts steht das letzte Lied, gewählt ist noch das linke, es
+   startet nichts. Noch einmal **Weiter** (Knopf, Wisch, Pedal): Das Blatt bleibt stehen, das rechte Lied ist gewählt und
+   zählt ein. Ein weiteres Weiter tut nichts.
+
+**Bekannt:** Mit **Live** an geht „Weiter“ am Ende wie bei TF-CHART-35: Das rechte Lied wird nur gewählt, wenn Live beim
+linken steht.
 Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
 vorigen stehen.
 
@@ -1205,7 +1209,7 @@ vorigen stehen.
 - **Warum:** iOS lässt Ton nur nach einer Berührung zu – ob er nach Pedal und Wischen kommt, zeigt nur das Gerät
 - **Betrifft:** `client/src/hooks/useTempoSteuerung.ts`, `client/src/hooks/useChartNavigation.ts`, `client/src/components/ScrollDeck.tsx`, `client/src/components/PageDeck.tsx`, `client/src/utils/klickLauf.ts`, `client/src/utils/klickTon.ts`
 - **Automatisiert:** weitgehend – `klickLauf.test.ts` (`nachLiedwechsel`), `useTempoSteuerung.test.ts`,
-  `useChartNavigation.test.ts` (`zug`), `ScrollDeck.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleibt der Ton.
+  `useChartNavigation.test.ts` (`zug`, letztes Lied im Querformat), `ScrollDeck.test.tsx`, `e2e/chart-tempo.spec.ts`. Von Hand bleibt der Ton.
 - **Historie:** 24.12.2026 (Entwurf 4)
 
 </details>
@@ -1237,12 +1241,16 @@ Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, scha
     nachgeschaltet.
 13. **Anmerken** an und weiterblättern: Es schaltet nichts.
 14. Als jemand **ohne** Dienst mit „Live-Agenda steuern“: kein Knopf „Live“.
+15. Einen Schritt weiterblättern (Live geht mit), innerhalb von 8 Sekunden die Schrift ändern (**A+**), dann
+    zurückblättern: Blatt und Live-Ansicht gehen beide zum vorigen Lied.
+16. Mit langsamem Netz **Live** antippen und sofort die Schrift ändern: Sobald der Stand da ist, springt das Blatt trotzdem
+    zum laufenden Lied.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Warum:** Zwei Geräte, echtes ChurchTools und das Fußpedal gibt es im Test nur nachgebaut
-- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`
+- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`, `client/src/utils/seiteNachUmbau.ts`
 - **Automatisiert:** weitgehend – `liveBlatt.test.ts`, `liveSteuerung.test.ts`, `useLiveBlatt.test.tsx` (ganzer Ablauf = dieselben
   Wechsel wie mit Klicks), `liveMitschalten.test.ts`, `TextRad.test.tsx`, `e2e/chart-live.spec.ts`. Von Hand bleiben echtes
   ChurchTools, das Pedal und die Bedienung am Gerät.

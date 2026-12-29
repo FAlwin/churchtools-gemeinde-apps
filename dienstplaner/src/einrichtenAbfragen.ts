@@ -38,7 +38,7 @@ import {
 } from '@ui/ct/mitglieder';
 import { personenRoh } from '@ui/ct/personen';
 import { ctAlleSeiten } from '@ui/ct/verbindung';
-import { ctId } from '@shared/ct/ctId';
+import { ctId, idAusAntwort } from '@shared/ct/ctId';
 import {
   GruppenartFehler,
   gruppenartRollen,
@@ -47,6 +47,7 @@ import {
   modulRechtHolen,
   type CtPort,
 } from '@shared/ct/gruppenart';
+import { istRoutineDerRolle, routineNeu, routinenPfad, type RoutineRoh } from '@shared/ct/routinen';
 import type { Einrichtung } from '@shared/dienstplan/abfragen';
 import type { AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
 import type { SchubladenStand } from '@shared/dienstplan/entwuerfe';
@@ -77,8 +78,6 @@ import {
   rollenAus,
   type RohMitglied,
 } from '@shared/organigramm/mitglieder';
-import type { RoutineNeu } from '@shared/organigramm/gruppenwechsel';
-import type { RoutineRoh } from '@shared/organigramm/einrichtungStand';
 import type { AbfrageAnschluss } from './AbfrageFenster';
 import type { AutomatikAnschluss } from './abfrageAutomatikLauf';
 import { abfragenFehlerText } from './abfragenTexte';
@@ -179,7 +178,6 @@ interface GruppeRoh {
   information?: { groupTypeId?: unknown; groupStatusId?: unknown; note?: unknown } | null;
   settings?: { autoAccept?: unknown } | null;
 }
-type RoutineZeile = RoutineRoh & { id?: unknown };
 interface Person {
   id: number;
   name: string;
@@ -223,7 +221,6 @@ const ist404 = (e: unknown) => e instanceof ApiError && e.status === 404;
 const gruppenPfad = (id: number) => `/groups/${id}`;
 /** Die Wege der Hilfsgruppe – der EINE Ort (`abfrageAutomatikLauf.ts` nimmt sie von hier). */
 export const mitgliederPfad = (id: number) => `/groups/${id}/members`;
-export const routinenPfad = (id: number) => `/groups/${id}/members/routines`;
 const personenRechtePfad = (id: number) => `/permissions/person/${id}`;
 const rechtName = (k: GruppenRecht) => PLANER_GRUPPENRECHTE.find((r) => r.schluessel === k)!.name;
 
@@ -363,10 +360,8 @@ async function lageLesenOhneFangen(
   let routineId: number | null = null;
   let routineAus = false;
   if (gruppeId !== null) {
-    const zeilen = (
-      await listeHolen<RoutineZeile>(p, routinenPfad(gruppeId), 'Die Routinen')
-    ).filter(
-      (z) => ctId(z.groupTypeRoleId) === rollen.teilnehmer && z.groupMemberStatus === 'active',
+    const zeilen = (await listeHolen<RoutineRoh>(p, routinenPfad(gruppeId), 'Die Routinen')).filter(
+      (z) => istRoutineDerRolle(z, rollen.teilnehmer),
     );
     const fremd = zeilen.find((z) => !istUnsereRoutine(z.routine?.name));
     if (fremd)
@@ -458,9 +453,6 @@ export type Lauf =
       fehler: { text: string; nochmal: boolean } | null;
     };
 
-const nummerAus = (antwort: unknown): number | null =>
-  ctId((antwort as { id?: unknown } | null)?.id);
-
 /** Die Hilfsgruppe nachlesen und prüfen: Typ, Name, Status; `note` und „Anfragen automatisch annehmen“ ergänzen. */
 async function gruppePflegen(
   p: EinrichtenPort,
@@ -525,7 +517,7 @@ export async function einrichten(
         groupTypeId: l.typId,
         groupStatusId: 1,
       });
-      gruppeId = nummerAus(antwort);
+      gruppeId = idAusAntwort(antwort);
       if (gruppeId === null)
         throw new Stopp(
           `ChurchTools hat „${l.gruppeName}“ angenommen, aber keine Nummer geliefert. Ein neuer Versuch findet die Gruppe wieder und legt keine zweite an.`,
@@ -540,21 +532,12 @@ export async function einrichten(
 
     let routineId = l.routineId;
     const routinen = async () =>
-      (await listeHolen<RoutineZeile>(p, routinenPfad(gruppeId), 'Die Routinen')).filter(
-        (z) => ctId(z.groupTypeRoleId) === l.rollen.teilnehmer && z.groupMemberStatus === 'active',
+      (await listeHolen<RoutineRoh>(p, routinenPfad(gruppeId), 'Die Routinen')).filter((z) =>
+        istRoutineDerRolle(z, l.rollen.teilnehmer),
       );
     if (l.plan.routineAnlegen) {
-      const neu: RoutineNeu = {
-        name: l.routineName,
-        domainType: 'group_membership',
-        domainContext: {
-          groupId: gruppeId,
-          groupTypeRoleId: l.rollen.teilnehmer,
-          groupMemberStatus: 'active',
-        },
-        isEnabled: true,
-      };
-      routineId = nummerAus(await p.schicken('/routines', 'POST', neu));
+      const neu = routineNeu(l.routineName, gruppeId, l.rollen.teilnehmer);
+      routineId = idAusAntwort(await p.schicken('/routines', 'POST', neu));
       if (routineId === null)
         throw new Stopp(
           'ChurchTools hat die Routine angenommen, aber keine Nummer geliefert. Ein neuer Versuch findet sie wieder.',

@@ -368,6 +368,7 @@ export function ChordChart({
     activeIdx,
     maxLeft,
     zug,
+    weiterRechts,
     atStart,
     atEnd,
     next,
@@ -781,6 +782,7 @@ export function ChordChart({
     pageIdx,
     activeIdx,
     maxLeft,
+    zug,
     zeigeStelle,
     sichtbar: visibleSongIdx,
     gewaehlt: activeSongIdx,
@@ -1092,7 +1094,8 @@ export function ChordChart({
               onPageIndex={setPage}
               activePage={activeIdx}
               onActivePage={setActivePage}
-              onBlaettern={live.an ? (d) => (d === 1 ? next() : prev()) : undefined}
+              // Sonst hört das Wischen beim letzten Blatt still auf – dort wählt „Weiter“ noch das rechte Lied.
+              onBlaettern={live.an || weiterRechts ? (d) => (d === 1 ? next() : prev()) : undefined}
               drawMode={drawMode}
               drawColor={drawColor}
               setDrawColor={setDrawColor}
@@ -1189,7 +1192,7 @@ export function ChordChart({
             // Im Scroll-Modus tun die Pfeile dasselbe wie das Pedal (ein Schritt). Ob oben/unten
             // Schluss ist, weiß nur die Scroll-Fläche – am Rand tut ein Schritt einfach nichts.
             atStart={scrollModus ? false : atStart && !live.zurueckNimmtMit}
-            atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde}
+            atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde && !(weiterRechts && !live.an)}
             mitte={fussMitte}
             onPrev={scrollModus ? () => schrittRef.current?.(-1) : prev}
             onNext={scrollModus ? () => schrittRef.current?.(1) : next}

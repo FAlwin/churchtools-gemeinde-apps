@@ -74,12 +74,6 @@ ANMELDUNG_CT_INSTANZEN=<instanz>.church.tools npm run formular:hochladen` (Insta
    Dateien und zuletzt `index.html`, prüft die Seite im Netz und löscht erst dann alte Dateien. Das Passwort steht
    nirgends sonst. Als FTP-Server den Namen nehmen, auf den das Zertifikat des Anbieters lautet (bei Hetzner
    `wwwNNN.your-server.de`), sonst lehnt die verschlüsselte Verbindung ab.
-   **ECG Donrath** (eingerichtet 16.10.2026, Webspace bei Hetzner, verwaltet von Willi Heidebrecht): Formular unter
-   `https://anmeldung.ecg-donrath.de`, FTP-Server `www622.your-server.de`, eigener FTP-Benutzer `whebde_1` nur für den
-   Ordner der Subdomain (Passwort im Schlüsselbund auf Alwins Mac). Hochladen:
-   `ANMELDUNG_FTP_SERVER=www622.your-server.de ANMELDUNG_FTP_BENUTZER=whebde_1 ANMELDUNG_FORMULAR_ADRESSE=https://anmeldung.ecg-donrath.de ANMELDUNG_CT_INSTANZEN=ecg-donrath.church.tools,test-ecg-donrath.church.tools ANMELDUNG_EINBETTEN=https://ecg-donrath.de,https://*.ecg-donrath.de npm run formular:hochladen`
-   (Einbetten unter ecg-donrath.de erlaubt, weil nicht sicher ist, ob die Website das Formular einbettet – #849).
-   Nie `whebde_0` nehmen – das ist der Zugang der Website (WordPress); das Skript bricht dort ohnehin ab.
 3. In ChurchTools die Adresse als **erlaubte Herkunft** eintragen (Einstellung
    `access_control_allow_origins`, z. B. `https://anmeldung.eure-gemeinde.de`). Steht dort schon etwas, die Adresse
    **ergänzen**, nicht ersetzen – die anderen Einträge gehören zu anderen Seiten. Fehlt eure Adresse, blockt der

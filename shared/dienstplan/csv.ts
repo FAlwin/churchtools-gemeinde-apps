@@ -6,13 +6,15 @@ export const CSV_TRENNZEICHEN = ';';
 export const CSV_ZEILENENDE = '\r\n';
 /** Ohne BOM liest Excel die Datei nicht als UTF-8 (Umlaute). */
 export const CSV_BOM = '\uFEFF';
+/** So beginnt ein Feld, das Excel als Formel ausrechnete – der Export setzt `'` davor, der Import nimmt es wieder weg. */
+export const CSV_FORMEL = /^[\t\r\n]*[=+\-@\t\r]/;
 
 /**
  * Ein Feld. Erst die Formel-Entschärfung (`=`, `+`, `-`, `@`, auch hinter Tab oder Zeilenumbruch: Excel rechnete den Text
  * sonst aus), dann die Anführungszeichen.
  */
 export function csvFeld(text: string): string {
-  const sicher = /^[\t\r\n]*[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  const sicher = CSV_FORMEL.test(text) ? `'${text}` : text;
   return new RegExp(`["\r\n${CSV_TRENNZEICHEN}]`).test(sicher)
     ? `"${sicher.replace(/"/g, '""')}"`
     : sicher;

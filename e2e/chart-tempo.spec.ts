@@ -84,6 +84,34 @@ test('Weiterblättern: Das nächste Lied zählt von selbst ein und hört dann au
   await expect(zahl).toHaveCount(0);
 });
 
+test('iPad quer: Auch das letzte Lied rechts zählt ein – beim zweiten „Weiter“, danach nichts', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await oeffneDemo(page, { auto: true, ton: true });
+  const zahl = page.locator('[data-zaehlbild] > div').first();
+  const gewaehlt = page
+    .getByRole('navigation', { name: 'Lieder im Ablauf' })
+    .locator('[aria-current="true"]');
+  await page.waitForTimeout(800);
+
+  // Das letzte Paar erscheint: gewählt ist und eingezählt wird das linke Lied.
+  await page.keyboard.press('ArrowRight');
+  await expect(gewaehlt).toContainText('2');
+  await expect(zahl).toHaveText('4', { timeout: 4000 });
+  await expect(zahl).toHaveCount(0);
+
+  await page.keyboard.press('ArrowRight');
+  await expect(gewaehlt).toContainText('Treu');
+  await expect(zahl).toHaveText('4', { timeout: 4000 });
+  await expect(zahl).toHaveCount(0);
+
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(800);
+  await expect(zahl).toHaveCount(0);
+  await expect(gewaehlt).toContainText('Treu');
+});
+
 test('Klick-Fenster: die Kopfzeile zeigt das EINGESTELLTE Tempo', async ({ page }) => {
   // Der Klick läuft mit dem eingestellten Wert. Zeigte die Kopfzeile weiter das gespeicherte,
   // stünde dort eine Zahl, während eine andere tickt.

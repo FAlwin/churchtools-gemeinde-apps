@@ -26,7 +26,10 @@ export interface RohMitgliedschaft {
 }
 
 /** Zählt die Mitgliedschaft? Nur aktive, nicht beendete – angefragte oder wartende nicht. */
-function istAktiv(r: RohMitgliedschaft): boolean {
+export function istAktiveMitgliedschaft(r: {
+  groupMemberStatus?: unknown;
+  memberEndDate?: unknown;
+}): boolean {
   return r.groupMemberStatus === 'active' && !r.memberEndDate;
 }
 
@@ -39,7 +42,7 @@ export function aktiveMitgliedschaften(
 ): Mitgliedschaft[] {
   const out: Mitgliedschaft[] = [];
   for (const r of rows ?? []) {
-    if (!istAktiv(r)) continue;
+    if (!istAktiveMitgliedschaft(r)) continue;
     const groupId = Number(r.group?.domainIdentifier);
     const roleId = Number(r.groupTypeRoleId);
     if (Number.isInteger(groupId) && Number.isInteger(roleId)) out.push({ groupId, roleId });
@@ -131,7 +134,7 @@ export function meineGruppen(
   );
   const out: MeineGruppe[] = [];
   for (const r of rows ?? []) {
-    if (!istAktiv(r)) continue;
+    if (!istAktiveMitgliedschaft(r)) continue;
     const id = Number(r.group?.domainIdentifier);
     const name = typeof r.group?.title === 'string' ? r.group.title.trim() : '';
     if (!Number.isInteger(id) || name === '') continue;

@@ -8,6 +8,7 @@
 import { ctBasis } from '@ui/ct/basis';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ladeKalender } from '@ui/ct/kalenderListe';
 import { ctAlleSeiten } from '@ui/ct/verbindung';
 import { ctId } from '@shared/ct/ctId';
 import {
@@ -19,6 +20,7 @@ import {
   type EigenerPunkt,
   type Punkt,
 } from '@shared/ct/einrichtung';
+import type { Eintrag } from '@shared/ct/einrichtungAuswahl';
 import { GruppenartFehler, modulRechtVerlangen } from '@shared/ct/gruppenart';
 import { OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
 import { kategorieAusListe, kategorienLesen } from '@shared/ct/modulDaten';
@@ -31,6 +33,7 @@ import {
   PLANER_RECHT,
   planerRechtPfad,
 } from '@shared/dienstplan/abfrageAutomatik';
+import { mehrPunkte } from '@shared/dienstplan/einrichtungMehr';
 import {
   auswahlAus,
   erstEinrichtung,
@@ -43,6 +46,7 @@ import {
   personenIn,
   planungsrechtId,
   punkteAus,
+  rollenLagen,
   vorschlagFuer,
   type Auswahl,
   type GruppenWahl,
@@ -209,9 +213,12 @@ export interface EinrichtungsStand {
   /** Gespeichert, sonst der Vorschlag. */
   auswahl: Auswahl;
   gespeichert: boolean;
+  /** Nur geladen, wenn die zusätzlichen Rechte sie brauchen; `null`: nicht geladen oder nicht zu sehen. */
+  kalender: Eintrag[] | null;
 }
 
-export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
+/** `mitKalendern`: für die Frage „Wer darf noch mehr?“. Sonst nur, wenn dazu schon etwas mit Kalendern gewählt ist. */
+export async function ladeStand(start: Start, mitKalendern = false): Promise<EinrichtungsStand> {
   const dienste = [...start.dienste.values()];
   const dienstgruppen = start.dienstgruppen
     .filter((g) => dienste.some((d) => d.dienstgruppeId === g.id))
@@ -247,6 +254,8 @@ export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
       ];
     }),
   };
+  const { ablauf, infos } = gemerkt?.mehr ?? {};
+  const kalender = mitKalendern || ablauf || infos ? await ladeKalender() : null;
   // Ohne gespeicherte Auswahl zählt, was es schon gibt; ganz am Anfang sind es alle Dienstgruppen.
   const vorhanden = gruppenMitAblage(dienstgruppen, new Set(kategorien.map((k) => k.shorty)));
   const anfang = dienstgruppen.filter((d) => !vorhanden.length || vorhanden.includes(d.id));
@@ -259,6 +268,8 @@ export async function ladeStand(start: Start): Promise<EinrichtungsStand> {
       fertig: false,
     },
     gespeichert: auswahl !== null,
+    // Eine leere Liste heißt „nichts zu sehen“, nicht „alle gelöscht“.
+    kalender: kalender?.length ? kalender : null,
   };
 }
 
@@ -461,6 +472,7 @@ export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunk
 /** Alle Punkte einer Auswahl – für Vorschau und Prüfliste dieselbe Liste. */
 export const allePunkte = (s: EinrichtungsStand, auswahl: Auswahl): Punkt[] => [
   ...punkteAus(auswahl, namenAus(s)),
+  ...mehrPunkte(auswahl.mehr ?? {}, rollenLagen(auswahl, namenAus(s)), namenAus(s), s.kalender),
   ...pruefPunkte(s, auswahl),
 ];
 

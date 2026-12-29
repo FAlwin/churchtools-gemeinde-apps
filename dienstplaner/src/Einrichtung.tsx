@@ -7,11 +7,18 @@ import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { useLauf } from '@ui/einrichtung/useLauf';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { dienstgruppenKacheln } from '@shared/dienstplan/einrichtungKacheln';
+import type { MehrWahl } from '@shared/dienstplan/einrichtungMehr';
 import { ablagenFuer, DIENSTPLANER_ANLEITUNG } from '@shared/dienstplan/einrichtungSoll';
-import { EinrichtungsAssistent, FRAGE_DIENSTGRUPPEN } from './EinrichtungsAssistent';
+import {
+  EinrichtungsAssistent,
+  FRAGE_DIENSTGRUPPEN,
+  FRAGE_MEHR,
+  type Einstieg,
+} from './EinrichtungsAssistent';
 import { ladeErstEinrichtung, ladePruefung } from './einrichtungDaten';
 import { NochKeineDienste } from './NichtsZuPlanen';
-import { ohneDienste, type Start } from './start';
+import { adresseFuerEinstellungen, type EinstellungenBereich } from './reiter';
+import { ohneDienste, planbareDienstgruppen, type Start } from './start';
 import styles from './Einrichtung.module.scss';
 
 /** Was die App dazu gibt – für die Karte auf der Startseite und die Seite in den Einstellungen dasselbe. */
@@ -27,7 +34,7 @@ export interface EinrichtungProps {
 
 /** Der Assistent mit seinem Auf und Zu. Er steht neben der Liste: Sie darf neu laden, ohne ihn zu schließen. */
 function useAssistent(p: EinrichtungProps, neu: () => void) {
-  const [offen, setOffen] = useState<{ schritt: number | null; neu: boolean } | null>(null);
+  const [offen, setOffen] = useState<{ schritt: Einstieg; neu: boolean } | null>(null);
   const zu = (gelaufen: boolean) => {
     setOffen(null);
     if (!gelaufen) return;
@@ -87,6 +94,7 @@ function Liste(p: EinrichtungProps) {
         <PrueflisteMit
           daten={daten}
           onNeu={neu}
+          planbar={planbareDienstgruppen(start).length > 0}
           onAssistent={(schritt) => oeffnen({ schritt, neu: daten.neu })}
         />
       )}
@@ -99,10 +107,13 @@ function PrueflisteMit({
   daten: { befunde, auswahl, ohneAuswahl, neu: nieFertig, namen },
   onNeu,
   onAssistent,
+  planbar,
 }: {
   daten: Awaited<ReturnType<typeof ladePruefung>>;
   onNeu: () => void;
-  onAssistent: (schritt: number | null) => void;
+  onAssistent: (schritt: Einstieg) => void;
+  /** Darf man die Bereiche für Planer in den Einstellungen sehen? Sonst führten die Wege dorthin nur zur Übersicht. */
+  planbar: boolean;
 }) {
   return (
     <Pruefliste
@@ -135,9 +146,67 @@ function PrueflisteMit({
           dazugehören soll.
         </p>
       )}
+      <WerDarfNochMehr
+        mehr={auswahl.mehr}
+        festgelegt={!ohneAuswahl && !nieFertig}
+        onFestlegen={() => onAssistent(FRAGE_MEHR)}
+      />
+      {planbar && (
+        <div className={styles.wege}>
+          <Weg bereich="erinnerungen">Erinnerungen per Mail einrichten</Weg>
+          <Weg bereich="bildschirme">
+            Bildschirm für die Bühne: Konto anlegen und Adresse zusammenstellen
+          </Weg>
+        </div>
+      )}
     </Pruefliste>
   );
 }
+
+/** Die zusätzlichen Rechte: freiwillig, darum nie „fehlt“, solange niemand danach gefragt hat. */
+function WerDarfNochMehr({
+  mehr,
+  festgelegt,
+  onFestlegen,
+}: {
+  mehr: MehrWahl | undefined;
+  /** Die drei Fragen sind beantwortet und gespeichert – sonst käme der nie bestätigte Vorschlag mit ins Gespeicherte. */
+  festgelegt: boolean;
+  onFestlegen: () => void;
+}) {
+  return (
+    <section className={styles.karte} aria-labelledby="einrichtung-mehr">
+      <h3 id="einrichtung-mehr">Wer darf noch mehr?</h3>
+      {mehr === undefined && (
+        <p>
+          Freiwillig: Manche Planer sollen auch Abläufe schreiben, Infos an Terminen ändern oder die
+          Abwesenheiten aller pflegen. Das könnt ihr hier festlegen.
+        </p>
+      )}
+      {mehr && Object.keys(mehr).length === 0 && <p>Niemand bekommt zusätzliche Rechte.</p>}
+      <p className={styles.hinweis}>
+        Geprüft wird nur, was du hier wählst. Was ihr in ChurchTools von Hand vergeben habt, gilt
+        weiter, steht hier aber nicht.
+      </p>
+      {festgelegt ? (
+        <TextKnopf onClick={onFestlegen}>{mehr ? 'Ändern …' : 'Festlegen …'}</TextKnopf>
+      ) : (
+        <p className={styles.hinweis}>Lege zuerst fest, wer mitmacht und wer plant.</p>
+      )}
+    </section>
+  );
+}
+
+/** Ein Weg in einen anderen Bereich. Kein `<a href="#/…">`: ChurchTools setzt `<base>`, der Link führte aus der App heraus. */
+const Weg = ({ bereich, children }: { bereich: EinstellungenBereich; children: string }) => (
+  <TextKnopf
+    onClick={() => {
+      window.location.hash = adresseFuerEinstellungen(bereich);
+    }}
+  >
+    {children}
+  </TextKnopf>
+);
 
 function RechtFehlt({ start }: { start: Start }) {
   return (

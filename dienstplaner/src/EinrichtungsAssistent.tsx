@@ -5,6 +5,7 @@ import { WahlZeile } from '@ui/einrichtung/WahlZeile';
 import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { Sheet } from '@ui/fenster/Sheet';
 import { dienstgruppenKacheln } from '@shared/dienstplan/einrichtungKacheln';
+import { mehrAus } from '@shared/dienstplan/einrichtungMehr';
 import {
   ablagenFuer,
   FREI_WARNUNG,
@@ -21,16 +22,20 @@ import {
   pruefen,
   type EinrichtungsStand,
 } from './einrichtungDaten';
+import { mehrAnfang, mehrBereit, MehrFrage, planendeGruppen } from './MehrFrage';
 import type { Start } from './start';
 import styles from './Einrichtung.module.scss';
 
 /** Die erste Frage des Assistenten – dort beginnt auch „Ändern …“ in der Prüfliste. */
 export const FRAGE_DIENSTGRUPPEN = 0;
+/** Nur die freiwillige Frage „Wer darf noch mehr?“ – die ersten drei bleiben unberührt. */
+export const FRAGE_MEHR = 'mehr';
+/** Bei welcher Frage es losgeht; `null` = keine Fragen, nur die Vorschau („Beheben …“). */
+export type Einstieg = number | typeof FRAGE_MEHR | null;
 
 interface Props {
   start: Start;
-  /** Bei welcher Frage es losgeht; `null` = keine Fragen, nur die Vorschau („Beheben …“). */
-  schritt: number | null;
+  schritt: Einstieg;
   /** Schon eingerichtet: „Ändern …“ / „Beheben …“. */
   aendern: boolean;
   /** Was der letzte Knopf tut, z. B. „Planen öffnen“. */
@@ -43,14 +48,14 @@ const titelVon = (aendern: boolean) =>
   aendern ? 'Einrichtung ergänzen' : 'Dienstplaner einrichten';
 
 /**
- * **Der Assistent des Dienstplaners** (ER-3, Entwurf Variante A): drei Fragen, dann eine Vorschau mit jeder Änderung.
+ * **Der Assistent des Dienstplaners** (ER-3, Entwurf Variante A): drei Fragen (oder die eine freiwillige), dann eine Vorschau mit jeder Änderung.
  * Geschrieben wird erst nach dem Klick dort.
  */
 export function EinrichtungsAssistent(props: Props) {
-  const { start } = props;
+  const { start, schritt } = props;
   const { daten, statt } = useLadenMitWarten(
-    (lauf) => lauf.lesen(() => ladeStand(start)),
-    [start],
+    (lauf) => lauf.lesen(() => ladeStand(start, schritt === FRAGE_MEHR)),
+    [start, schritt],
     { text: 'Wird geladen …' },
   );
   if (daten) return <Fragen {...props} daten={daten} />;
@@ -82,7 +87,17 @@ function Fragen({
   const namen = namenAus(daten);
   const rollen = (gruppe: number) => daten.gruppen.get(gruppe)?.rollen ?? [];
 
-  const auswahl: Auswahl = { ...daten.auswahl, dienstgruppen: wahl };
+  const nurMehr = schritt === FRAGE_MEHR;
+  const planende = planendeGruppen(daten);
+  const [mehr, setMehr] = useState(() => mehrAnfang(daten.auswahl.mehr, planende, daten.kalender));
+
+  // Nur wer nach „mehr“ gefragt wurde, hat geantwortet – die drei anderen Fragen lassen das Feld, wie es ist (auch fehlend).
+  const auswahl: Auswahl = {
+    ...daten.auswahl,
+    dienstgruppen: wahl,
+    ...(nurMehr && { mehr: mehrAus(mehr) }),
+  };
+  // Immer alle Punkte: Sonst gälte die Einrichtung als fertig, obwohl bei den drei Fragen noch etwas offen ist.
   const punkte = allePunkte(daten, auswahl);
 
   const dienstgruppeAn = (id: number, gruppen: readonly number[], an: boolean) =>
@@ -211,13 +226,25 @@ function Fragen({
     },
   ];
 
+  const mehrFrage: AssistentSchritt = {
+    titel: 'Wer darf noch mehr?',
+    text: 'Alles hier ist freiwillig. Wähle nur, was ihr wirklich braucht.',
+    bereit: mehrBereit(mehr, daten.kalender),
+    inhalt: (
+      <>
+        <MehrFrage gruppen={planende} kalender={daten.kalender} wahl={mehr} onWahl={setMehr} />
+        {nurDazu}
+      </>
+    ),
+  };
+
   return (
     <EinrichtungsFenster
       titel={titelVon(aendern)}
       fertigTitel="Dienstplaner ist startklar"
       fertigKnopf={fertigKnopf}
-      schritte={schritt === null ? [] : fragen}
-      startSchritt={schritt ?? 0}
+      schritte={nurMehr ? [mehrFrage] : schritt === null ? [] : fragen}
+      startSchritt={typeof schritt === 'number' ? schritt : 0}
       punkte={punkte}
       ablagen={ablagenFuer(wahl.map((d) => ({ id: d.id, name: namen.dienstgruppe(d.id) })))}
       kacheln={dienstgruppenKacheln(auswahl, namen)}

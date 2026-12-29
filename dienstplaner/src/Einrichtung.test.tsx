@@ -1,11 +1,16 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { Einrichtung, EinrichtungsKarte } from './Einrichtung';
 import { ladeErstEinrichtung, ladePruefung } from './einrichtungDaten';
-import type { Start } from './start';
+import { planbareDienstgruppen, type Start } from './start';
 
 vi.mock('./einrichtungDaten', () => ({ ladeErstEinrichtung: vi.fn(), ladePruefung: vi.fn() }));
+vi.mock('./start', async (echt) => ({
+  ...(await echt<typeof import('./start')>()),
+  planbareDienstgruppen: vi.fn(() => []),
+}));
+const plant = vi.mocked(planbareDienstgruppen);
 const lage = vi.mocked(ladeErstEinrichtung);
 
 const props = (teil: Partial<Start> = {}) => ({
@@ -59,4 +64,64 @@ describe('Einstellungen › Einrichtung', () => {
       expect(ladePruefung).not.toHaveBeenCalled();
     },
   );
+
+  const pruefung = (teil: object, mehr?: object) =>
+    vi.mocked(ladePruefung).mockResolvedValue({
+      befunde: [],
+      auswahl: { dienstgruppen: [], weggelassen: [], fertig: true, ...(mehr && { mehr }) },
+      ohneAuswahl: false,
+      neu: false,
+      namen: { dienstgruppe: String, gruppe: String, rolle: () => null },
+      ...teil,
+    });
+  const zeigen = async () => {
+    render(<Einrichtung {...props()} />);
+    await warten();
+    return screen.getByRole('region', { name: 'Wer darf noch mehr?' });
+  };
+  const FREIWILLIG = /^Freiwillig: Manche Planer/;
+  const NIEMAND = 'Niemand bekommt zusätzliche Rechte.';
+
+  it('„Wer darf noch mehr?“: nie gefragt, niemand, gewählt', async () => {
+    pruefung({});
+    let k = within(await zeigen());
+    expect(k.getByText(FREIWILLIG)).toBeTruthy();
+    expect(k.getByRole('button', { name: 'Festlegen …' })).toBeTruthy();
+    cleanup();
+    pruefung({}, {});
+    k = within(await zeigen());
+    expect(k.getByText(NIEMAND)).toBeTruthy();
+    expect(k.getByRole('button', { name: 'Ändern …' })).toBeTruthy();
+    cleanup();
+    pruefung({}, { abwesenheiten: { rollen: [1] } });
+    k = within(await zeigen());
+    expect(k.queryByText(NIEMAND)).toBeNull();
+    expect(k.queryByText(FREIWILLIG)).toBeNull();
+    // Was von Hand vergeben ist, steht nicht in der Liste – das muss immer dastehen.
+    expect(k.getByText(/^Geprüft wird nur, was du hier wählst/)).toBeTruthy();
+  });
+
+  it.each([
+    { ohneAuswahl: true, neu: false },
+    { ohneAuswahl: false, neu: true },
+  ])('noch keine fertige Auswahl (%o): kein Knopf, sonst käme der Vorschlag mit', async (teil) => {
+    pruefung(teil);
+    const k = within(await zeigen());
+    expect(k.queryByRole('button')).toBeNull();
+    expect(k.getByText('Lege zuerst fest, wer mitmacht und wer plant.')).toBeTruthy();
+  });
+
+  it('Wege zu Erinnerungen und Bildschirmen – nur für Planer, die Bereiche sehen sonst niemand', async () => {
+    pruefung({});
+    plant.mockReturnValue([]);
+    await zeigen();
+    expect(screen.queryByRole('button', { name: /^Erinnerungen per Mail/ })).toBeNull();
+    cleanup();
+    plant.mockReturnValue([{ id: 3, name: 'Technik', fuerAlle: false }] as never);
+    await zeigen();
+    act(() => screen.getByRole('button', { name: /^Erinnerungen per Mail/ }).click());
+    expect(window.location.hash).toBe('#/einstellungen/erinnerungen');
+    act(() => screen.getByRole('button', { name: /^Bildschirm für die Bühne/ }).click());
+    expect(window.location.hash).toBe('#/einstellungen/bildschirme');
+  });
 });

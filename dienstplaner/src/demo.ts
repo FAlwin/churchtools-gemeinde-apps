@@ -16,7 +16,13 @@
  * Wird nie mitgebaut (siehe `main.tsx`).
  */
 import { beitragDemo, DEMO_GESANG_GRUPPEN } from './demoBeitrag';
-import { einrichtungDemo, grosseAblagen, grosseDaten, istEinrichtenDemo } from './demoEinrichtung';
+import {
+  einrichtungDemo,
+  grosseAblagen,
+  grosseDaten,
+  grosseWerte,
+  istEinrichtenDemo,
+} from './demoEinrichtung';
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
 import { verlaufText } from '@shared/dienstplan/liveVerlaufSpeicher';
@@ -1445,7 +1451,11 @@ function speicherDemo(fall: string) {
   // `?demo=einrichten…`: noch keine Ablage da, oder die der großen Gemeinde.
   if (istEinrichtenDemo(fall)) {
     kategorien.splice(0, kategorien.length, ...grosseAblagen(fall));
-    for (const k of kategorien) werte.set(k.id, []);
+    for (const k of kategorien)
+      werte.set(
+        k.id,
+        grosseWerte(fall).filter((w) => w.dataCategoryId === k.id),
+      );
   }
   let naechste = 500;
   const ids = () => kategorien.map((k) => k.id);

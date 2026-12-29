@@ -447,6 +447,31 @@ describe('Rechte für Untergruppen, über den Gruppentyp', () => {
     expect(await staende([rolle])).toEqual(['ok']);
   });
 
+  it('was ein eigener Punkt im Lauf ändert, sehen die Punkte danach frisch', async () => {
+    typ(0);
+    const zweite: Punkt = {
+      ...rolle,
+      id: 'r2',
+      ziel: { art: 'group_role', id: 72 },
+      zuletzt: true,
+    };
+    ct.gruppenRollen.get(7)!.push({ id: 72, groupTypeRoleId: 16 });
+    const eigen: Punkt = {
+      art: 'eigen',
+      id: 'e',
+      titel: 'E',
+      zeilen: [],
+      stimmt: () => Promise.resolve(ct.typen[0].permissionDepth === 1),
+      tun: () => {
+        typ(1);
+        return Promise.resolve();
+      },
+    };
+    await los([rolle, eigen, zweite]);
+    // Für die zweite Rolle reicht jetzt der Gruppentyp.
+    expect(ct.aufrufe.map((a) => a.pfad)).toEqual(['/permissions/group_role/71']);
+  });
+
   it('`untenVomTyp` sagt einem eigenen Punkt, ob der Typ schon alles gibt', async () => {
     const eigen: Punkt = {
       art: 'eigen',

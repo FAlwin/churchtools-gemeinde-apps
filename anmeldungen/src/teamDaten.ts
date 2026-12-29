@@ -27,8 +27,8 @@ export async function ladeKalender(): Promise<Eintrag[] | null> {
 }
 
 const ebenen = ebenenAnschluss();
-/** Nur eine gefundene Nummer wird gemerkt: Den Typ legt vielleicht erst derselbe Lauf an. */
-const gruppentyp = merkeVersprechen<number | null>({ behalten: (id) => id !== null });
+/** Je Lauf einmal gelesen. Gebraucht wird die Nummer erst ganz am Ende (`zuletzt`), wenn es den Typ gibt. */
+const gruppentyp = merkeVersprechen<number | null>();
 
 /** Zu Beginn jedes Prüfens und Einrichtens. */
 export function teamStandVergessen(): void {

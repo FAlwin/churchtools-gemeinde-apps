@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { einrichtungAusfuehren, einrichtungPruefen, weggelassenNach } from '../ct/einrichtung';
+import {
+  einrichtungAusfuehren,
+  einrichtungPruefen,
+  weggelassenNach,
+  type Punkt,
+} from '../ct/einrichtung';
 import type { RechtZiel } from '../ct/gruppenart';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from '../ct/gruppenart.testutil';
 import { DATEN_RECHT_SCHLUESSEL } from '../ct/rollenRechte';
@@ -238,6 +243,19 @@ describe('Abschnitte und fremde Ablagen', () => {
   it('Ablagen und Rechte finden ihren Abschnitt', () => {
     const p = punkteAus({ ...AUSWAHL }, [], () => 'x', []);
     expect([...new Set(p.map(abschnittVon))]).toEqual(['ablagen', 'zugriff']);
+  });
+  it('was zu einem Team gehört, steht bei „Teams“ – auch Rechte und Eigenes', () => {
+    const rechte = punkteAus({ ...AUSWAHL }, [], () => 'x', []).find((p) => p.art === 'rechte')!;
+    const eigen: Punkt = {
+      art: 'eigen',
+      id: 'team:ebene:9',
+      titel: '',
+      zeilen: [],
+      stimmt: () => Promise.resolve(true),
+      tun: () => Promise.resolve(),
+    };
+    expect(abschnittVon({ ...rechte, id: 'team:anlegen:91' })).toBe('teams');
+    expect(abschnittVon(eigen)).toBe('teams');
   });
   it('die Ablagen der Nachweise sind fremd, die eigenen drei nicht', () => {
     expect(fremdeAblage(NACHWEIS_STAND_KATEGORIE.name)).toBe(true);

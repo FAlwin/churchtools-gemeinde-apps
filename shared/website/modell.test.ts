@@ -170,7 +170,7 @@ describe('Seite, Menü, Einstellungen', () => {
     expect(r.eintraege[0].unter?.[0]).not.toHaveProperty('unter');
   });
 
-  it('Einstellungen: Sprache hat den Standard „de“, Kontaktadresse nur https/http', () => {
+  it('Einstellungen: Sprache hat den Standard „de“, Kontaktadresse wird als https oder http gelesen', () => {
     const { sprache: _weg, ...ohne } = einstellungen();
     void _weg;
     const gelesen = einstellungenAusText(WEBSITE_KENNUNG + JSON.stringify(ohne));
@@ -179,6 +179,10 @@ describe('Seite, Menü, Einstellungen', () => {
       const r = einstellungenAusText(WEBSITE_KENNUNG + JSON.stringify({ ...ohne, kontaktAdresse }));
       expect(r.ok, kontaktAdresse).toBe(false);
     }
+    // Bestand: ein gespeichertes `http:` bleibt lesbar (neu eingegeben wird nur https, `einstellungenMeldung`).
+    const alt = { ...ohne, kontaktAdresse: 'http://kontakt.example/senden' };
+    const r = einstellungenAusText(WEBSITE_KENNUNG + JSON.stringify(alt));
+    expect(r.ok && r.wert.kontaktAdresse).toBe(alt.kontaktAdresse);
   });
 });
 

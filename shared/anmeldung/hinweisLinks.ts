@@ -10,6 +10,7 @@
  * Sicherheit: Als Link gilt nur, was mit `https://` beginnt und sich als Adresse lesen lässt. Alles andere bleibt
  * Text – `javascript:` oder `http:` werden nie zu einem Link. Angezeigt wird über React, also ohne eigenes HTML.
  */
+import { sichererLink } from '../ct/sichereAdresse';
 
 /**
  * Ein Link im Text: `[Linktext](Adresse)` – Linktext ohne `]` und Zeilenumbruch, Adresse ohne Leerzeichen. Ob die
@@ -35,12 +36,8 @@ export function adresseGueltig(adresse: string): boolean {
   const a = adresse.trim();
   // Ohne Leerzeichen und Klammer – sonst ginge das Format `[Text](…)` kaputt. Das Protokoll prüft `URL` unten.
   if (!/^\S+$/.test(a) || a.includes(')')) return false;
-  try {
-    const u = new URL(a);
-    return u.protocol === 'https:' && u.hostname.includes('.');
-  } catch {
-    return false;
-  }
+  const link = sichererLink(a, { nurHttps: true });
+  return link !== null && new URL(link).hostname.includes('.');
 }
 
 /** Die Links im Text, in ihrer Reihenfolge. Was nicht gültig ist (`adresseGueltig`), bleibt Text. */

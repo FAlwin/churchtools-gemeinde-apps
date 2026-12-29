@@ -103,6 +103,46 @@ describe('antwortTabelle', () => {
   });
 });
 
+describe('zwei Dienste mit verschiedenen CT-Gruppen', () => {
+  const dienste = diensteAus([
+    { id: 9, name: 'Gesang', serviceGroupId: 4, groupIds: [9], sortKey: 1 },
+    { id: 10, name: 'Gitarre', serviceGroupId: 4, groupIds: [8], sortKey: 2 },
+  ]);
+  const plan = planAus(
+    [termin(20, 'Gottesdienst', '2026-10-18T08:00:00Z', '2026-10-18T09:30:00Z')] as RohTermin[],
+    {
+      ichId: 1,
+      dienste,
+      dienstgruppen: [{ id: 4, name: 'Musik', sortKey: 1 }],
+      zeitzone: 'Europe/Berlin',
+      planbar: () => true,
+      ganzSichtbar: () => true,
+    },
+  );
+  const stand = (abwesenheiten: typeof urlaub | 'nichtSichtbar'): GruppenStand => ({
+    art: 'da',
+    mitglieder: [person(11, 'Jörg Übel')],
+    abwesenheiten,
+  });
+
+  it.each([
+    ['ersten', 9, 8],
+    ['zweiten', 8, 9],
+  ])('Abwesenheit nur in der %s Gruppe sichtbar: trotzdem „Kann nicht“', (_, mit, ohne) => {
+    const t = antwortTabelle({
+      plan,
+      spalten: [0],
+      gruppe: plan.gruppen[0],
+      daten: new Map([
+        [mit, stand(urlaub)],
+        [ohne, stand('nichtSichtbar')],
+      ]),
+      antworten: ANTWORTEN,
+    });
+    expect(t.personen.map((p) => p.werte)).toEqual([['Kann nicht']]);
+  });
+});
+
 describe('verfuegbarkeitCsv', () => {
   it('eine Spalte je Termin – Termin über Mitternacht steht am Tag des Beginns, ohne Notiz', () => {
     expect(verfuegbarkeitCsv(tabelle(), 'jeTermin')).toBe(

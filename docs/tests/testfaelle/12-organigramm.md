@@ -635,9 +635,10 @@ Ankündigung steht ein Text für die Leitungen bereit.
 1. Als **Leitung einer Kindergruppe**: Im Reiter Kinder & Jugend gibt es nur **Meine Gruppe** und **Daten pflegen**,
    keinen Unterreiter **Wechseltage**.
 2. Als **Bereichsleitung ohne das Recht** (oder Gruppen-Admin ohne das Recht): Neben **Übersicht** und **Daten pflegen**
-   steht **Wechseltage**. Die Tabelle hat je Jahr Sommerferien, Ankündigung, Wechseltag (mit Wochentag, z. B. „Mo,
-   06.09.2027“) und Stichtag – **keine Spalte „In den Regeln“, keine Erinnerung**, auch nicht in der Übersicht. Am Handy
-   (375 px) lässt sich die Tabelle in der Karte seitlich schieben, die Seite selbst rutscht nicht.
+   steht **Wechseltage**. Die Tabelle hat je Jahr Ankündigung, Wechseltag (mit Wochentag, z. B. „Mo,
+   06.09.2027“), Stichtag und Sommerferien – **keine Spalte „In den Regeln“, keine Erinnerung**, auch nicht in der Übersicht. Am Handy
+   (375 px) stehen Ankündigung und Wechseltag ohne Schieben da; der Rest lässt sich in der Karte seitlich schieben, die
+   Seite selbst rutscht nicht. Vier Unterreiter stehen dort zwei mal zwei.
 3. Als **Konto mit „Berechtigungen verwalten“**: Zusätzlich die Spalte **In den Regeln**. Sind die Regeln aller
    Wechsel-Gruppen vom Erzeuger geschrieben, stehen die Jahre darin auf „eingetragen“, spätere auf „fehlt noch“. Eine
    Wechsel-Gruppe ganz ohne Regeln (ChurchTools meldet 404) zeigt „fehlt noch“ – keinen Fehler. Steht ein Jahr nur in

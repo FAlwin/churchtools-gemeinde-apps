@@ -2859,7 +2859,7 @@ describe('O9-2: Reiter „Kinder & Jugend“', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Kinder & Jugend' }));
     expect(await screen.findByRole('heading', { name: 'Übersicht' })).toBeTruthy();
     expect(
-      screen.getByText(`4 Kinder und Jugendliche · 1 wechseln · 1 ohne Geburtstag`, {
+      screen.getByText(`4 Kinder und Jugendliche · 1 wechselt · 1 ohne Geburtstag`, {
         exact: false,
       }),
     ).toBeTruthy();

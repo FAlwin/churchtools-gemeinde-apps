@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BetriebStand } from '../betrieb';
 import type { Anmeldedaten, EinrichtenErgebnis } from '../einrichten';
-import { ERLAUBTE_INSTANZ } from '../einstellungen';
 import type { Antwort, SeitenServer } from './server';
 import { wege, type WegeUmgebung } from './wege';
+
+const TEST_INSTANZ = 'https://test-ecg-donrath.church.tools';
 
 let ordner: string;
 beforeEach(() => {
@@ -15,12 +16,12 @@ beforeEach(() => {
 afterEach(() => rmSync(ordner, { recursive: true, force: true }));
 
 const GRUND = {
-  churchtools: ERLAUBTE_INSTANZ,
+  churchtools: TEST_INSTANZ,
   propresenter: 'http://127.0.0.1:64375',
   kennung: 'b-0123456789abcdef',
 };
 const FORMULAR = {
-  churchtools: ERLAUBTE_INSTANZ,
+  churchtools: TEST_INSTANZ,
   benutzer: 'pbrucke',
   passwort: 'geheim',
   propresenter: 'http://127.0.0.1:64375',
@@ -41,7 +42,7 @@ function server(port: number) {
 
 function stand(abgelehnt = false): BetriebStand {
   return {
-    ct: { adresse: ERLAUBTE_INSTANZ, person: 421, abgelehnt },
+    ct: { adresse: TEST_INSTANZ, person: 421, abgelehnt },
     pp: { adresse: 'http://127.0.0.1:64375', verbunden: true },
     runde: {
       name: 'Mac',
@@ -209,11 +210,11 @@ describe('Zustand', () => {
     expect((await json('/zustand')).json).toMatchObject({
       phase: 'neu',
       port: 47817,
-      vorschlag: { churchtools: ERLAUBTE_INSTANZ, propresenter: null },
+      vorschlag: { churchtools: '', propresenter: null },
     });
     writeFileSync(join(ordner, 'einstellungen.json'), JSON.stringify(GRUND));
     expect((await json('/zustand')).json.vorschlag).toEqual({
-      churchtools: ERLAUBTE_INSTANZ,
+      churchtools: TEST_INSTANZ,
       propresenter: GRUND.propresenter,
     });
     z.wartetAufCode = true;

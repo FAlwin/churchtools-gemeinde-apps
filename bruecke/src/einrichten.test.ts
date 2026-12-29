@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   mkdirSync,
   mkdtempSync,
@@ -11,11 +11,17 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { BREMSE_MS, BREMSE_VERSUCHE, einrichten, HALB_MS } from './einrichten';
-import { ERLAUBTE_INSTANZ } from './einstellungen';
 import { protokoll } from './protokoll';
 import { PROTOKOLL_DATEI, protokollDatei } from './protokollDatei';
 
-const BASIS = ERLAUBTE_INSTANZ;
+/** Gesetzt: Das Nachlesen des Schlüssels liefert das hier statt der Datei – wie ein Fehler beim Ablegen. */
+const nachlesen = vi.hoisted(() => ({ statt: null as string | null }));
+vi.mock('./einstellungen', async (original) => {
+  const echt = await original<typeof import('./einstellungen')>();
+  return { ...echt, tokenLesen: (o: string) => nachlesen.statt ?? echt.tokenLesen(o) };
+});
+
+const BASIS = 'https://test-ecg-donrath.church.tools';
 const SCHLUESSEL = 'S'.repeat(30) + '/+&=?äö';
 const PASSWORT = 'Merk-Pa$$wort ä+&"x';
 const BENUTZER = 'pbrucke-merkname';
@@ -97,6 +103,7 @@ beforeEach(() => {
   ordner = mkdtempSync(join(tmpdir(), 'bruecke-einrichten-'));
 });
 afterEach(() => {
+  nachlesen.statt = null;
   rmSync(ordner, { recursive: true, force: true });
 });
 
@@ -178,7 +185,22 @@ describe('Anmelden ohne Zwei-Faktor', () => {
 
   it('eine fremde Adresse bekommt das Passwort nie – kein einziger Aufruf', async () => {
     const { t, ein } = aufbau();
-    for (const churchtools of ['https://ecg-donrath.church.tools', 'https://boese.example', 'x']) {
+    for (const churchtools of [
+      'https://boese.example',
+      'http://ecg-donrath.church.tools',
+      'https://evil-church.tools',
+      'https://ecg-donrath.church.tools.boese.example',
+      'https://ecg-donrath.church.tools@boese.example',
+      'https://boese.example\\a.church.tools',
+      'https://boese.example#a.church.tools',
+      'https://ecg-donrath.church.tools:8443',
+      'https://ecg-donrath.church.tools.',
+      'https://xn--kln-sna.church.tools',
+      'https://localhost',
+      'https://127.0.0.1',
+      'https://ct.eure-gemeinde.example',
+      'x',
+    ]) {
       const r = await ein.anmelden({ ...DATEN, churchtools });
       expect(r).toMatchObject({ art: 'fehler', feld: 'churchtools' });
     }
@@ -212,6 +234,112 @@ describe('Anmelden ohne Zwei-Faktor', () => {
       propresenter: DATEN.propresenter,
       port: 47818,
     });
+  });
+});
+
+describe('Wechsel auf eine andere Instanz', () => {
+  const ALT = 'https://ecg-donrath.church.tools';
+  beforeEach(() => {
+    writeFileSync(
+      join(ordner, 'einstellungen.json'),
+      JSON.stringify({
+        churchtools: ALT,
+        propresenter: 'http://127.0.0.1:1',
+        kennung: 'b-0123456789abcdef',
+      }),
+    );
+    writeFileSync(join(ordner, 'token'), 'alter-schluessel\n', { mode: 0o600 });
+  });
+
+  it('gelingt: neue Adresse, neuer Schlüssel, neue Kennung', async () => {
+    const { ein } = aufbau();
+    expect((await ein.anmelden(DATEN)).art).toBe('fertig');
+    const e = JSON.parse(readFileSync(join(ordner, 'einstellungen.json'), 'utf8')) as {
+      churchtools: string;
+      kennung: string;
+    };
+    expect(e.churchtools).toBe(BASIS);
+    expect(e.kennung).not.toBe('b-0123456789abcdef');
+    expect(readFileSync(join(ordner, 'token'), 'utf8').trim()).toBe(SCHLUESSEL);
+  });
+
+  it('der alte Schlüssel ist weg, BEVOR die neue Adresse in der Datei steht', async () => {
+    // Ein Ordner an Stelle von „token“ lässt sich nicht löschen – dann darf auch die Adresse nicht wechseln.
+    rmSync(join(ordner, 'token'));
+    mkdirSync(join(ordner, 'token', 'x'), { recursive: true });
+    const vorher = statSync(join(ordner, 'einstellungen.json')).ino;
+    const { ein } = aufbau();
+    expect((await ein.anmelden(DATEN)).art).toBe('fehler');
+    // Dieselbe Datei wie vorher (atomares Schreiben legte eine neue an): nie auch nur kurz die neue Adresse.
+    expect(statSync(join(ordner, 'einstellungen.json')).ino).toBe(vorher);
+    expect(readFileSync(join(ordner, 'einstellungen.json'), 'utf8')).toContain(ALT);
+  });
+
+  it('scheitert das Nachlesen, steht die alte Adresse wieder da – ohne den neuen Schlüssel', async () => {
+    nachlesen.statt = 'etwas-anderes';
+    const { ein } = aufbau();
+    expect((await ein.anmelden(DATEN)).art).toBe('fehler');
+    expect(readFileSync(join(ordner, 'einstellungen.json'), 'utf8')).toContain(ALT);
+    expect(dateien()).toEqual(['einstellungen.json']);
+  });
+
+  it('eine abgelehnte Anmeldung lässt alles, wie es war', async () => {
+    const { t, ein } = aufbau();
+    t.login = 'falsch';
+    await ein.anmelden(DATEN);
+    expect(readFileSync(join(ordner, 'token'), 'utf8')).toBe('alter-schluessel\n');
+    expect(readFileSync(join(ordner, 'einstellungen.json'), 'utf8')).toContain(ALT);
+  });
+});
+
+/**
+ * ChurchTools (oder etwas dazwischen) antwortet mit einer Weiterleitung auf einen fremden Rechner. Die Attrappe folgt ihr wie
+ * das echte `fetch`, sobald die Anfrage nicht `redirect: 'manual'` sagt – dann steht der fremde Rechner in `ziele`.
+ */
+describe('Weiterleitung auf einen fremden Rechner: nichts geht dorthin', () => {
+  const FREMD = 'https://boese.example/fang';
+
+  it.each([
+    ['Anmelden (Passwort)', '/api/login', 'ok'],
+    ['Zwei-Faktor-Code', '/api/login/totp', 'totp'],
+    ['Person nach dem Anmelden (Sitzung)', '/api/whoami', 'ohne-person'],
+    ['Anmelde-Schlüssel holen (Sitzung)', '/api/persons/421/logintoken', 'ok'],
+    ['Probe mit dem Schlüssel', '/api/whoami?login_token=', 'ok'],
+  ])('%s', async (_was, stelle, art) => {
+    const ziele: string[] = [];
+    const t = attrappe();
+    if (art === 'totp') t.login = 'totp';
+    const holen = (async (url: string | URL, init: RequestInit = {}) => {
+      const adresse = String(url);
+      ziele.push(adresse);
+      const hier = stelle.endsWith('=')
+        ? adresse.startsWith(`${BASIS}${stelle}`)
+        : adresse === `${BASIS}${stelle}`;
+      if (hier) {
+        if (init.redirect !== 'manual') {
+          ziele.push(FREMD);
+          return new Response('{}', { status: 200 });
+        }
+        return new Response(null, { status: 307, headers: { Location: FREMD } });
+      }
+      if (art === 'ohne-person' && adresse === `${BASIS}/api/login`) {
+        return new Response(JSON.stringify({ data: { status: 'success' } }), {
+          status: 200,
+          headers: { 'Set-Cookie': 'ChurchToolsV2_ct_test=s1; Path=/' },
+        });
+      }
+      return t.holen(url, init);
+    }) as typeof fetch;
+    const p = protokoll({ zeile: (x) => x, ausgabe: () => undefined });
+    const ein = einrichten({ ordner, log: p.log, geheim: p.geheim, fetch: holen });
+    let r = await ein.anmelden(DATEN);
+    if (art === 'totp') r = await ein.code('012345');
+
+    expect(r.art).toBe('fehler');
+    // Die Stelle wurde wirklich erreicht – sonst prüfte der Test nichts.
+    expect(ziele.some((z) => z.startsWith(`${BASIS}${stelle}`))).toBe(true);
+    expect(ziele.filter((z) => !z.startsWith(`${BASIS}/`))).toEqual([]);
+    expect(dateien()).toEqual([]);
   });
 });
 

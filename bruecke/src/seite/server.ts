@@ -128,7 +128,7 @@ export async function seitenServer(u: SeitenUmgebung) {
       senden(res, { status: urteil.status, text: urteil.text, typ: 'text' });
       return;
     }
-    const pfad = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    const pfad = (req.url ?? '/').split('?')[0];
     const suche = methode === 'HEAD' ? 'GET' : methode;
     const route = u.routen.find((r) => r.pfad === pfad && r.methode === suche);
     if (!route) {

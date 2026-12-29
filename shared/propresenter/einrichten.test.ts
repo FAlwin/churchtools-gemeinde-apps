@@ -7,9 +7,11 @@ import {
   BRUECKE_AKTUELL,
   BRUECKE_ANLEITUNG,
   brueckeOffenFuer,
-  ERLAUBTE_INSTANZ,
   brueckeVeraltet,
   EINRICHT_ZEILE,
+  INSTANZ_BEISPIEL,
+  INSTANZ_MELDUNG,
+  instanzAus,
   PP_ANLEGEN_VERWEIGERT,
   ppAblageEinrichten,
 } from './einrichten';
@@ -172,26 +174,65 @@ describe('Wächter: Dienstplaner und Einrichtungs-Skripte', () => {
   });
 });
 
-describe('brueckeOffenFuer – wo der Dienstplaner das Einrichten zeigt', () => {
-  it('die Test-Instanz, auch mit Schrägstrich, Pfad oder anderer Schreibung', () => {
-    for (const a of [
-      ERLAUBTE_INSTANZ,
-      `${ERLAUBTE_INSTANZ}/`,
-      'HTTPS://Test-ECG-Donrath.Church.Tools',
-      `${ERLAUBTE_INSTANZ}/ccm/dienstplaner/`,
-    ])
-      expect(brueckeOffenFuer(a), a).toBe(true);
+/** Alles, was die Brücke nicht annehmen darf – je Zeile ein Trick. */
+const UNPASSEND: [string, string][] = [
+  ['leer', ''],
+  ['ohne Schema', 'eure-gemeinde.church.tools'],
+  ['http', 'http://eure-gemeinde.church.tools'],
+  ['ohne Namen davor', 'https://church.tools'],
+  ['leerer Name', 'https://.church.tools'],
+  ['Endung nur ähnlich', 'https://evil-church.tools'],
+  ['Endung in der Mitte', 'https://eure-gemeinde.church.tools.evil.example'],
+  ['Zugangsdaten davor', 'https://eure-gemeinde.church.tools@evil.example'],
+  ['Zugangsdaten vor der richtigen', 'https://ich:geheim@eure-gemeinde.church.tools'],
+  ['fremder Host, passende Endung im Pfad', 'https://evil.example/a.church.tools'],
+  ['… in der Abfrage', 'https://evil.example?a.church.tools'],
+  ['… im Anker', 'https://evil.example#a.church.tools'],
+  ['… hinter einem Rückstrich', 'https://evil.example\\a.church.tools'],
+  ['Umlaut im Namen', 'https://gemeinde-köln.church.tools'],
+  ['Punycode', 'https://xn--gemeinde-kln-djb.church.tools'],
+  ['fremdes Schriftzeichen (kyrillisches c)', 'https://eure-gemeinde.\u0441hurch.tools'],
+  ['breiter Punkt', 'https://eure-gemeinde\u3002church.tools'],
+  ['Kelvin-Zeichen statt k', 'https://\u212Aoeln.church.tools'],
+  ['Zeilenumbruch darin', 'https://eure-gemeinde.church.tools\n.evil.example'],
+  ['Tabulator darin', 'https://eure-\tgemeinde.church.tools'],
+  ['Leerzeichen darin', 'https://eure gemeinde.church.tools'],
+  ['Punkt am Ende', 'https://eure-gemeinde.church.tools.'],
+  ['anderer Port', 'https://eure-gemeinde.church.tools:8443'],
+  ['Pfad', 'https://eure-gemeinde.church.tools/ccm/dienstplaner/'],
+  ['Abfrage', 'https://eure-gemeinde.church.tools?x=1'],
+  ['zwei Namen davor', 'https://a.b.church.tools'],
+  ['Strich am Anfang', 'https://-a.church.tools'],
+  ['Strich am Ende', 'https://a-.church.tools'],
+  ['Name über 63 Zeichen', `https://${'a'.repeat(64)}.church.tools`],
+  ['localhost', 'https://localhost'],
+  ['IP-Adresse', 'https://127.0.0.1'],
+  ['eigene Domain', 'https://churchtools.eure-gemeinde.example'],
+];
+
+describe('instanzAus – die eine Regel für die Adresse', () => {
+  it.each([
+    ['https://test-ecg-donrath.church.tools', 'https://test-ecg-donrath.church.tools'],
+    ['https://ecg-donrath.church.tools/', 'https://ecg-donrath.church.tools'],
+    ['  HTTPS://Eure-Gemeinde.Church.Tools/ \n', INSTANZ_BEISPIEL],
+    [`https://${'a'.repeat(63)}.church.tools`, `https://${'a'.repeat(63)}.church.tools`],
+    ['https://a.church.tools', 'https://a.church.tools'],
+  ])('%j passt', (roh, soll) => {
+    expect(instanzAus(roh)).toBe(soll);
+    expect(brueckeOffenFuer(roh)).toBe(true);
   });
 
-  it('jede andere Adresse, unbekannt und unlesbar: nein', () => {
-    for (const a of [
-      'https://ecg-donrath.church.tools',
-      'https://test-ecg-donrath.church.tools.example',
-      'http://test-ecg-donrath.church.tools',
-      'http://localhost:5190',
-      'test-ecg-donrath.church.tools',
-      '',
-    ])
-      expect(brueckeOffenFuer(a), a).toBe(false);
+  it.each(UNPASSEND)('%s: nein (%j)', (_was, adresse) => {
+    expect(instanzAus(adresse)).toBeNull();
+    expect(brueckeOffenFuer(adresse)).toBe(false);
+  });
+
+  it('das Beispiel aus der Meldung passt selbst', () => {
+    expect(instanzAus(INSTANZ_BEISPIEL)).toBe(INSTANZ_BEISPIEL);
+    expect(INSTANZ_MELDUNG).toContain(INSTANZ_BEISPIEL);
+  });
+
+  it('die Meldung steht wörtlich in der Anleitung', () => {
+    expect(lies('../../docs/betrieb/PROPRESENTER.md')).toContain(`„${INSTANZ_MELDUNG}“`);
   });
 });

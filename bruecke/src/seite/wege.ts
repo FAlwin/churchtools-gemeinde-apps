@@ -13,7 +13,6 @@ import { z } from 'zod';
 import type { BetriebStand } from '../betrieb';
 import type { Einrichten, EinrichtenErgebnis } from '../einrichten';
 import {
-  ERLAUBTE_INSTANZ,
   einstellungenText,
   Fehlt,
   PORT_MAX,
@@ -105,11 +104,11 @@ export function wege(u: WegeUmgebung): Route[] {
     try {
       const roh = JSON.parse(einstellungenText(u.ordner) ?? '') as Record<string, unknown>;
       return {
-        churchtools: typeof roh.churchtools === 'string' ? roh.churchtools : ERLAUBTE_INSTANZ,
+        churchtools: typeof roh.churchtools === 'string' ? roh.churchtools : '',
         propresenter: typeof roh.propresenter === 'string' ? roh.propresenter : null,
       };
     } catch {
-      return { churchtools: ERLAUBTE_INSTANZ, propresenter: null };
+      return { churchtools: '', propresenter: null };
     }
   }
 

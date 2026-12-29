@@ -2041,9 +2041,11 @@ den Schlüssel auf diesem Rechner.
 1. Im Terminal `npm start -w bruecke -- --ordner <leerer Ordner>` – es steht „Einrichtungsseite: http://127.0.0.1:47817“.
 2. Die Adresse im Browser öffnen: Etikett **„nicht eingerichtet“**, Formular mit drei Karten. Läuft ProPresenter, steht unter 2
    grün „gefunden“ mit Rechnername und Port; sonst der gelbe Hinweis und Felder für Rechner und Port.
-3. Als Adresse `https://ecg-donrath.church.tools` eintragen, irgendein Passwort, **Anmelden und starten** → rote Meldung „Vorerst
-   ist nur https://test-ecg-donrath.church.tools erlaubt.“, das Passwortfeld ist leer.
-4. Adresse zurück auf die Test-Instanz, **falsches Passwort** → „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“.
+   Das Adressfeld ist leer und zeigt blass `https://eure-gemeinde.church.tools`.
+3. Als Adresse `https://gemeinde.example.org` eintragen, irgendein **ausgedachtes** Passwort, **Anmelden und starten** → rote Meldung
+   „Diese Adresse nimmt die Brücke nicht an …“, das Passwortfeld ist leer. **Hier nie eine echte `….church.tools`-Adresse nehmen** –
+   die nimmt die Brücke an und meldet sich dort an.
+4. Als Adresse die Test-Instanz `https://test-ecg-donrath.church.tools` eintragen, **falsches Passwort** → „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“.
 5. Richtiges Passwort → kurz „Wird eingerichtet …“, dann Etikett „läuft“ und die Zeilen ChurchTools (angemeldet, Person …),
    ProPresenter, Termin bzw. Abgleich. Im Protokoll „Angemeldet als Person …“ und „Eingerichtet – Einstellungen und Schlüssel
    abgelegt“. Im Ordner liegen `einstellungen.json` und `token`.
@@ -2061,7 +2063,7 @@ den Schlüssel auf diesem Rechner.
 - **Priorität:** hoch
 - **Betrifft:** `bruecke/src/einrichten.ts`, `bruecke/src/start.ts`, `bruecke/src/seite/*`, `bruecke/src/einstellungen.ts`, `bruecke/src/ppSuchen.ts`, `shared/ct/anmeldung.ts`
 - **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
-- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben
+- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben; 29.12.2026 A17-6f: jede `….church.tools`-Adresse, Schritte 2–4 geändert, noch nicht durchgespielt
 
 </details>
 
@@ -2269,10 +2271,10 @@ den Schlüssel auf diesem Rechner.
 **Das brauchst du:** Die Demo (`?demo&pp=keine`, `leer`, `alt`, `abgelehnt`, `unklar`, `unlesbar`, `nichtpruefbar`; ohne Recht
 `?demo=mitglied&pp=keine`) – oder die Test-Instanz **ohne** Ablage „Dienstplaner: ProPresenter“, ein Admin-Konto und ein Konto
 ohne „Kategorien erstellen“. **Die Test-Instanz nur mit Alwins Ja (legt dort eine Kategorie an), nie die Live-Instanz.** Die
-Einrichtung erscheint nur in der Test-Instanz und in der Demo.
+Einrichtung erscheint in jeder Instanz unter `….church.tools` und in der Demo.
 
-**Außerhalb der Test-Instanz** (nach dem Release in der Live-Instanz, nur ansehen, auch als Admin): Ohne Brücke gibt es in der
-Übersicht keine Zeile „ProPresenter“; `#/einstellungen/propresenter` zeigt nur „ProPresenter ist hier nicht eingerichtet.“.
+**Mit eigener Domain** (nur ansehen, falls jemand eine hat, auch als Admin): Ohne Brücke gibt es in der Übersicht keine Zeile
+„ProPresenter“; `#/einstellungen/propresenter` zeigt nur „ProPresenter ist hier nicht eingerichtet.“.
 
 **Das muss passieren:** Wer beim Dienstplaner Kategorien erstellen darf, richtet die Brücke unter Einstellungen › ProPresenter in
 drei Schritten ein; der Dienstplaner legt nur die Ablage an, setzt keine Rechte und legt nichts doppelt an.
@@ -2342,7 +2344,7 @@ beim Scrollen schmal, ohne dass etwas verloren geht.
 **Das brauchst du:** Einen Rechner mit ProPresenter (Mac, dazu später Windows), den Dienstplaner als Admin mit „Kategorien
 erstellen“ und „Berechtigungen verwalten“, die Test-Instanz mit dem Konto „ProPresenter“ samt Rechten (`docs/betrieb/PROPRESENTER.md`,
 Nr. 14 und 15) und die Anleitung **in der Hand** – es wird nur nach ihr gearbeitet. Ein Release der Brücke (bis `bruecke-v1.0.0`
-nur eine Vorabversion: dann die Zeile mit Mac `… | bash -s -- --version 1.0.0-rcN`, Windows `… ))) -Version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz** (nur dort zeigt der Dienstplaner die Einrichtung). Die Ablage und
+nur eine Vorabversion: dann die Zeile mit Mac `… | bash -s -- --version 1.0.0-rcN`, Windows `… ))) -Version 1.0.0-rcN`). **Nur die Test-Instanz, nie die Live-Instanz.** Die Ablage und
 die Anmeldung selbst: TF-ABLAUF-75 und TF-ABLAUF-65.
 
 **Das muss passieren:** Eine Person ohne Vorwissen kommt nach der Anleitung ohne Rückfrage von der Zeile bis zum Etikett „läuft“ –
@@ -2376,7 +2378,7 @@ in **unter 10 Minuten** (Konto und Rechte getrennt gestoppt).
 ### TF-ABLAUF-78 · ProPresenter-Brücke: nach der Anleitung aktualisieren
 
 **Das brauchst du:** Eine eingerichtete, laufende Brücke (TF-ABLAUF-77) und eine **neuere** Version im Release; die Dateien
-`einstellungen.json` und `token` im Ordner der Brücke. **Nur Test-Instanz** (nur dort zeigt der Dienstplaner „Neue Version“).
+`einstellungen.json` und `token` im Ordner der Brücke. **Nur Test-Instanz.**
 
 **Das muss passieren:** Dieselbe Zeile noch einmal führt zur neuen Version; nichts geht verloren; scheitert etwas vorher, läuft die
 alte weiter.

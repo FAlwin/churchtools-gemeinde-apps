@@ -23,11 +23,9 @@ import { hostname, homedir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 import { z } from 'zod';
 import { istKennung, neueKennung } from '@shared/propresenter/ablage';
-import { ERLAUBTE_INSTANZ } from '@shared/propresenter/einrichten';
+import { INSTANZ_MELDUNG, instanzAus } from '@shared/propresenter/einrichten';
 import { STANDARD_PORT } from './seite/server';
 
-/** Die Konstante steht in `shared/`, weil auch der Dienstplaner sie liest; hier für die Brücke weitergereicht. */
-export { ERLAUBTE_INSTANZ };
 /** Name des Ordners der Brücke im Datenordner des Systems (A17-6b). */
 export const ORDNER_NAME = 'ProPresenter-Bruecke';
 
@@ -95,12 +93,12 @@ export interface Einstellungen {
 }
 
 /**
- * Die Adresse von ChurchTools prüfen und vereinheitlichen (ohne Schrägstrich am Ende). EINE Regel für die Datei und die
- * Einrichtungsseite – dort läuft sie, bevor das Passwort irgendwohin geschickt wird.
+ * Die Adresse von ChurchTools prüfen und vereinheitlichen (Regel `instanzAus`, dieselbe wie im Dienstplaner). Gilt für die
+ * Datei und die Einrichtungsseite – dort läuft sie, bevor das Passwort irgendwohin geschickt wird.
  */
 export function instanzPruefen(adresse: string): string {
-  const a = adresse.trim().replace(/\/+$/, '');
-  if (a !== ERLAUBTE_INSTANZ) throw new Error(`Vorerst ist nur ${ERLAUBTE_INSTANZ} erlaubt.`);
+  const a = instanzAus(adresse);
+  if (!a) throw new Error(INSTANZ_MELDUNG);
   return a;
 }
 
@@ -221,17 +219,36 @@ export interface Einrichtung {
   port?: number;
 }
 
+/** Der Inhalt einer vorhandenen `einstellungen.json` – leer, wenn es keine gibt oder sie kaputt ist. */
+function rohAus(text: string | null): Record<string, unknown> {
+  try {
+    const roh = JSON.parse(text ?? '') as unknown;
+    if (roh && typeof roh === 'object' && !Array.isArray(roh))
+      return roh as Record<string, unknown>;
+  } catch {
+    // keine oder kaputte Datei
+  }
+  return {};
+}
+
+/** Gehört die vorhandene Datei zu einer anderen Instanz als `churchtools`? Ohne (lesbare) Adresse darin: nein. */
+export function andereInstanz(vorher: string | null, churchtools: string): boolean {
+  const alt = rohAus(vorher).churchtools;
+  return typeof alt === 'string' && instanzAus(alt) !== instanzAus(churchtools);
+}
+
 /**
  * Die Einrichtung mit der vorhandenen Datei zusammenführen und prüfen, ohne zu schreiben. Kennung, Name, Modul und
  * Mitschalten bleiben; fehlt die Kennung, wird sie hier angelegt. Wirft wie `einstellungenAus`.
+ *
+ * Bei einer **anderen Instanz** fallen Kennung und Modul weg: Beide gelten nur dort. Mit der alten Kennung hielte die Brücke
+ * ihren Spiegel `merkliste.json` für passend, sobald ein Termin zufällig dieselbe Nummer hat.
  */
 export function einrichtungPlanen(vorher: string | null, w: Einrichtung): string {
-  let alt: Record<string, unknown> = {};
-  try {
-    const roh = JSON.parse(vorher ?? '') as unknown;
-    if (roh && typeof roh === 'object' && !Array.isArray(roh)) alt = roh as Record<string, unknown>;
-  } catch {
-    // keine oder kaputte Datei – neu anlegen
+  const alt = rohAus(vorher);
+  if (andereInstanz(vorher, w.churchtools)) {
+    delete alt.kennung;
+    delete alt.modul;
   }
   const neu: Record<string, unknown> = {
     ...alt,

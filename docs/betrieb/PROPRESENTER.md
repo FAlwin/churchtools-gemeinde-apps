@@ -1,6 +1,6 @@
 # ProPresenter und Dienstplaner
 
-> Stand: A17-6e (22.12.2026). Diese Anleitung gehört zum [Dienstplaner](DIENSTPLANER.md).
+> Stand: A17-6f (29.12.2026). Diese Anleitung gehört zum [Dienstplaner](DIENSTPLANER.md).
 
 Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
 
@@ -10,29 +10,16 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
 2. **Die Bühne** (eine Web-Adresse, die in ProPresenter oder auf einem Bildschirm läuft): zeigt, was gerade dran ist und wie lange
    noch. Sie braucht **keine Brücke** – siehe [Bühne und Bildschirme](#bühne-und-bildschirme-auch-ohne-brücke).
 
-<!-- 6f-HINWEIS-ANFANG: Dieser Kasten fällt mit Paket 6f (Öffnen für andere Instanzen) und dem Release bruecke-v1.0.0 weg – nur hier. -->
-
-> **Ehrlicher Stand (22.12.2026):** Die Brücke nimmt **vorerst nur die Test-Instanz** von ChurchTools an
-> (`https://test-ecg-donrath.church.tools`); jede andere Adresse weist sie ab, bevor ein Passwort irgendwohin geht – auf der Seite
-> der Brücke erscheint „Vorerst ist nur … erlaubt.“ Außerdem gibt es **noch kein Release `bruecke-v1.0.0`**: Die Zeile in Schritt 4
-> lädt es aus GitHub und funktioniert erst danach (bis dahin nur mit einer Vorabversion: Mac `… | bash -s -- --version 1.0.0-rcN`,
-> Windows `… ))) -Version 1.0.0-rcN`; schlägt das Laden mit „… ließ sich nicht laden …“ fehl, gibt es sie nicht). Die **Bühne** ist
-> davon nicht betroffen. Auch der Dienstplaner zeigt die Einrichtung (drei Schritte, „Neue Version“) **vorerst nur in der
-> Test-Instanz**; überall sonst steht unter Einstellungen › ProPresenter nur, dass nichts eingerichtet ist.
-
-<!-- Für 6f: Geöffnet wird `ERLAUBTE_INSTANZ` in `shared/propresenter/einrichten.ts` – Brücke (`instanzPruefen`) und Dienstplaner
-(`brueckeOffenFuer`) lesen sie von dort. Dann auch die Zeile „Dienstplaner ab v2.6.0 …“ unter „Voraussetzungen“ anpassen und
-den Changelog-Eintrag zur Einrichtung für Gemeinden schreiben. -->
-
-<!-- 6f-HINWEIS-ENDE -->
-
 ## Voraussetzungen
 
 - **Rechner:** der Rechner, auf dem ProPresenter läuft. **Mac** mit macOS 13.5 oder neuer, oder **Windows 10 oder neuer
   (64 Bit)**. Ein Administrator-Konto ist nicht nötig, Node oder andere Programme musst du nicht installieren.
 - **ProPresenter** mit eingeschalteter Netzwerk-Schnittstelle (Schritt 3). Gemessen wurde mit ProPresenter 22 auf dem Mac.
-- **Dienstplaner** ab v2.6.0 für die Brücke selbst; der Bereich **Einstellungen › ProPresenter › „Brücke einrichten“** (Ablage
-  anlegen, Zeile zum Kopieren, Hinweis „Neue Version“) kommt erst nach v2.7.0 und erscheint vorerst nur in der Test-Instanz.
+- **Dienstplaner** in der neuesten Version: Unter **Einstellungen › ProPresenter** stehen die Schritte zum Einrichten (Ablage
+  anlegen, Zeile zum Kopieren) und später der Hinweis „Neue Version“.
+- **Die Adresse eurer ChurchTools** endet auf `.church.tools`, zum Beispiel `https://eure-gemeinde.church.tools`. Mit einer eigenen
+  Domain arbeitet die Brücke noch nicht zusammen; der Dienstplaner zeigt die Einrichtung dort auch nicht. Die **Bühne** ist davon
+  nicht betroffen.
 - **In ChurchTools:** jemand mit den Rechten „Kategorien erstellen“ **und** „Berechtigungen verwalten“ (für Schritt 1 und die Rechte in Schritt 2) und
   jemand, der ein neues Konto anlegen darf.
 - **Zwei Personen sind sinnvoll:** eine in ChurchTools, eine am ProPresenter-Rechner. Das Passwort des Kontos tippt am Ende, wer am
@@ -95,10 +82,13 @@ Autostart: am Mac ein Eintrag, der die Brücke nach einem Absturz neu startet; u
 
 ### 5. Auf der Seite der Brücke anmelden
 
-1. **Adresse eurer ChurchTools**, **Benutzername** und **Passwort** des Kontos aus Schritt 2 eintragen. Bei Zwei-Faktor danach den
-   6-stelligen Code aus der Authenticator-App.
-2. Unter „ProPresenter“ steht grün „gefunden“ mit dem Port. Sonst den Port aus Schritt 3 eintragen.
-3. **Anmelden und starten.**
+1. **Adresse eurer ChurchTools** eintragen, so wie sie im Browser vorne steht: `https://eure-gemeinde.church.tools`, ohne etwas
+   dahinter. **Bitte genau hinsehen:** An diese Adresse geht gleich das Passwort. Alles, was nicht auf `.church.tools` endet, weist
+   die Brücke vorher ab – einen Tippfehler im Namen davor kann sie nicht erkennen.
+2. **Benutzername** und **Passwort** des Kontos aus Schritt 2 eintragen. Bei Zwei-Faktor danach den 6-stelligen Code aus der
+   Authenticator-App.
+3. Unter „ProPresenter“ steht grün „gefunden“ mit dem Port. Sonst den Port aus Schritt 3 eintragen.
+4. **Anmelden und starten.**
 
 Die Brücke holt damit den **Anmelde-Schlüssel** des Kontos, meldet sich zur Probe mit ihm an und legt ihn in der Datei `token` ab
 (nur für den eigenen Benutzer lesbar). **Das Passwort wird nicht gespeichert** und steht nie im Protokoll. Danach steht oben
@@ -225,7 +215,7 @@ weiter laufend.
 | „ChurchTools gibt diesem Konto seinen Anmelde-Schlüssel nicht heraus (keine Berechtigung) – siehe Anleitung, Rechte Nr. 14.“                                                  | Dem Konto fehlen Rechte.                                                                                                                                              | Konto und Rechte Nr. 14 prüfen.                                                                                         |
 | „Die Anmeldung ist nicht abgeschlossen – bitte noch einmal.“ / „ChurchTools hat unerwartet geantwortet.“                                                                      | ChurchTools hat die Anmeldung nicht sauber abgeschlossen.                                                                                                             | Noch einmal anmelden; hilft das nicht, Protokoll lesen.                                                                 |
 | „ChurchTools ist nicht erreichbar (Internet?).“ / „ChurchTools bremst Anmeldungen gerade – bitte in einer Minute noch einmal.“                                                | Keine Verbindung, oder ChurchTools drosselt gerade.                                                                                                                   | Internet prüfen, eine Minute warten.                                                                                    |
-| „Vorerst ist nur … erlaubt.“                                                                                                                                                  | Siehe Kasten „Ehrlicher Stand“ oben.                                                                                                                                  | –                                                                                                                       |
+| „Diese Adresse nimmt die Brücke nicht an. Bitte genau so eintragen: https://eure-gemeinde.church.tools – ohne etwas dahinter. Eine eigene Domain geht noch nicht.“            | Die Adresse passt nicht. Das Passwort wurde nirgendwohin geschickt.                                                                                                   | Die Adresse ohne Pfad und mit `https://` eintragen.                                                                     |
 | „Die Brücke ist schon eingerichtet – zum Wechseln erst abmelden.“                                                                                                             | Es gibt schon einen Schlüssel.                                                                                                                                        | **Abmelden …**, dann neu anmelden.                                                                                      |
 | Etikett „abgelehnt“: „… lehnt den Anmelde-Schlüssel ab (Konto gesperrt oder neuer Schlüssel erzeugt) – bitte oben neu anmelden“                                               | ChurchTools nimmt den Schlüssel nicht mehr.                                                                                                                           | Auf der Seite neu anmelden.                                                                                             |
 | „nicht angemeldet – siehe Protokoll; die Brücke versucht es jede Minute weiter“                                                                                               | ChurchTools war nicht erreichbar oder lehnt ab.                                                                                                                       | Internet prüfen, Protokoll lesen.                                                                                       |
@@ -252,6 +242,7 @@ Das steht ehrlich offen:
 - **ProPresenter unter Windows** (der Port wird dort von Hand eingetragen).
 - **Intel-Mac:** nur auf dem GitHub-Prüfrechner geprüft, nicht an einem echten Rechner.
 - **Windows mit „Smart App Control“** und der Download von GitHub mit SmartScreen.
-- **Eine Gemeinde mit eigener Domain** (ChurchTools mit eigener Adresse, nicht unter `….church.tools`).
+- **Eine Gemeinde mit eigener Domain** (ChurchTools mit eigener Adresse, nicht unter `….church.tools`) – die Brücke weist sie
+  deshalb ab.
 - Kein Fenster unter Windows nach der Anmeldung, Autostart nach einem echten Neustart, ältere Systeme (macOS 13.5/14, Windows 10).
 - Die Bühne über mehr als 24 Stunden am Stück.

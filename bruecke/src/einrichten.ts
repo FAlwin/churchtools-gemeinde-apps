@@ -11,7 +11,8 @@
  *    `DELETE` auf diesen Pfad: das widerriefe ihn für alle, die ihn nutzen.
  * 4. Mit dem Schlüssel neu anmelden (`ctVerbindung`, derselbe Weg wie im Betrieb) und **dieselbe Person** sehen.
  * 5. `einstellungen.json` und `token` schreiben (atomar, 0600), beide nachlesen. Scheitert das Schlüssel-Schreiben, kommt die
- *    vorige `einstellungen.json` zurück – es bleibt keine halbe Einrichtung.
+ *    vorige `einstellungen.json` zurück – es bleibt keine halbe Einrichtung. Beim Wechsel der Instanz liegt nie ein
+ *    Schlüssel neben der Adresse der anderen: Der alte geht vorher weg, bei einem Fehler auch der neue.
  *
  * Nichts hier wirft: Jeder Fehler wird **hier** ins Protokoll geschrieben – solange das Passwort noch als Geheimnis
  * angemeldet ist – und als Ergebnis zurückgegeben. Benutzername und Passwort stehen in keiner Zeile.
@@ -24,6 +25,7 @@ import { ctVerbindung } from '@shared/ct/ctVerbindung';
 import { sitzungsCookieAus } from '@shared/ct/sitzungCookie';
 import { whoamiId } from '@shared/ct/whoami';
 import {
+  andereInstanz,
   einrichtungPlanen,
   einstellungenLaden,
   einstellungenSchreiben,
@@ -31,6 +33,7 @@ import {
   instanzPruefen,
   ordnerAnlegen,
   tokenLesen,
+  tokenLoeschen,
   tokenSchreiben,
   type Einrichtung,
 } from './einstellungen';
@@ -192,6 +195,9 @@ export function einrichten(u: EinrichtenUmgebung) {
 
     ordnerAnlegen(u.ordner);
     const vorher = einstellungenText(u.ordner);
+    // Andere Instanz: erst den alten Schlüssel weg – bräche es hier ab, ginge er beim nächsten Start an die neue Adresse.
+    const wechsel = andereInstanz(vorher, basis);
+    if (wechsel) tokenLoeschen(u.ordner);
     einstellungenSchreiben(u.ordner, einstellungen);
     try {
       tokenSchreiben(u.ordner, token);
@@ -199,6 +205,8 @@ export function einrichten(u: EinrichtenUmgebung) {
       if (tokenLesen(u.ordner) !== token)
         throw new Error('Der abgelegte Schlüssel ist nicht derselbe.');
     } catch (f) {
+      // Umgekehrt genauso: Der neue Schlüssel darf nicht neben der alten Adresse liegen bleiben.
+      if (wechsel) tokenLoeschen(u.ordner);
       einstellungenSchreiben(u.ordner, vorher);
       throw fehler(`Ablegen gescheitert: ${(f as Error).message}`);
     }

@@ -7,7 +7,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.sh | bash -s -- entfernen
 #
 # Weitere Angaben (hinter `bash -s --`):
-#   --version X.Y.Z[-rcN]  andere Version als die hier eingetragene (Vorabversionen für die Test-Instanz)
+#   --version X.Y.Z[-rcN]  andere Version als die hier eingetragene (Vorabversionen zum Testen)
 #   --quelle <url|ordner>  woher Archiv und SHA256SUMS kommen (Standard: der GitHub-Release; auch BRUECKE_QUELLE)
 #   --nicht-oeffnen        die Seite der Brücke danach nicht im Browser öffnen
 #   --wartezeit <s>        so lange auf die neue Brücke warten (Standard 60)

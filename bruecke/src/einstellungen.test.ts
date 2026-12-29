@@ -10,10 +10,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { INSTANZ_MELDUNG } from '@shared/propresenter/einrichten';
 import {
+  andereInstanz,
   einstellungenAus,
   einstellungenLaden,
-  ERLAUBTE_INSTANZ,
   einrichtungPlanen,
   Fehlt,
   instanzPruefen,
@@ -26,14 +27,16 @@ import {
 } from './einstellungen';
 import { STANDARD_PORT } from './seite/server';
 
-const GRUND = { churchtools: ERLAUBTE_INSTANZ, propresenter: 'http://127.0.0.1:64375' };
+/** Schon eingerichtete Brücken stehen auf dieser Adresse – sie muss weiter gelten. */
+const TEST_INSTANZ = 'https://test-ecg-donrath.church.tools';
+const GRUND = { churchtools: TEST_INSTANZ, propresenter: 'http://127.0.0.1:64375' };
 const KENNUNG = '0f8c2a6e-1b2c-4d5e-8f90-123456789abc';
 
 describe('einstellungenAus', () => {
   it('ergänzt Vorgaben und legt beim ersten Start die Kennung an', () => {
     const r = einstellungenAus(JSON.stringify(GRUND), () => KENNUNG, 'Mac mini');
     expect(r.e).toEqual({
-      churchtools: ERLAUBTE_INSTANZ,
+      churchtools: TEST_INSTANZ,
       propresenter: 'http://127.0.0.1:64375',
       modul: 'dienstplaner',
       name: null,
@@ -51,15 +54,15 @@ describe('einstellungenAus', () => {
     expect(r.e.kennung).toBe(KENNUNG);
   });
 
-  it('nur die Test-Instanz; kaputte Kennung und kaputtes JSON mit verständlicher Meldung', () => {
+  it('nur passende Adressen; kaputte Kennung und kaputtes JSON mit verständlicher Meldung', () => {
     expect(() =>
       einstellungenAus(
-        JSON.stringify({ ...GRUND, churchtools: 'https://ecg-donrath.church.tools' }),
+        JSON.stringify({ ...GRUND, churchtools: 'https://ct.eure-gemeinde.example' }),
       ),
-    ).toThrow(/nur/);
+    ).toThrow(INSTANZ_MELDUNG);
     expect(() => einstellungenAus(JSON.stringify({ ...GRUND, kennung: 'X!' }))).toThrow(/kennung/);
     expect(() => einstellungenAus('{')).toThrow(/kein gültiges JSON/);
-    expect(() => einstellungenAus(JSON.stringify({ churchtools: ERLAUBTE_INSTANZ }))).toThrow(
+    expect(() => einstellungenAus(JSON.stringify({ churchtools: TEST_INSTANZ }))).toThrow(
       /propresenter/,
     );
   });
@@ -144,13 +147,48 @@ describe('Schreiben von der Einrichtungsseite (A17-5c)', () => {
   });
   afterEach(() => rmSync(ordner, { recursive: true, force: true }));
 
-  it('instanzPruefen: nur die Test-Instanz, Schrägstrich und Leerraum egal', () => {
-    expect(instanzPruefen(` ${ERLAUBTE_INSTANZ}/ `)).toBe(ERLAUBTE_INSTANZ);
-    expect(() => instanzPruefen('https://ecg-donrath.church.tools')).toThrow('Vorerst ist nur');
+  it('instanzPruefen: passende Adresse ohne Schrägstrich, sonst die Meldung – ohne die Eingabe zu wiederholen', () => {
+    expect(instanzPruefen(` ${TEST_INSTANZ}/ `)).toBe(TEST_INSTANZ);
+    expect(instanzPruefen('https://ecg-donrath.church.tools')).toBe(
+      'https://ecg-donrath.church.tools',
+    );
+    expect(() => instanzPruefen('https://ich:geheim@boese.example')).toThrow(
+      new Error(INSTANZ_MELDUNG),
+    );
     // dieselbe Regel in der Datei
     expect(() =>
       einstellungenAus(JSON.stringify({ ...GRUND, churchtools: 'https://boese.example' })),
-    ).toThrow('Vorerst ist nur');
+    ).toThrow(INSTANZ_MELDUNG);
+  });
+
+  it('einrichtungPlanen: andere Instanz → neue Kennung, Modul weg; Name und Mitschalten bleiben', () => {
+    const vorher = JSON.stringify({
+      ...GRUND,
+      kennung: KENNUNG,
+      name: 'Regie',
+      modul: 'dienstplaner-test',
+      mitschalten: false,
+    });
+    const churchtools = 'https://ecg-donrath.church.tools';
+    const neu = JSON.parse(einrichtungPlanen(vorher, { ...GRUND, churchtools })) as Record<
+      string,
+      unknown
+    >;
+    expect(neu).toMatchObject({ churchtools, name: 'Regie', mitschalten: false });
+    expect(neu.modul).toBeUndefined();
+    expect(typeof neu.kennung).toBe('string');
+    expect(neu.kennung).not.toBe(KENNUNG);
+  });
+
+  it('andereInstanz: Schreibweise zählt nicht, keine Datei oder keine Adresse heißt nein', () => {
+    const datei = (churchtools: string) => JSON.stringify({ churchtools });
+    expect(andereInstanz(datei('https://TEST-ecg-donrath.church.tools/'), TEST_INSTANZ)).toBe(
+      false,
+    );
+    expect(andereInstanz(null, TEST_INSTANZ)).toBe(false);
+    expect(andereInstanz('{}', TEST_INSTANZ)).toBe(false);
+    expect(andereInstanz(datei('https://a.church.tools'), TEST_INSTANZ)).toBe(true);
+    expect(andereInstanz(datei('https://ct.eure-gemeinde.example'), TEST_INSTANZ)).toBe(true);
   });
 
   it('einrichtungPlanen: setzt Adressen und Port, behält alles andere, legt fehlende Kennung an', () => {

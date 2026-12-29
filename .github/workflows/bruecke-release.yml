@@ -7,7 +7,7 @@ name: Release ProPresenter-Brücke
 #
 # - **`make_latest: false` ist Pflicht:** Die installierten Musik-Apps fragen `/releases/latest` nach ihrem
 #   Update-Hinweis. Darum nennt die Einrichtungszeile die Version der Brücke ausdrücklich.
-# - Tags mit Zusatz (`bruecke-v1.0.0-rc1`) werden Vorabversionen – nur für die Test-Instanz (Entscheidung Alwin 17.12.2026).
+# - Tags mit Zusatz (`bruecke-v1.0.0-rc1`) werden Vorabversionen – nur zum Testen (Entscheidung Alwin 17.12.2026).
 # - **Trockenlauf ohne Release:** von Hand (`gh workflow run bruecke-release.yml --ref <zweig>`) oder in einem PR, der
 #   `bruecke/` oder diesen Workflow ändert. Dann wird mit der Version `0.0.0-trocken.<lauf>` gebaut und geprüft,
 #   veröffentlicht wird nichts. Änderungen nur in `shared/` lösen ihn bewusst NICHT aus (Alwin 21.12.2026: „Nur bei
@@ -195,7 +195,7 @@ jobs:
             & ([scriptblock]::Create((irm https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.ps1))) -Version ${{ needs.bauen.outputs.version }}
             ```
 
-            Anleitung: https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/DIENSTPLANER.md
+            Anleitung: https://github.com/FAlwin/churchtools-gemeinde-apps/blob/main/docs/betrieb/PROPRESENTER.md
 
             ${{ steps.notizen.outputs.text }}
           files: |

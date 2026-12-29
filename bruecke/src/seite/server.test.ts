@@ -184,6 +184,14 @@ describe('seitenServer – schreibende Anfragen', () => {
     expect(log.join('\n')).toContain('innen kaputt');
   });
 
+  it('ungültige Wege sind 404; Angaben hinter ? zählen nicht', async () => {
+    const s = await starten(ROUTEN);
+    for (const pfad of ['//', '//[', '/%']) {
+      expect((await anfrage({ port: s.port(), pfad })).status, pfad).toBe(404);
+    }
+    expect((await anfrage({ port: s.port(), pfad: '/?x=//' })).status).toBe(200);
+  });
+
   it('unbekannter Weg 404, falsche Methode 405', async () => {
     const s = await starten(ROUTEN);
     expect((await anfrage({ port: s.port(), pfad: '/nix' })).status).toBe(404);

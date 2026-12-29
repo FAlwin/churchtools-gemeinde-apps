@@ -8,7 +8,7 @@
 # (`irm … | iex` reicht nicht: So lassen sich keine Angaben wie „entfernen“ mitgeben.)
 #
 # Weitere Angaben:
-#   -Version X.Y.Z[-rcN]   andere Version als die hier eingetragene (Vorabversionen für die Test-Instanz)
+#   -Version X.Y.Z[-rcN]   andere Version als die hier eingetragene (Vorabversionen zum Testen)
 #   -Quelle <url|ordner>   woher Archiv und SHA256SUMS kommen (Standard: der GitHub-Release; auch $env:BRUECKE_QUELLE)
 #   -NichtOeffnen          die Seite der Brücke danach nicht im Browser öffnen
 #   -Wartezeit <s>         so lange auf die neue Brücke warten (Standard 60)

@@ -4,6 +4,7 @@
  * Systemschrift, nichts aus dem Netz. Skript und Stil sind eigene Wege (`/seite.js`, `/seite.css`), weil die
  * Sicherheitsregel der Seite nichts Eingebettetes erlaubt. Das Skript setzt Texte nur über `textContent` ein.
  */
+import { INSTANZ_BEISPIEL } from '@shared/propresenter/einrichten';
 
 export const SEITE_HTML = `<!DOCTYPE html>
 <html lang="de">
@@ -25,8 +26,8 @@ export const SEITE_HTML = `<!DOCTYPE html>
     <form id="anmelden" novalidate>
       <div class="karte">
         <h2><span class="nr">1</span>ChurchTools</h2>
-        <label class="feld"><span>Adresse eurer ChurchTools</span><input id="f-ct" autocomplete="off" spellcheck="false">
-          <small>vorerst nur die Test-Instanz</small></label>
+        <label class="feld"><span>Adresse eurer ChurchTools</span><input id="f-ct" placeholder="${INSTANZ_BEISPIEL}" autocomplete="off" spellcheck="false">
+          <small>so, wie sie im Browser vorne steht – nur bis „.church.tools“</small></label>
         <div id="f-fehler" class="meldung rot" hidden></div>
         <label class="feld"><span>Benutzername des Kontos „ProPresenter“</span>
           <input id="f-benutzer" autocomplete="username" spellcheck="false"></label>
@@ -243,7 +244,7 @@ export const SEITE_JS = `"use strict";
         } catch (e) { /* bleibt leer */ }
       }
       ppSuchen();
-      $("f-benutzer").focus();
+      $(s.vorschlag.churchtools ? "f-benutzer" : "f-ct").focus();
     }
     if (s.phase === "code") {
       $("c-code").value = "";
@@ -293,6 +294,11 @@ export const SEITE_JS = `"use strict";
     var ppAdresse = ppFund ? ppFund.adresse : "http://" + $("f-pp-rechner").value.trim() + ":" + $("f-pp-port").value.trim();
     var port = Number($("f-port").value.trim());
     ["f-benutzer", "f-passwort"].forEach(function (id) { $(id).classList.remove("fehler"); });
+    if (!$("f-ct").value.trim()) {
+      meldung($("f-fehler"), "Bitte die Adresse eurer ChurchTools eintragen.");
+      $("f-ct").focus();
+      return;
+    }
     if (!$("f-benutzer").value.trim() || !$("f-passwort").value) {
       meldung($("f-fehler"), "Bitte Benutzername und Passwort eingeben.");
       return;

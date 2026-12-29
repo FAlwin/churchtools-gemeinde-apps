@@ -52,8 +52,9 @@ schon da, genügt „Berechtigungen verwalten“.) Wer keines der beiden hat, si
 3. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
    wählst du ab (nur die Ablage ist nötig). Erst der Knopf darunter speichert.
 
-Rechte werden nur ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts. Bremst ChurchTools, wartet die App und macht
-danach selbst weiter.
+Rechte werden nur ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts. Ist ein Recht in ChurchTools ausdrücklich
+**entzogen**, überschreibt die App das nicht: Es steht als fehlend da, mit dem Hinweis, dass du es nur in der Rechteverwaltung
+ändern kannst. Bremst ChurchTools, wartet die App und macht danach selbst weiter.
 
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“, auch ohne „Gruppen verwalten“) zeigt die
 Ablage und alle, die das Organigramm heute öffnen dürfen, und nennt fehlende Rechte. **Beheben …** zeigt wieder erst

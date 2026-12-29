@@ -39,7 +39,7 @@ const PLAN = planAus(
   {
     ichId: 1,
     dienste: DIENSTE,
-    dienstgruppen: [{ id: 4, name: 'Musik', sortKey: 1 }],
+    dienstgruppen: [{ id: 4, name: 'Musik', fuerAlle: false }],
     zeitzone: 'Europe/Berlin',
     planbar: () => true,
     ganzSichtbar: () => true,
@@ -113,7 +113,7 @@ describe('zwei Dienste mit verschiedenen CT-Gruppen', () => {
     {
       ichId: 1,
       dienste,
-      dienstgruppen: [{ id: 4, name: 'Musik', sortKey: 1 }],
+      dienstgruppen: [{ id: 4, name: 'Musik', fuerAlle: false }],
       zeitzone: 'Europe/Berlin',
       planbar: () => true,
       ganzSichtbar: () => true,

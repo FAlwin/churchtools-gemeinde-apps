@@ -37,9 +37,10 @@ export function ErstEinrichten({
     return (
       <Karte titel="Erst einrichten">
         <p>
-          Du beantwortest drei Fragen: Wer arbeitet mit den Anmeldungen, welche Teams bieten
-          Veranstaltungen an, und welche Angaben bekommen neue Personen? Danach siehst du jede
-          Änderung, bevor etwas in ChurchTools gespeichert wird.
+          Du beantwortest vier Fragen: Wer arbeitet mit den Anmeldungen, welche Teams bieten
+          Veranstaltungen an, welche Angaben bekommen neue Personen, und wer darf sich mit eigenem
+          Zugang anmelden? Danach siehst du jede Änderung, bevor etwas in ChurchTools gespeichert
+          wird.
         </p>
         <p>Als Zweites braucht das Anmeldeformular eine eigene Adresse eurer Gemeinde.</p>
         <FensterKnopf onClick={onEinrichten}>

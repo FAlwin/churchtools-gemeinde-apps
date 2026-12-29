@@ -11,6 +11,7 @@ vi.mock('./Assistent', () => ({
   FRAGE_ZUGRIFF: 0,
   FRAGE_TEAMS: 1,
   FRAGE_NEUE_PERSONEN: 2,
+  FRAGE_ANMELDEN: 3,
 }));
 
 const offen: Befund = {
@@ -36,10 +37,36 @@ describe('Prüfliste: wohin „Beheben …“ führt', () => {
       ohneAuswahl: true,
       vorgabenOffen,
       neu,
+      ohneAnmelden: false,
     });
     const onAssistent = vi.fn();
     render(<Pruefung onAssistent={onAssistent} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Beheben …' }));
     expect(onAssistent).toHaveBeenCalledWith(ziel);
+  });
+});
+
+describe('Abschnitt „Anmelden“', () => {
+  const abschnitt = () =>
+    screen.findByRole('region', { name: 'Wer darf sich mit eigenem Zugang anmelden?' });
+  const mit = (ohneAnmelden: boolean) => {
+    vi.mocked(ladePruefung).mockResolvedValue({
+      befunde: [],
+      ohneAuswahl: false,
+      vorgabenOffen: false,
+      neu: false,
+      ohneAnmelden,
+    });
+    render(<Pruefung onAssistent={vi.fn()} />);
+  };
+  it('nicht installiert: sagt, was gebraucht wird – kein „fehlt“, kein „nichts gewählt“', async () => {
+    mit(true);
+    const text = (await abschnitt()).textContent;
+    expect(text).toContain('braucht ihr die zweite Erweiterung „Anmelden“');
+    expect(text).not.toMatch(/nichts gewählt|fehlt/);
+  });
+  it('installiert, niemand gewählt: „nichts gewählt“', async () => {
+    mit(false);
+    expect((await abschnitt()).textContent).toContain('nichts gewählt');
   });
 });

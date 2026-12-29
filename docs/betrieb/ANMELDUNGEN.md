@@ -404,9 +404,12 @@ verwalten“.)
    den Namen vor: Leiter, Co-Leiter und Organisator richten ein, Mitarbeiter bearbeiten. Kalender sind nie vorgewählt. Du kannst
    die Frage überspringen und Teams später ergänzen.
 4. **Was bekommen neue Personen?** Status, Standort und Bereich.
-5. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
+5. **Wer darf sich mit eigenem Zugang anmelden?** Welche Status die Seite „Anmelden“ sehen und ob das Anmeldeformular eine
+   Einladung zu ChurchTools anbietet. Vorgewählt sind Mitglied, Freund und Interessent, die Einladung nicht. Mehr dazu unter
+   „Anmelden und Einladung“ weiter unten.
+6. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
    wählst du ab (nur die Ablagen sind nötig). Erst der Knopf darunter speichert.
-6. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
+7. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
 
 Lehnt ChurchTools einen Punkt ab (beim Gruppentyp ist mit nur diesen zwei Rechten noch nicht gemessen, ob es reicht), sagt die
 App das; dann öffnet jemand mit allen Rechten die Einrichtung. Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
@@ -416,7 +419,7 @@ ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts.
 paar Minuten. Die App wartet und macht danach selbst weiter; lass die Seite offen. **„Anhalten“** geht jederzeit: Was einen Haken hat, ist gespeichert.
 
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Teams, Gruppentyp,
-Angaben für neue Personen und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
+Angaben für neue Personen, „Anmelden“, Einladung und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
 „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
 Bekommt jemand später „Anmeldungen sehen“, ergänzt die App **nichts mehr von selbst** (bis 26.12.2026 tat sie das still beim
 Öffnen): Die Prüfliste zeigt es, „Beheben …“ holt es nach. Bis dahin sieht diese Person die Seite „Noch nicht bereit“ mit dem
@@ -470,6 +473,29 @@ Einrichtung setzt. Welche Rolle was bekommt, wählst du im Schritt „Welche Tea
   wenn du ein Team wieder abwählst.
 - **Die Erweiterung selbst** sehen diese Rollen nur, wenn sie auch bei „Wer arbeitet mit den Anmeldungen?“ dabei sind.
 - Du musst das Team in ChurchTools sehen dürfen, sonst ist es „nicht prüfbar“.
+
+### Anmelden und Einladung
+
+**Diese Tabelle ist die eine Stelle für diese zwei Rechte** (ER-6c, 29.12.2026) – auch sie vergleicht ein Test mit dem, was die
+Einrichtung setzt.
+
+| Recht für „Anmelden“ und Einladung                           | Wer bekommt es                      |
+| ------------------------------------------------------------ | ----------------------------------- |
+| Die Erweiterung „Anmelden“ sehen (`view`)                    | die gewählten Status                |
+| Gruppenmitglieder zu ChurchTools einladen (`+invite person`) | Rolle „Leiter“ des Typs „Anmeldung“ |
+
+- **„Anmelden“** ist eine eigene Erweiterung. Ist sie nicht installiert, sagt die Einrichtung das und meldet nichts als fehlend.
+- **Die Einladung ist freiwillig** und nie vorgewählt. Einrichten legt die öffentliche Gruppe „Zugang zu ChurchTools“ an, macht dich dort
+  zur Leitung, richtet den Ablauf für die Einladung ein und gibt den Leitungen das Recht aus der Tabelle. Die Vorschau sagt das vorher.
+  Ist sie einmal eingerichtet, prüft die Prüfliste sie immer mit.
+- **Vorher nachsehen, was der Status für neue Personen in ChurchTools sehen darf:** Über die Einladung kann sich jede Person mit einer
+  eigenen, bestätigten Adresse einen Zugang mit diesem Status holen.
+- **Altersgruppe für Kinder:** Die App prüft nur, ob es in ChurchTools eine Altersgruppe für jüngere Kinder gibt (Beginn höchstens 10,
+  Ende unter 18). Ab Werk gibt es nur „11-13“ und ältere. Anlegen musst du sie selbst, in ChurchTools bei den **Stammdaten der Gruppen**, z. B.
+  „0-12“ mit den Grenzen 0 und 12. Ohne sie lässt sich eine Veranstaltung unter „Für wen?“ nicht auf Kinder begrenzen.
+- **Offene Veranstaltungen einmal speichern:** Die Adresse des Formulars und die Einladung stehen in jeder Veranstaltung und kommen erst
+  beim Speichern dorthin. Die Prüfliste nennt unter „Formular für Gäste“ die offenen Veranstaltungen, denen etwas fehlt. Eine kleine
+  Änderung genügt.
 
 ## In ChurchTools einrichten
 
@@ -755,8 +781,9 @@ gibt es nur ab 16 Jahren:** Fragt das Formular das Geburtsdatum und ist Person 1
 schon gesetzter zählt dann nicht. Ohne Geburtsdatum-Frage oder ohne Eingabe bleibt er. Bei „Kinder anmelden“ ist der Kontakt ein
 Elternteil – dort gibt es keine Altersprüfung.
 
-- **Einrichten (einmal je Gemeinde, Gruppen-Admin):** Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**
-  → **Einrichten** (vorher die Einstellungen oben speichern). Das legt die Gruppe **„Zugang zu ChurchTools“** an – Art „Anmeldung“,
+- **Einrichten (einmal je Gemeinde, mit „Berechtigungen verwalten“):** Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu
+  ChurchTools“** → **Einrichten …**. Das öffnet die Einrichtung mit der gewählten Einladung; gesetzt wird erst **nach der Vorschau** (seit
+  ER-6c, vorher sofort beim Klick). Es legt die Gruppe **„Zugang zu ChurchTools“** an – Art „Anmeldung“,
   ohne Obergruppe, öffentlich, nimmt sofort auf, **Bestätigung per E-Mail für alle**, Ablauf mit dem Schritt „Einladung zu
   ChurchTools“, keine Mail an die Leitung – und liest alles nach. Fehlt später etwas („nicht vollständig eingerichtet“, Gruppe
   gelöscht, **ältere Gruppe noch auf „nur schon bekannte Personen bestätigen“**), holt „Einrichten“ es nach. Die Gruppe erscheint nicht
@@ -795,7 +822,7 @@ werden – nie als Sammel-Einladung.
   Eintrag.
 - **Das Recht setzt „Einrichten“ (E117):** Die Leitung darf nur **Personen der eigenen Veranstaltung** einladen – gruppeninternes
   Recht „Gruppenmitglieder zu ChurchTools einladen“ (`+invite person`, authId **10103**) an der Leiter-Rolle der Gruppenart
-  „Anmeldung“, nicht das globale Recht „Personen einladen“. „Einrichten“ (siehe L4) ergänzt es selbst, entzieht nichts. Den Menüpunkt
+  „Anmeldung“, nicht das globale Recht „Personen einladen“. „Einrichten“ (siehe L4) ergänzt es nach der Vorschau, entzieht nichts und lässt ein entzogenes Recht entzogen. Den Menüpunkt
   sieht nur, wer **in der Veranstaltung Leitung** ist (siehe den Hinweis bei Schritt 3).
 - **Kinder werden nie eingeladen (E118):** Als Kind gilt, wer bei „Kinder anmelden“ angemeldet ist, wer am ersten Tag oder heute
   unter 16 ist, und bei „Weitere Personen“ jede weitere Person ohne bekanntes Alter. Bei „Weitere Personen“ geht die Einladung an die
@@ -813,15 +840,16 @@ werden – nie als Sammel-Einladung.
 
 1. Release hochladen: `anmeldungen-<Version>.zip` (Kürzel `anmeldungen`) **und** `anmelden-<Version>.zip` (Kürzel **`anmelden`**),
    beide aus demselben Release (siehe „Installieren“). Danach „Anmeldungen“ öffnen und **einmal geführt einrichten** (Abschnitt
-   „Geführt einrichten“): Ablagen, Rechte des Teams, Angaben für neue Personen und Gruppentyp. Die Schritte 2 bis 7 macht der
-   Assistent **nicht**.
-2. Recht **„Anmelden“ sehen** (authId **2100**) in der Rechteverwaltung an die Status **Mitglied, Freund und Interessent** geben
+   „Geführt einrichten“): Ablagen, Rechte des Teams, Angaben für neue Personen, Gruppentyp, „Anmelden“ und Einladung. Die Schritte 2
+   und 4 macht der Assistent nach der Vorschau, die Schritte 3 und 5 **prüft** er nur, 6 und 7 bleiben für dich.
+2. Im Assistenten bei **„Wer darf sich mit eigenem Zugang anmelden?“** (von Hand: Recht **„Anmelden“ sehen** in der Rechteverwaltung,
+   in der Test-Instanz authId **2100**, je Instanz anders) die Status **Mitglied, Freund und Interessent** wählen
    (E101; wer über das Formular kam, ist Interessent). Ohne das zeigt ChurchTools „Berechtigung „Anmelden“ sehen notwendig“.
    **Dabei nachsehen, was der Status für neue Personen sonst noch darf:** Über die Einladungsgruppe kann sich jeder mit einer eigenen,
    bestätigten Adresse einen Login mit diesem Status holen (siehe L4, E121) – er sollte nichts sehen, was nicht ohnehin öffentlich ist.
 3. In den **Stammdaten der Gruppen** die Altersgruppe **„0-12“** anlegen (Grenzen 0 und 12), falls es sie nicht gibt – sonst lässt
    sich „für Kinder unter 13“ in „Für wen?“ nicht wählen (E104).
-4. In „Anmeldungen“ → Einstellungen → **„Einladung zu ChurchTools“ → Einrichten** (setzt auch das Recht 10103 der Leitung, siehe L5).
+4. Im selben Schritt des Assistenten die **Einladung zu ChurchTools** wählen (setzt auch das Recht 10103 der Leitung, siehe L5).
 5. Offene Veranstaltungen **einmal speichern**, damit sie Formular-Adresse, Einladungsgruppe und die **Leitung** (R2-1, damit „Deine Anmeldung“ sie nicht absagen lässt) kennen (E113/E115).
 6. Prüfen, dass Leitungen, die einladen sollen, in der Veranstaltung Leitung **und** im Team sind (Schritt 3).
 
@@ -834,7 +862,7 @@ den Haken erst nach Schritt 4 und 5.
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status
-Mitglied, Freund und Interessent (Schritt 2 oben).
+Mitglied, Freund und Interessent, am einfachsten im Einrichtungsassistenten (Schritt 2 oben).
 
 ## Im Betrieb
 

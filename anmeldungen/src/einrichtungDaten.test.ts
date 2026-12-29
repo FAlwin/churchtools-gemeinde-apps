@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _vergissModul } from '@ui/ct/modulPort';
 import { _bremseLoesen, _vergissCsrf, verbindungEinrichten } from '@ui/ct/verbindung';
-import { bleibtFuerMenschen, type Punkt } from '@shared/ct/einrichtung';
+import { bleibtFuerMenschen, istBehebbar, type Punkt } from '@shared/ct/einrichtung';
 import type { Auswahl } from '@shared/anmeldung/einrichtungSoll';
 import {
   allePunkte,
@@ -15,6 +15,7 @@ import {
   pruefen,
 } from './einrichtungDaten';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { ladeOffene } from './anmeldenDaten';
 import { ansichtenMerken } from './ansichtenAblage';
 import { gemeindeWert } from './gemeinde';
 import { alsVorlageSpeichern } from './vorlagenAblage';
@@ -72,7 +73,7 @@ async function lauf(teil: Partial<Auswahl> = {}, a: { merken?: boolean; ohne?: s
   const auswahl = { ...s.auswahl, ...teil };
   const alle = allePunkte(s, auswahl, s.vorgaben);
   const befunde = await pruefen(alle, auswahl.weggelassen);
-  const offen = befunde.filter((b) => b.stand.art === 'fehlt').map((b) => b.punkt);
+  const offen = befunde.filter(istBehebbar).map((b) => b.punkt);
   await einrichten({
     auswahl,
     punkte: offen.filter((p) => !a.ohne?.includes(p.id)),
@@ -84,11 +85,13 @@ async function lauf(teil: Partial<Auswahl> = {}, a: { merken?: boolean; ohne?: s
   });
   return offen;
 }
+/** Was in einer neuen Gemeinde nur ein Mensch tun kann. */
+const VON_HAND = ['anmelden:altersgruppe', 'formular:adresse'];
 const offeneIds = async () =>
   (await ladePruefung()).befunde.filter((b) => b.stand.art !== 'ok').map((b) => b.punkt.id);
 
 describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
-  it('ganz neu: Laden und Prüfen schreiben nichts; danach fehlt nur noch die Adresse', async () => {
+  it('ganz neu: Laden und Prüfen schreiben nichts; danach fehlt nur, was ein Mensch tun muss', async () => {
     await demo('einrichten');
     expect(await ladeLage(() => Promise.resolve(true))).toEqual({
       einstellungen: false,
@@ -102,11 +105,12 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     expect(schreibend).toEqual([]);
 
     await lauf(WAHL);
-    expect(await offeneIds()).toEqual(['formular:adresse']);
+    expect(await offeneIds()).toEqual(VON_HAND);
     expect((await gemeindeWert())?.neuePersonen).toEqual(VORGABEN);
     expect((await auswahlLesen()).auswahl).toEqual({
       ...WAHL,
       teams: [],
+      einladung: false,
       weggelassen: [],
       fertig: true,
     });
@@ -136,7 +140,7 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     expect(schreibend.length).toBeGreaterThan(0);
     // Nur Rechte – kein Wert in „Einstellungen“ (wer dort nicht schreiben darf, kann trotzdem beheben).
     expect(schreibend.filter((x) => !x.includes('/permissions/'))).toEqual([]);
-    expect(await offeneIds()).toEqual([]);
+    expect(await offeneIds()).toEqual(['formular:speichern']);
   });
 
   it('Abbruch: Gespeichertes bleibt, die Auswahl steht auf „angefangen“, der nächste Lauf bringt es zu Ende', async () => {
@@ -146,7 +150,7 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     expect((await ladePruefung()).neu).toBe(true);
     await lauf();
     expect((await auswahlLesen()).auswahl?.fertig).toBe(true);
-    expect(await offeneIds()).toEqual(['formular:adresse']);
+    expect(await offeneIds()).toEqual(VON_HAND);
   });
 
   it('Träger nicht lesbar: „nicht prüfbar“, nie „Eingerichtet“ und nie „fehlt“', async () => {
@@ -251,7 +255,7 @@ describe('Teams (ER-6b)', () => {
     await demo('einrichten');
     const offen = (await lauf(MIT_TEAM)).map((p) => p.id);
     expect(offen).toEqual(expect.arrayContaining([...PUNKTE, 'gruppenart']));
-    expect(await offeneIds()).toEqual(['formular:adresse']);
+    expect(await offeneIds()).toEqual(VON_HAND);
     expect((await auswahlLesen()).auswahl).toMatchObject({ teams: TEAMS, fertig: true });
     schreibend = [];
     expect(await lauf()).toEqual([]);
@@ -296,7 +300,10 @@ describe('Teams (ER-6b)', () => {
       onFertig: (id) => fertig.push(id),
     });
     expect(schreibend).toContain('alt updateDeepNo');
-    expect(punkte.map((p) => p.id).filter((id) => !fertig.includes(id))).toEqual(['team:ebene:9']);
+    expect(punkte.map((p) => p.id).filter((id) => !fertig.includes(id))).toEqual([
+      'team:ebene:9',
+      'anmelden:altersgruppe',
+    ]);
     expect(fertig).toEqual(expect.arrayContaining(['vorgaben', 'gruppenart', 'team:anlegen:91']));
     expect((await auswahlLesen()).auswahl?.fertig).toBe(true);
     expect((await befund('team:ebene:9')).stand.art).toBe('fehlt');
@@ -307,5 +314,119 @@ describe('Teams (ER-6b)', () => {
     await lauf({ ...MIT_TEAM, gruppen: [{ id: 9, rollen: [91] }] });
     expect((await befund('group_role:91')).stand).toEqual({ art: 'ok' });
     expect((await befund('team:einrichten:91')).stand).toEqual({ art: 'ok' });
+  });
+});
+
+describe('„Anmelden“, Einladung und offene Veranstaltungen (ER-6c)', () => {
+  const befunde = async () => (await ladePruefung()).befunde;
+  const stand = async (id: string) => (await befunde()).find((b) => b.punkt.id === id)?.stand;
+  const ids = async () => (await befunde()).map((b) => b.punkt.id);
+  const MIT = { ...WAHL, anmelden: [2, 3], einladung: true };
+
+  it('nie gefragt: Die Prüfliste nennt nichts als fehlend, und der Vorschlag wird nicht gesetzt', async () => {
+    await demo('einrichten');
+    await lauf(WAHL);
+    expect((await ids()).filter((id) => id.startsWith('anmelden:status'))).toEqual([]);
+    expect((await auswahlLesen()).auswahl?.anmelden).toBeUndefined();
+  });
+
+  it('ein Lauf: „Anmelden“ sehen und die Einladung mit Gruppe, Ablauf und Recht; der zweite schreibt nichts', async () => {
+    await demo('einrichten');
+    const offen = (await lauf(MIT)).map((p) => p.id);
+    expect(offen).toEqual(
+      expect.arrayContaining(['anmelden:status:2', 'anmelden:status:3', 'anmelden:einladung']),
+    );
+    expect(await offeneIds()).toEqual(VON_HAND);
+    expect((await gemeindeWert())?.einladungGruppe).toBeGreaterThan(0);
+    // Der Gruppentyp entsteht im selben Lauf – die Einladung kommt deshalb ganz am Schluss.
+    expect(schreibend.indexOf('POST /api/group/grouptypes')).toBeLessThan(
+      schreibend.indexOf('POST /api/groups'),
+    );
+    expect((await auswahlLesen()).auswahl).toMatchObject({
+      anmelden: [2, 3],
+      einladung: true,
+      fertig: true,
+    });
+    schreibend = [];
+    expect(await lauf()).toEqual([]);
+    expect(schreibend).toEqual([]);
+  });
+
+  it('die Vorschau sagt bei der Einladung offen, was sie auslöst – und schreibt nichts', async () => {
+    await demo('einrichten');
+    const s = await ladeStand();
+    const b = await pruefen(allePunkte(s, { ...s.auswahl, ...MIT }, s.vorgaben), []);
+    const st = b.find((x) => x.punkt.id === 'anmelden:einladung')!.stand;
+    const text = 'folgen' in st ? st.folgen!.join(' ') : '';
+    expect(text).toMatch(/öffentliche Gruppe.*Du wirst dort Leitung.*Einladung per E-Mail/);
+    expect(text).toContain('Leitungen von Veranstaltungen dürfen danach');
+    expect(schreibend).toEqual([]);
+  });
+
+  it('eine eingerichtete Einladung wird immer geprüft; neue Angaben für neue Personen ziehen sie mit', async () => {
+    await demo('einrichten');
+    await lauf(MIT);
+    const s = await ladeStand();
+    const auswahl = { ...s.auswahl, einladung: false };
+    const punkte = allePunkte(s, auswahl, { ...s.vorgaben, statusId: 3 });
+    const offen = (await pruefen(punkte, [])).filter(istBehebbar);
+    expect(offen.map((b) => b.punkt.id)).toEqual(['vorgaben', 'anmelden:einladung']);
+    expect('folgen' in offen[1].stand && offen[1].stand.folgen).toEqual([
+      'Wird nachgezogen: die Vorgaben für neue Personen',
+    ]);
+    // Die Angaben abgewählt, die Einladung nicht: Es gilt, was gespeichert ist – der Lauf scheitert nicht daran.
+    const fertig: string[] = [];
+    await einrichten({
+      auswahl,
+      punkte: [offen[1].punkt],
+      abgewaehlt: ['vorgaben'],
+      bekannt: null,
+      merken: false,
+      vollstaendig: true,
+      onFertig: (id) => fertig.push(id),
+    });
+    expect(fertig).toEqual(['anmelden:einladung']);
+  });
+
+  it('„Anmelden“ nicht installiert: keine Punkte dazu, auch wenn Status gespeichert sind', async () => {
+    await demo('ohneanmelden');
+    await lauf(MIT);
+    expect((await ladePruefung()).ohneAnmelden).toBe(true);
+    // Die Einladung geht auch ohne.
+    expect((await ids()).filter((id) => id.startsWith('anmelden:'))).toEqual([
+      'anmelden:einladung',
+    ]);
+    expect(await offeneIds()).toEqual(['formular:adresse']);
+  });
+
+  it('wer „Anmelden“ sieht, ist nicht lesbar: „nicht prüfbar“ – nie „nicht installiert“, und der Rest läuft durch', async () => {
+    await demo('einrichten', (pfad) =>
+      pfad.endsWith('/auths/2100/assignment-summary') ? new Response('{}', { status: 502 }) : null,
+    );
+    await lauf(MIT);
+    const p = await ladePruefung();
+    expect(p.ohneAnmelden).toBe(false);
+    const unklar = p.befunde.find((b) => b.punkt.id === 'anmelden:lage')!;
+    expect(unklar.stand.art).toBe('nichtPruefbar');
+    expect(bleibtFuerMenschen(unklar)).toBe(true);
+    expect(await stand('anmelden:status:3')).toEqual({ art: 'ok' });
+  });
+
+  it('Altersgruppen nicht lesbar: „nicht prüfbar“, nicht „fehlt“', async () => {
+    await demo('einrichten', (pfad) =>
+      pfad.endsWith('/group/agegroups') ? new Response('{}', { status: 403 }) : null,
+    );
+    expect((await stand('anmelden:altersgruppe'))?.art).toBe('nichtPruefbar');
+  });
+
+  it('offene Veranstaltungen: genannt wird, wer die Adresse noch nicht kennt; nicht lesbar ist nicht „keine“', async () => {
+    await demo('');
+    const b = (await befunde()).find((x) => x.punkt.id === 'formular:speichern')!;
+    expect(b.stand.art).toBe('fehlt');
+    expect(b.punkt.art === 'eigen' && b.punkt.offenText).toMatch(/^einmal speichern: \S/);
+    const mitStatus = (status: number) =>
+      demo('', (pfad) => (pfad.endsWith('/api/groups') ? new Response('{}', { status }) : null));
+    await mitStatus(503);
+    expect(await ladeOffene()).toBeNull();
   });
 });

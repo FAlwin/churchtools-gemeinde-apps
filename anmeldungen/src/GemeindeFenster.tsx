@@ -21,6 +21,7 @@ import {
   type SeitenPruefung,
 } from './gemeinde';
 import { fehlerMeldung } from './zustand';
+import { FRAGE_ANMELDEN } from './Assistent';
 import { EinladungBereich } from './EinladungBereich';
 import { Pruefung } from './Pruefung';
 import { VorgabenFelder } from './VorgabenFelder';
@@ -33,7 +34,7 @@ import f from './Formular.module.scss';
  * - welchen Status, Standort und Bereich neue Personen bekommen („einmal je Gemeinde“; ohne nimmt ChurchTools keine
  *   Anmeldung an – gemessen);
  * - die **Zahlarten** (A7-2) – jede Veranstaltung kann einzelne abwählen;
- * - die **Einladung zu ChurchTools** (Paket L, L4) – eigener Bereich mit „Einrichten“ (`EinladungBereich`);
+ * - die **Einladung zu ChurchTools** (Paket L, L4) – ihr Stand, eingerichtet wird sie im Assistenten (`EinladungBereich`);
  * - die **Einrichtung** (ER-6a) – die Prüfliste, nur mit „Berechtigungen verwalten“. Gibt es die Ablage „Einstellungen“
  *   noch nicht (oder sieht man sie nicht), steht nur sie da: Speichern könnte dann niemand.
  */
@@ -47,8 +48,8 @@ export function GemeindeFenster({
   lage: EinrichtungsLage;
   /** Womit das Fenster aufgeht – nach dem Assistenten wieder mit der Prüfliste. */
   anfang?: 'formular' | 'pruefung';
-  /** Den Assistenten öffnen (`null` = nur die Vorschau). */
-  onAssistent: (schritt: number | null) => void;
+  /** Den Assistenten öffnen (`null` = nur die Vorschau); `einladung`: die Einladung zu ChurchTools ist vorgewählt. */
+  onAssistent: (schritt: number | null, einladung?: boolean) => void;
   onClose: () => void;
   onGespeichert: (text: string) => void;
 }) {
@@ -77,6 +78,7 @@ export function GemeindeFenster({
       onClose={onClose}
       onGespeichert={onGespeichert}
       onEinrichtung={lage.verwalten ? () => setSeite('pruefung') : undefined}
+      onEinladung={lage.verwalten ? () => onAssistent(FRAGE_ANMELDEN, true) : undefined}
     />
   );
 }
@@ -85,10 +87,12 @@ function Einstellungen({
   onClose,
   onGespeichert,
   onEinrichtung,
+  onEinladung,
 }: {
   onClose: () => void;
   onGespeichert: (text: string) => void;
   onEinrichtung?: () => void;
+  onEinladung?: () => void;
 }) {
   const geladen = useLaden(
     () =>
@@ -268,7 +272,7 @@ function Einstellungen({
           </small>
         </div>
       )}
-      {daten && <EinladungBereich bereit={!vorschlag && !!g?.adresse} />}
+      {daten && <EinladungBereich onEinrichten={onEinladung} />}
       {fehler && (
         <p className={f.fehler} role="alert">
           {fehler}

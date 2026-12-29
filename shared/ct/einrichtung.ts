@@ -135,6 +135,8 @@ export interface EigenerPunkt extends PunktBasis {
    * mit, wird beim Durchführen aber nie angefasst; „Beheben …“ gibt es dafür nicht.
    */
   vonHand?: true;
+  /** Was dasteht, wenn es fehlt – statt „fehlt, das trägst du von Hand ein“. */
+  offenText?: string;
   /**
    * Lässt sich der Punkt nicht prüfen oder nimmt ChurchTools ihn nicht an, bleibt er für Menschen („Das bleibt für dich“), statt die
    * Einrichtung offen zu halten – für Wege, die ChurchTools jederzeit abschalten kann.

@@ -803,8 +803,16 @@ export function demoStarten(fall: string): void {
   document.body.style.cssText = 'margin: 0; height: 100vh;';
   // ER-6a, die Grundeinrichtung: `einrichten` = ganz neu (keine Ablage, kein Gruppentyp), `rechtfehlt` = ebenso, aber ohne
   // „Kategorien erstellen“, `fehlt` = ebenso ohne beide Rechte, `stoerung` = das erste Recht scheitert einmal,
+  // `ohneanmelden` = ganz neu, und die Erweiterung „Anmelden“ ist nicht installiert (ER-6c),
   // `adresse` = eingerichtet, nur die Adresse des Formulars fehlt, `unlesbar` = wer Zugriff hat, ist nicht lesbar.
-  const neu = ['einrichten', 'rechtfehlt', 'fehlt', 'stoerung', 'ebenenlesen'].includes(fall);
+  const neu = [
+    'einrichten',
+    'rechtfehlt',
+    'fehlt',
+    'stoerung',
+    'ebenenlesen',
+    'ohneanmelden',
+  ].includes(fall);
   if (neu) {
     DATEN.werte = [];
     DATEN.kategorien = DATEN.kategorien.filter((k) => ![50, 54, 55].includes(k.id));
@@ -1120,7 +1128,10 @@ export function demoStarten(fall: string): void {
                 { id: 4, name: 'kids', nameTranslated: 'Kinder' },
               ]
             : [
-                { id: 1, name: '0-12', start: 0, end: 12 },
+                // Ab Werk bringt ChurchTools für Kinder nur „11-13“ mit (gemessen 29.12.2026).
+                neu
+                  ? { id: 1, name: '11-13', start: 11, end: 13 }
+                  : { id: 1, name: '0-12', start: 0, end: 12 },
                 { id: 5, name: '13-17', start: 13, end: 17 },
                 { id: 6, name: '18+', start: 18, end: null },
               ],
@@ -1189,6 +1200,16 @@ export function demoStarten(fall: string): void {
                 { authId: 2028, key: 'delete custom data' },
               ],
             },
+            // Die zweite Erweiterung (ER-6c); die Nummer ist die der Test-Instanz.
+            ...(fall === 'ohneanmelden'
+              ? []
+              : [
+                  {
+                    key: 'anmelden',
+                    name: 'Anmelden',
+                    permissions: [{ authId: 2100, key: 'view', name: '"Anmelden" sehen' }],
+                  },
+                ]),
             DEMO_KALENDERRECHTE,
             // N3c: das Kernrecht „Gruppen eines Gruppentyps sehen“ (Test-Instanz 1108).
             {
@@ -1231,6 +1252,19 @@ export function demoStarten(fall: string): void {
         },
       });
     }
+    if (pfad === '/permissions/global/auths/2100/assignment-summary')
+      return antwort({
+        data: {
+          assignments: {
+            statuses: [...weitereRechte]
+              .filter(([k, l]) => k.startsWith('status:') && l.some((x) => x.authId === 2100))
+              .map(([k]) => ({ statusId: Number(k.split(':')[1]), personCount: 1 })),
+            groupTypes: [],
+            groups: [],
+            persons: [{ personId: 1 }],
+          },
+        },
+      });
     const ziel = /^\/permissions\/(status|person)\/(\d+)$/.exec(pfad);
     if (ziel) {
       const k = `${ziel[1]}:${ziel[2]}`;
@@ -1254,7 +1288,17 @@ export function demoStarten(fall: string): void {
       }
       return antwort({ data: liste.map((x) => ({ isInherited: false, ...x })) });
     }
-    if (r) return antwort({ data: [] });
+    // Die übrigen Gruppentyp-Rollen (ER-6c: das Recht der Leitung, Angemeldete einzuladen).
+    if (r) {
+      const k = `typ:${r[1]}`;
+      if (m === 'PUT') {
+        weitereRechte.set(k, [...(weitereRechte.get(k) ?? []), ...rechtZeilen(body)]);
+        return antwort({ data: {} });
+      }
+      return antwort({
+        data: (weitereRechte.get(k) ?? []).map((x) => ({ isInherited: false, ...x })),
+      });
+    }
     // Rechte an Gruppenrollen (N5a: Daten-Rechte der Leitung an der Kategorie der Angaben) – merkt sich die Demo.
     r = /^\/permissions\/group_role\/(\d+)$/.exec(pfad);
     if (r) {
@@ -1585,7 +1629,7 @@ export function demoStarten(fall: string): void {
       });
     }
     if (pfad === '/groups' && m === 'GET' && url.searchParams.has('group_status_ids[]')) {
-      const status = Number(url.searchParams.get('group_status_ids[]'));
+      const status = url.searchParams.getAll('group_status_ids[]').map(Number);
       // Mit `group_type_ids[]` nur diese Gruppenart (N1b: die Nachweis-Arten); ohne alle, wie bisher.
       const art = url.searchParams.has('group_type_ids[]')
         ? Number(url.searchParams.get('group_type_ids[]'))
@@ -1593,12 +1637,12 @@ export function demoStarten(fall: string): void {
       return antwort({
         data: [
           ...[...gruppen]
-            .filter(([, x]) => x.status === status && (art === null || (x.typ ?? 5) === art))
+            .filter(([, x]) => status.includes(x.status) && (art === null || (x.typ ?? 5) === art))
             // Ohne den Gruppentyp gibt es auch noch keine Veranstaltungen.
             .filter(([, x]) => gruppentypDa || (x.typ ?? 5) !== 5)
             .map(([id, x]) => gruppeRoh(id, x)),
           // ER-6a: die Teams selbst – der Assistent bietet sie unter „Nach Gruppe“ an.
-          ...(status === 1 && art === null
+          ...(status.includes(1) && art === null
             ? Object.entries(TEAMS).map(([id, name]) => ({
                 id: Number(id),
                 name,

@@ -580,7 +580,7 @@ eingerichtet sein. **Nur Test-Instanz.**
 nie selbst eingeladen.
 
 1. Als **Admin** in den Einstellungen der Gemeinde, „Einladung zu ChurchTools“: Steht dort „Fehlt noch: das Recht der Leitung, Personen zu
-   ChurchTools einzuladen“, auf **Einrichten** klicken – danach steht dort „eingerichtet“. In ChurchTools hat die Leiter-Rolle der
+   ChurchTools einzuladen“, auf **Einrichten …** klicken, bis zur Vorschau gehen und einrichten – danach steht dort „eingerichtet“. In ChurchTools hat die Leiter-Rolle der
    Gruppenart „Anmeldung“ nun „Gruppenmitglieder zu ChurchTools einladen“.
 2. Als **Leitung ohne Admin**: in der Veranstaltung Bereich „Anmeldungen“, eine Anmeldung öffnen. An jeder Person steht ein Etikett (hat
    Zugang / eingeladen / möchte Zugang / kein Zugang); in der Tabelle gibt es die Spalte „Zugang zu ChurchTools“ (über „Spalten wählen“;
@@ -597,7 +597,7 @@ nie selbst eingeladen.
    oder der Kontakt bei „Weitere Personen“ ohne Geburtstag), zeigt die Rückfrage zusätzlich „Das Alter von ‹Vorname› ist nicht bekannt. Lade nur
    ein, wer mindestens 16 Jahre alt ist.“ – der Knopf „Einladung schicken“ bleibt, die Leitung entscheidet. Bei bekanntem Alter fehlt der Hinweis.
 7. **Ohne Recht:** Das Recht „Gruppenmitglieder zu ChurchTools einladen“ der Leiter-Rolle in ChurchTools entfernen, die Seite neu laden: Das ⋯
-   mit „Zu ChurchTools einladen“ ist weg, die Etiketten bleiben. Danach in den Einstellungen der Gemeinde **Einrichten** – das Recht ist wieder da.
+   mit „Zu ChurchTools einladen“ ist weg, die Etiketten bleiben. Danach in den Einstellungen der Gemeinde **Einrichten …** bis nach der Vorschau – das Recht ist wieder da.
 
 <details><summary>Technisches</summary>
 
@@ -622,7 +622,8 @@ den Namen einträgt und abschickt, ist Mitglied der Einladungsgruppe und wird ei
 gibt es den Haken nicht. Die Anmeldung zur Veranstaltung gilt in jedem Fall.
 
 1. Als **Admin**: Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**. Steht dort „Noch nicht
-   eingerichtet“, erst die Einstellungen oben speichern, dann **Einrichten**. Danach: „✓ Eingerichtet: Gruppe „Zugang zu ChurchTools“
+   eingerichtet“, auf **Einrichten …**: Die Einrichtung öffnet sich, die Einladung ist angehakt. **Weiter** zur Vorschau – sie sagt, dass
+   eine öffentliche Gruppe entsteht und du dort Leitung wirst; bis hier ist nichts geändert. Einrichten. Danach unter „Einstellungen“: „✓ Eingerichtet: Gruppe „Zugang zu ChurchTools“
    (Nr. …)“.
 2. In ChurchTools die Gruppe ansehen: öffentlich, nimmt Anmeldungen an (sofort aufnehmen), **Bestätigung per E-Mail für alle**, keine Obergruppe, Ablauf mit dem Schritt
    „Einladung zu ChurchTools“ ist an; die Leiter-Rolle der Gruppenart „Anmeldung“ hat „Gruppenmitglieder zu ChurchTools einladen“.
@@ -645,7 +646,7 @@ gibt es den Haken nicht. Die Anmeldung zur Veranstaltung gilt in jedem Fall.
    stellen (nur Test-Instanz, danach zurück): Mit Haken meldet die Ergebnis-Seite „Die Einladung zu ChurchTools hat gerade nicht geklappt …“,
    und an die fremde Gruppe geht **nichts** (kein Eintrag in ihrer Mitgliederliste, keine Mail).
    5c. **Altbestand nachholen:** Steht eine ältere Einladungsgruppe noch auf „nur schon bekannte Personen bestätigen“ (alter Stand L4),
-   meldet der Bereich „Einladung zu ChurchTools“ **unvollständig** („die Bestätigung per E-Mail für alle“); **Einrichten** stellt sie
+   meldet der Bereich „Einladung zu ChurchTools“ **unvollständig** („die Bestätigung per E-Mail für alle“); **Einrichten …** (mit Vorschau) stellt sie
    um, danach steht in ChurchTools „Bestätigung per E-Mail für alle“.
 6. **Ohne Haken** als Testperson 2 anmelden: angemeldet, **kein** Satz zum Zugang, keine Mail für den Zugang, nicht in
    der Einladungsgruppe.
@@ -740,11 +741,12 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
    Seite beide und zeigt, welches fehlt.
 2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Unter der Auswahl steht, wer die Anmeldungen schon heute sieht
    (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
-3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; bei den Teams nichts wählen (dafür TF-ANM-24), **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**.
+3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; bei den Teams nichts wählen (dafür TF-ANM-24), **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**; bei „Wer darf sich mit eigenem Zugang anmelden?“ alles abwählen
+   (dafür TF-ANM-25), **Weiter**.
 4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
    stehen da; „Mehr“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
 5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
-6. **Einstellungen → Einrichtung:** alles eingerichtet; beim Formular stehen Adresse, Seite und erlaubte Herkunft.
+6. **Einstellungen → Einrichtung:** alles eingerichtet (bis auf „Altersgruppe für Kinder“, falls es keine gibt); beim Formular stehen Adresse, Seite und erlaubte Herkunft.
 7. In ChurchTools der gewählten Rolle **ein** Recht nehmen (z. B. „Daten in Kategorie bearbeiten“ an den Vorlagen), Prüfliste neu
    öffnen: Genau dieses Recht und diese Rolle stehen als „fehlt“ da. **Beheben …** holt es zurück.
 8. **Ändern …** öffnen und ohne Änderung bis zur Vorschau gehen: nichts zu tun.
@@ -792,5 +794,40 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 - **Betrifft:** `shared/anmeldung/teamSoll.ts`, `shared/ct/untergruppenEbene.ts`, `shared/ct/einrichtung.ts`, `shared/ct/gruppenart.ts`, `ui/ct/untergruppenEbene.ts`, `anmeldungen/src/TeamsFrage.tsx`, `anmeldungen/src/teamDaten.ts`, `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`
 - **Automatisiert:** ja für die Regeln – `teamSoll.test.ts` (Wächter gegen die Tabelle „Rechte je Team“, Vorschlag), `untergruppenEbene.test.ts` (nur 0 auf 1, geweckte Rechte, nicht lesbar), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Lauf, alte Schnittstelle weg), `TeamsFrage.test.tsx`. Ob die Rechte in ChurchTools wirklich genügen, zeigt nur dieser Fall
 - **Historie:** neu mit ER-6b (29.12.2026); die Rechte und Wege sind am 29.12.2026 in der Test-Instanz gemessen, der Lauf über die Oberfläche noch nicht
+
+</details>
+
+### TF-ANM-25 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
+
+**Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen und der Erweiterung „Anmelden“ (**nie die Live-Instanz**), dein Konto mit
+„Berechtigungen verwalten“, ein Konto mit einem Status, der „Anmelden“ noch **nicht** sieht, und eine offene Veranstaltung. Die
+Einladung ist noch nicht eingerichtet (sonst Schritt 5 überspringen).
+
+**Das muss passieren:** Wer „Anmelden“ sieht und ob das Formular eine Einladung anbietet, lässt sich in der Einrichtung wählen. Nichts wird
+ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
+
+1. **Einstellungen → Einrichtung**, bei „Wer darf sich mit eigenem Zugang anmelden?“ auf **Ändern …**: Sieht noch niemand die Seite, sind
+   Mitglied, Freund und Interessent vorgewählt, sonst die, die sie heute sehen. Die Einladung ist nicht angehakt.
+2. Den Status des Kontos und die Einladung wählen, **Weiter**. **Vorschau:** Je Status eine Zeile; bei „Einladung zu ChurchTools“ steht offen,
+   dass eine öffentliche Gruppe entsteht, du dort Leitung wirst und Leitungen einladen dürfen. In ChurchTools ist noch nichts geändert.
+3. Einrichten: Jede Zeile bekommt ihren Haken, am Ende steht der Hinweis auf offene Veranstaltungen.
+4. Mit dem anderen Konto: „Anmelden“ steht im Menü und zeigt die offenen Veranstaltungen.
+5. In ChurchTools gibt es die Gruppe „Zugang zu ChurchTools“ (öffentlich, „sofort aufnehmen“, Bestätigung für alle), du bist Leitung.
+6. **Prüfliste:** Unter „Formular für Gäste“ steht die offene Veranstaltung mit „einmal speichern“. Sie öffnen, eine Kleinigkeit ändern,
+   neu prüfen: Sie wird nicht mehr genannt, und ihr Formular zeigt den Haken.
+7. **Ändern …** ohne Änderung bis zur Vorschau: nichts zu tun.
+8. „Altersgruppe für Kinder“: ohne passende Gruppe „fehlt, die legst du in ChurchTools an“. In den Stammdaten der Gruppen „0-12“ anlegen,
+   neu prüfen: in Ordnung.
+9. Bei „Was bekommen neue Personen?“ einen anderen Bereich wählen, bis zur Vorschau: Neben den Angaben steht auch die Einladung mit
+   „Wird nachgezogen“. Abbrechen.
+10. Nur in einer Instanz ohne „Anmelden“: Die Frage und die Prüfliste sagen, dass die zweite Erweiterung gebraucht wird. Nichts davon zählt
+    als offen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/anmeldenSoll.ts`, `anmeldungen/src/anmeldenDaten.ts`, `anmeldungen/src/AnmeldenFrage.tsx`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/EinladungBereich.tsx`, `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`
+- **Automatisiert:** ja für die Regeln – `anmeldenSoll.test.ts` (Wächter gegen die Tabelle der Anleitung, Vorschlag, Altersgruppe, offene Veranstaltungen), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Lauf, nicht installiert, nicht lesbar), `einladung.test.ts` (entzogenes Recht), `Assistent.test.tsx`, `EinladungBereich.test.tsx`, `Pruefung.test.tsx`
+- **Historie:** neu mit ER-6c (29.12.2026); gemessen ist nur lesend, wo ChurchTools das Recht „Anmelden sehen“ und die Altersgruppen nennt, der Lauf über die Oberfläche noch nicht
 
 </details>

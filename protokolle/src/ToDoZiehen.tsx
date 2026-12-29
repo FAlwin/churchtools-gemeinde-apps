@@ -180,18 +180,20 @@ export function ZiehKarte({
   children: ReactNode;
 }) {
   const { manuell, zwischen } = useContext(Lage);
+  const still = !darf || (!manuell && !zwischen);
   const { setNodeRef, attributes, listeners, transform, transition, isDragging } = useSortable({
     id: ziehId(spalte, schluessel),
     data: { art: 'karte', spalte, karte: schluessel } satisfies Daten,
-    disabled: !darf || (!manuell && !zwischen),
+    disabled: still,
   });
   return (
     <li
       ref={setNodeRef}
       className={`${styles.zeile} ${styles.ziehbar}${isDragging ? ' ' + styles.gezogen : ''}`}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      {...attributes}
-      {...listeners}
+      // Liegt die Karte still, bleiben die Angaben des Ziehens weg: `aria-disabled` gälte sonst auch für ihre Knöpfe –
+      // Vorleseprogramme nannten jedes To-Do der Liste „deaktiviert“ (gefunden 29.12.2026).
+      {...(still ? {} : { ...attributes, ...listeners })}
       // Die Karte selbst ist kein Knopf – drin sind Text und Status-Marke die Knöpfe.
       role="listitem"
       tabIndex={darf ? 0 : -1}

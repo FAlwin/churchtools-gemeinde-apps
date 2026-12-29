@@ -14,6 +14,7 @@ import {
 } from '@shared/ct/modulDaten';
 import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
 import { formularAdresseAus } from '@shared/anmeldung/oeffentlich';
+import { linksSauber, type RechtsLinks } from '@shared/anmeldung/rechtsLinks';
 import { STANDARD_ZAHLARTEN, zahlartenSauber } from '@shared/anmeldung/zahlung';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 
@@ -29,6 +30,8 @@ export interface Ablage {
   zahlarten?: unknown[];
   /** Paket L, L4 (E115): Nummer der Einladungsgruppe „Zugang zu ChurchTools“ – fehlt, solange nicht eingerichtet. */
   einladungGruppe?: number | null;
+  /** Impressum und Datenschutzerklärung – fehlt, solange niemand die Einstellungen damit gespeichert hat. */
+  links?: RechtsLinks;
 }
 
 /** Was eine Gemeinde eingestellt hat – jeder Teil einzeln geprüft, Ungültiges zählt als „nicht eingestellt“. */
@@ -39,6 +42,8 @@ export interface GemeindeEinstellungen {
   zahlarten: string[];
   /** Die Einladungsgruppe „Zugang zu ChurchTools“ (L4) – `null`/fehlt: nicht eingerichtet. */
   einladungGruppe?: number | null;
+  /** Links für die Fußzeile. Fehlt = nicht bekannt (nie gespeichert, kein Recht); leer = bewusst keine. */
+  links?: RechtsLinks;
 }
 
 const standardZahlarten = () => [...STANDARD_ZAHLARTEN];
@@ -63,6 +68,7 @@ export function ablageAus(w: Wert): GemeindeEinstellungen | null {
       a.einladungGruppe > 0
         ? a.einladungGruppe
         : null,
+    ...(a.links ? { links: linksSauber(a.links) } : {}),
   };
 }
 

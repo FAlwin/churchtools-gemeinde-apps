@@ -3,6 +3,7 @@ import type { AbmeldeDaten } from '@shared/anmeldung/oeffentlich';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { istLeitung, mailGueltig } from '@shared/anmeldung/formular';
 import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
+import { FormularFuss } from './FormularFuss';
 import { FormularRahmen, type Ansicht } from './FormularRahmen';
 import s from './AnmeldeFormular.module.scss';
 
@@ -191,6 +192,7 @@ export function DeineAnmeldung({
           </a>
         </section>
       </div>
+      <FormularFuss ansicht={ansicht} />
     </FormularRahmen>
   );
 }

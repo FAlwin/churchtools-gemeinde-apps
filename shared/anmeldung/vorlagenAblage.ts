@@ -116,6 +116,9 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   einladungGruppe: 'weg',
   // Die Leitung gehört zur einzelnen Veranstaltung (R2-1) – jede schreibt sie beim Speichern aus ihren eigenen Mitgliedern.
   leitung: 'weg',
+  // Die Links der Gemeinde kommen beim Speichern neu, eigene bleiben – wie das Konto gehören sie zum Veranstalter.
+  gemeindeLinks: 'weg',
+  eigeneLinks: 'bleibt',
 };
 
 /** Der Preis mit dem Stand der Belegung auf 0 (`belegt` je Auswahl-Option zählt die Anmeldungen dieser Veranstaltung). */
@@ -141,6 +144,7 @@ export function alsVorlage(e: OeffentlicheEinstellungen): OeffentlicheEinstellun
     formularAdresse: _adresse,
     einladungGruppe: _einladung,
     leitung: _leitung,
+    gemeindeLinks: _links,
     ...rest
   } = e;
   return {

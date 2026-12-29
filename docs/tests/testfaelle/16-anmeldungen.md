@@ -814,3 +814,34 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 - **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
 
 </details>
+
+### TF-ANM-26 · Links zu Impressum und Datenschutzerklärung
+
+**Das brauchst du:** Die Test-Instanz, ein Konto, das die Einstellungen der Gemeinde ändern darf, eine schon freigegebene
+Veranstaltung und das neu hochgeladene Formular.
+
+**Das muss passieren:** Die Links der Gemeinde stehen unten auf jedem Formular, eigene Links einer Veranstaltung gehen vor. Eine
+vorhandene Veranstaltung ändert sich erst, wenn man sie speichert.
+
+1. Reiter **Einstellungen**: beide Links eintragen, einen davon ohne „https://“. **Speichern**. Die Meldung sagt, dass schon
+   vorhandene Veranstaltungen die Links erst nach dem Speichern zeigen.
+2. Die freigegebene Veranstaltung öffnen, Schritt **Mails & Datenschutz**: In der Karte „Links in der Fußzeile“ steht der
+   Hinweis, dass die Links der Gemeinde noch nicht übernommen sind. Im Formular (Anmelde-Link) steht noch kein Link.
+3. **Bearbeiten → Speichern**, ohne etwas einzutragen: Der Hinweis ist weg. Im neu geladenen Formular stehen beide Links ganz unten
+   und öffnen einen neuen Tab.
+4. **Bearbeiten**, einen eigenen Link nur für das Impressum eintragen, speichern: Im Formular führt das Impressum zum eigenen Link, die
+   Datenschutzerklärung weiter zu dem der Gemeinde.
+5. In den Einstellungen den Link zum Impressum ändern und speichern: Die Veranstaltung zeigt keinen Hinweis, ihr eigener Link bleibt.
+6. In einer Bestätigungsmail „Deine Anmeldung“ öffnen und die Veranstaltung auf der Seite „Anmelden“ ansehen: dieselben Links unten.
+7. In den Einstellungen den Link zur Datenschutzerklärung leeren und speichern, dann die Veranstaltung wie in Schritt 3 speichern: Er
+   ist auch im Formular weg.
+8. Den Link wieder eintragen und eine neue Veranstaltung anlegen: Sie hat die Links der Gemeinde von selbst.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/rechtsLinks.ts`, `anmeldungen/src/gemeindeAngaben.ts`, `anmeldungen/src/RechtsLinksKarte.tsx`, `anmeldungen/src/GemeindeFenster.tsx`, `ui/anmeldeformular/FormularFuss.tsx`
+- **Automatisiert:** ja für die Regeln – `rechtsLinks.test.ts` (Adresse, Vorrang, Platz), `gemeindeAngaben.test.ts` (Übernahme beim Speichern, Aussetzer, volle Beschreibung), `RechtsLinksKarte.test.tsx`, `GemeindeFenster.test.tsx`, `gemeinde.test.ts`, `FormularFuss.test.tsx`
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>

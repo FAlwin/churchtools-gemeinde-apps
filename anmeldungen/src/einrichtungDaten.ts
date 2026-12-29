@@ -58,6 +58,7 @@ import {
   type Auswahl,
   type EinrichtungsLage,
 } from '@shared/anmeldung/einrichtungSoll';
+import { WEG_ZUR_ERLAUBTEN_HERKUNFT } from '@shared/anmeldung/erlaubteHerkunft';
 import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
 import {
   anmeldenPunkte,
@@ -340,7 +341,7 @@ export function formularPunkte(adresse: string | null): EigenerPunkt[] {
     vonHand(
       'herkunft',
       'ChurchTools lässt das Formular zu',
-      `In den Systemeinstellungen von ChurchTools muss ${new URL(adresse).origin} als erlaubte Herkunft stehen (CORS)`,
+      `In ChurchTools muss ${new URL(adresse).origin} als erlaubte Herkunft stehen: ${WEG_ZUR_ERLAUBTEN_HERKUNFT}`,
       async () => {
         const { erlaubt } = await pruefung();
         if (erlaubt === null) throw unlesbar('Die erlaubten Herkünfte');

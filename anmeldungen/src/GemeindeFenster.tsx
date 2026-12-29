@@ -4,6 +4,7 @@ import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import type { EinrichtungsLage } from '@shared/anmeldung/einrichtungSoll';
+import { WEG_ZUR_ERLAUBTEN_HERKUNFT } from '@shared/anmeldung/erlaubteHerkunft';
 import { WEG_ZUR_EINRICHTUNG } from '@shared/anmeldung/einstellungenKategorie';
 import { formularAdresseAus } from '@shared/anmeldung/oeffentlich';
 import {
@@ -237,7 +238,7 @@ function Einstellungen({
             {pruefung.erlaubt === true
               ? `✓ ${pruefung.herkunft} ist in ChurchTools als erlaubte Herkunft eingetragen.`
               : pruefung.erlaubt === false
-                ? `✗ ${pruefung.herkunft} fehlt in ChurchTools bei den erlaubten Herkünften – ohne den Eintrag blockt der Browser das Formular.`
+                ? `✗ ${pruefung.herkunft} fehlt in ChurchTools bei den erlaubten Herkünften – ohne den Eintrag blockt der Browser das Formular. Eintragen unter ${WEG_ZUR_ERLAUBTEN_HERKUNFT}.`
                 : '? Ob die Herkunft in ChurchTools erlaubt ist, ließ sich nicht lesen.'}
           </li>
         </ul>

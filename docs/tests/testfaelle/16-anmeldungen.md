@@ -876,6 +876,30 @@ hochgeladene Formular.
 
 </details>
 
+### TF-ANM-28 · Anleitung: Formular von Hand hochladen
+
+**Das brauchst du:** Das Formular-Paket eines Releases, einen leeren Ordner mit eigener Subdomain auf einem Webspace, ein
+FTP-Programm und die Test-Instanz.
+
+**Das muss passieren:** Wer kein Skript kennt, bekommt das Formular allein mit der Anleitung zum Laufen.
+
+1. `docs/betrieb/ANMELDUNGEN.md`, „Zum ersten Mal hochladen“, Schritt 1 bis 6 genau so ausführen. Die Adresse im Browser öffnen: Es
+   erscheint nicht „Diese Anmeldeseite ist noch nicht eingerichtet“ und kein Server-Fehler.
+2. In den Anmeldungen unter **Einstellungen** die Adresse eintragen, bevor sie in ChurchTools erlaubt ist: Der Hinweis nennt den Weg
+   **System-Einstellungen → Integrationen → Cross-Origin Resource Sharing**.
+3. Den Weg in ChurchTools gehen, die Adresse mit „Hinzufügen“ eintragen, zurück in den Einstellungen neu prüfen lassen: beides mit ✓. Unter
+   **Einstellungen → Einrichtung** steht „ChurchTools lässt das Formular zu“ ebenfalls in Ordnung, vorher nannte die Zeile denselben Weg.
+4. Den Anmelde-Link einer freigegebenen Veranstaltung öffnen: Das Formular erscheint.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `docs/betrieb/ANMELDUNGEN.md`, `shared/anmeldung/erlaubteHerkunft.ts`, `anmeldungen/src/GemeindeFenster.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/einrichtungDaten.ts`
+- **Automatisiert:** nur der Klickweg – `erlaubteHerkunft.test.ts` (Anleitung und App nennen denselben), `GemeindeFenster.test.tsx`
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
 ### TF-ANM-29 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
 
 **Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen und der Erweiterung „Anmelden“ (**nie die Live-Instanz**), dein Konto mit

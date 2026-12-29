@@ -56,7 +56,7 @@ Rechte werden nur ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nich
 danach selbst weiter.
 
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“, auch ohne „Gruppen verwalten“) zeigt die
-Ablage und alle, die das Organigramm heute öffnen dürfen, und sagt genau, wem welches Recht fehlt. **Beheben …** zeigt wieder erst
+Ablage und alle, die das Organigramm heute öffnen dürfen, und nennt fehlende Rechte. **Beheben …** zeigt wieder erst
 die Vorschau. „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
 
 - Deine Auswahl wird **nicht gespeichert**, sondern jedes Mal aus ChurchTools abgelesen. Wen du abwählst, obwohl er schon Zugang

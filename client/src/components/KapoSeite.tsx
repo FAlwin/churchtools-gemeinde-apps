@@ -41,6 +41,7 @@ export function KapoSeite({
   onPick,
   onClose,
   zurueck,
+  onAlleAendern,
 }: {
   capo: number;
   /** Tonart, in der gegriffen wird (klingende Tonart minus Kapo). */
@@ -48,6 +49,8 @@ export function KapoSeite({
   /** Tatsächlich klingende Tonart. */
   soundingKey: string;
   onPick: (capo: number) => void;
+  /** „Akkord ohne Kapo“ gilt für alle Lieder: Das Blatt macht vorher die Notizen fest (OSN), dann `aendern()`. */
+  onAlleAendern: (aendern: () => void) => void;
   onClose: () => void;
   /** „‹“ – zurück ins Lied-Menü. */
   zurueck?: () => void;
@@ -56,6 +59,12 @@ export function KapoSeite({
   const { dunkel } = useBlatt();
   const eigene = useEigeneFarben();
   const beispielKapo = capo > 0 ? capo : 2;
+  /** Nur ein NEUER Wert zählt – derselbe noch einmal angetippt schreibt nichts. */
+  const aendern = (neu: Parameters<typeof setOhneKapo>[0]) => {
+    const alt = { ...o, farbe: farbKennung(o.farbe) };
+    if ((Object.keys(neu) as (keyof typeof neu)[]).some((k) => neu[k] !== alt[k]))
+      onAlleAendern(() => setOhneKapo(neu));
+  };
 
   return (
     <Sheet title="Kapo" onClose={onClose} knoepfe={null} zurueck={zurueck}>
@@ -81,7 +90,7 @@ export function KapoSeite({
       <Segment
         value={o.stelle}
         options={STELLEN}
-        onChange={(stelle) => setOhneKapo({ stelle })}
+        onChange={(stelle) => aendern({ stelle })}
         ariaLabel="Akkord ohne Kapo"
       />
       {o.stelle !== 'aus' && (
@@ -93,7 +102,7 @@ export function KapoSeite({
               { value: 'frei', label: 'F G' },
               { value: 'klammer', label: 'F (G)' },
             ]}
-            onChange={(w) => setOhneKapo({ klammer: w === 'klammer' })}
+            onChange={(w) => aendern({ klammer: w === 'klammer' })}
             ariaLabel="Schreibweise"
           />
           <div className={styles.lbl}>Größe</div>
@@ -103,7 +112,7 @@ export function KapoSeite({
               { value: 'gleich', label: 'Gleich groß' },
               { value: 'klein', label: 'Kleiner' },
             ]}
-            onChange={(w) => setOhneKapo({ klein: w === 'klein' })}
+            onChange={(w) => aendern({ klein: w === 'klein' })}
             ariaLabel="Größe"
           />
           <div className={styles.lbl}>Farbe</div>
@@ -113,7 +122,7 @@ export function KapoSeite({
             eigene={eigene}
             dunkel={dunkel}
             ersatz={farbKennung(OHNE_KAPO_VORGABE.farbe)}
-            onWahl={(farbe) => setOhneKapo({ farbe })}
+            onWahl={(farbe) => aendern({ farbe })}
             onEigene={setEigeneFarben}
           />
         </>

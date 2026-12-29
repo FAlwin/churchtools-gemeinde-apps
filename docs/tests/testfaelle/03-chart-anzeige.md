@@ -1032,7 +1032,7 @@ Ohne eigene Werte sieht das Blatt aus wie vorher.
 5. **‹** führt zurück ins Menü „Aussehen“; **A+** macht alles zusammen größer (der Titel bleibt um denselben Abstand
    größer als der Text).
 6. Anderes Lied öffnen: alles wie vorher.
-7. **Alle Lieder**, Akkorde **Orange**, Text **+** (nach dem + steht unten „In anderen Liedern können ältere Anmerkungen
+7. **Alle Lieder**, Akkorde **Orange**, Text **+** (nach dem + steht unten „In Liedern außerhalb dieses Ablaufs können ältere Anmerkungen
    danach neben ihrer Stelle liegen.“, auch ohne Anmerkungen im offenen Lied; nach der Farbe allein nicht): das andere Lied hat orange Akkorde und größeren Text. Im ersten Lied
    stehen bei „Alle Lieder“ blaue Punkte an Titel, Teil-Überschrift, Akkorde (und Text, wenn dort A−/A+ benutzt wurde),
    dazu „Dieses Lied hat eigene Werte – sie gelten hier weiter.“ Die Werte im Fenster zeigen die für alle (nicht die des

@@ -63,8 +63,8 @@ export function TodoHinweisKarte({
       </div>
       <p className={styles.erklaerung}>
         Gemeindeweit: Wer ein überfälliges oder bald fälliges To-Do hat, sieht beim Öffnen ein Band
-        auf der Startseite und eine rote Zahl am Reiter „To-Dos“. Standard:{' '}
-        {VORLAUF_WAHL.find((v) => v.wert === STANDARD_VORLAUF)?.text.toLowerCase()}.
+        auf der Startseite und eine rote Zahl am Reiter „To-Dos“. Standard: „
+        {VORLAUF_WAHL.find((v) => v.wert === STANDARD_VORLAUF)?.text}“.
       </p>
       {zustand.art === 'laedt' && <p className={styles.innen}>Wird geladen …</p>}
       {zustand.art === 'fehler' && (

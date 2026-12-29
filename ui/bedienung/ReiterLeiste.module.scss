@@ -40,6 +40,14 @@
   color: var(--blue-ink);
 }
 
+// Der rote Zähler bleibt neben dem Text: Bei sechs Reitern am Handy (360 bis 390px) rutschte er sonst darunter, und die
+// ganze Leiste wurde höher. Schmaler darf er umbrechen – dort liefe die Leiste sonst über den Rand.
+@media (min-width: 360px) {
+  .mitZaehler {
+    white-space: nowrap;
+  }
+}
+
 // Ausgegrauter Reiter (z. B. Liedersammlung ohne Netz) – tippbar, Hinweis kommt vom Aufrufer.
 .off {
   opacity: 0.4;

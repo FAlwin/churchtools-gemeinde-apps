@@ -440,3 +440,96 @@ describe('freigabeZuruecknehmen (S6-1)', () => {
     expect(werteVon(ct, KAT).map((w) => w.value)).toEqual(vorher);
   });
 });
+
+/** #1318: die volle Folge der Aufrufe samt Lesen – damit ein Umbau nichts dazwischen einschiebt oder weglässt. */
+describe('Aufruffolge', () => {
+  // Ohne den CSRF-Abruf des Anschlusses – hier zählen die Aufrufe an den Speicher.
+  const folge = () => ct.aufrufe.filter((a) => !a.includes('csrf')).map((a) => a.split(' ')[0]);
+  const neuZaehlen = () => {
+    ct.aufrufe.length = 0;
+  };
+  const VOLL = ['GET', 'POST', 'GET', 'PUT', 'GET', 'DELETE'];
+
+  it('speichern: lesen, (vorher), Teile, lesen, Kopf, lesen, alte Teile', async () => {
+    const alt = ablegen();
+    neuZaehlen();
+    let beiVorher: string[] = [];
+    await speichern(ORT, ICH, alt, NEU, JETZT, () => {
+      beiVorher = folge();
+      return Promise.resolve();
+    });
+    expect(beiVorher).toEqual(['GET']);
+    expect(folge()).toEqual(VOLL);
+  });
+
+  it('freigeben: dieselbe Folge', async () => {
+    const alt = ablegen();
+    neuZaehlen();
+    await freigeben(ORT, ICH, alt, NEU, { person: 1, name: 'Alwin' }, JETZT);
+    expect(folge()).toEqual(VOLL);
+  });
+
+  /** Ein festgehaltener Punkt: Beim Zurücknehmen ändert sich der Text, also gibt es neue und alte Teile. */
+  const MIT_FESTEM_PUNKT: Block[] = [
+    {
+      id: 'o',
+      type: 'verweis',
+      props: {
+        art: 'offene-aufgaben',
+        fest: JSON.stringify({ offen: ['a'], erledigt: [], seit: null }),
+      },
+      children: [],
+    },
+  ];
+  const freiAblegen = () =>
+    ablegen({ status: 'frei', freigabe: { von: 1, am: JETZT.toISOString() } }, MIT_FESTEM_PUNKT);
+
+  it('Freigabe zurücknehmen: dieselbe Folge', async () => {
+    freiAblegen();
+    neuZaehlen();
+    await freigabeZuruecknehmen(ORT, { person: 1, name: 'Alwin' }, JETZT);
+    expect(folge()).toEqual(VOLL);
+  });
+
+  it('Freigabe zurücknehmen, ChurchTools übernimmt den Kopf nicht: Fehler, nichts gelöscht', async () => {
+    freiAblegen();
+    ct.schlucken.add('PUT WERT');
+    neuZaehlen();
+    await expect(freigabeZuruecknehmen(ORT, { person: 1, name: 'Alwin' }, JETZT)).rejects.toThrow(
+      /Zurücknehmen der Freigabe/,
+    );
+    expect(folge()).toEqual(VOLL.slice(0, -1));
+  });
+
+  it('speichern: übernimmt jemand die Sperre gleich nach dem Kopf – „gesperrt“, nichts gelöscht', async () => {
+    const alt = ablegen();
+    const echt = globalThis.fetch;
+    vi.stubGlobal('fetch', async (...args: Parameters<typeof fetch>) => {
+      const antwort = await echt(...args);
+      if (args[1]?.method === 'PUT') {
+        const w = werteVon(ct, KAT).find((x) => x.value.includes('"art":"protokoll"'))!;
+        w.value = JSON.stringify({ ...kopfImSpeicher(), sperre: sperreVon(JOHANN, JETZT) });
+      }
+      return antwort;
+    });
+    neuZaehlen();
+    const r = await speichern(ORT, ICH, alt, NEU, JETZT);
+    expect(r.art).toBe('gesperrt');
+    expect(folge()).toEqual(VOLL.slice(0, -1));
+  });
+
+  it('freigeben: übernimmt jemand die Sperre, während ich Teile schreibe – Kopf bleibt, nichts gelöscht', async () => {
+    const alt = ablegen();
+    ct.schluckeWert = () => {
+      const w = werteVon(ct, KAT).find((x) => x.value.includes('"art":"protokoll"'))!;
+      w.value = JSON.stringify({ ...kopfImSpeicher(), sperre: sperreVon(JOHANN, JETZT) });
+      ct.schluckeWert = null;
+      return false;
+    };
+    neuZaehlen();
+    const r = await freigeben(ORT, ICH, alt, NEU, { person: 1, name: 'Alwin' }, JETZT);
+    expect(r.art).toBe('gesperrt');
+    expect(folge()).toEqual(['GET', 'POST', 'GET']);
+    expect(kopfImSpeicher().status).toBe('entwurf');
+  });
+});

@@ -173,7 +173,12 @@ angelegten, leeren Gruppe bei „Rückgängig“. Niemand bekommt eine Mail.
 4. **Alle offenen nacheinander ausführen** → **Ausführen**: Am Ende „… von … erledigt“, nichts offen. In ChurchTools:
    „Übung A“ unter „Übung Neu“, „Übung B2“ heißt so, „Übung B1“ und „Übung B2“ haben den Status „archiviert“.
 5. ChurchTools-Protokoll und Postfach ansehen: keine Mail zu diesen Schritten.
-6. Aufräumen: Übungsgruppen in ChurchTools löschen, **Plan verwerfen**.
+6. **Rückgängig nur bei einer leeren Gruppe:** Im Plan „Übung C“ neu anlegen, **Ausführen**. In einem zweiten Fenster in
+   ChurchTools eine Test-Person in „Übung C“ aufnehmen, dann hier **Rückgängig**: Die Gruppe bleibt stehen, die Meldung
+   sagt, dass sie nicht mehr leer ist.
+7. **Zwei Fenster:** „Übung D“ im Plan neu anlegen, den Umbau in zwei Fenstern öffnen, im ersten **Ausführen**, danach im
+   zweiten auch: Es entsteht keine zweite Gruppe; es steht da, dass es schon jemand gemacht hat.
+8. Aufräumen: Übungsgruppen in ChurchTools löschen, **Plan verwerfen**.
 
 <details><summary>Technisches</summary>
 

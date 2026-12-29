@@ -272,6 +272,35 @@ describe('umbauSchritte', () => {
     expect(ausfuehrbar(s)).toBe(false);
   });
 
+  it('die Obergruppe aus dem Plan gibt es nicht mehr → nicht ausführbar, statt immer wieder zu scheitern', () => {
+    const a: PlanAenderungen = {
+      ...KEINE_AENDERUNGEN,
+      neu: [{ id: 'n1', name: 'Kamera', typId: 2, eltern: 999 }],
+      eltern: { '47': 999 },
+    };
+    const s = umbauSchritte(HEUTE, a, KEINE_ARCHIVIERT);
+    expect(s.map((x) => 'zielFehlt' in x && x.zielFehlt)).toEqual([true, true]);
+    expect(s.map(ausfuehrbar)).toEqual([false, false]);
+    // Schon genau so in ChurchTools (die Obergruppe ist nur nicht sichtbar) → erledigt, nichts zu wählen
+    const dort: Heute = { ...HEUTE, eltern: new Map([...HEUTE.eltern, [47, [999]]]) };
+    expect(umbauSchritte(dort, a, KEINE_ARCHIVIERT)[1]).toEqual({
+      art: 'um',
+      id: 47,
+      eltern: 999,
+      erledigt: true,
+      wartetAuf: null,
+    });
+  });
+
+  it('eine neue Gruppe heißt wie eine, die archiviert oder umbenannt wird → das ist die alte, nicht „gibt es schon“', () => {
+    const neu = [{ id: 'n1', name: 'Café Team', typId: 2, eltern: null }];
+    const alt = (mehr: Partial<PlanAenderungen>) =>
+      umbauSchritte(HEUTE, { ...KEINE_AENDERUNGEN, neu, ...mehr }, KEINE_ARCHIVIERT)[0];
+    expect(alt({})).toMatchObject({ erledigt: true, gefunden: 47 });
+    expect(alt({ archiv: [47] })).toMatchObject({ erledigt: false, gefunden: null });
+    expect(alt({ namen: { '47': 'Bistro' } })).toMatchObject({ erledigt: false, gefunden: null });
+  });
+
   it('planAus übernimmt die vom Umbau angelegten Gruppen (nur ganze Zahlen)', () => {
     expect(planAus({ ...KEINE_AENDERUNGEN, angelegt: [500, 'x', 1.5] })?.angelegt).toEqual([500]);
     expect(planAus(KEINE_AENDERUNGEN)).not.toHaveProperty('angelegt');

@@ -145,6 +145,8 @@ const ct = vi.hoisted(() => {
         return Promise.resolve(300);
       },
       gibtEs: (id: number) => Promise.resolve(gruppen.has(id)),
+      istLeer: () => Promise.resolve(true),
+      halt: (text: string) => new Error(text),
       loeschen: (id: number) => {
         log.push(`loeschen ${id}`);
         gruppen.delete(id);

@@ -1092,6 +1092,23 @@ Bestimmte Termine bekommen ihre Leute, **bevor** „Wie oft je Person“ oder di
   geprüft) und überschreibt es nicht – sie rechnet dann ohne eigene Regeln, bis sie aktualisiert ist.
 - **Größe:** höchstens 300 Abweichungen je Person, 100 Termin-Wahlen und 20 Wörter passen auch im ungünstigsten Fall in einen Wert (Test in `zauberRegelnSpeicher.test.ts`).
 
+## Verfügbarkeit als CSV (Z3)
+
+**Planen** → **⋯** → **„Als CSV exportieren …“** lädt die Antworten einer Dienstgruppe für die gezeigten Termine (wie bei
+„Teilen“, ohne abgesagte) als Datei für Excel herunter. Den Eintrag sieht nur, wer die Dienstgruppe planen darf; sind
+mehrere gezeigt, wählt man im Fenster eine.
+
+- **Form:** „Eine Spalte je Termin“ (eine Zeile je Person) oder „Eine Zeile je Person und Termin“ (Name, Datum, Uhrzeit,
+  Termin, Antwort). Datum und Uhrzeit in der Zeit der Gemeinde.
+- **Werte** wie in „Personen“: „Ja“, „Vielleicht“, „Kann nicht“ (Abwesenheit, schlägt jede Antwort) oder leer. „Nur für
+  bestimmte Dienste“ steht nicht dabei, Notizen kommen nicht mit. Gruppen mit „Nur abwesend“: nur „Kann nicht“ oder leer.
+- **Wer:** die Mitglieder der Gruppen aller Dienste der Dienstgruppe, ohne Gäste.
+- **Lieber keine Datei als eine halbe:** Lassen sich Antworten, Art der Abfrage, Mitglieder oder Abwesenheiten nicht lesen,
+  gibt es eine Meldung. Fehlt nur das **Recht**, fremde Abwesenheiten zu sehen, gibt es die Datei, und das Fenster sagt, dass
+  eine leere Zelle auch „abwesend“ heißen kann.
+- **Format:** UTF-8 mit BOM, Semikolon, CRLF. Texte, die wie eine Formel beginnen (`=`, `+`, `-`, `@`), bekommen ein `'`
+  davor. Regeln: `shared/dienstplan/csv.ts` und `verfuegbarkeitCsv.ts`.
+
 ## Plätze sperren (Z2, seit v2.7.0)
 
 Ein gesperrter Platz bleibt beim Zauberstab frei. Von Hand eintragen geht weiter, in ChurchTools ändert sich nichts.

@@ -1,0 +1,35 @@
+// Fenster „Als CSV exportieren“ (Z3) – nur Tokens aus ui/design (hell und dunkel).
+.inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ueber {
+  margin-top: 6px;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.wert {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.hinweis {
+  margin: 4px 2px 0;
+  color: var(--text2);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+// Beide Auswahlen müssen auch am Handy ganz lesbar sein: Gruppen brechen um, die Formen stehen untereinander.
+.gruppen {
+  flex-wrap: wrap;
+}
+
+.form {
+  flex-direction: column;
+}

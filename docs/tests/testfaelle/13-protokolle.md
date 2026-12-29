@@ -1478,7 +1478,7 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 - **Priorität:** hoch
 - **Betrifft:** `shared/protokolle/vorschlaege.ts`, `shared/protokolle/punktAusToDo.ts`, `protokolle/src/VorschlagFenster.tsx`, `protokolle/src/vorschlagGruppen.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/Sitzungen.tsx`, `protokolle/src/SitzungenAlle.tsx`, `protokolle/src/SitzungAnsicht.tsx`, `protokolle/src/ToDoFenster.tsx`, `protokolle/src/ToDos.tsx`, `protokolle/src/App.tsx`, `protokolle/src/demo.ts`
 - **Automatisiert:** größtenteils – `shared/protokolle/vorschlaege.test.ts` (vormerken, `zuordnen`, `themaAus`), `shared/protokolle/punktAusToDo.test.ts` (ganz/Teil, Rechte), `protokolle/src/Sitzungen.test.tsx` (vormerken, „Sitzung wählen …“, Knopf in der Sitzung), `protokolle/src/SitzungenAlle.test.tsx` (Neu-Menü, Gruppe → Sitzung, Kategorie der Gruppe), `protokolle/src/ToDoFenster.test.tsx` (Reihenfolge Vorschlag → Abhaken, Fehler, gleiche ID, Abbrechen, Kürzen); **nur von Hand:** echtes ChurchTools, Flugmodus, Aussehen am Handy
-- **Historie:** 07.12.2026 (Entwurf `w17-vorschlagen-v1`, von Alwin freigegeben, mit „nur vormerken“ und „Jeder für sich“ ergänzt); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt; danach von Alwin in der Test-Instanz abgenommen (ZIPs vom 07.12.2026, Release `protokolle-v1.12.0`).
+- **Historie:** 07.12.2026 (Entwurf `w17-vorschlagen-v1`, von Alwin freigegeben, mit „nur vormerken“ und „Jeder für sich“ ergänzt); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt; in der Test-Instanz abgenommen (ZIPs 07.12, Release `protokolle-v1.12.0`; welche Schritte, ist nicht festgehalten).
 
 </details>
 
@@ -1509,6 +1509,6 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 - **Priorität:** normal
 - **Betrifft:** `protokolle/src/StartNeu.tsx`, `shared/protokolle/zugang.ts`, `protokolle/src/Startseite.tsx`, `protokolle/src/GruppeFeld.tsx`, `protokolle/src/SitzungFestlegen.tsx`, `protokolle/src/ProtokollNachtragen.tsx`, `protokolle/src/ToDoFenster.tsx`, `protokolle/src/mitgliederJeGruppe.ts`
 - **Automatisiert:** größtenteils – `protokolle/src/Startseite.test.tsx` (Menü und Reihenfolge mit Linien, Rechte Leitung/Mitglied, Kalender-Filter, Handy-Plus, Gruppenwechsel mit neuer Vorbelegung, zuletzt gewählte Gruppe, Nachtragen/To-Do/Reihe mit Feld „Gruppe“), `protokolle/src/ProtokollNeu.test.tsx`; **nur von Hand:** echtes ChurchTools, „Schreibt mit“, Aussehen hell/dunkel
-- **Historie:** 07.12.2026 (Alwin: „nur Start bekommt alles“, nach Art gruppiert, Gruppe im Fenster); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt; danach von Alwin in der Test-Instanz abgenommen (ZIPs vom 07.12.2026, Release `protokolle-v1.12.0`).
+- **Historie:** 07.12.2026 (Alwin: „nur Start bekommt alles“, nach Art gruppiert, Gruppe im Fenster); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt; von Alwin in der Test-Instanz abgenommen (`test-07.12d`, Release `protokolle-v1.12.0`; welche Schritte, ist nicht festgehalten).
 
 </details>

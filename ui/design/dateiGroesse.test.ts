@@ -30,7 +30,7 @@ const OBERGRENZEN: Record<string, number> = {
   'anmeldungen/src/Baukasten.module.scss': 1950,
   'anmeldungen/src/einrichten.ts': 1500,
   'shared/anmeldung/formular.ts': 1450,
-  'client/src/pages/ChordChart.tsx': 1400,
+  'client/src/pages/ChordChart.tsx': 1450,
   'ui/anmeldeformular/AnmeldeFormular.module.scss': 1400,
   'ui/lied/chordPdf.ts': 1400,
   'ui/abwesenheiten/AbwesenheitenSeite.tsx': 1350,

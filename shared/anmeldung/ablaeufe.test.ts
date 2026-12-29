@@ -105,6 +105,17 @@ describe('ablaufMails – Bestätigung (Platz)', () => {
     expect(ablaufMails(ohneFrist, 'X', CT).platz.html).toContain('Bitte überweise ihn an:');
   });
 
+  it('festes Zahlungsziel: das Datum in der Bestätigung, dazu der Satz für alle, die später nachrücken', () => {
+    const e = mitKonto();
+    e.bezahlung = { ...e.bezahlung, fristTage: 0, fristAm: '2027-05-01' };
+    const { html } = ablaufMails(e, 'X', CT).platz;
+    expect(html).toContain(
+      'Bitte überweise ihn bis zum 01.05.2027 an:<br>Kontoinhaber: Gemeinde e.V.',
+    );
+    expect(html).toContain('<p>Ist dieser Tag schon vorbei, überweise bitte gleich.</p>');
+    expect(ablaufMails(mitKonto(), 'X', CT).platz.html).not.toContain('schon vorbei');
+  });
+
   it('kostenlos: weder Betrag noch Bankdaten', () => {
     const e = neueEinstellungen('einfach');
     const { platz: p, warte } = ablaufMails(e, 'Gemeindeessen', CT);

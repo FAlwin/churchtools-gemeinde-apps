@@ -23,7 +23,8 @@ export { alterAm } from '../ct/datum';
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import type { PreisRegeln } from './preis';
 import type { NachweisLage } from './nachweisAmpel';
-import { STANDARD_BEZAHLUNG, ZWECK_MAX, type Bezahlung } from './bezahlung';
+import type { Bezahlung } from './bezahlung';
+import { bezahlungSchema } from './bezahlungSchema';
 import { MAX_ABSCHNITT_FARBEN, mitVorgaben, vorlageVon } from './gestaltung';
 import {
   ANTWORT_MAX,
@@ -1164,18 +1165,7 @@ const einstellungenSchema = z.object({
       am: z.string().max(40),
     })
     .optional(),
-  // Seit A4. Mit Standardwert, damit ältere Einstellungen lesbar bleiben.
-  bezahlung: z
-    .object({
-      kontoinhaber: z.string().max(70),
-      iban: z.string().max(34),
-      bic: z.string().max(11),
-      fristTage: z.number().int().min(0).max(365),
-      zweck: z.string().max(ZWECK_MAX),
-      // Seit A7-2: abgewählte Zahlarten der Gemeinde – nur, wenn welche abgewählt sind (hält die Einstellungen kurz).
-      ohneZahlarten: z.array(z.string().max(40)).max(20).optional(),
-    })
-    .default(() => ({ ...STANDARD_BEZAHLUNG })),
+  bezahlung: bezahlungSchema,
   // Seit A6-4. Mit Standardwert, damit ältere Einstellungen lesbar bleiben.
   kontakt: z.string().max(120).default(''),
   preiseGeaendert: z

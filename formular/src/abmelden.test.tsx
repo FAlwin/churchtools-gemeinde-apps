@@ -132,6 +132,26 @@ describe('Deine Anmeldung (A6-4)', () => {
     expect(signouts()).toHaveLength(0);
   });
 
+  it('Bezahlung: Tage nach der Anmeldung, festes Datum oder „gleich“, wenn es vorbei ist', async () => {
+    const satz = async (bezahlung: Partial<ReturnType<typeof einstellungen>['bezahlung']>) => {
+      const e = einstellungen();
+      e.bezahlung = { ...e.bezahlung, ...bezahlung };
+      const gruppe = {
+        ...GRUPPE,
+        information: { ...GRUPPE.information, note: einstellungenAlsText(e) },
+      };
+      antworten['GET /api/publicgroups/66'] = [{ status: 200, body: { data: gruppe } }];
+      const { unmount } = render(<App />);
+      const text = (await screen.findByRole('region', { name: 'Bezahlung' })).textContent;
+      unmount();
+      return text;
+    };
+    expect(await satz({ fristTage: 14 })).toContain('Anmeldung bis 14 Tage nach der Anmeldung.');
+    expect(await satz({ fristTage: 0 })).toContain('aus deiner Anmeldung.');
+    expect(await satz({ fristTage: 0, fristAm: '2999-05-01' })).toContain('bis zum 01.05.2999.');
+    expect(await satz({ fristTage: 0, fristAm: '2020-05-01' })).toContain('Anmeldung gleich.');
+  });
+
   it('Absagen mit Rückfrage → signout mit Schlüssel und Person, nachgelesen, dann „abgesagt“', async () => {
     antworten['GET /api/publicgroups/66/signoutdata'] = [BEIDE, NUR_KIRA];
     await kalleAbsagen();

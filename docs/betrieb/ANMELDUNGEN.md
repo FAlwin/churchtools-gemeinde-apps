@@ -602,6 +602,15 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
 - **Bankverbindung:** je Veranstaltung („wie eine frühere“ übernimmt sie). Sie steht im öffentlichen
   Formular und in der Bestätigung, ist also **ohne Anmeldung lesbar**. Bitte nur das Konto der Gemeinde
   eintragen. Im Verwendungszweck wird `[Nachname]` durch den Nachnamen ersetzt.
+- **Zahlungsfrist:** entweder **Tage** nach der Anmeldung (0 = keine Frist) oder ein **festes Datum**, zum Beispiel „bis
+  01.05.“ für alle. Ein festes Datum geht nur mit Anmeldeschluss und liegt am selben Tag oder danach – sonst bekäme
+  jemand bei der Anmeldung ein Datum, das schon vorbei ist. Das Speichern verhindert beides und sagt, warum, auch wenn ihr
+  später den Anmeldeschluss verschiebt oder leert. Ändert ihn jemand direkt in ChurchTools, steht der Hinweis an der Karte
+  „Bezahlung“. Das Datum steht in der Bestätigung, in „Deine Anmeldung“, in der Mail nach dem Nachrücken und in der
+  Zahlungserinnerung. **Wer erst nach dem Datum nachrückt,** liest in der automatischen Bestätigung das Datum und den Satz
+  „Ist dieser Tag schon vorbei, überweise bitte gleich.“ – ChurchTools kann dort nicht nach dem Tag unterscheiden; die Mails,
+  die ihr selbst schickt, und „Deine Anmeldung“ sagen dann nur noch „gleich“. Eine Kopie und eine Vorlage übernehmen das
+  Datum nicht, dort gilt wieder die übliche Frist von 14 Tagen.
 
 ## Formular und Gestaltung
 

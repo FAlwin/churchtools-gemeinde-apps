@@ -54,7 +54,7 @@ const STAENDE = [
 
 describe('Schritt „Formular“ und das Geburtsdatum (dieselbe Regel wie im Baukasten)', () => {
   it('„Nur Kinder“ ohne Geburtsdatum: offen, mit „Geburtsdatum fehlt“', () => {
-    const f = schritteBisZurFreigabe(kinderOhneGeburt(), { ab: AB }, ZONE).find(
+    const f = schritteBisZurFreigabe(kinderOhneGeburt(), { ab: AB, bis: null }, ZONE).find(
       (x) => x.id === 'formular',
     )!;
     expect(f.fertig).toBe(false);
@@ -67,7 +67,8 @@ describe('Schritt „Formular“ und das Geburtsdatum (dieselbe Regel wie im Bau
     x.preis = { ...x.preis, alter: [{ von: 0, bis: 2, art: 'frei', wert: 0 }] };
     const birth = x.formular.person.find((f) => f.id === 'birth')!;
     birth.zustand = 'pflicht';
-    const f = () => schritteBisZurFreigabe(x, { ab: AB }, ZONE).find((y) => y.id === 'formular')!;
+    const f = () =>
+      schritteBisZurFreigabe(x, { ab: AB, bis: null }, ZONE).find((y) => y.id === 'formular')!;
     expect(f().fertig).toBe(true);
     birth.nurErste = true;
     expect(f().fertig).toBe(false);
@@ -80,7 +81,7 @@ describe('Schritt „Formular“ und das Geburtsdatum (dieselbe Regel wie im Bau
     const x = mitTermin();
     x.wer = 'einzeln';
     const t = () =>
-      schritteBisZurFreigabe(x, { ab: AB }, ZONE).find((y) => y.id === 'formular')!.text;
+      schritteBisZurFreigabe(x, { ab: AB, bis: null }, ZONE).find((y) => y.id === 'formular')!.text;
     expect(t()).not.toMatch(/je Person/);
     x.wer = 'familie';
     expect(t()).toMatch(/je Person/);
@@ -91,16 +92,33 @@ describe('Schritt „Formular“ und das Geburtsdatum (dieselbe Regel wie im Bau
   it('Familien ohne Geburtsdatum und ohne Preise nach Alter: fertig', () => {
     const x = kinderOhneGeburt();
     x.wer = 'familie';
-    const f = schritteBisZurFreigabe(x, { ab: AB }, ZONE).find((y) => y.id === 'formular')!;
+    const f = schritteBisZurFreigabe(x, { ab: AB, bis: null }, ZONE).find(
+      (y) => y.id === 'formular',
+    )!;
     expect(f.fertig).toBe(true);
     expect(f.text).not.toMatch(/Geburtsdatum/);
+  });
+});
+
+describe('Schritt „Bezahlung“ und das feste Zahlungsziel', () => {
+  it('passt es nicht (mehr) zum Anmeldeschluss, ist der Schritt offen – auch mit Bankverbindung', () => {
+    const x = kostetMitBank();
+    x.bezahlung = { ...x.bezahlung, fristTage: 0, fristAm: '2026-11-10' };
+    const s = (bis: string | null) =>
+      schritteBisZurFreigabe(x, { ab: AB, bis }, ZONE).find((y) => y.id === 'bezahlung')!;
+    expect(s('2026-11-10T22:59:00Z')).toMatchObject({ fertig: true, text: 'Bankverbindung da' });
+    for (const bis of ['2026-11-11T22:59:00Z', null])
+      expect(s(bis)).toMatchObject({
+        fertig: false,
+        text: 'Bankverbindung da · Zahlungsziel passt nicht',
+      });
   });
 });
 
 describe('Wandernder blauer Knopf (E24)', () => {
   for (const s of STAENDE) {
     describe(s.name, () => {
-      const schritte = schritteBisZurFreigabe(s.e, { ab: s.ab }, ZONE);
+      const schritte = schritteBisZurFreigabe(s.e, { ab: s.ab, bis: null }, ZONE);
 
       it(`Leitung im Entwurf: blau ist „${s.dran}“ – und das ist der erste nicht erledigte Schritt`, () => {
         expect(blauerSchritt(schritte, true, true)).toBe(s.dran);

@@ -76,16 +76,17 @@ const AUSWAHL: Auswahl = {
   status: [0, 3],
   gruppen: [{ id: 7, rollen: [71] }],
   teams: [{ id: 9, einrichten: [91], bearbeiten: [92], kalender: [2] }],
+  einladung: false,
   weggelassen: ['status:0'],
   fertig: true,
 };
 
 describe('Auswahl', () => {
   it('Speicherform hin und zurück; Status 0 bleibt eine gültige Nummer', () => {
-    expect(auswahlAus(JSON.parse(JSON.stringify(AUSWAHL)))).toEqual({
-      ...AUSWAHL,
-      einladung: false,
-    });
+    expect(auswahlAus(JSON.parse(JSON.stringify(AUSWAHL)))).toEqual(AUSWAHL);
+    // Gespeichert vor ER-6c: ohne „Anmelden“ und Einladung – nie gefragt, nichts gewählt.
+    const { einladung: _, ...alt } = AUSWAHL;
+    expect(auswahlAus(JSON.parse(JSON.stringify(alt)))).toEqual(AUSWAHL);
     const mit = { ...AUSWAHL, anmelden: [], einladung: true };
     expect(auswahlAus(JSON.parse(JSON.stringify(mit)))).toEqual(mit);
   });

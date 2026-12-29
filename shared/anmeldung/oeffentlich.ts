@@ -315,22 +315,22 @@ export const LADE_FEHLER_TEXT: Record<
   },
   'fremde-instanz': {
     titel: 'Diese Anmeldung gibt es hier nicht',
-    text: 'Der Link gehört nicht zu dieser Anmeldeseite. Bitte den Link aus der Einladung der Gemeinde nehmen.',
+    text: 'Der Link gehört nicht zu dieser Anmeldeseite. Bitte den Link aus der Einladung nehmen.',
     nochmal: false,
   },
   'nicht-eingerichtet': {
     titel: 'Diese Anmeldeseite ist noch nicht eingerichtet',
-    text: 'Die Gemeinde muss hier noch festlegen, zu welchem ChurchTools die Seite gehört. Bitte der Gemeinde Bescheid geben.',
+    text: 'Der Veranstalter muss hier noch festlegen, zu welchem ChurchTools die Seite gehört. Bitte gib ihm Bescheid.',
     nochmal: false,
   },
   abmeldelink: {
     titel: 'Dieser Link gilt nicht',
-    text: 'Der Link aus der Bestätigungsmail passt zu keiner Anmeldung (mehr). Bei Fragen hilft die Gemeinde weiter.',
+    text: 'Der Link aus der Bestätigungsmail passt zu keiner Anmeldung (mehr). Bei Fragen hilft der Veranstalter weiter.',
     nochmal: false,
   },
   'nicht-freigegeben': {
     titel: 'Diese Anmeldung ist nicht geöffnet',
-    text: 'Sie ist noch nicht freigegeben oder schon beendet. Bei Fragen hilft die Gemeinde weiter.',
+    text: 'Sie ist noch nicht freigegeben oder schon beendet. Bei Fragen hilft der Veranstalter weiter.',
     nochmal: false,
   },
   'nicht-gefunden': {
@@ -340,7 +340,7 @@ export const LADE_FEHLER_TEXT: Record<
   },
   'keine-anmeldung': {
     titel: 'Hier ist kein Anmeldeformular hinterlegt',
-    text: 'Die Gemeinde muss die Anmeldung noch einrichten.',
+    text: 'Der Veranstalter muss die Anmeldung noch einrichten.',
     nochmal: false,
   },
   voruebergehend: {
@@ -349,8 +349,8 @@ export const LADE_FEHLER_TEXT: Record<
     nochmal: true,
   },
   'keine-verbindung': {
-    titel: 'Keine Verbindung zur Gemeinde',
-    text: 'Bitte die Internetverbindung prüfen und noch einmal versuchen. Bleibt es dabei, ist das Formular für diese Gemeinde noch nicht freigeschaltet – bitte der Gemeinde Bescheid geben.',
+    titel: 'Keine Verbindung zu ChurchTools',
+    text: 'Bitte die Internetverbindung prüfen und noch einmal versuchen. Bleibt es dabei, ist das Formular noch nicht freigeschaltet – bitte dem Veranstalter Bescheid geben.',
     nochmal: true,
   },
 };

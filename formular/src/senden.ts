@@ -138,11 +138,11 @@ export async function platzStand(ort: AnmeldeOrt): Promise<PlatzStand> {
 }
 
 const ABSAGEN: AnfrageTexte = {
-  gesperrt: 'Absagen geht gerade nicht. Bitte die Gemeinde direkt ansprechen.',
+  gesperrt: 'Absagen geht gerade nicht. Bitte den Veranstalter direkt ansprechen.',
   nichtGefunden:
-    'Dieser Link gilt nicht mehr – vielleicht wurde schon abgesagt. Bei Fragen hilft die Gemeinde weiter.',
+    'Dieser Link gilt nicht mehr – vielleicht wurde schon abgesagt. Bei Fragen hilft der Veranstalter weiter.',
   abgelehnt: (text) =>
-    `ChurchTools hat die Absage nicht angenommen${text ? `: „${text}“` : ''}. Bitte die Gemeinde ansprechen.`,
+    `ChurchTools hat die Absage nicht angenommen${text ? `: „${text}“` : ''}. Bitte den Veranstalter ansprechen.`,
 };
 
 /**
@@ -158,7 +158,7 @@ export async function absagen(
 ): Promise<AbmeldeDaten> {
   if (e && istLeitung(e, personId))
     throw new SendeProblem(
-      'Die Leitung sagt hier nicht ab – das nähme sie aus dem Team. Bitte in ChurchTools ändern oder die Gemeinde ansprechen.',
+      'Die Leitung sagt hier nicht ab – das nähme sie aus dem Team. Bitte in ChurchTools ändern oder den Veranstalter ansprechen.',
     );
   const basis = `${apiBasis(ort)}/publicgroups/${ort.gruppeId}`;
   await anfrage(

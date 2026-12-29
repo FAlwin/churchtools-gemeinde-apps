@@ -742,7 +742,7 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Unter der Auswahl steht, wer die Anmeldungen schon heute sieht
    (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
 3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; bei den Teams nichts wählen (dafür TF-ANM-24), **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**; bei „Wer darf sich mit eigenem Zugang anmelden?“ alles abwählen
-   (dafür TF-ANM-25), **Weiter**.
+   (dafür TF-ANM-26), **Weiter**.
 4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
    stehen da; „Mehr“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
 5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
@@ -797,7 +797,27 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 
 </details>
 
-### TF-ANM-25 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
+### TF-ANM-25 · Formular: „der Veranstalter“ statt „die Gemeinde“
+
+**Das brauchst du:** Eine freigegebene Veranstaltung in der Test-Instanz und das neu hochgeladene Formular.
+
+**Das muss passieren:** Gäste lesen überall „der Veranstalter“, im Datenschutz-Haken mit dem Namen aus ChurchTools.
+
+1. Den Anmelde-Link öffnen. Am Datenschutz-Haken steht „Ich bin einverstanden, dass der Veranstalter (Name) die Angaben für diese
+   Veranstaltung speichert.“ und danach der Löschtag. Der Name ist der aus ChurchTools (System-Einstellungen).
+2. Im Link die Nummer der Veranstaltung durch eine erfundene ersetzen: Auch die Fehlermeldung spricht nicht von „der Gemeinde“.
+3. Auf der Seite „Anmelden“ dieselbe Veranstaltung öffnen: derselbe Text am Haken.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/einwilligung.ts`, `ui/anmeldeformular/FeldEingabe.tsx`, `ui/anmeldeformular/FormularFuss.tsx`, `shared/anmeldung/oeffentlich.ts`
+- **Automatisiert:** ja – `einwilligung.test.ts`, `veranstalter.test.tsx` (samt Wächter über die Texte für Gäste)
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-26 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
 
 **Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen und der Erweiterung „Anmelden“ (**nie die Live-Instanz**), dein Konto mit
 „Berechtigungen verwalten“, ein Konto mit einem Status, der „Anmelden“ noch **nicht** sieht, und eine offene Veranstaltung. Die

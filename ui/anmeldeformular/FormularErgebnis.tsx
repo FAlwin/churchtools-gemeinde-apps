@@ -69,7 +69,7 @@ export function Ergebnis({
         <p>
           {p.length > 1
             ? 'Wer schon bekannt ist, bestätigt'
-            : 'Du bist bei der Gemeinde schon bekannt. Bitte bestätige'}{' '}
+            : 'Du bist beim Veranstalter schon bekannt. Bitte bestätige'}{' '}
           die Anmeldung über den Link in der E-Mail{fertig.mail ? ` an ${fertig.mail}` : ''} – erst
           dann ist sie gültig.
         </p>

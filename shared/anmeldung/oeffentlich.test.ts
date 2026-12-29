@@ -103,9 +103,9 @@ describe('ladeFehlerAus – jeder Zweig einzeln', () => {
       expect(ladeFehlerAus(g), String(g)).toBe('voruebergehend');
     expect(LADE_FEHLER_TEXT.voruebergehend.nochmal).toBe(true);
   });
-  it('keine Antwort (Netz weg oder Herkunft nicht erlaubt) – mit „Nochmal“ und Hinweis an die Gemeinde', () => {
+  it('keine Antwort (Netz weg oder Herkunft nicht erlaubt) – mit „Nochmal“ und Hinweis an den Veranstalter', () => {
     expect(ladeFehlerAus('netz')).toBe('keine-verbindung');
-    expect(LADE_FEHLER_TEXT['keine-verbindung'].text).toMatch(/Gemeinde Bescheid/);
+    expect(LADE_FEHLER_TEXT['keine-verbindung'].text).toMatch(/Veranstalter Bescheid/);
   });
 });
 

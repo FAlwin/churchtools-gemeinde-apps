@@ -11,6 +11,7 @@
  */
 import { tagPunkt, plusTage } from '../ct/datum';
 import { bankZeilen } from './bezahlung';
+import { fristAn } from './zahlungsziel';
 import type { OeffentlicheEinstellungen } from './formular';
 import {
   einmalFelder,
@@ -431,7 +432,9 @@ export function bescheidMail(
         ? [
             '',
             `Bitte überweise ${euroText(a.betragCent)}${
-              b.fristTage > 0 ? ` bis zum ${tagPunkt(plusTage(a.heute, b.fristTage))}` : ''
+              b.fristTage > 0
+                ? ` bis zum ${tagPunkt(plusTage(a.heute, b.fristTage))}`
+                : fristAn(b, a.heute)
             }:`,
             ...bankZeilen(b, a.person.nach),
           ]

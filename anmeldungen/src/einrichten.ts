@@ -46,21 +46,14 @@ import {
 } from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
-import { zahlartenSauber } from '@shared/anmeldung/zahlung';
-import {
-  NACHNAME,
-  ZWECK_MAX,
-  ibanNormal,
-  pruefeBezahlung,
-  zweckMitNeuemNamen,
-  type Bezahlung,
-} from '@shared/anmeldung/bezahlung';
+import { NACHNAME, ZWECK_MAX, zweckMitNeuemNamen } from '@shared/anmeldung/bezahlung';
 import {
   LOGO_KENNUNG,
   belegungAus,
   istAnmeldungArt,
   istLogoGruppe,
 } from '@shared/anmeldung/uebersicht';
+import { ohneFristAm } from '@shared/anmeldung/zahlungsziel';
 import { felderNeuZuordnen, systemfeldAnlage } from '@shared/anmeldung/felder';
 import { neueEinstellungen, type Vorlage } from '@shared/anmeldung/vorlagen';
 import type { VorlagenPlaetze } from '@shared/anmeldung/vorlagenAblage';
@@ -705,7 +698,7 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
     kopieVon: quelleId,
     ctFelder: felderNeuZuordnen(quelle.ctFelder, alt, neu),
     bezahlung: {
-      ...quelle.bezahlung,
+      ...ohneFristAm(quelle.bezahlung),
       zweck: zweckMitNeuemNamen(quelle.bezahlung.zweck, quellName, name),
     },
   });
@@ -797,22 +790,6 @@ export async function belegungNachziehen(id: number): Promise<boolean> {
     },
   }));
   return true;
-}
-
-/** **Bezahlung speichern** (A4) – IBAN und BIC ohne Leerzeichen, geprüft wie im Fenster. */
-export async function speichereBezahlung(id: number, b: Bezahlung): Promise<void> {
-  const sauber: Bezahlung = {
-    kontoinhaber: b.kontoinhaber.trim(),
-    iban: ibanNormal(b.iban),
-    bic: ibanNormal(b.bic),
-    fristTage: b.fristTage,
-    zweck: b.zweck.trim(),
-  };
-  const ohne = zahlartenSauber(b.ohneZahlarten ?? []);
-  if (ohne.length) sauber.ohneZahlarten = ohne;
-  const fehler = pruefeBezahlung(sauber);
-  if (fehler.length) throw new ApiError(422, fehler.join(' '));
-  await aendereEinstellungen(id, (e) => ({ ...e, bezahlung: sauber }));
 }
 
 /**

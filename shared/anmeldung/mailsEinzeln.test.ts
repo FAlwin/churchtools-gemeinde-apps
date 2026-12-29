@@ -176,12 +176,12 @@ describe('Mails „Von Hand“ (bescheidMail)', () => {
 
 describe('Rundmail-Vorlagen', () => {
   it('einzeln: du-Form und dein Team; familie: ihr und euer Team', () => {
-    const z = rundmailVorlage('zahlung', mit('einzeln'), 'AC 2027').text;
+    const z = rundmailVorlage('zahlung', mit('einzeln'), 'AC 2027', '2026-10-19').text;
     expect(z).toContain('für deine Anmeldung [Anmelde-Nr.]');
     expect(z).toContain('Bitte überweise ihn an:');
     expect(z).toContain('Hast du schon überwiesen?');
     expect(z).toMatch(/dein Team von „AC 2027“$/);
-    const f = rundmailVorlage('zahlung', mit('familie'), 'AC 2027').text;
+    const f = rundmailVorlage('zahlung', mit('familie'), 'AC 2027', '2026-10-19').text;
     expect(f).toContain('für eure Anmeldung');
     expect(f).toMatch(/euer Team von „AC 2027“$/);
   });

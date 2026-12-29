@@ -71,6 +71,8 @@ function veranstaltung() {
     kontoinhaber: 'ECG',
     iban: 'DE89370400440532013000',
     zweck: 'Freizeit [Nachname]',
+    fristTage: 0,
+    fristAm: '2027-05-01',
   };
   e.erinnerungTage = [7];
   e.teamMail = { an: true, text: 'Hallo', ohne: ['note'] };
@@ -146,6 +148,9 @@ describe('alsVorlage – der Abzug', () => {
     expect(a.ersterSchritt).toBe('Start');
     expect(a.bezahlung.iban).toBe('DE89370400440532013000');
     expect(a.bezahlung.kontoinhaber).toBe('ECG');
+    // Ein festes Zahlungsziel gehört zur alten Veranstaltung – es gilt wieder die übliche Frist, nicht „keine“.
+    expect('fristAm' in a.bezahlung).toBe(false);
+    expect(a.bezahlung.fristTage).toBe(STANDARD_BEZAHLUNG.fristTage);
     expect(a.druck).toEqual(e.druck);
     expect(a.nachweise).toEqual(e.nachweise);
   });

@@ -49,6 +49,7 @@ import {
   type OeffentlicheEinstellungen,
 } from './formular';
 import type { PreisRegeln } from './preis';
+import { ohneFristAm } from './zahlungsziel';
 import { kastenVon } from './teilnehmende';
 
 /** Die Kategorie im Speicher der Erweiterung. */
@@ -98,7 +99,7 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   teamMail: 'bleibt',
   ersterSchritt: 'bleibt',
   terminVerschoben: 'weg',
-  // Konto, Frist, Zahlarten bleiben; der Verwendungszweck trägt den Namen der Veranstaltung und wird zurückgesetzt.
+  // Konto, Frist in Tagen, Zahlarten bleiben, ein festes Zahlungsziel nicht; der Verwendungszweck trägt den Namen der Veranstaltung und wird zurückgesetzt.
   bezahlung: 'zurueck',
   // Die E-Mail-Adresse einer Person.
   kontakt: 'zurueck',
@@ -152,7 +153,7 @@ export function alsVorlage(e: OeffentlicheEinstellungen): OeffentlicheEinstellun
     termin: null,
     preis: ohneBelegung(e.preis),
     ctFelder: {},
-    bezahlung: { ...e.bezahlung, zweck: STANDARD_BEZAHLUNG.zweck },
+    bezahlung: { ...ohneFristAm(e.bezahlung), zweck: STANDARD_BEZAHLUNG.zweck },
     kontakt: '',
     preiseGeaendert: null,
   };

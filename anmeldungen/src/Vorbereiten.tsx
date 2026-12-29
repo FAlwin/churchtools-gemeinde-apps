@@ -15,6 +15,7 @@ import {
 } from '@shared/anmeldung/termin';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
+import { fristAmProblem, fristText, schlussTag } from '@shared/anmeldung/zahlungsziel';
 import { zahlartenFuer } from '@shared/anmeldung/zahlung';
 import type { AblaufStand } from './ablaeufe';
 import type { AnmeldeEinstellungen } from './einrichten';
@@ -145,6 +146,8 @@ export function Vorbereiten(p: VorbereitenProps) {
   const kostet = kannEtwasKosten(e.preis);
   const b = e.bezahlung;
   const t = e.termin;
+  // Der Anmeldeschluss lässt sich auch in ChurchTools ändern – dann passt ein festes Zahlungsziel nicht mehr.
+  const zielProblem = fristAmProblem(b, schlussTag(a.bis, p.zeitzone));
   const zahlartenHier = zahlartenFuer(p.zahlarten, b.ohneZahlarten ?? []);
   const zeit = (iso: string) => datumText(ortszeitAus(iso, p.zeitzone).slice(0, 10));
   const formularText = schritte[SPRUNG.formular].summe;
@@ -244,7 +247,12 @@ export function Vorbereiten(p: VorbereitenProps) {
                 )}
               </Zeile>
               <Zeile titel="Zahlungsfrist">
-                {b.fristTage === 0 ? 'keine' : `${b.fristTage} Tage nach der Anmeldung`}
+                {fristText(b)}
+                {zielProblem && (
+                  <small className={v.klein}>
+                    <span className={v.fehlt}>{zielProblem}</span>
+                  </small>
+                )}
               </Zeile>
               <Zeile titel="Zahlarten">{zahlartenHier.join(', ')}</Zeile>
               <Zeile titel="Verwendungszweck">

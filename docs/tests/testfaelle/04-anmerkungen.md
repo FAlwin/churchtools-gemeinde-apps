@@ -626,3 +626,31 @@ für Schritt 4 ein zweites Gerät mit demselben Konto.
 - **Historie:** Alwins Bildschirmaufnahme vom 24.12.2026 (Chrome am Mac, Striche rund 0,1 s weg)
 
 </details>
+
+### TF-ANNO-23 · Ältere Anmerkungen: erst festmachen, dann umstellen
+
+**Das brauchst du:** Die Test-Instanz, ein Ablauf mit mindestens drei Liedern, Liedansicht **Blättern**. In jedem Lied
+ein Strich unter einem Wort und eine Text-Notiz, die schon **vor** diesem Stand entstanden sind (oder mit einer älteren
+App-Version angelegt). Mindestens eines der Lieder hat einen eigenen Ablauf, für eines ist ein Kapo eingestellt.
+
+**Das muss passieren:** Nach jeder Umstellung stehen Strich und Notiz bei denselben Wörtern wie vorher.
+
+1. Erstes Lied: Lied-Menü › **Kapo** › „Akkord ohne Kapo“ von „Nicht zeigen“ auf **Davor**. Dann ins dritte Lied
+   blättern (es war nicht zu sehen): Auch dort stehen Strich und Notiz an ihrem Wort.
+2. **Aussehen › Größen und Farben … › Alle Lieder**, Text **+** dreimal. Wieder alle drei Lieder ansehen.
+3. Lied mit eigenem Ablauf: Lied-Menü › Ablauf (**Mehr ›**) › **Wie gesungen**, dann **Vorgabe**: Anmerkungen bleiben an
+   ihrem Teil.
+4. Eine eigene Version wählen (mit Anmerkungen), Lied-Menü › **Ablauf ändern …**, Reihenfolge ändern, speichern: Die
+   Anmerkungen bleiben an ihrem Teil.
+5. Dasselbe wie 1 und 2 im **Scrollen**.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/utils/festmachenVor.ts`, `client/src/components/SongMenu.tsx`, `client/src/components/KapoSeite.tsx`, `client/src/components/GroessenFarbenFenster.tsx`, `client/src/hooks/useChartEditor.ts`, `client/src/components/OriginalNotenblatt.tsx`
+- **Automatisiert:** teilweise – `festmachenVor.test.ts`, `SongMenu.test.tsx`, `KapoSeite.test.tsx`,
+  `GroessenFarbenFenster.test.tsx`, `useChartEditor.test.ts`, `OriginalNotenblatt.test.tsx` (wann festgemacht wird). Ob
+  die Anmerkungen am Gerät an ihrer Stelle stehen, bleibt von Hand.
+- **Historie:** Rest von OSN N5 (bekannte Lücke in v2.48.0)
+
+</details>

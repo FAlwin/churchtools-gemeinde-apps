@@ -9,7 +9,7 @@ import {
   transposeChordpro,
 } from '@shared/lieder/transpose';
 import { parseMetadata } from '@shared/lieder/chordpro';
-import { einstellungenMitnehmen } from '../utils/songVersions';
+import { einstellungenMitnehmen, versionText } from '../utils/songVersions';
 import { versionAendernUndMitnehmen } from '../services/versionUmbenannt';
 
 /** Eine Version, mit der etwas geschehen soll (löschen, umbenennen) – nicht unbedingt die gezeigte (21.12.2026). */
@@ -47,6 +47,11 @@ interface UseChartEditorArgs {
    * Seit #1235 auch beim Bearbeiten, wenn der Text im Editor in eine andere Tonart umgeschrieben wurde.
    */
   uebernimmTonart?: (songId: number, key: string) => void;
+  /**
+   * Läuft, bevor der Text der gewählten Version überschrieben wird (Editor, „Ablauf ändern“) – dort macht das Blatt die
+   * Notizen fest (OSN): Sie gehören zu diesem Versionsschlüssel und hingen sonst an der alten Stelle.
+   */
+  vorUeberschreiben?: () => void;
 }
 
 /**
@@ -66,6 +71,7 @@ export function useChartEditor({
   onReload,
   selectVersion,
   uebernimmTonart,
+  vorUeberschreiben,
 }: UseChartEditorArgs) {
   const [showEditor, setShowEditor] = useState(false);
   const [editorSaving, setEditorSaving] = useState(false);
@@ -156,6 +162,7 @@ export function useChartEditor({
       einstellungenMitnehmen(song.id, versionKey, v.key, gleicherText ? 'gleicherText' : 'neu');
       selectVersion(song.id, v.key);
     } else {
+      if (text !== versionText(song, versionKey)) vorUeberschreiben?.();
       // Geändert wird die gezeigte – der Kern schaltet deshalb auf ihren (womöglich neuen) Schlüssel.
       v = await versionAendernUndMitnehmen(
         song.id,

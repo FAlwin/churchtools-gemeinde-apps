@@ -34,6 +34,8 @@ interface OriginalNotenblattProps {
    * Liedblatt übernimmt sie dann als Anzeige – sonst behielte eine frühere persönliche Wahl die alte Tonart.
    */
   onTonart?: (key: string) => void;
+  /** Läuft vor dem Speichern eines geänderten Texts – das Liedblatt macht dabei die Notizen fest (OSN). */
+  vorSpeichern?: () => void;
   onClose: () => void;
 }
 
@@ -45,6 +47,7 @@ export function OriginalNotenblatt({
   ccli,
   onSaved,
   onTonart,
+  vorSpeichern,
   onClose,
 }: OriginalNotenblattProps) {
   const notenblatt = useNotenblatt({ songId, arrangementId });
@@ -93,6 +96,7 @@ export function OriginalNotenblatt({
       saving={notenblatt.laeuft}
       error={notenblatt.fehler}
       onSave={(inhalt) => {
+        if (inhalt !== text) vorSpeichern?.();
         void notenblatt.speichern(inhalt).then((ok) => {
           if (!ok) return;
           const vorher = parseMetadata(text).key?.trim();

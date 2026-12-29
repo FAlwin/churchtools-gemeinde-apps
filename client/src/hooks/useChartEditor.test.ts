@@ -34,7 +34,13 @@ vi.mock('../services/annotations', () => ({
 const { ApiError } = await import('../services/api');
 const { useChartEditor } = await import('./useChartEditor');
 
-const song = { id: 12, arrangementId: 77, title: 'Lied', targetKey: 'C' } as unknown as SetlistSong;
+const song = {
+  id: 12,
+  arrangementId: 77,
+  title: 'Lied',
+  targetKey: 'C',
+  versions: [],
+} as unknown as SetlistSong;
 
 function starte(over: Partial<Parameters<typeof useChartEditor>[0]> = {}) {
   const args = {
@@ -462,5 +468,39 @@ describe('versionSchreiben – gleicher Text (#1216)', () => {
     expect(localStorage.getItem('worship_key_12_neu')).toBeNull();
     expect(localStorage.getItem('worship_secshift_12_neu')).toBeNull();
     expect(localStorage.getItem('worship_fs_12_neu')).toBe('28');
+  });
+});
+
+describe('useChartEditor – Notizen festmachen vor dem Überschreiben (OSN)', () => {
+  const eigene = {
+    ...song,
+    chordpro: '',
+    versions: [{ key: 'akustik', name: 'Akustik', text: '[C]alt' }],
+  };
+
+  it('eigene Version mit neuem Text: erst festmachen, dann schreiben', async () => {
+    const vorUeberschreiben = vi.fn(() => expect(updateVersion).not.toHaveBeenCalled());
+    const { result } = starte({
+      song: eigene as unknown as SetlistSong,
+      versionKey: 'akustik',
+      isOriginal: false,
+      vorUeberschreiben,
+    });
+    await act(() => result.current.versionSchreiben('[C]neu', 'Akustik', false).then(() => {}));
+    expect(vorUeberschreiben).toHaveBeenCalledTimes(1);
+    expect(updateVersion).toHaveBeenCalledTimes(1);
+  });
+
+  it('gleicher Text oder neue Version: nicht', async () => {
+    const vorUeberschreiben = vi.fn();
+    const { result } = starte({
+      song: eigene as unknown as SetlistSong,
+      versionKey: 'akustik',
+      isOriginal: false,
+      vorUeberschreiben,
+    });
+    await act(() => result.current.versionSchreiben('[C]alt', 'Anders', false).then(() => {}));
+    await act(() => result.current.versionSchreiben('[C]neu', 'Zweite', true).then(() => {}));
+    expect(vorUeberschreiben).not.toHaveBeenCalled();
   });
 });

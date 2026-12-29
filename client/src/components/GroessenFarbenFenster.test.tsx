@@ -28,7 +28,7 @@ const LIED = {
   arrangementCount: 1,
 } as unknown as SetlistSong;
 
-function Huelle({ festmachen }: { festmachen: () => void }) {
+function Huelle({ festmachen }: { festmachen: (fuerAlle?: boolean) => void }) {
   const [set, setSet] = useState<SongSettings>(() => loadSettings(LIED));
   const neu = () => setSet(loadSettings(LIED));
   return (
@@ -44,8 +44,8 @@ function Huelle({ festmachen }: { festmachen: () => void }) {
           setLsVersion('lyrics', 12, 'original', patch.lyricsOnly ? '1' : '0');
         neu();
       }}
-      onStilAendern={(aendern) => {
-        festmachen();
+      onStilAendern={(aendern, fuerAlle) => {
+        festmachen(fuerAlle === true);
         aendern();
         neu();
       }}
@@ -172,7 +172,7 @@ describe('GroessenFarbenFenster', () => {
 
   describe('Hinweis auf ältere Anmerkungen in anderen Liedern', () => {
     const HINWEIS =
-      'In anderen Liedern können ältere Anmerkungen danach neben ihrer Stelle liegen.';
+      'In Liedern außerhalb dieses Ablaufs können ältere Anmerkungen danach neben ihrer Stelle liegen.';
     const alle = () => fireEvent.click(screen.getByText('Alle Lieder'));
     const hinweis = () => screen.queryByText(HINWEIS);
 
@@ -237,5 +237,50 @@ describe('GroessenFarbenFenster', () => {
     expect(v.textContent).toContain('Halleluja');
     expect(v.textContent).toContain('VERS 1');
     expect(v.textContent).toContain('Tonart C');
+  });
+});
+
+describe('GroessenFarbenFenster – wessen Notizen festgemacht werden (OSN)', () => {
+  const alle = () => fireEvent.click(screen.getByRole('button', { name: 'Alle Lieder' }));
+  const zuletzt = (f: ReturnType<typeof vi.fn>) => f.mock.calls.at(-1)?.[0];
+
+  it('„Dieses Lied“: nur das offene', () => {
+    const { festmachen } = zeige();
+    mehr('Titel');
+    expect(zuletzt(festmachen)).toBe(false);
+  });
+
+  it('„Alle Lieder“, Größe oder Auge: jedes Lied des Hefts', () => {
+    const { festmachen } = zeige();
+    alle();
+    mehr('Titel');
+    expect(zuletzt(festmachen)).toBe(true);
+    mehr('Text');
+    expect(zuletzt(festmachen)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Teil-Überschrift (ausblenden|zeigen)/ }));
+    expect(zuletzt(festmachen)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /Akkorde (ausblenden|zeigen)/ }));
+    expect(zuletzt(festmachen)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Alle Lieder auf Vorgabe zurücksetzen' }));
+    expect(zuletzt(festmachen)).toBe(true);
+  });
+
+  it('„Für alle Lieder übernehmen“: jedes Lied; „Eigene Werte entfernen“: nur das offene', () => {
+    const { festmachen } = zeige();
+    mehr('Titel');
+    fireEvent.click(screen.getByRole('button', { name: 'Eigene Werte dieses Lieds entfernen' }));
+    expect(zuletzt(festmachen)).toBe(false);
+    mehr('Titel');
+    fireEvent.click(screen.getByRole('button', { name: 'Für alle Lieder übernehmen' }));
+    expect(zuletzt(festmachen)).toBe(true);
+  });
+
+  it('dieselbe Farbe noch einmal: nichts festmachen', () => {
+    const { festmachen } = zeige();
+    waehle('Akkorde', 'Blau');
+    const vorher = festmachen.mock.calls.length;
+    const palette = screen.getByRole('radiogroup', { name: 'Farbe: Akkorde' });
+    fireEvent.click(within(palette).getByRole('radio', { name: 'Blau' }));
+    expect(festmachen).toHaveBeenCalledTimes(vorher);
   });
 });

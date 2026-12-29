@@ -20,6 +20,7 @@ import type { AblaufStand } from './ablaeufe';
 import type { AnmeldeEinstellungen } from './einrichten';
 import { AnmeldeLinkKarte } from './AnmeldeLink';
 import { NachweiseKarte } from './NachweiseKarte';
+import { RechtsLinksKarte } from './RechtsLinksKarte';
 import { PreiseKarte, ProbeRechnen, type PreisFenster } from './Preise';
 import { Karte, Zeile } from './VeranstaltungKarte';
 import { DatenschutzKarte, FuerWenKarte, MailsKarte, type FuerWenStamm } from './VorbereitenKarten';
@@ -85,8 +86,8 @@ export interface VorbereitenProps {
   stand: unknown;
   onOeffnen: (f: VorbereitenFenster) => void;
   onFormular: () => void;
-  /** Nach dem Speichern der Nachweise: Seite neu laden, „Rückgängig“ anbieten. */
-  onNachweiseGespeichert: () => void;
+  /** Nach dem Speichern in einer Karte mit eigenem Fenster: Seite neu laden, „Rückgängig“ mit diesem Text anbieten. */
+  gespeichert: (was: string) => () => void;
 }
 
 const SPRUNG: Record<VorbereitenId, number> = {
@@ -275,13 +276,19 @@ export function Vorbereiten(p: VorbereitenProps) {
               heute={p.heute}
               onBearbeiten={bearbeiten('loeschfrist')}
             />
+            <RechtsLinksKarte
+              id={p.id}
+              e={e}
+              darf={darf}
+              onGespeichert={p.gespeichert('Links in der Fußzeile gespeichert.')}
+            />
             <Selten titel="Nachweise">
               <NachweiseKarte
                 id={p.id}
                 name={p.name}
                 e={e}
                 darf={darf}
-                onGespeichert={p.onNachweiseGespeichert}
+                onGespeichert={p.gespeichert('Nachweise gespeichert.')}
               />
             </Selten>
           </>

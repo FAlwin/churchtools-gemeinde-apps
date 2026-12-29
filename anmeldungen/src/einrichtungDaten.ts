@@ -66,6 +66,7 @@ import {
   type AnmeldenLage,
   type OffeneVeranstaltung,
 } from '@shared/anmeldung/anmeldenSoll';
+import type { RechtsLinks } from '@shared/anmeldung/rechtsLinks';
 import { teamRollen } from '@shared/anmeldung/teamSoll';
 import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
 import {
@@ -367,6 +368,7 @@ export interface EinrichtungsStand {
   anmelden: AnmeldenLage;
   /** Die festgehaltene Einladungsgruppe – ist eine da, wird sie immer mit geprüft. */
   einladungGruppe: number | null;
+  links: RechtsLinks | undefined;
   /** Freigegebene Veranstaltungen, die noch nicht vorbei sind. `null`: ließen sich nicht lesen. */
   offene: OffeneVeranstaltung[] | null;
 }
@@ -409,6 +411,7 @@ export async function ladeStand(): Promise<EinrichtungsStand> {
     formularAdresse: wert?.formularAdresse ?? null,
     anmelden,
     einladungGruppe: wert?.einladungGruppe ?? null,
+    links: wert?.links,
     offene,
   };
 }

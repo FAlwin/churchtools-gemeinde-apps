@@ -12,6 +12,7 @@ import type { EigenerPunkt, FremdesRecht, Punkt } from '../ct/einrichtung';
 import { GruppenartFehler, modulRechtAus, rechtTraegerAus, type RechtZiel } from '../ct/gruppenart';
 import type { OeffentlicheEinstellungen } from './formular';
 import type { Altersgruppe } from './fuerWen';
+import { linksVeraltet, type RechtsLinks } from './rechtsLinks';
 import type { Stammdatum } from './vorbereiten';
 
 const MODUL = 'anmelden';
@@ -163,18 +164,23 @@ export const altersgruppePunkt = (
 
 export interface OffeneVeranstaltung {
   name: string;
-  einstellungen: Pick<OeffentlicheEinstellungen, 'formularAdresse' | 'einladungGruppe'>;
+  einstellungen: Pick<
+    OeffentlicheEinstellungen,
+    'formularAdresse' | 'einladungGruppe' | 'gemeindeLinks' | 'eigeneLinks'
+  >;
 }
 
-/** Was die Gemeinde jeder Veranstaltung beim Speichern mitgibt (E113, E115). */
+/** Was die Gemeinde jeder Veranstaltung beim Speichern mitgibt (E113, E115, `rechtsLinks.ts`). */
 export interface Gemeindeangaben {
   formularAdresse: string | null;
   einladungGruppe: number | null;
+  /** Links der Fußzeile; `undefined`: nicht bekannt (nie gespeichert). */
+  links: RechtsLinks | undefined;
 }
 
 /**
- * Welche offenen Veranstaltungen kennen die Formular-Adresse oder die Einladungsgruppe noch nicht (oder eine alte)? Die Leitung
- * (R2-1) zählt nicht mit: Sie darf auch zu Recht fehlen, der Hinweis ginge dann nie weg.
+ * Welche offenen Veranstaltungen kennen die Formular-Adresse, die Einladungsgruppe oder die Links der Fußzeile noch nicht (oder
+ * einen alten Stand)? Die Leitung (R2-1) zählt nicht mit: Sie darf auch zu Recht fehlen, der Hinweis ginge dann nie weg.
  */
 export const nochZuSpeichern = (
   offene: readonly OffeneVeranstaltung[],
@@ -184,7 +190,8 @@ export const nochZuSpeichern = (
     .filter(
       ({ einstellungen: e }) =>
         (g.formularAdresse !== null && e.formularAdresse !== g.formularAdresse) ||
-        (g.einladungGruppe !== null && e.einladungGruppe !== g.einladungGruppe),
+        (g.einladungGruppe !== null && e.einladungGruppe !== g.einladungGruppe) ||
+        linksVeraltet(e, g.links),
     )
     .map((v) => v.name);
 
@@ -199,7 +206,7 @@ export function speichernPunkt(
     id: 'formular:speichern',
     titel: 'Offene Veranstaltungen kennen die neuesten Einstellungen',
     zeilen: [
-      'Adresse des Formulars und Einladung stehen in jeder Veranstaltung. Dorthin kommen sie erst beim Speichern: Veranstaltung öffnen, eine Kleinigkeit ändern, fertig',
+      'Adresse des Formulars, Einladung und die Links zu Impressum und Datenschutz stehen in jeder Veranstaltung. Dorthin kommen sie erst beim Speichern: Veranstaltung öffnen, eine Kleinigkeit ändern, fertig',
       ...namen,
     ],
     vonHand: true,

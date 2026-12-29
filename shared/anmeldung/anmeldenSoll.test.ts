@@ -108,16 +108,35 @@ describe('Offene Veranstaltungen', () => {
       v('alte Adresse', 'https://b.de/', 7),
       v('ohne Einladung', A),
     ];
-    expect(nochZuSpeichern(offene, { formularAdresse: A, einladungGruppe: 7 })).toEqual([
-      'ohne alles',
-      'alte Adresse',
-      'ohne Einladung',
-    ]);
+    expect(
+      nochZuSpeichern(offene, { formularAdresse: A, einladungGruppe: 7, links: undefined }),
+    ).toEqual(['ohne alles', 'alte Adresse', 'ohne Einladung']);
     // Bietet die Gemeinde keine Einladung an, fehlt sie auch niemandem.
-    expect(nochZuSpeichern([v('x', A)], { formularAdresse: A, einladungGruppe: null })).toEqual([]);
+    expect(
+      nochZuSpeichern([v('x', A)], { formularAdresse: A, einladungGruppe: null, links: undefined }),
+    ).toEqual([]);
+  });
+  it('Links der Fußzeile: genannt wird, wer einen alten Stand zeigt – ein eigener Link oder unbekannte Links nicht', () => {
+    const impressum = 'https://neu.de/impressum';
+    const offene = [
+      { name: 'ohne', einstellungen: { formularAdresse: A } },
+      { name: 'neu', einstellungen: { formularAdresse: A, gemeindeLinks: { impressum } } },
+      {
+        name: 'eigener',
+        einstellungen: {
+          formularAdresse: A,
+          eigeneLinks: { impressum: 'https://camp.de/impressum' },
+        },
+      },
+    ];
+    const g = { formularAdresse: A, einladungGruppe: null };
+    expect(nochZuSpeichern(offene, { ...g, links: { impressum } })).toEqual(['ohne']);
+    expect(nochZuSpeichern(offene, { ...g, links: undefined })).toEqual([]);
+    // Bekannt und leer: Die Gemeinde hat ihre Links entfernt.
+    expect(nochZuSpeichern(offene, { ...g, links: {} })).toEqual(['neu']);
   });
   it('nicht lesbar wirft, statt „alles gut“ zu sagen', async () => {
-    const g = { formularAdresse: A, einladungGruppe: null };
+    const g = { formularAdresse: A, einladungGruppe: null, links: undefined };
     await expect(speichernPunkt(null, g).stimmt()).rejects.toMatchObject({ art: 'unlesbar' });
     expect(await speichernPunkt([], g).stimmt()).toBe(true);
   });

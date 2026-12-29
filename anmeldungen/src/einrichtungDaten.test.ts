@@ -469,6 +469,8 @@ describe('„Anmelden“, Einladung und offene Veranstaltungen (ER-6c)', () => {
     const b = (await befunde()).find((x) => x.punkt.id === 'formular:speichern')!;
     expect(b.stand.art).toBe('fehlt');
     expect(b.punkt.art === 'eigen' && b.punkt.offenText).toMatch(/^einmal speichern: \S/);
+    // Verglichen wird auch mit den Links der Gemeinde (Fußzeile).
+    expect((await ladeStand()).links?.impressum).toBe('https://www.beispiel.de/impressum');
     const mitStatus = (status: number) =>
       demo('', (pfad) => (pfad.endsWith('/api/groups') ? new Response('{}', { status }) : null));
     await mitStatus(503);

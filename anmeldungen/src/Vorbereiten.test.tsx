@@ -75,7 +75,7 @@ function zeigen(p: Partial<VorbereitenProps> = {}) {
       stand={{}}
       onOeffnen={onOeffnen}
       onFormular={onFormular}
-      onNachweiseGespeichert={() => {}}
+      gespeichert={() => () => {}}
       {...p}
     />,
   );

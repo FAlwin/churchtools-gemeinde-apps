@@ -51,6 +51,7 @@ import { adresseAus, type AdresseAntwort } from './adresse';
 import { gefragt } from './reihe';
 import { formularAdresseAus } from './oeffentlich';
 import { GRUPPENFELD_MAX } from './feldwert';
+import { rechtsLinkFelder, type RechtsLinkAngaben } from './rechtsLinks';
 import {
   listePruefen,
   listeEinstellungFehler,
@@ -797,7 +798,7 @@ export interface TeamMailEinstellung {
   ohne: string[];
 }
 
-export interface OeffentlicheEinstellungen {
+export interface OeffentlicheEinstellungen extends RechtsLinkAngaben {
   /** `null`, solange ein Entwurf noch kein Datum hat. */
   termin: TerminAngabe | null;
   preis: PreisRegeln;
@@ -1163,8 +1164,7 @@ const einstellungenSchema = z.object({
       am: z.string().max(40),
     })
     .optional(),
-  // Seit A4. Mit Standardwert, damit ältere Einstellungen lesbar bleiben. (Zod gibt beim Lesen ohnehin ein
-  // neues Objekt zurück – getestet in formular.test.ts –, die Funktion macht das nur ausdrücklich.)
+  // Seit A4. Mit Standardwert, damit ältere Einstellungen lesbar bleiben.
   bezahlung: z
     .object({
       kontoinhaber: z.string().max(70),
@@ -1199,14 +1199,14 @@ const einstellungenSchema = z.object({
   // Seit N3b: nur, wenn mindestens eine Nachweis-Art eingeschaltet ist (hält die Einstellungen kurz).
   nachweise: z.array(nachweisBedarfSchema).max(NACHWEISE_MAX).optional(),
   kopieVon: z.number().int().positive().optional(),
-  // E113: nur eine gültige Adresse (`formularAdresseAus`) – alles andere zählt als „nicht angegeben“, die Einstellungen
-  // bleiben gültig.
+  // E113: nur eine gültige Adresse (`formularAdresseAus`), sonst „nicht angegeben“; die Einstellungen bleiben gültig.
   formularAdresse: z
     .string()
     .max(300)
     .refine((a) => formularAdresseAus(a) === a)
     .optional()
     .catch(undefined),
+  ...rechtsLinkFelder,
   // E115: wie die Adresse – nur eine gültige Gruppennummer, sonst „keine Einladungsgruppe“; die Einstellungen bleiben gültig.
   einladungGruppe: z.number().int().positive().optional().catch(undefined),
   // R2-1: nur Personennummern; eine kaputte Angabe zählt als „nicht angegeben“, die Einstellungen bleiben gültig.

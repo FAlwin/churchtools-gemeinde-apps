@@ -123,7 +123,8 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
 - Rundmail über die alte ChurchTools-Schnittstelle `sendEMailToPersonIds` (seit W3b-3 im gemeinsamen Sende-Baustein `ui/ct/mailSenden.ts`; `anmeldungen/src/rundmail.ts` ruft ihn auf – dort stehen nur noch Platzhalter und Vorschau).
   Absagen auf der Warteliste über `mailto:` bzw. die Zwischenablage.
 - Titelbild und Logo als Gruppenbild (`/files/groupimage/{id}`).
-- Erweiterungs-Speicher `anmeldungen-einstellungen`: Vorgaben für neue Personen (IDs), Formular-Adresse, Zahlarten
+- Erweiterungs-Speicher `anmeldungen-einstellungen`: Vorgaben für neue Personen (IDs), Formular-Adresse, Zahlarten, Links
+  zu Impressum und Datenschutzerklärung
   (`anmeldungen/src/gemeinde.ts:42-52`). Keine Personendaten. Lesen dürfen es alle mit „„Anmeldungen“ sehen“
   (Kategorie sehen + Daten sehen, von einem Admin über die geführte Einrichtung vergeben, `shared/anmeldung/einrichtungSoll.ts`);
   Ändern nur, wer an dieser Kategorie Daten erstellen und bearbeiten darf.

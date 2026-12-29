@@ -98,6 +98,7 @@ describe('Fragen zu Namen', () => {
     const p = pruefen(DATEI, { namen: new Map<string, Wahl>([['2', 3], ['3', 'weg']]) }); // prettier-ignore
     expect(p.fragen).toHaveLength(2);
     expect(kurz(p)).toEqual(['3@20 neu', 'null@20 name-unklar', '1@20 neu']);
+    expect(werUndWann(p.eintraege[0], p.angaben)).toContain('Chris Berg (Klavier), ');
     const weg = p.eintraege[1];
     expect(weg.art === 'nicht' && grundText(weg, p, '').text).toBe('Von dir weggelassen');
   });

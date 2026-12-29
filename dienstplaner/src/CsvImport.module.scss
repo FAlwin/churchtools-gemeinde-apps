@@ -30,7 +30,7 @@
     @include m.eingabefeld;
     @include m.auswahlpfeil;
     width: 100%;
-    min-height: 40px;
+    padding-block: 9px;
     padding-left: 10px;
     font-size: 16px;
   }
@@ -97,8 +97,7 @@
 }
 
 .zeile {
-  min-height: 52px;
-  padding: 8px 12px;
+  padding: 9px 12px;
 }
 
 .titel {
@@ -145,10 +144,10 @@
   font-weight: 700;
 }
 
-.mehrfach {
-  min-height: 40px;
-  padding: 6px 10px;
+.feld .mehrfach {
+  padding: 9px 10px;
   font-size: 16px;
+  font-weight: 400;
 }
 
 .hinweis {

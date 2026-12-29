@@ -94,9 +94,11 @@ export function CsvImportPruefen({
               <b>{f.text}</b>
               {f.nichtZuUnterscheiden && (
                 <span className={styles.leise}>
-                  {f.art === 'name'
-                    ? 'Gleichnamige mit denselben Diensten lassen sich hier nicht unterscheiden. Trag ihre Antworten von Hand ein.'
-                    : 'Termine mit gleichem Namen und gleicher Zeit lassen sich hier nicht unterscheiden.'}
+                  {f.optionen.length > 0
+                    ? 'In der Liste fehlt, was gleich heißt und sich nicht unterscheiden lässt.'
+                    : f.art === 'name'
+                      ? 'Gleichnamige mit denselben Diensten lassen sich hier nicht unterscheiden. Trag ihre Antworten von Hand ein.'
+                      : 'Termine mit gleichem Namen und gleicher Zeit lassen sich hier nicht unterscheiden.'}
                 </span>
               )}
               {f.optionen.length > 0 && (

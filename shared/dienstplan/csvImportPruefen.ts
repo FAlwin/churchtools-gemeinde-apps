@@ -56,6 +56,17 @@ function diensteJe(gruppe: PlanGruppe, daten: PersonenDaten): Map<number, string
   return new Map([...je].map(([id, namen]) => [id, namen.join(', ')]));
 }
 
+/** Gleichnamige mit ihren Diensten: „Kim Test (Gesang)“. */
+function anzeigeName(
+  name: string,
+  id: number,
+  liste: readonly { name: string }[],
+  dienste: ReadonlyMap<number, string>,
+): string {
+  const d = dienste.get(id);
+  return d && liste.filter((p) => p.name === name).length > 1 ? `${name} (${d})` : name;
+}
+
 export interface Pruefung extends ImportVorschau {
   fragen: Frage[];
   /** Zeilennummern bzw. Termintexte, die von Hand weggelassen sind. */
@@ -78,9 +89,7 @@ export function importPruefen(o: PruefAngaben, wahl: ImportWahl): Pruefung {
     const liste = o.stand.personen.filter((p) => !ids || ids.includes(p.personId));
     return eindeutige(
       liste.map(({ personId, name }) => {
-        const doppelt = liste.filter((p) => p.name === name).length > 1;
-        const d = dienste.get(personId);
-        return { id: personId, text: doppelt && d ? `${name} (${d})` : name };
+        return { id: personId, text: anzeigeName(name, personId, liste, dienste) };
       }),
     );
   };
@@ -249,9 +258,11 @@ export function grundText(
 /** „Anna Beispiel, So, 03.01. 10:00 Gottesdienst“ – was erkannt ist, sonst wie es in der Datei steht. */
 export function werUndWann(
   e: Pick<ImportEintrag, 'personId' | 'terminId' | 'nameText' | 'terminText' | 'zeilen'>,
-  o: Pick<PruefAngaben, 'stand' | 'termine'>,
+  o: Pick<PruefAngaben, 'stand' | 'termine' | 'gruppe' | 'daten'>,
 ): string {
-  const person = o.stand.personen.find((p) => p.personId === e.personId)?.name;
+  const { personen } = o.stand;
+  const p = personen.find((x) => x.personId === e.personId);
+  const person = p && anzeigeName(p.name, p.personId, personen, diensteJe(o.gruppe, o.daten));
   const termin = o.termine.find((t) => t.id === e.terminId);
   return `${person ?? (e.nameText.trim() || `Zeile ${e.zeilen[0]}`)}, ${termin ? alsTermin(termin) : e.terminText}`;
 }

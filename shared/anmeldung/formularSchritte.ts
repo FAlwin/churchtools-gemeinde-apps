@@ -22,7 +22,7 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from './formular';
-import { feldSichtbar } from './bedingungen';
+import { schrittGezeigt } from './bedingungen';
 import { nieUebersprungen, reihe } from './reihe';
 
 /**
@@ -65,15 +65,11 @@ export function seiten(f: Formular): Seite[] {
 
 /**
  * **Wird die Seite gezeigt?** Schritt 1 immer. Ein Schritt mit Bedingung nur, solange sie erfüllt ist – steht er bei
- * den Fragen je Person, genügt es, wenn sie für eine Person erfüllt ist (für die anderen sind seine Felder dann nicht
- * zu sehen).
+ * den Fragen je Person, genügt es, wenn sie für eine Person erfüllt ist (für die anderen sind seine Felder je Person
+ * dann nicht zu sehen). Die Regel steht in `schrittGezeigt`.
  */
 export function seiteSichtbar(f: Formular, s: Seite, a: Antworten): boolean {
-  if (!s.schritt) return true;
-  if (!f.person.includes(s.schritt)) return feldSichtbar(f, s.schritt, a);
-  return a.personen.length === 0
-    ? feldSichtbar(f, s.schritt, a)
-    : a.personen.some((_, i) => feldSichtbar(f, s.schritt!, a, i));
+  return !s.schritt || schrittGezeigt(f, s.schritt, a);
 }
 
 /**

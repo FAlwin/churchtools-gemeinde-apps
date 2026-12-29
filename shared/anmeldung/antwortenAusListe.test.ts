@@ -215,6 +215,24 @@ describe('bedingungsBefunde – Fragen in einem übersprungenen Schritt (F2d)', 
     const [b] = bedingungsBefunde(x, [anm]);
     expect([b.schritt, b.bedingung]).toEqual([undefined, '„E-Mail“ ist leer']);
   });
+
+  it('Anmeldungsfrage unter dem Kasten in einem Schritt je Person: gezeigt = kein Befund, sonst ihre eigene Bedingung', () => {
+    const x = mitSchritt(wenn('birth', 'ausgefuellt'));
+    const { anmeldung } = x.formular;
+    const tel = feld(x, 'tel');
+    tel.unterKasten = true;
+    anmeldung.splice(anmeldung.indexOf(tel), 1);
+    anmeldung.splice(
+      anmeldung.findIndex((f) => f.id === 'price'),
+      0,
+      tel,
+    );
+    const anm = gespeichert(x);
+    expect(bedingungsBefunde(x, [anm])).toEqual([]);
+    tel.bed = wenn('mail', 'leer');
+    const [b] = bedingungsBefunde(x, [anm]);
+    expect([b.frage, b.schritt, b.bedingung]).toEqual([tel.frage, undefined, '„E-Mail“ ist leer']);
+  });
 });
 
 describe('„Person dazu“ mit den Kontakt-Antworten (F1e)', () => {

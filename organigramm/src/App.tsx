@@ -609,16 +609,19 @@ export function App() {
       : undefined;
   // „Auch unter …“ im Gruppenfenster (O10-2): die anderen Obergruppen der Gruppe. Aus dem Baum geöffnet fehlt die eigene
   // Stelle; sonst stehen alle da.
-  const stellen = offeneGruppe === null ? [] : andereStellen(sichtBaum, offeneGruppe, herkunft);
+  // Nach einer Änderung im offenen Fenster (umgehängt, neu eingehängt) gibt es die Ausgangsstelle vielleicht nicht mehr – dann
+  // gilt sie wie „nicht aus dem Baum geöffnet“ (Abnahme 07.12.2026: „Auch unter“ nannte beide Stellen).
+  const ausgang = herkunft !== null && knotenAmPfad(sichtBaum, herkunft) ? herkunft : null;
+  const stellen = offeneGruppe === null ? [] : andereStellen(sichtBaum, offeneGruppe, ausgang);
   const auchUnter = stellen.length
     ? {
-        titel: herkunft === null ? 'Steht im Organigramm unter' : 'Auch unter',
+        titel: ausgang === null ? 'Steht im Organigramm unter' : 'Auch unter',
         stellen: stellen.map((s) => ({
           ...s,
           sperre: sprungSperre(s.pfad, spitze, suche !== null),
         })),
         onDorthin: (pfad: string) => {
-          const von = herkunft;
+          const von = ausgang;
           zeigen(null);
           sprung.springen(pfad, von);
         },

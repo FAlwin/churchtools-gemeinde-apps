@@ -29,6 +29,9 @@ function setup(
     sharers?: { id: number; name: string; songs: number[] }[];
     pickerPerson?: { id: number; name: string } | null;
     levels?: Ebene[];
+    stand?: 'laedt' | 'da' | 'fehler';
+    laedtPerson?: number | null;
+    personFehler?: { id: number; name: string } | null;
     arrangementName?: (id: number | null) => string | null;
   } = {},
 ) {
@@ -37,10 +40,14 @@ function setup(
     onPickLevel: vi.fn(),
     onBackToPersons: vi.fn(),
     onClose: vi.fn(),
+    onErneut: vi.fn(),
   };
   render(
     <SharersSheet
       songTitle="Testlied"
+      stand={over.stand ?? 'da'}
+      laedtPerson={over.laedtPerson ?? null}
+      personFehler={over.personFehler ?? null}
       sharers={over.sharers ?? [{ ...PERSON, songs: [7] }]}
       pickerPerson={over.pickerPerson ?? null}
       levels={over.levels ?? LEVELS}
@@ -71,6 +78,52 @@ describe('SharersSheet – Stufe 1: Person wählen', () => {
   it('in Stufe 1 gibt es keinen Zurück-Knopf', () => {
     setup();
     expect(screen.queryByText('Andere Person wählen')).toBeNull();
+  });
+});
+
+describe('SharersSheet – Laden und Fehler', () => {
+  const NIEMAND = 'Zurzeit teilt niemand Anmerkungen zu diesem Lied.';
+  const LISTE_FEHLER = /Die Notizen konnten nicht geladen werden\./;
+
+  it('beim ersten Laden steht ein Ladehinweis, nicht „niemand teilt“', () => {
+    setup({ sharers: [], stand: 'laedt' });
+    expect(screen.getByRole('status').textContent).toContain('Wird geladen');
+    expect(screen.queryByText(NIEMAND)).toBeNull();
+  });
+
+  it('eine vorhandene Liste bleibt beim Auffrischen stehen', () => {
+    setup({ stand: 'laedt' });
+    expect(screen.getByText('Anna')).toBeTruthy();
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('gescheitert ohne Liste: Satz und „Erneut versuchen“, nicht „niemand teilt“', () => {
+    const h = setup({ sharers: [], stand: 'fehler' });
+    expect(screen.getByRole('alert').textContent).toMatch(LISTE_FEHLER);
+    expect(screen.queryByText(NIEMAND)).toBeNull();
+    screen.getByText('Erneut versuchen').click();
+    expect(h.onErneut).toHaveBeenCalledTimes(1);
+  });
+
+  it('gescheitert mit Liste: Hinweis darüber, die Liste bleibt', () => {
+    setup({ stand: 'fehler' });
+    expect(screen.getByRole('alert').textContent).toMatch(LISTE_FEHLER);
+    expect(screen.getByText('Anna')).toBeTruthy();
+  });
+
+  it('zeigt an der angetippten Zeile, dass geladen wird', () => {
+    setup({ laedtPerson: 3 });
+    expect(screen.getByText('Anna').closest('button')?.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('Person gescheitert: Satz mit Namen, die Liste bleibt, „Erneut versuchen“ wählt sie wieder', () => {
+    const h = setup({ personFehler: PERSON });
+    expect(screen.getByRole('alert').textContent).toContain(
+      'Die Notizen von Anna konnten nicht geladen werden.',
+    );
+    expect(screen.getByText('Anna')).toBeTruthy();
+    screen.getByText('Erneut versuchen').click();
+    expect(h.onPickPerson).toHaveBeenCalledWith(PERSON);
   });
 });
 

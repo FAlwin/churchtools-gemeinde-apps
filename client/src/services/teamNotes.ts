@@ -77,9 +77,17 @@ export function clearViewMirror(): void {
   }
 }
 
-/** Spiegelt die geteilte Ebene einer Person in den Ansichts-Namensraum (für PageDeck). */
-export async function loadViewMirror(personId: number, songIds: number[]): Promise<void> {
+/**
+ * Spiegelt die geteilte Ebene einer Person in den Ansichts-Namensraum (für PageDeck). `nochGewollt` wird nach dem
+ * Laden gefragt: Bei `false` (überholte Anfrage) bleibt der Spiegel, wie er ist.
+ */
+export async function loadViewMirror(
+  personId: number,
+  songIds: number[],
+  nochGewollt: () => Promise<boolean> = () => Promise.resolve(true),
+): Promise<void> {
   const data = await getAnnotationsOf(personId, songIds);
+  if (!(await nochGewollt())) return;
   clearViewMirror();
   for (const [key, page] of Object.entries(data)) {
     // `lokalSchreiben` wirft nie (#457) – sonst bräche ein voller Speicher das Ansehen ganz ab.

@@ -19,6 +19,12 @@ describe('loginErrorMessage', () => {
     expect(msg).toMatch(/warten/i);
   });
 
+  it('403: zeigt die Erklärung des Servers wörtlich, ohne Verbindungsproblem (#1373)', () => {
+    const e = new ApiError(403, 'Für dein Konto ist die Zwei-Faktor-Anmeldung an.');
+    expect(loginErrorMessage(e)).toBe('Für dein Konto ist die Zwei-Faktor-Anmeldung an.');
+    expect(isConnectionProblem(e)).toBe(false);
+  });
+
   it('5xx: entlastet ausdrücklich das Passwort', () => {
     const msg = loginErrorMessage(new ApiError(502, 'Fehler 502'));
     expect(msg).toMatch(/server/i);

@@ -497,3 +497,180 @@ describe('useTeamNotesImport – im eigenen Layout (OSN N7d-2)', () => {
     expect(result.current.viewing).not.toBeNull();
   });
 });
+
+describe('useTeamNotesImport – Laden und Fehler der Liste', () => {
+  const ANNA = { id: 5, name: 'Anna', songs: [12] };
+  /** Ein Versprechen, das der Test selbst einlöst. */
+  function offen<T>() {
+    let ja!: (wert: T) => void;
+    let nein!: (grund: unknown) => void;
+    const versprechen = new Promise<T>((a, b) => {
+      ja = a;
+      nein = b;
+    });
+    return { versprechen, ja, nein };
+  }
+
+  it('ist „laedt“, bis die erste Liste da ist', async () => {
+    const erste = offen<unknown[]>();
+    getSharers.mockReturnValueOnce(erste.versprechen);
+    const { result } = starte();
+    act(() => result.current.openSharers());
+    expect(result.current.sharersStand).toBe('laedt');
+    await act(async () => erste.ja([ANNA]));
+    expect(result.current.sharersStand).toBe('da');
+  });
+
+  it('meldet den Fehler, behält die Liste und erholt sich beim nächsten Versuch', async () => {
+    getSharers.mockResolvedValueOnce([ANNA]);
+    const { result } = starte();
+    await act(async () => result.current.openSharers());
+
+    getSharers.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => result.current.refreshSharers());
+    expect(result.current.sharersStand).toBe('fehler');
+    expect(result.current.sharers).toEqual([ANNA]);
+
+    const neu = offen<unknown[]>();
+    getSharers.mockReturnValueOnce(neu.versprechen);
+    act(() => result.current.refreshSharers());
+    // Beim Auffrischen verschwindet der Fehler, die Liste bleibt.
+    expect(result.current.sharersStand).toBe('da');
+    expect(result.current.sharers).toEqual([ANNA]);
+    await act(async () => neu.ja([]));
+    expect(result.current.sharers).toEqual([]);
+  });
+
+  it('eine überholte Antwort der Liste stellt nichts mehr um', async () => {
+    const alt = offen<unknown[]>();
+    getSharers.mockReturnValueOnce(alt.versprechen).mockResolvedValueOnce([ANNA]);
+    const { result } = starte();
+    await act(async () => {
+      result.current.refreshSharers();
+      result.current.refreshSharers();
+    });
+    await act(async () => alt.nein(new Error('spät')));
+    expect(result.current.sharersStand).toBe('da');
+    expect(result.current.sharers).toEqual([ANNA]);
+  });
+});
+
+describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
+  const ANNA = { id: 5, name: 'Anna' };
+  const BEN = { id: 6, name: 'Ben' };
+  /** Der Spiegel-Ersatz: lädt, bis der Test `fertig` ruft, und merkt, wen er geschrieben hätte. */
+  function spiegel() {
+    const geschrieben: number[] = [];
+    const fertig: Record<number, () => void> = {};
+    loadViewMirror.mockImplementation(
+      async (id: number, _lieder: number[], noch: () => Promise<boolean>) => {
+        await new Promise<void>((ja) => (fertig[id] = ja));
+        if (await noch()) geschrieben.push(id);
+      },
+    );
+    return { geschrieben, fertig };
+  }
+  type Hook = { current: ReturnType<typeof useTeamNotesImport> };
+  function tippe(result: Hook, person: { id: number; name: string }) {
+    let lauf!: Promise<void>;
+    act(() => {
+      lauf = result.current.openPersonLevels(person, 12);
+    });
+    return lauf;
+  }
+  const loese = (ja: () => void, lauf: Promise<void>) =>
+    act(async () => {
+      ja();
+      await lauf;
+    });
+
+  it('merkt die ladende Person; doppeltes Antippen startet keinen zweiten Abruf', async () => {
+    const s = spiegel();
+    const { result } = starte();
+    const lauf = tippe(result, ANNA);
+    await tippe(result, ANNA);
+    expect(result.current.laedtPerson).toBe(5);
+    expect(loadViewMirror).toHaveBeenCalledTimes(1);
+    await loese(s.fertig[5], lauf);
+    expect(result.current.laedtPerson).toBeNull();
+    expect(result.current.pickerPerson).toEqual(ANNA);
+    expect(s.geschrieben).toEqual([5]);
+  });
+
+  it('eine andere Person überholt: die späte Antwort schreibt und stellt nichts um', async () => {
+    const s = spiegel();
+    const { result } = starte();
+    const anna = tippe(result, ANNA);
+    const ben = tippe(result, BEN);
+    await loese(s.fertig[6], ben);
+    await loese(s.fertig[5], anna);
+    expect(result.current.pickerPerson).toEqual(BEN);
+    expect(s.geschrieben).toEqual([6]);
+  });
+
+  it('solange die neuere lädt, räumt die ältere ihre Ladeanzeige nicht weg', async () => {
+    const s = spiegel();
+    const { result } = starte();
+    const anna = tippe(result, ANNA);
+    void tippe(result, BEN);
+    await loese(s.fertig[5], anna);
+    expect(result.current.laedtPerson).toBe(6);
+    expect(result.current.pickerPerson).toBeNull();
+  });
+
+  it('Fenster geschlossen: die Antwort stellt nichts mehr um', async () => {
+    const s = spiegel();
+    const { result } = starte();
+    act(() => result.current.openSharers());
+    const lauf = tippe(result, ANNA);
+    act(() => result.current.setShowSharers(false));
+    expect(result.current.laedtPerson).toBeNull();
+    await loese(s.fertig[5], lauf);
+    expect(result.current.pickerPerson).toBeNull();
+    expect(s.geschrieben).toEqual([]);
+  });
+
+  it('Blatt verlassen: die Antwort füllt den Spiegel nicht wieder', async () => {
+    const s = spiegel();
+    const { result, unmount } = starte();
+    const lauf = tippe(result, ANNA);
+    unmount();
+    s.fertig[5]();
+    await lauf;
+    expect(s.geschrieben).toEqual([]);
+  });
+
+  it('gescheitert: nennt die Person; der nächste Versuch räumt den Satz weg', async () => {
+    loadViewMirror.mockRejectedValueOnce(new Error('offline'));
+    const { result } = starte();
+    await act(async () => result.current.openPersonLevels(ANNA, 12));
+    expect(result.current.personFehler).toEqual(ANNA);
+    expect(result.current.laedtPerson).toBeNull();
+    expect(clearViewMirror).not.toHaveBeenCalled();
+    await act(async () => result.current.openPersonLevels(ANNA, 12));
+    expect(result.current.personFehler).toBeNull();
+    expect(result.current.pickerPerson).toEqual(ANNA);
+  });
+
+  it('scheitern nur die Einstellungen, wird der Spiegel nicht überschrieben', async () => {
+    const s = spiegel();
+    getSettingsOf.mockRejectedValueOnce(new Error('offline'));
+    const { result } = starte();
+    const lauf = tippe(result, ANNA);
+    await loese(s.fertig[5], lauf);
+    expect(result.current.personFehler).toEqual(ANNA);
+    expect(s.geschrieben).toEqual([]);
+  });
+
+  it('eine überholte gescheiterte Anfrage zeigt keinen Fehler', async () => {
+    const s = spiegel();
+    getSettingsOf.mockRejectedValueOnce(new Error('offline'));
+    const { result } = starte();
+    const anna = tippe(result, ANNA);
+    const ben = tippe(result, BEN);
+    await loese(s.fertig[5], anna);
+    expect(result.current.personFehler).toBeNull();
+    await loese(s.fertig[6], ben);
+    expect(result.current.pickerPerson).toEqual(BEN);
+  });
+});

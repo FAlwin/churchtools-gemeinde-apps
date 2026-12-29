@@ -224,6 +224,9 @@ export function ChordChart({
     pickerPerson,
     setPickerPerson,
     sharers,
+    sharersStand,
+    laedtPerson,
+    personFehler,
     showSharers,
     setShowSharers,
     viewMode,
@@ -1204,6 +1207,10 @@ export function ChordChart({
           <SharersSheet
             songTitle={song.title}
             sharers={songSharers}
+            stand={sharersStand}
+            onErneut={refreshSharers}
+            laedtPerson={laedtPerson}
+            personFehler={personFehler}
             pickerPerson={pickerPerson}
             levels={mirrorGroups()}
             versionName={ebenenNamen.versionName}

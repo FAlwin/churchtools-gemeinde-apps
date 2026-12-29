@@ -3,8 +3,11 @@
  * Kontos „ProPresenter“ (bei Zwei-Faktor dazu den Code); die Brücke holt damit den Anmelde-Schlüssel und legt ihn ab.
  *
  * **Die Reihenfolge ist der Beleg, nicht die 200** (Entwurf, Zustand „Wird eingerichtet“):
- * 1. Adresse prüfen (`instanzPruefen`) und die Einstellungen planen – **bevor** irgendetwas ins Netz geht. Eine falsche
- *    Adresse bekommt das Passwort nie.
+ * 0. **Rückfrage** (`pruefen`, A17-6f): Adresse prüfen, ohne Anmeldung nach dem Namen der Gemeinde fragen (`GET /api/info`) und
+ *    ihn zeigen. Dafür gibt es eine Bestätigung mit zufälliger Kennung – für genau diese Adresse, höchstens
+ *    `BESTAETIGT_MS` und für **eine** Anmeldung.
+ * 1. Adresse prüfen (`instanzPruefen`), die Einstellungen planen und die Bestätigung einlösen – **bevor** das Passwort ins
+ *    Netz geht. Ohne passende Bestätigung wird nichts gesendet.
  * 2. `POST /api/login` – 400/401/403 heißt abgelehnt (`anmeldungAbgelehnt`), eine 200 sagt in `data.status`, ob ein Code
  *    fehlt (`loginSchritt`). Bei `totp` bleibt die halbe Sitzung höchstens `HALB_MS` im Speicher, das Passwort nie.
  * 3. `GET /persons/{id}/logintoken` – liefert den vorhandenen Schlüssel (legt nur einen an, wenn es keinen gibt). Nie
@@ -20,8 +23,10 @@
  * Eigene Bremse gegen Durchprobieren: Nach `BREMSE_VERSUCHE` Ablehnungen (falsches Passwort, falscher Code) eine Minute
  * Pause. Netzfehler, 429 und 5xx zählen nicht – vorübergehend ist nicht falsch.
  */
+import { randomBytes } from 'node:crypto';
 import { anmeldungAbgelehnt, loginSchritt, schluesselAus } from '@shared/ct/anmeldung';
 import { ctVerbindung } from '@shared/ct/ctVerbindung';
+import { gemeindeNameAus } from '@shared/ct/info';
 import { sitzungsCookieAus } from '@shared/ct/sitzungCookie';
 import { whoamiId } from '@shared/ct/whoami';
 import {
@@ -40,6 +45,10 @@ import {
 
 /** So lange wartet eine Anmeldung mit Zwei-Faktor auf den Code. */
 export const HALB_MS = 5 * 60_000;
+/** So lange gilt das Ja zur Rückfrage „Passwort geht an …“. */
+export const BESTAETIGT_MS = 5 * 60_000;
+/** Länger wird der Name der Gemeinde in der Rückfrage nicht. */
+export const NAME_MAX = 120;
 /** Nach so vielen Ablehnungen in Folge … */
 export const BREMSE_VERSUCHE = 5;
 /** … so lange Pause. */
@@ -50,6 +59,8 @@ export const ANMELDE_ZEIT_MS = 15_000;
 export interface Anmeldedaten extends Einrichtung {
   benutzer: string;
   passwort: string;
+  /** Kennung aus der Rückfrage (`pruefen`) – ohne die passende geht das Passwort nirgendwohin. */
+  bestaetigung?: string;
 }
 
 /** Was die Seite zeigt: fertig, Code nötig, oder eine Meldung (`feld`: wo der Fehler sitzt). */
@@ -57,6 +68,28 @@ export type EinrichtenErgebnis =
   | { art: 'fertig'; person: number }
   | { art: 'code' }
   | { art: 'fehler'; text: string; feld?: 'churchtools' | 'propresenter' | 'passwort' | 'code' };
+
+/** Die Rückfrage vor dem Passwort – oder warum es sie nicht gibt. */
+export type PruefenErgebnis =
+  | { art: 'frage'; name: string; adresse: string; bestaetigung: string }
+  | (EinrichtenErgebnis & { art: 'fehler' });
+
+/**
+ * Der Name der Gemeinde kommt von außen: ohne Steuer-, Richtungs- und unsichtbare Zeichen, Leerraum zusammengezogen, höchstens
+ * `NAME_MAX` Zeichen. Bleibt nichts übrig: `null`.
+ */
+export function nameSaeubern(name: string): string | null {
+  const zeichen = [
+    ...name
+      .replace(/\s+/g, ' ')
+      .replace(/\p{C}/gu, '')
+      .trim(),
+  ];
+  if (!zeichen.length) return null;
+  return zeichen.length > NAME_MAX
+    ? `${zeichen.slice(0, NAME_MAX - 1).join('')}…`
+    : zeichen.join('');
+}
 
 export interface EinrichtenUmgebung {
   ordner: string;
@@ -77,6 +110,13 @@ class Abbruch extends Error {
     super(ergebnis.text);
   }
 }
+
+const NICHT_ERREICHBAR =
+  'ChurchTools ist nicht erreichbar (Internet?). Bitte noch einmal versuchen.';
+const KEINE_GEMEINDE =
+  'Unter dieser Adresse meldet sich keine Gemeinde mit ihrem Namen. Bitte die Schreibweise prüfen – das Passwort wurde nicht verschickt.';
+const NICHT_BESTAETIGT =
+  'Die Bestätigung der Adresse fehlt oder ist abgelaufen – das Passwort wurde nicht verschickt. Bitte noch einmal anmelden (hilft das nicht: Seite neu laden).';
 
 const fehler = (text: string, feld?: 'churchtools' | 'propresenter' | 'passwort' | 'code') =>
   new Abbruch({ art: 'fehler', text, ...(feld ? { feld } : {}) });
@@ -101,6 +141,7 @@ export function einrichten(u: EinrichtenUmgebung) {
     });
 
   let halb: Halb | null = null;
+  let bestaetigt: { basis: string; kennung: string; seit: number } | null = null;
   let fehlversuche = 0;
   let gesperrtBis = 0;
 
@@ -139,7 +180,7 @@ export function einrichten(u: EinrichtenUmgebung) {
         signal: AbortSignal.timeout(ANMELDE_ZEIT_MS),
       });
     } catch {
-      throw fehler('ChurchTools ist nicht erreichbar (Internet?).');
+      throw fehler(NICHT_ERREICHBAR);
     }
     if (res.status === 429) {
       throw fehler('ChurchTools bremst Anmeldungen gerade – bitte in einer Minute noch einmal.');
@@ -215,8 +256,55 @@ export function einrichten(u: EinrichtenUmgebung) {
     return { art: 'fertig', person };
   }
 
+  /** Die Adresse nach `instanzPruefen` – sonst eine Meldung am Adressfeld. */
+  function basisAus(adresse: string): string {
+    try {
+      return instanzPruefen(adresse);
+    } catch (f) {
+      throw fehler((f as Error).message, 'churchtools');
+    }
+  }
+
+  /** Den Namen der Gemeinde ohne Anmeldung lesen. Vorübergehendes heißt „noch einmal“, alles andere „keine Gemeinde“. */
+  async function gemeindeName(basis: string): Promise<string> {
+    const res = await rufen(`${basis}/api/info`, { headers: { Accept: 'application/json' } });
+    if (res.status >= 500) {
+      throw fehler(
+        `ChurchTools antwortet gerade nicht richtig (HTTP ${res.status}). Bitte noch einmal versuchen.`,
+      );
+    }
+    // Einen unbekannten Namen leitet church.tools weiter (302, gemessen 30.12.2026) – gefolgt wird nie.
+    if (!res.ok) throw fehler(KEINE_GEMEINDE, 'churchtools');
+    let text: string;
+    try {
+      text = await res.text();
+    } catch {
+      throw fehler(NICHT_ERREICHBAR);
+    }
+    let info: unknown = null;
+    try {
+      info = JSON.parse(text);
+    } catch {
+      // kein ChurchTools
+    }
+    const name = nameSaeubern(gemeindeNameAus(info) ?? '');
+    if (!name) throw fehler(KEINE_GEMEINDE, 'churchtools');
+    return name;
+  }
+
+  /** Die Bestätigung einlösen: Sie passt nur zu ihrer Adresse, nur kurz und nur einmal. */
+  function bestaetigungEinloesen(basis: string, kennung: string | undefined): void {
+    const b = bestaetigt;
+    bestaetigt = null;
+    if (!b || b.kennung !== kennung || b.basis !== basis || jetzt() - b.seit > BESTAETIGT_MS) {
+      throw fehler(NICHT_BESTAETIGT);
+    }
+  }
+
   /** Fängt jeden Fehler, schreibt ihn ins Protokoll (solange Geheimnisse noch angemeldet sind) und gibt ihn zurück. */
-  async function sicher(tu: () => Promise<EinrichtenErgebnis>): Promise<EinrichtenErgebnis> {
+  async function sicher<E>(
+    tu: () => Promise<E>,
+  ): Promise<E | (EinrichtenErgebnis & { art: 'fehler' })> {
     try {
       return await tu();
     } catch (f) {
@@ -230,19 +318,24 @@ export function einrichten(u: EinrichtenUmgebung) {
   }
 
   return {
+    /** Die Rückfrage: Wem gehört diese Adresse? Kennt weder Benutzername noch Passwort. */
+    async pruefen(churchtools: string): Promise<PruefenErgebnis> {
+      return sicher<PruefenErgebnis>(async () => {
+        bremse();
+        const basis = basisAus(churchtools);
+        const name = await gemeindeName(basis);
+        bestaetigt = { basis, kennung: randomBytes(16).toString('hex'), seit: jetzt() };
+        return { art: 'frage', name, adresse: basis, bestaetigung: bestaetigt.kennung };
+      });
+    },
+
     /** Mit Benutzername und Passwort anmelden; das Passwort lebt nur für die Dauer dieses Aufrufs. */
     async anmelden(d: Anmeldedaten): Promise<EinrichtenErgebnis> {
       const frei = u.geheim(d.passwort);
       try {
-        return await sicher(async () => {
-          halb = null;
+        return await sicher<EinrichtenErgebnis>(async () => {
           bremse();
-          let basis: string;
-          try {
-            basis = instanzPruefen(d.churchtools);
-          } catch (f) {
-            throw fehler((f as Error).message, 'churchtools');
-          }
+          const basis = basisAus(d.churchtools);
           let einstellungen: string;
           try {
             einstellungen = einrichtungPlanen(einstellungenText(u.ordner), {
@@ -253,6 +346,8 @@ export function einrichten(u: EinrichtenUmgebung) {
           } catch (f) {
             throw fehler((f as Error).message, 'propresenter');
           }
+          bestaetigungEinloesen(basis, d.bestaetigung);
+          halb = null;
 
           const res = await rufen(`${basis}/api/login`, {
             method: 'POST',
@@ -289,7 +384,7 @@ export function einrichten(u: EinrichtenUmgebung) {
 
     /** Den Code aus der Authenticator-App nachreichen (dieselbe Sitzung wie das Passwort). */
     async code(code: string): Promise<EinrichtenErgebnis> {
-      return sicher(async () => {
+      return sicher<EinrichtenErgebnis>(async () => {
         bremse();
         const h = halb;
         if (!h || jetzt() - h.seit > HALB_MS) {

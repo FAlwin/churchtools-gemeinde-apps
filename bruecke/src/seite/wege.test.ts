@@ -60,6 +60,7 @@ function stand(abgelehnt = false): BetriebStand {
 function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
   const log: string[] = [];
   const angemeldet: Anmeldedaten[] = [];
+  const geprueft: string[] = [];
   const geoeffnet: ReturnType<typeof server>[] = [];
   const getauscht: number[] = [];
   let aktuell = server(47817);
@@ -68,6 +69,7 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
   const z = {
     log,
     angemeldet,
+    geprueft,
     geoeffnet,
     getauscht,
     gestartet: 0,
@@ -87,6 +89,15 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
     zone: () => 'Europe/Berlin',
     hinweis: () => null,
     anmeldung: {
+      pruefen(churchtools) {
+        geprueft.push(churchtools);
+        return Promise.resolve({
+          art: 'frage',
+          name: 'Gemeinde Musterstadt',
+          adresse: churchtools,
+          bestaetigung: 'k1',
+        });
+      },
       async anmelden(d) {
         angemeldet.push(d);
         if (warten) await warten;
@@ -133,6 +144,29 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
     (await rufe(pfad, rumpf)) as { status?: number; json: Record<string, unknown> };
   return { z, rufe, json };
 }
+
+describe('Rückfrage vor dem Passwort', () => {
+  it('/pruefen nennt Gemeinde, Adresse und Kennung; /einrichten reicht die Kennung weiter', async () => {
+    const { z, json } = aufbau();
+    expect((await json('/pruefen', { churchtools: TEST_INSTANZ })).json).toEqual({
+      art: 'frage',
+      name: 'Gemeinde Musterstadt',
+      adresse: TEST_INSTANZ,
+      bestaetigung: 'k1',
+    });
+    expect(z.angemeldet).toEqual([]);
+    await json('/einrichten', { ...FORMULAR, bestaetigung: 'k1' });
+    expect(z.angemeldet[0].bestaetigung).toBe('k1');
+  });
+
+  it('ohne Adresse oder bei laufendem Betrieb → 400, nichts gefragt', async () => {
+    const { z, json } = aufbau();
+    expect((await json('/pruefen', {})).status).toBe(400);
+    z.setzeBetrieb(stand(false));
+    expect((await json('/pruefen', { churchtools: TEST_INSTANZ })).status).toBe(400);
+    expect(z.geprueft).toEqual([]);
+  });
+});
 
 describe('Anmelden über die Seite', () => {
   it('gelungen → Betrieb (neu) starten; der unveränderte Port wird NICHT festgeschrieben', async () => {

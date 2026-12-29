@@ -86,6 +86,18 @@ export const SEITE_HTML = `<!DOCTYPE html>
   </div>
   <p class="fuss" id="fuss"></p>
 </main>
+<dialog id="d-frage">
+  <form id="d-frage-form">
+    <header>Ist das eure Gemeinde?</header>
+    <div class="inhalt">
+      <p>Das Passwort geht an:</p>
+      <p class="ziel"><b id="d-frage-name"></b><span id="d-frage-adresse"></span></p>
+      <p class="leise">Stimmt etwas nicht, mit „Zurück“ die Adresse berichtigen. Bis dahin wird nichts verschickt.</p>
+    </div>
+    <footer><button type="button" class="knopf" data-zu>Zurück</button>
+      <button type="submit" class="knopf haupt">Ja, anmelden</button></footer>
+  </form>
+</dialog>
 <dialog id="d-port">
   <form id="d-port-form" novalidate>
     <header>Port dieser Seite ändern</header>
@@ -175,6 +187,8 @@ dialog::backdrop{background:rgba(15,23,43,.45)}
 dialog header{padding:14px 16px;border-bottom:1px solid var(--line);font-weight:700;font-size:16px}
 dialog .inhalt{padding:14px 16px}
 dialog .inhalt p{margin:0 0 8px}
+.ziel{border:1px solid var(--line);border-radius:var(--r-tile);padding:10px 12px;overflow-wrap:anywhere}
+.ziel b{display:block;font-size:16px}
 dialog footer{padding:12px 16px;border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px}
 [hidden]{display:none!important}
 `;
@@ -288,9 +302,15 @@ export const SEITE_JS = `"use strict";
       });
   }
 
+  /** Was nach dem Ja abgeschickt wird – nur gesetzt, solange die Rückfrage offen ist. */
+  var wartet = null;
+  function losKnopf(text) {
+    var los = $("f-los"); los.disabled = !!text; los.textContent = text || "Anmelden und starten";
+  }
+
+  /** Erst fragen, an wen das Passwort geht: Bis zum Ja verlässt es diese Seite nicht. */
   function anmelden(ev) {
     ev.preventDefault();
-    var los = $("f-los");
     var ppAdresse = ppFund ? ppFund.adresse : "http://" + $("f-pp-rechner").value.trim() + ":" + $("f-pp-port").value.trim();
     var port = Number($("f-port").value.trim());
     ["f-benutzer", "f-passwort"].forEach(function (id) { $(id).classList.remove("fehler"); });
@@ -307,17 +327,39 @@ export const SEITE_JS = `"use strict";
       meldung($("f-fehler"), "Bitte den Port von ProPresenter eintragen (steht in ProPresenter unter Einstellungen › Netzwerk).");
       return;
     }
-    los.disabled = true; los.textContent = "Wird eingerichtet …";
-    meldung($("f-fehler"), "");
-    post("/einrichten", {
+    var daten = {
       churchtools: $("f-ct").value.trim(),
       benutzer: $("f-benutzer").value.trim(),
       passwort: $("f-passwort").value,
       propresenter: ppAdresse,
       port: port || undefined
-    }).then(function (a) {
+    };
+    losKnopf("Adresse wird geprüft …");
+    meldung($("f-fehler"), "");
+    post("/pruefen", { churchtools: daten.churchtools }).then(function (a) {
+      losKnopf(null);
+      if (a.art !== "frage") {
+        meldung($("f-fehler"), a.text);
+        if (a.feld === "churchtools") $("f-ct").focus();
+        return;
+      }
+      daten.bestaetigung = a.bestaetigung;
+      wartet = daten;
+      $("d-frage-name").textContent = a.name;
+      $("d-frage-adresse").textContent = a.adresse;
+      $("d-frage").showModal();
+    });
+  }
+
+  function bestaetigt(ev) {
+    ev.preventDefault();
+    var daten = wartet;
+    $("d-frage").close();
+    if (!daten) return;
+    losKnopf("Wird eingerichtet …");
+    post("/einrichten", daten).then(function (a) {
       $("f-passwort").value = "";
-      los.disabled = false; los.textContent = "Anmelden und starten";
+      losKnopf(null);
       if (a.art === "fertig" && vielleichtUmziehen(a.adresse)) return;
       if (a.art === "fehler") {
         meldung($("f-fehler"), a.text);
@@ -387,6 +429,9 @@ export const SEITE_JS = `"use strict";
       meldung($("d-abmelden-fehler"), "");
       $("d-abmelden").showModal();
     });
+    $("d-frage-form").addEventListener("submit", bestaetigt);
+    // „Zurück“, Escape oder Ja: Danach wartet nichts mehr.
+    $("d-frage").addEventListener("close", function () { wartet = null; });
     $("d-port-form").addEventListener("submit", portAendern);
     $("d-abmelden-form").addEventListener("submit", abmelden);
     document.querySelectorAll("[data-zu]").forEach(function (k) {

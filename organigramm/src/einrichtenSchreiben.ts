@@ -37,6 +37,7 @@ import {
   type CtPort,
   type GruppenartVorgabe,
 } from '@shared/ct/gruppenart';
+import { istRoutineDerRolle, routinenPfad, type RoutineRoh } from '@shared/ct/routinen';
 import type { SpeicherErgebnis } from '@shared/ct/versionierterWert';
 import {
   einrichtungsPlan,
@@ -52,7 +53,6 @@ import {
   type Gelesen,
   type RegelRoh,
   type RolleRoh,
-  type RoutineRoh,
 } from '@shared/organigramm/einrichtungStand';
 import {
   alleRegeln,
@@ -76,7 +76,7 @@ import {
 } from '@shared/organigramm/gruppenwechselEinrichtung';
 import { teilnehmerRolleAus } from '@shared/organigramm/gruppenwechselSicht';
 import { elternAus, type OrgGruppe, type RohHierarchie } from '@shared/organigramm/gruppen';
-import { ctId } from '@shared/ct/ctId';
+import { ctId, idAusAntwort } from '@shared/ct/ctId';
 import { regelnLesen, statusAus } from './ladeEinrichtungStand';
 import type { EinrichtungVersioniert } from './gruppenwechselSpeicher';
 
@@ -231,10 +231,6 @@ const gleicheEinrichtung = (a: Einrichtung | null, b: Einrichtung | null): boole
 /** Ist die Regel von dieser Erweiterung (Kurzname aus `REGELN`)? */
 const istUnsere = (r: RegelRoh): boolean =>
   typeof r.shorty === 'string' && regelName(r.shorty) !== null;
-
-/** Eine Antwort von `POST` mit der neuen Nummer – `null`, wenn keine dabei ist. */
-const nummerAus = (antwort: unknown): number | null =>
-  ctId((antwort as { id?: unknown } | null)?.id);
 
 interface GruppeRoh {
   name?: unknown;
@@ -514,7 +510,7 @@ class Schreiber {
         parentGroupId: bereich,
         visibility: WECHSEL_SICHTBARKEIT,
       });
-      const neu = nummerAus(antwort);
+      const neu = idAusAntwort(antwort);
       if (neu === null)
         throw fehl(
           `ChurchTools hat „${name}“ angenommen, aber keine Nummer geliefert. „Nochmal versuchen“ findet die Gruppe wieder und legt keine zweite an.`,
@@ -649,15 +645,13 @@ class Schreiber {
     const gruppe = this.wechselGruppeZu(u);
     const rollen = await this.wechselRollen(gruppe);
     const { neu, schritte } = aufraeumRoutine(u, gruppe, rollen, this.soll.einstellung);
-    const pfad = `/groups/${gruppe}/members/routines`;
-    const vorhanden = (
-      await listeHolen<RoutineRoh & { id?: unknown }>(this.port, pfad, 'Die Routinen')
-    ).find(
-      (r) => ctId(r.groupTypeRoleId) === rollen.teilnehmer && r.groupMemberStatus === 'active',
+    const pfad = routinenPfad(gruppe);
+    const vorhanden = (await listeHolen<RoutineRoh>(this.port, pfad, 'Die Routinen')).find((r) =>
+      istRoutineDerRolle(r, rollen.teilnehmer),
     );
     if (!vorhanden) {
       const antwort = await this.port.schicken('/routines', 'POST', neu);
-      const id = nummerAus(antwort);
+      const id = idAusAntwort(antwort);
       if (id === null)
         throw fehl('ChurchTools hat die Routine angenommen, aber keine Nummer geliefert.');
       await this.port.schicken(`/routines/${id}`, 'PATCH', { steps: schritte });

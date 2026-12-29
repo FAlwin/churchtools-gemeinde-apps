@@ -21,6 +21,7 @@ import {
   type Recht,
   type RechtRoh,
 } from '../ct/gruppenart';
+import { istRoutineDerRolle, type RoutineRoh } from '../ct/routinen';
 import {
   alleRegeln,
   aufraeumRoutine,
@@ -61,13 +62,6 @@ export interface SchrittRoh {
   actionKey?: unknown;
   isEnabled?: unknown;
   actionData?: unknown;
-}
-/** Eine Routine aus `GET /groups/{id}/members/routines`. */
-export interface RoutineRoh {
-  groupId?: unknown;
-  groupTypeRoleId?: unknown;
-  groupMemberStatus?: unknown;
-  routine?: { name?: unknown; isEnabled?: unknown; steps?: unknown } | null;
 }
 
 /** Regeln und Status einer Gruppe (Stufe oder Wechsel-Gruppe). `status`: `dynamicGroupStatus`, z. B. `none`. */
@@ -551,16 +545,11 @@ export function routineBefund(
   const rollen = rollenAus(rollenGelesen.wert);
   // Ohne Rollen gibt es kein Soll; die Zeile „Gruppentyp“ nennt den Grund.
   if (rollen.teilnehmer === null || rollen.leiter === null) return { art: 'unlesbar' };
-  const { schritte } = aufraeumRoutine(
-    u,
-    gruppeId,
-    { teilnehmer: rollen.teilnehmer, leiter: rollen.leiter },
-    einstellung,
-  );
+  const { teilnehmer, leiter } = rollen;
+  const { schritte } = aufraeumRoutine(u, gruppeId, { teilnehmer, leiter }, einstellung);
   const passend = liste.wert.filter(
     (r) =>
-      ctId(r.groupTypeRoleId) === rollen.teilnehmer &&
-      r.groupMemberStatus === 'active' &&
+      istRoutineDerRolle(r, teilnehmer) &&
       (r.groupId === undefined || ctId(r.groupId) === gruppeId),
   );
   if (passend.length === 0) return { art: 'fehlt' };

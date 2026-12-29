@@ -14,7 +14,7 @@
  * Alle Tage sind `YYYY-MM-DD` in Ortszeit der Gemeinde; gerechnet wird mit `shared/ct/datum.ts`.
  */
 import { alterAm, plusTage, vorJahren } from '../ct/datum';
-import type { RoutinenSchritt } from '../ct/routinen';
+import { routineNeu, type RoutineNeu, type RoutinenSchritt } from '../ct/routinen';
 import type { TerminRoh } from '../ct/kalenderTermine';
 
 // ── Einstellung ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -568,14 +568,6 @@ export function alleRegeln(
 
 // ── Routine der Wechsel-Gruppe ─────────────────────────────────────────────────────────────────────────────────
 
-/** Was `POST /routines` zum Anlegen nimmt; die Schritte kommen danach per `PATCH /routines/{id}`. */
-export interface RoutineNeu {
-  name: string;
-  domainType: 'group_membership';
-  domainContext: { groupId: number; groupTypeRoleId: number; groupMemberStatus: 'active' };
-  isEnabled: true;
-}
-
 /**
  * **Aufräum-Routine** der Wechsel-Gruppe: Teilnehmer mit Status „aktiv“ nach `aufraeumenTage` austragen (M13, läuft von
  * selbst weiter). Die Ausnahme („zu löschen“) startet keinen Lauf und bleibt stehen.
@@ -587,16 +579,11 @@ export function aufraeumRoutine(
   e: Pick<GruppenwechselEinstellung, 'aufraeumenTage'>,
 ): { neu: RoutineNeu; schritte: RoutinenSchritt[] } {
   return {
-    neu: {
-      name: `Gruppenwechsel ${wechselGruppenName(u)}: aufräumen`,
-      domainType: 'group_membership',
-      domainContext: {
-        groupId: wechselGruppeId,
-        groupTypeRoleId: rollen.teilnehmer,
-        groupMemberStatus: 'active',
-      },
-      isEnabled: true,
-    },
+    neu: routineNeu(
+      `Gruppenwechsel ${wechselGruppenName(u)}: aufräumen`,
+      wechselGruppeId,
+      rollen.teilnehmer,
+    ),
     schritte: [
       {
         actionKey: 'special:wait',

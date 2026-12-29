@@ -79,12 +79,7 @@ export type PruefenErgebnis =
  * `NAME_MAX` Zeichen. Bleibt nichts übrig: `null`.
  */
 export function nameSaeubern(name: string): string | null {
-  const zeichen = [
-    ...name
-      .replace(/\s+/g, ' ')
-      .replace(/\p{C}/gu, '')
-      .trim(),
-  ];
+  const zeichen = [...name.replace(/\s+/g, ' ').replace(/\p{C}/gu, '').trim()];
   if (!zeichen.length) return null;
   return zeichen.length > NAME_MAX
     ? `${zeichen.slice(0, NAME_MAX - 1).join('')}…`

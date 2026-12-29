@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -23,6 +24,7 @@ import {
   seitenPortAus,
   tokenLesen,
   tokenLoeschen,
+  tokenResteLoeschen,
   tokenSchreiben,
 } from './einstellungen';
 import { STANDARD_PORT } from './seite/server';
@@ -68,7 +70,37 @@ describe('einstellungenAus', () => {
   });
 });
 
+describe('ProPresenter-Adresse mit Zugangsdaten', () => {
+  it.each(['http://name:geheim@127.0.0.1:64375', 'http://name@127.0.0.1:64375'])(
+    '%s wird abgelehnt, die Meldung nennt sie nicht',
+    (propresenter) => {
+      const lesen = () => einstellungenAus(JSON.stringify({ ...GRUND, propresenter }));
+      expect(lesen).toThrow(/Zugangsdaten/);
+      expect(lesen).not.toThrow(/geheim|name@/);
+    },
+  );
+});
+
 describe('Dateien im Ordner', () => {
+  it('tokenResteLoeschen nimmt nur die eigenen Hilfsdateien des Schlüssels', () => {
+    const bleibt = [
+      'einstellungen.json',
+      'einstellungen.json.neu-0123abcd',
+      'token',
+      'token.neu-0123abc',
+      'token.neu-0123abcde',
+      'token.neu-0123abcg',
+      'x-token.neu-0123abcd',
+    ];
+    for (const n of [...bleibt, 'token.neu-0123abcd', 'token.neu-ffffffff'])
+      writeFileSync(join(ordner, n), 'x');
+    // Ein Ordner dieses Namens bleibt – und hält das Übrige nicht auf.
+    mkdirSync(join(ordner, 'token.neu-00000000'));
+    expect(tokenResteLoeschen(ordner)).toBe(2);
+    expect(readdirSync(ordner).sort()).toEqual([...bleibt, 'token.neu-00000000'].sort());
+    expect(tokenResteLoeschen(join(ordner, 'gibt-es-nicht'))).toBe(0);
+  });
+
   let ordner: string;
   beforeEach(() => {
     ordner = mkdtempSync(join(tmpdir(), 'bruecke-'));

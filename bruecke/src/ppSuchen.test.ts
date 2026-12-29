@@ -25,6 +25,16 @@ describe('ProPresenter suchen (A17-5c)', () => {
     expect(gerufen).toBe(false);
   });
 
+  it('folgt keiner Weiterleitung', async () => {
+    let gesehen: RequestInit | undefined;
+    const holen = (async (_url: string | URL, init?: RequestInit) => {
+      gesehen = init;
+      return new Response(null, { status: 302, headers: { Location: 'http://anderswo.example' } });
+    }) as typeof fetch;
+    expect(await ppAntwortet('http://127.0.0.1:1', holen)).toBeNull();
+    expect(gesehen?.redirect).toBe('manual');
+  });
+
   it('antwortet nicht, Fehlerstatus oder kein JSON → nicht gefunden', async () => {
     const weg = (async () => {
       throw new TypeError('fetch failed');

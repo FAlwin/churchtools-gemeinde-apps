@@ -11,6 +11,7 @@
  */
 import {
   mkdirSync,
+  readdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -63,9 +64,21 @@ export class Fehlt extends Error {
 
 const portSchema = z.number().int().min(PORT_MIN).max(PORT_MAX);
 
+/** Zugangsdaten in der Adresse (`http://name:passwort@…`) braucht ProPresenter nicht – sie stünden sonst in Datei und Protokoll. */
+function ohneZugangsdaten(adresse: string): boolean {
+  try {
+    const u = new URL(adresse);
+    return !u.username && !u.password;
+  } catch {
+    return false;
+  }
+}
+
 const schema = z.object({
   churchtools: z.string(),
-  propresenter: z.url({ protocol: /^https?$/ }),
+  propresenter: z.url({ protocol: /^https?$/ }).refine(ohneZugangsdaten, {
+    message: 'die Adresse darf keine Zugangsdaten enthalten (nichts mit „@“)',
+  }),
   /** Kürzel der Erweiterung in ChurchTools (`shorty`) – in der Test-Instanz womöglich anders. */
   modul: z.string().min(1).default('dienstplaner'),
   /** Anzeigename des Rechners im Dienstplaner – hat Vorrang vor dem Namen aus ProPresenter (Entscheidung Alwin 11.12.2026). */
@@ -292,6 +305,31 @@ export function tokenLoeschen(ordner: string): void {
   } catch (f) {
     if ((f as NodeJS.ErrnoException).code !== 'ENOENT') throw f;
   }
+}
+
+/** Die Hilfsdatei von `tokenSchreiben` (`atomarSchreiben`) – dasselbe Muster in einrichten.sh und einrichten.ps1. */
+const TOKEN_REST = /^token\.neu-[0-9a-f]{8}$/;
+
+/**
+ * Hilfsdateien des Schlüssels wegräumen, die nach einem harten Ende (Strom weg) liegen geblieben sind. Nur aufrufen, wenn diese
+ * Brücke den Ordner hält – sonst könnte eine andere gerade eine schreiben. Liefert, wie viele weg sind; wirft nie.
+ */
+export function tokenResteLoeschen(ordner: string): number {
+  let weg = 0;
+  try {
+    for (const name of readdirSync(ordner)) {
+      if (!TOKEN_REST.test(name)) continue;
+      try {
+        unlinkSync(join(ordner, name));
+        weg++;
+      } catch {
+        // z. B. ein Ordner dieses Namens oder kurz gesperrt – beim nächsten Start wieder
+      }
+    }
+  } catch {
+    // Ordner nicht lesbar – das meldet schon das Laden der Einstellungen
+  }
+  return weg;
 }
 
 /**

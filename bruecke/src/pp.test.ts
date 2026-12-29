@@ -186,3 +186,29 @@ describe('Aufrufe an ProPresenter', () => {
     expect(await pp.anfrage('/v1/playlist/x')).toEqual({ a: 1 });
   });
 });
+
+describe('Weiterleitungen', () => {
+  const umleitung = () =>
+    vi.fn<typeof fetch>(() =>
+      Promise.resolve(
+        new Response(null, { status: 307, headers: { Location: 'http://anderswo.example' } }),
+      ),
+    );
+
+  it('eine Anfrage folgt keiner – sie gilt als Fehler mit ihrem Status', async () => {
+    const holen = umleitung();
+    const pp = ppVerbindung({ basis: 'http://pp', fetch: holen });
+    await expect(pp.anfrage('/version')).rejects.toMatchObject({ status: 307 });
+    expect(holen.mock.calls[0][1]?.redirect).toBe('manual');
+  });
+
+  it('der Strom folgt keiner – er gilt nicht als verbunden', async () => {
+    const holen = umleitung();
+    const pp = ppVerbindung({ basis: 'http://pp', fetch: holen });
+    const strom = pp.strom({ themen: [], melde: () => undefined });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(strom.verbunden()).toBe(false);
+    expect(holen.mock.calls[0][1]?.redirect).toBe('manual');
+    await strom.stoppen();
+  });
+});

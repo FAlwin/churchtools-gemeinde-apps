@@ -357,6 +357,12 @@ try {
   let b = await dieselbe(b0.id, 'dieselbe Brücke (Lauf-Kennung) läuft weiter');
   pruefe(b.version === V0, `sie meldet weiter ${V0}`);
 
+  // 3b. Quelle ohne https
+  console.log('3b. Quelle ohne https');
+  r = skript({ version: V, quelle: 'http://127.0.0.1:9' });
+  pruefe(r.code !== 0 && /nur eine Adresse mit https/.test(r.ausgabe), 'Abbruch vor dem Laden');
+  await dieselbe(b0.id, 'dieselbe Brücke läuft weiter');
+
   // 4. Falsche Version im Archiv
   console.log('4. Archiv meldet eine andere Version');
   const falsch = umgebautesPaket(
@@ -441,6 +447,8 @@ try {
   r = skript({ version: V, quelle: NEU });
   pruefe(r.code === 0, 'Einrichten endet mit 0');
   await laeuftMit(V, 'übernommen');
+  // Wie nach einem harten Ende mitten im Ablegen des Schlüssels – „Ordner ganz weg“ prüft, dass es mitgeht.
+  writeFileSync(join(ORDNER, 'token.neu-0123abcd'), 'x');
   r = skript({ aktion: 'entfernen', daten: 'ja' });
   pruefe(r.code === 0, 'Entfernen mit Daten endet mit 0');
   pruefe(!existsSync(ORDNER), 'Ordner ganz weg');

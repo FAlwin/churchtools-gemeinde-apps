@@ -9,7 +9,7 @@
 #
 # Weitere Angaben:
 #   -Version X.Y.Z[-rcN]   andere Version als die hier eingetragene (Vorabversionen zum Testen)
-#   -Quelle <url|ordner>   woher Archiv und SHA256SUMS kommen (Standard: der GitHub-Release; auch $env:BRUECKE_QUELLE)
+#   -Quelle <https-adresse|ordner>   woher Archiv und SHA256SUMS kommen (Standard: der GitHub-Release; auch $env:BRUECKE_QUELLE)
 #   -NichtOeffnen          die Seite der Brücke danach nicht im Browser öffnen
 #   -Wartezeit <s>         so lange auf die neue Brücke warten (Standard 60)
 #   entfernen -Ja | -Behalten   Einstellungen und Anmelde-Schlüssel ohne Rückfrage löschen bzw. behalten
@@ -114,7 +114,7 @@ function Weg([string]$Pfad) {
 }
 
 function Holen([string]$Name, [string]$Ziel) {
-  if ($Quelle -match '^https?://') {
+  if ($Quelle -match '^https://') {
     try { Invoke-WebRequest -Uri "$Quelle/$Name" -OutFile $Ziel -UseBasicParsing }
     catch { throw "$Name ließ sich nicht laden ($Quelle/$Name): $($_.Exception.Message)" }
   } else {
@@ -166,7 +166,15 @@ function Warten-Auf([string]$Soll) {
 
 # ------------------------------------------------------------------------------------------------------------ Einrichten
 
+# Geladen wird nur über https oder aus einem Ordner – geprüft, bevor irgendetwas angelegt wird.
+function Quelle-Pruefen {
+  if ($Quelle -match '://' -and $Quelle -notmatch '^https://') {
+    throw 'Als Quelle geht nur eine Adresse mit https:// oder ein Ordner – nichts geändert.'
+  }
+}
+
 function Einrichten {
+  Quelle-Pruefen
   if ([Environment]::OSVersion.Version.Major -lt 10) { throw 'Die Brücke braucht Windows 10 oder neuer.' }
   if (-not [Environment]::Is64BitOperatingSystem) { throw 'Die Brücke braucht ein 64-Bit-Windows.' }
   Sag "ProPresenter-Brücke $Version einrichten"
@@ -267,9 +275,15 @@ function Entfernen {
   if (Test-Path -LiteralPath $Ordner) {
     foreach ($n in @('programm', 'programm.alt', 'programm.kaputt')) { Weg (Join-Path $Ordner $n) }
     Get-ChildItem -LiteralPath $Ordner -Filter '.neu-*' -Force -ErrorAction SilentlyContinue | ForEach-Object { Weg $_.FullName }
-    # laeuft.json nur, wenn die Brücke dazu nicht mehr lebt (eine von woanders gestartete bleibt unberührt).
+    # laeuft.json und liegen gebliebene Hilfsdateien des Schlüssels (TOKEN_REST in einstellungen.ts) nur, wenn die Brücke
+    # dazu nicht mehr lebt (eine von woanders gestartete bleibt unberührt).
     $l = Lauf-Lesen
-    if (-not ($l -and (Get-Process -Id $l.pid -ErrorAction SilentlyContinue))) { Weg (Join-Path $Ordner 'laeuft.json') }
+    if (-not ($l -and (Get-Process -Id $l.pid -ErrorAction SilentlyContinue))) {
+      Weg (Join-Path $Ordner 'laeuft.json')
+      Get-ChildItem -LiteralPath $Ordner -File -Force -ErrorAction SilentlyContinue |
+        Where-Object { $_.Name -cmatch '^token\.neu-[0-9a-f]{8}$' } |
+        ForEach-Object { Weg $_.FullName }
+    }
   }
   Sag '  Programm und Autostart sind entfernt.'
 

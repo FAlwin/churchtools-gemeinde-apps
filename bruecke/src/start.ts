@@ -23,6 +23,7 @@ import {
   seitenPortAus,
   standardOrdner,
   tokenLesen,
+  tokenResteLoeschen,
 } from './einstellungen';
 import { laufAendern, laufEntfernen, neueLaufId, type Lauf } from './laeuft';
 import { ppSuchen } from './ppSuchen';
@@ -32,6 +33,9 @@ import { protokollDatei } from './protokollDatei';
 import { seitenServer, type Route, type SeitenServer } from './seite/server';
 import { wege } from './seite/wege';
 import { VERSION } from './version';
+
+/** Schwärzt Geheimnisse auch dort, wo das Protokoll nicht mehr mitschreibt – gesetzt, sobald es eines gibt. */
+let schwaerzen = (text: string): string => text;
 
 // Kein `await` auf oberster Ebene: Im gebündelten Programm (CommonJS, A17-6) gibt es das nicht (Messung A17-0 (c)).
 async function main(): Promise<void> {
@@ -44,13 +48,14 @@ async function main(): Promise<void> {
   ordnerAnlegen(ordner);
 
   let zone = geraeteZeitzone();
-  const datei = protokollDatei({ ordner, ersatz: (t) => console.error(t) });
+  const datei = protokollDatei({ ordner, ersatz: (t) => console.error(schwaerzen(t)) });
   /** Jede Zeile mit Uhrzeit der Gemeinde – in die Konsole, den Ringpuffer der Seite und `protokoll.txt`, geschwärzt. */
   const p = protokoll({
     zeile: (t) => `${uhrText(new Date(), zone)}  ${t}`,
     ausgabe: (z) => console.log(z),
     datei: (t) => datei.schreiben(`${datumUhrText(new Date(), zone)}  ${t}`),
   });
+  schwaerzen = p.schwaerzen;
   const log = p.log;
   absturzHaken(process, log, (code) => {
     datei.freigeben();
@@ -143,6 +148,7 @@ async function main(): Promise<void> {
       },
       betriebStarten: () => {
         datei.freigeben();
+        if (tokenResteLoeschen(ordner)) log('Liegen gebliebene Hilfsdateien weggeräumt');
         log(`Einrichtungsseite: ${seite?.adresse() ?? ''}`);
         einrichtungPruefen();
       },
@@ -169,6 +175,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((f: unknown) => {
-  console.error((f as Error).message);
+  console.error(schwaerzen((f as Error).message));
   process.exit(1);
 });

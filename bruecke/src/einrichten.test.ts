@@ -439,7 +439,7 @@ describe('Rückfrage vor dem Passwort: an welche Gemeinde geht es?', () => {
       'Weiterleitung (Name nicht vergeben)',
       () => new Response(null, { status: 302, headers: { Location: 'https://find.church.tools' } }),
     ],
-    ['404', () => new Response('', { status: 404 })],
+    ['404, auch mit einem Namen darin', () => new Response('{"siteName":"X"}', { status: 404 })],
     ['kein JSON', () => new Response('<html>')],
     ['kein Name', () => new Response('{"version":"3"}')],
     ['Name nur aus unsichtbaren Zeichen', () => new Response('{"siteName":"\\u200b\\u202e"}')],

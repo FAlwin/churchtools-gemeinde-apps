@@ -34,7 +34,7 @@ export interface HinweisLink {
 /** **Taugt die Adresse für einen Link?** Nur `https`, mit Rechnername (mindestens ein Punkt), ohne Leerzeichen. */
 export function adresseGueltig(adresse: string): boolean {
   const a = adresse.trim();
-  // Ohne Leerzeichen und Klammer – sonst ginge das Format `[Text](…)` kaputt. Das Protokoll prüft `URL` unten.
+  // Ohne Leerzeichen und Klammer – sonst ginge das Format `[Text](…)` kaputt. Das Protokoll prüft `sichererLink` unten.
   if (!/^\S+$/.test(a) || a.includes(')')) return false;
   const link = sichererLink(a, { nurHttps: true });
   return link !== null && new URL(link).hostname.includes('.');

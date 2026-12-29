@@ -1,25 +1,29 @@
-import type { Veranstaltung } from '@shared/anmeldung/uebersicht';
+import { begrenzungText } from '@shared/anmeldung/begrenzung';
+import { lageVon, type Veranstaltung } from '@shared/anmeldung/uebersicht';
 import { anzahlText } from './anzeige';
 import styles from './Startseite.module.scss';
 
 /** **Der Füllstand einer Veranstaltung** in der Liste („12 / 20 angemeldet“ mit Balken) – aus `Startseite.tsx` gelöst (G3). */
 export function Fuellstand({ v }: { v: Veranstaltung }) {
-  if (v.phase === 'entwurf' || !v.belegung) {
+  const l = lageVon(v);
+  if (v.phase === 'entwurf' || !l) {
+    const b = v.einstellungen.begrenzung;
+    if (b) return <span className={styles.fuellung}>{begrenzungText(b)}</span>;
     return v.maxPlaetze !== null ? (
       <span className={styles.fuellung}>{anzahlText(v.maxPlaetze, 'Platz', 'Plätze')}</span>
     ) : null;
   }
-  const { aktiv } = v.belegung;
-  if (v.maxPlaetze === null) {
-    return <span className={styles.fuellung}>{aktiv} angemeldet</span>;
+  if (l.grenze === null) {
+    return <span className={styles.fuellung}>{l.belegt} angemeldet</span>;
   }
-  const prozent = Math.min(100, Math.round((aktiv / Math.max(1, v.maxPlaetze)) * 100));
+  const ist = l.nach === 'anmeldungen' ? l.anmeldungen : l.belegt;
+  const prozent = Math.min(100, Math.round((ist / Math.max(1, l.grenze)) * 100));
   return (
     <span className={styles.fuellung}>
       <span>
-        <b>{aktiv}</b> / {v.maxPlaetze} angemeldet
+        <b>{ist}</b> / {l.grenze} {l.nach === 'anmeldungen' ? 'Anmeldungen' : 'angemeldet'}
       </span>
-      <span className={`${styles.balken}${aktiv >= v.maxPlaetze ? ' ' + styles.voll : ''}`}>
+      <span className={`${styles.balken}${l.voll ? ' ' + styles.voll : ''}`}>
         <i style={{ width: `${prozent}%` }} />
       </span>
     </span>

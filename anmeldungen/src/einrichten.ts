@@ -45,6 +45,7 @@ import {
   gespeicherteAnsichten,
 } from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
+import { eigeneGrenze } from '@shared/anmeldung/begrenzung';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
 import { NACHNAME, ZWECK_MAX, zweckMitNeuemNamen } from '@shared/anmeldung/bezahlung';
 import {
@@ -702,6 +703,8 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
       zweck: zweckMitNeuemNamen(quelle.bezahlung.zweck, quellName, name),
     },
   });
+  // G3: ChurchTools kopiert auch die Sperrzahl einer vollen Veranstaltung mit – die Kopie beginnt mit der eigenen Grenze.
+  if (quelle.begrenzung) await setzeMaxMembers(id, eigeneGrenze(quelle, null));
   await ansichtenNachziehen(id, quelle.ansichten);
   return id;
 }
@@ -841,6 +844,13 @@ export async function speichereAnmeldung(id: number, a: AnmeldeEinstellungen): P
   ) {
     throw new NichtUebernommen('Zeitraum, Plätze oder Warteliste');
   }
+}
+
+/** **Nur die Personen-Grenze** (G3, „höchstens … Anmeldungen“) – Zeitraum und Warteliste bleiben, nachgelesen. */
+export async function setzeMaxMembers(id: number, max: number | null): Promise<void> {
+  await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ maxMembers: max }) });
+  if (((await gruppe(id)).settings?.maxMembers ?? null) !== max)
+    throw new NichtUebernommen('die Grenze der Anmeldung');
 }
 
 /**

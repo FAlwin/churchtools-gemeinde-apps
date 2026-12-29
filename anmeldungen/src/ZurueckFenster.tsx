@@ -62,11 +62,16 @@ export function ZurueckFenster({
     gruppenfelderLaden(id).then(setFelder, (x: unknown) => setFehler(fehlerMeldung(x).text));
   }, [id]);
 
-  const platz = handPlatz(lage, trotzdem);
+  const nr = e.ctFelder.nr === undefined ? undefined : b.werte[e.ctFelder.nr];
+  // G3: Kommt sie zu einer Anmeldung zurück, die noch einen Platz hat, zählt sie nicht als neue.
+  const platz = handPlatz(
+    lage,
+    trotzdem,
+    !liste.some((y) => !!nr && y.nr === nr && y.personen.some((p) => p.status === 'aktiv')),
+  );
   const mitPlatz = platz.status === 'active';
   const plan = felder ? zurueckPlan(e, b, liste, felder, mitPlatz, heute) : null;
   const vor = b.name.split(' ')[0];
-  const nr = e.ctFelder.nr === undefined ? undefined : b.werte[e.ctFelder.nr];
   const x = plan?.zuAnmeldung ?? null;
 
   async function zurueckholen() {
@@ -81,6 +86,7 @@ export function ZurueckFenster({
           felder: plan.felder,
           nrFeld: e.ctFelder.nr,
           platz,
+          begrenzung: e.begrenzung,
           // Zurückholen ändert das Profil nicht – Adresse und Anrede stehen dort schon (F4c, E77).
           adresse: null,
           anrede: null,

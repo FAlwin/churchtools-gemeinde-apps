@@ -16,6 +16,7 @@ import { Icon } from '@ui/icons/icons';
 import { personLink } from '@ui/ct/links';
 import { Sheet } from '@ui/fenster/Sheet';
 import { UnterschriftBild } from '@ui/anmeldeformular/Bausteine';
+import type { GrenzLage } from '@shared/anmeldung/begrenzung';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { euroText } from '@shared/anmeldung/preis';
 import { zahlungTitel } from '@shared/anmeldung/zahlung';
@@ -180,6 +181,8 @@ export interface PlatzLage {
   belegt: number;
   max: number | null;
   wartende: { personId: number; name: string }[];
+  /** G3: die Lage nach der Grenze des Teams. */
+  grenze?: GrenzLage;
 }
 
 /**
@@ -383,7 +386,7 @@ export function AnmeldungAnsehen({
       vor={person(abPlan.personId)!.vor}
       uebergabeAn={abPlan.uebergabeAn === null ? null : (person(abPlan.uebergabeAn)?.vor ?? null)}
       belegt={lage.belegt}
-      max={lage.max}
+      max={lage.grenze?.nach === 'anmeldungen' ? null : lage.max}
       fehler={fehler}
     />
   ) : einladenFrage ? (
@@ -394,7 +397,11 @@ export function AnmeldungAnsehen({
   const knoepfe = nachPlan ? (
     <FrageKnoepfe
       arbeitet={arbeitet}
-      ja={nachPlan.neuesMax !== null ? 'Plätze erhöhen und nachrücken' : 'Nachrücken lassen'}
+      ja={
+        !nachPlan.nachAnmeldungen && nachPlan.neuesMax !== null
+          ? 'Plätze erhöhen und nachrücken'
+          : 'Nachrücken lassen'
+      }
       onJa={() => nachJa(nachPlan)}
       onAbbrechen={zurAnmeldung}
     />

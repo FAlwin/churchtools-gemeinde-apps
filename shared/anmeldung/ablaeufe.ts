@@ -289,14 +289,22 @@ export function ablaufMails(
       gruss(eigen.platz),
     ].join(''),
   };
+  // G3: Bei „höchstens … Anmeldungen“ zählt ChurchTools die Personen – die Platznummer führte in die Irre.
+  const steht = e.begrenzung
+    ? du
+      ? 'du stehst auf der Warteliste'
+      : '[Vorname] steht auf der Warteliste'
+    : du
+      ? 'du stehst auf Platz [Wartelistenplatz] der Warteliste'
+      : '[Vorname] steht auf Platz [Wartelistenplatz] der Warteliste';
   const warte: AblaufMail = {
     betreff: betreff('warte'),
     html: [
       hallo,
       html(
         du
-          ? '<p>deine Anmeldung zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – du stehst auf Platz [Wartelistenplatz] der Warteliste.'
-          : '<p>die Anmeldung von [Vorname] zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – [Vorname] steht auf Platz [Wartelistenplatz] der Warteliste.',
+          ? `<p>deine Anmeldung zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – ${steht}.`
+          : `<p>die Anmeldung von [Vorname] zu „§v§“ (§termin§) ist eingegangen. Im Moment ist kein Platz frei – ${steht}.`,
         v,
       ) +
         nr +

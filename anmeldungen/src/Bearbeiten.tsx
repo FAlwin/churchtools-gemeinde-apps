@@ -7,6 +7,9 @@ import { Segment } from '@ui/bedienung/Segment';
 import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { mailGueltig, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import type { Begrenzung } from '@shared/anmeldung/begrenzung';
+import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import type { Bezahlung } from '@shared/anmeldung/bezahlung';
 import { fristAmProblem } from '@shared/anmeldung/zahlungsziel';
 import {
@@ -21,10 +24,10 @@ import {
   aendereEinstellungen,
   kalenderListe,
   legeTerminAn,
-  speichereAnmeldung,
   termineIn,
   type AnmeldeEinstellungen,
 } from './einrichten';
+import { speichereAnmeldungMitGrenze } from './begrenzungNachziehen';
 import { schlussPruefen } from './bezahlungSpeichern';
 import { VERLAUF_BLEIBT, datumText, schlussVorLoeschenText } from './anzeige';
 import { ablaeufeEinrichten, type AblaufStand } from './ablaeufe';
@@ -357,6 +360,8 @@ export function AnmeldungFenster({
   id,
   anmeldung,
   plaetze,
+  begrenzung,
+  wer,
   kontakt,
   zeitzone,
   loeschDatum: geloeschtAm,
@@ -367,6 +372,10 @@ export function AnmeldungFenster({
   id: number;
   anmeldung: AnmeldeEinstellungen;
   plaetze: OeffentlicheEinstellungen['plaetze'];
+  /** G3: „höchstens … Anmeldungen“ – `null`: nach Personen. */
+  begrenzung: Begrenzung | null;
+  /** Meldet sich jeder nur selbst an, sind Anmeldungen und Personen dasselbe. */
+  wer: OeffentlicheEinstellungen['wer'];
   /** Kontakt für Rückfragen (A6-4) – steht auf „Deine Anmeldung“. */
   kontakt: string;
   zeitzone: string;
@@ -386,22 +395,31 @@ export function AnmeldungFenster({
   const spaetestens = geloeschtAm ? letzterAnmeldetag(geloeschtAm) : null;
   const bisPasst = spaetestens === null || (!!bis && bis <= spaetestens);
   const zielProblem = fristAmProblem(bezahlung, bis || null);
-  const [max, setMax] = useState(anmeldung.maxPlaetze === null ? '' : String(anmeldung.maxPlaetze));
+  const [nach, setNach] = useState<'personen' | 'anmeldungen'>(
+    begrenzung ? 'anmeldungen' : 'personen',
+  );
+  const [hoechstens, setHoechstens] = useState(begrenzung ? String(begrenzung.anmeldungen) : '');
+  // G3: Nach Anmeldungen steht in ChurchTools die Sperrzahl – die eigene Grenze für Personen kommt aus den Einstellungen.
+  const personen = begrenzung ? begrenzung.personen : anmeldung.maxPlaetze;
+  const [max, setMax] = useState(personen === null ? '' : String(personen));
   const [warteliste, setWarteliste] = useState(anmeldung.warteliste);
-  const [zeigen, setZeigen] = useState(plaetze.zeigen);
-  const [knapp, setKnapp] = useState(String(plaetze.knappUnter));
+  // Nach Anmeldungen ist „freie Plätze zeigen“ fest vorgegeben – zurück zu Personen beginnt es beim Üblichen.
+  const zeigenStart = begrenzung ? neueEinstellungen('einfach').plaetze : plaetze;
+  const [zeigen, setZeigen] = useState(zeigenStart.zeigen);
+  const [knapp, setKnapp] = useState(String(zeigenStart.knappUnter));
   const [mail, setMail] = useState(kontakt);
   const { arbeitet, fehler, speichern } = useSpeichern(onGespeichert);
   const mailOk = !mail.trim() || mailGueltig(mail);
 
   const maxZahl = max.trim() === '' ? null : Number(max);
+  const anmeldungenZahl = Number(hoechstens);
   const gueltig =
+    (nach === 'personen' || (Number.isInteger(anmeldungenZahl) && anmeldungenZahl > 0)) &&
     (maxZahl === null || (Number.isInteger(maxZahl) && maxZahl > 0)) &&
     (!ab || !bis || ab <= bis) &&
     bisPasst &&
     !zielProblem &&
-    Number.isInteger(Number(knapp)) &&
-    Number(knapp) > 0 &&
+    (nach === 'anmeldungen' || (Number.isInteger(Number(knapp)) && Number(knapp) > 0)) &&
     mailOk;
 
   return (
@@ -415,17 +433,21 @@ export function AnmeldungFenster({
           onClick={() =>
             speichern(async () => {
               await schlussPruefen(id, bis ? anmeldeschlussAm(bis, zeitzone) : null);
-              await speichereAnmeldung(id, {
-                maxPlaetze: maxZahl,
-                warteliste,
-                ab: ab ? utcAus(`${ab}T00:00`, zeitzone) : null,
-                bis: bis ? anmeldeschlussAm(bis, zeitzone) : null,
-              });
-              await aendereEinstellungen(id, (e) => ({
-                ...e,
-                plaetze: { zeigen, knappUnter: Number(knapp) },
-                kontakt: mail.trim(),
-              }));
+              await speichereAnmeldungMitGrenze(
+                id,
+                {
+                  maxPlaetze: maxZahl,
+                  warteliste,
+                  ab: ab ? utcAus(`${ab}T00:00`, zeitzone) : null,
+                  bis: bis ? anmeldeschlussAm(bis, zeitzone) : null,
+                },
+                nach === 'anmeldungen' ? { anmeldungen: anmeldungenZahl, personen: maxZahl } : null,
+                (e) => ({
+                  ...e,
+                  plaetze: { zeigen, knappUnter: Number(knapp) },
+                  kontakt: mail.trim(),
+                }),
+              );
             })
           }
         >
@@ -464,8 +486,42 @@ export function AnmeldungFenster({
         <p className={f.fehler}>{zielProblem} Das Zahlungsziel änderst du bei „Bezahlung“.</p>
       )}
       {!ab && <p className={f.hinweis}>Ohne Beginn nimmt ChurchTools keine Anmeldungen an.</p>}
+      <div className={f.feld}>
+        <span>Begrenzen nach</span>
+        <Segment
+          ariaLabel="Begrenzen nach"
+          value={nach}
+          onChange={setNach}
+          options={[
+            { value: 'personen', label: 'Personen' },
+            { value: 'anmeldungen', label: 'Anmeldungen' },
+          ]}
+        />
+      </div>
+      {nach === 'anmeldungen' && (
+        <>
+          <label className={f.feld}>
+            <span>Höchstens … Anmeldungen</span>
+            <input
+              className={f.eingabe}
+              inputMode="numeric"
+              value={hoechstens}
+              onChange={(e) => setHoechstens(e.target.value.replace(/\D/g, ''))}
+            />
+          </label>
+          <p className={f.hinweis}>
+            {mehrerePersonen(wer)
+              ? 'Gezählt wird, wenn jemand mit Bearbeiten-Recht die Anmeldungen öffnet. Bis dahin können mehr ankommen. Tipp: Lasst die Veranstaltung beim Anmeldestart offen.'
+              : 'Hier meldet sich jeder nur selbst an – die Grenze gilt von Anfang an.'}
+          </p>
+        </>
+      )}
       <label className={f.feld}>
-        <span>Plätze (leer = unbegrenzt)</span>
+        <span>
+          {nach === 'anmeldungen'
+            ? 'Zusätzlich höchstens … Personen (leer = unbegrenzt)'
+            : 'Plätze (leer = unbegrenzt)'}
+        </span>
         <input
           className={f.eingabe}
           inputMode="numeric"
@@ -485,20 +541,26 @@ export function AnmeldungFenster({
           ]}
         />
       </div>
-      <div className={f.feld}>
-        <span>Freie Plätze im Formular zeigen</span>
-        <Segment
-          ariaLabel="Freie Plätze zeigen"
-          value={zeigen}
-          onChange={setZeigen}
-          options={[
-            { value: 'immer', label: 'Immer' },
-            { value: 'knapp', label: 'Wenn knapp' },
-            { value: 'nie', label: 'Nie' },
-          ]}
-        />
-      </div>
-      {zeigen === 'knapp' && (
+      {nach === 'anmeldungen' ? (
+        <p className={f.hinweis}>
+          Im Formular steht vorher keine Zahl. Ist es voll, steht dort „ausgebucht“.
+        </p>
+      ) : (
+        <div className={f.feld}>
+          <span>Freie Plätze im Formular zeigen</span>
+          <Segment
+            ariaLabel="Freie Plätze zeigen"
+            value={zeigen}
+            onChange={setZeigen}
+            options={[
+              { value: 'immer', label: 'Immer' },
+              { value: 'knapp', label: 'Wenn knapp' },
+              { value: 'nie', label: 'Nie' },
+            ]}
+          />
+        </div>
+      )}
+      {nach === 'personen' && zeigen === 'knapp' && (
         <label className={f.feld}>
           <span>Knapp heißt: weniger als … frei</span>
           <input

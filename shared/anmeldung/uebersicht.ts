@@ -24,7 +24,7 @@ import {
   type MitgliedRoh,
 } from './liste';
 import { letzterTagVon, loeschDatum } from './termin';
-import { wartenTrotzPlatz } from './nachpruefung';
+import { grenzLage, type GrenzLage } from './begrenzung';
 import { preisKurz } from './preis';
 import { istEinladungGruppe } from './einladung';
 
@@ -62,6 +62,8 @@ export interface Belegung {
   unbezahlt: number | null;
   /** Anmeldungen an der Erweiterung vorbei (E120, `ohneFormular`) – fehlt, wenn es keine gibt. */
   ohneFormular?: number;
+  /** Anmeldungen mit Platz (`listenZahlen`) – nur gezählt, wo nach Anmeldungen begrenzt wird (G3). */
+  anmeldungen?: number;
 }
 
 export type Phase = 'entwurf' | 'anstehend' | 'vorbei';
@@ -140,6 +142,24 @@ export function phaseVon(statusId: number, termin: TerminAngabe | null, heute: s
   return letzterTagVon(termin) < heute ? 'vorbei' : 'anstehend';
 }
 
+const lageAus = (
+  e: OeffentlicheEinstellungen | undefined,
+  b: Belegung,
+  maxPlaetze: number | null,
+): GrenzLage =>
+  grenzLage(
+    e,
+    { belegt: b.aktiv, wartend: b.wartend, anmeldungen: b.anmeldungen ?? 0 },
+    maxPlaetze,
+  );
+
+/** **Wie voll eine Veranstaltung ist** (`grenzLage`) – `null`, wenn die Mitglieder nicht gelesen wurden. */
+export function lageVon(
+  v: Pick<Veranstaltung, 'einstellungen' | 'belegung' | 'maxPlaetze'>,
+): GrenzLage | null {
+  return v.belegung && lageAus(v.einstellungen, v.belegung, v.maxPlaetze);
+}
+
 /**
  * **Stand der Anmeldung** einer anstehenden Veranstaltung, die Zweige einzeln:
  * voll (alle Plätze belegt) vor geschlossen (Anmeldeschluss vorbei) vor bald (Beginn fehlt oder liegt in
@@ -149,8 +169,9 @@ export function anmeldestand(
   d: VeranstaltungDetails,
   belegung: Belegung | null,
   jetzt: Date,
+  e?: OeffentlicheEinstellungen,
 ): Anmeldestand {
-  if (d.maxPlaetze !== null && belegung !== null && belegung.aktiv >= d.maxPlaetze) return 'voll';
+  if (belegung !== null && lageAus(e, belegung, d.maxPlaetze).voll) return 'voll';
   if (d.anmeldungBis !== null && new Date(d.anmeldungBis) < jetzt) return 'geschlossen';
   if (d.anmeldungAb === null || new Date(d.anmeldungAb) > jetzt) return 'bald';
   return 'offen';
@@ -189,11 +210,13 @@ export function belegungAus(
     stichtag,
   );
   const ohne = anmeldungen.filter((a) => ohneFormular(e, a)).length;
+  const zahlen = listenZahlen(e, anmeldungen);
   return {
     aktiv,
     wartend,
-    unbezahlt: e.ctFelder.bezahlt === undefined ? null : listenZahlen(e, anmeldungen).offen,
+    unbezahlt: e.ctFelder.bezahlt === undefined ? null : zahlen.offen,
     ...(ohne > 0 ? { ohneFormular: ohne } : {}),
+    ...(e.begrenzung ? { anmeldungen: zahlen.anmeldungen } : {}),
   };
 }
 
@@ -222,7 +245,7 @@ export function veranstaltungAus(
     tag: einstellungen.termin?.beginn.slice(0, 10) ?? null,
     einstellungen,
     preis: preisKurz(einstellungen.preis),
-    anmeldung: phase === 'anstehend' ? anmeldestand(details, belegung, jetzt) : null,
+    anmeldung: phase === 'anstehend' ? anmeldestand(details, belegung, jetzt, einstellungen) : null,
     anmeldungBis: details.anmeldungBis,
     maxPlaetze: details.maxPlaetze,
     belegung,
@@ -260,6 +283,8 @@ export type Hinweis =
   | { art: 'freigabe'; v: Veranstaltung; darfFreigeben: boolean }
   /** `frei`: `null` ohne Platzgrenze. `wartend` zählt Personen, nicht Anmeldungen. */
   | { art: 'nachruecken'; v: Veranstaltung; frei: number | null; wartend: number }
+  /** G3: Begrenzt nach Anmeldungen, und bevor gesperrt war, kamen zu viele. */
+  | { art: 'ueberbucht'; v: Veranstaltung; lage: GrenzLage }
   | { art: 'zahlungen'; v: Veranstaltung; offen: number }
   /** A9-4 (D3): Anmeldungen gelöscht, die Antworten stehen noch im Verlauf. `darf`: endgültig löschen (D4). */
   | { art: 'endgueltig'; v: Veranstaltung; seit: string; darf: boolean }
@@ -275,6 +300,7 @@ export type Hinweis =
  * - Einstellungen nicht lesbar (zuerst – sonst sieht niemand, dass eine Veranstaltung fehlt),
  * - Entwurf wartet auf Freigabe (freigeben darf die Leitung der Gruppe),
  * - Plätze frei, aber jemand wartet → nachrücken (das macht ChurchTools bewusst nicht von selbst),
+ * - G3: mehr Anmeldungen als erlaubt (nur bei „höchstens … Anmeldungen“) – für alle, die die Veranstaltung sehen.
  * - offene Zahlungen – **nur für die Leitung**, für alle anderen wäre es Lärm.
  * - A9-4 (D3, D6): Löschdatum erreicht und keine Anmeldungen mehr → endgültig löschen – **für alle in der Gruppe**;
  *   den Knopf bekommt, wer darf (`loeschbar`, D4). Dafür braucht es die Belegung auch der vergangenen Veranstaltung.
@@ -310,12 +336,11 @@ export function aufmerksamkeit(
     const darfEinrichten = einrichten.get(v.id);
     if (darfEinrichten !== undefined) out.push({ art: 'einrichten', v, darf: darfEinrichten });
     if (v.phase !== 'anstehend' || !v.belegung) continue;
-    const { aktiv, wartend, unbezahlt } = v.belegung;
+    const { wartend, unbezahlt } = v.belegung;
     // Dieselbe Regel wie Kachel und Warteliste – ohne Platzgrenze ist immer Platz frei.
-    if (wartenTrotzPlatz({ belegt: aktiv, wartend, max: v.maxPlaetze })) {
-      const frei = v.maxPlaetze === null ? null : v.maxPlaetze - aktiv;
-      out.push({ art: 'nachruecken', v, frei, wartend });
-    }
+    const lage = lageVon(v)!;
+    if (lage.zuViel > 0) out.push({ art: 'ueberbucht', v, lage });
+    if (lage.wartenTrotzPlatz) out.push({ art: 'nachruecken', v, frei: lage.frei, wartend });
     if (v.belegung.ohneFormular) out.push({ art: 'ohneFormular', v, n: v.belegung.ohneFormular });
     if (unbezahlt && leitungIn.has(v.gruppeId)) out.push({ art: 'zahlungen', v, offen: unbezahlt });
     const ohneNachweis = nachweise.get(v.id);

@@ -16,6 +16,8 @@ import * as AB from './ablaeufe';
 import * as BZ from './bezahlungSpeichern';
 import * as NA from './nachweisArten';
 import * as VA from './vorlagenAblage';
+import * as GZ from './begrenzungNachziehen';
+import { ZAEHL_TAKT_MS } from './useZaehlTakt';
 import { OHNE_EIGENEN_TEXT } from '@shared/anmeldung/ablaeufe';
 import * as TP from '@ui/teilen/sharePdf';
 import * as TF from '@ui/teilen/shareFile';
@@ -94,6 +96,12 @@ vi.mock('./vorlagenAblage', () => ({
   alsVorlageSpeichern: vi.fn(),
 }));
 const va = vi.mocked(VA);
+// G3: Speichern und Rückgängig laufen echt (gegen das nachgestellte `einrichten`), nur das Zählen nicht.
+vi.mock('./begrenzungNachziehen', async (original) => ({
+  ...(await original<typeof import('./begrenzungNachziehen')>()),
+  begrenzungNachziehen: vi.fn(),
+}));
+const gz = vi.mocked(GZ);
 const gm = vi.mocked(G);
 // „Neue Veranstaltung“ legt danach die Spalten an (A5) – hier nicht Gegenstand.
 // Freigeben zieht ältere Veranstaltungen nach (#597).
@@ -2423,5 +2431,106 @@ describe('„Als Vorlage speichern“ im ⋯-Menü (A5)', () => {
     fireEvent.click(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' }));
     await waitFor(() => expect(geaendert).toHaveBeenCalled());
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('„Höchstens … Anmeldungen“ (G3): zählen und nachziehen', () => {
+  const einst: Partial<OeffentlicheEinstellungen> = {
+    wer: 'familie',
+    begrenzung: { anmeldungen: 20, personen: null },
+  };
+  beforeEach(() => {
+    gz.begrenzungNachziehen.mockReset().mockResolvedValue({ maxPlaetze: 20, geaendert: true });
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('beim Öffnen: erst der Abgleich der Mails, dann gezählt; danach stehen die neuen Zahlen da', async () => {
+    const folge: string[] = [];
+    ab.ablaeufeAbgleichen.mockImplementation(async (id: number) => {
+      folge.push('mails');
+      return ab.ablaeufeLesen(id);
+    });
+    gz.begrenzungNachziehen.mockImplementation(async () => {
+      folge.push('zählen');
+      return { maxPlaetze: 20, geaendert: true };
+    });
+    stelle(true, 1, einst);
+    mg.ladeMitglieder.mockClear();
+    zeigen();
+    await waitFor(() => expect(gz.begrenzungNachziehen).toHaveBeenCalledWith(91));
+    expect(folge).toEqual(['mails', 'zählen']);
+    // Eben voll geworden: Mitglieder leise neu geladen.
+    await waitFor(() => expect(mg.ladeMitglieder).toHaveBeenCalledTimes(2));
+  });
+
+  it('auch wenn der Mail-Abgleich scheitert', async () => {
+    ab.ablaeufeAbgleichen.mockRejectedValue(new Error('x'));
+    ab.ablaeufeLesen.mockRejectedValue(new Error('x'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    stelle(true, 1, einst);
+    zeigen();
+    await waitFor(() => expect(gz.begrenzungNachziehen).toHaveBeenCalled());
+  });
+
+  it('im Entwurf auch – wer nichts bearbeiten darf oder nach Personen begrenzt, zählt nie', async () => {
+    stelle(true, 2, einst);
+    zeigen();
+    await waitFor(() => expect(gz.begrenzungNachziehen).toHaveBeenCalledTimes(1));
+    cleanup();
+    for (const [darf, x] of [
+      [false, einst],
+      [true, {}],
+    ] as const) {
+      gz.begrenzungNachziehen.mockClear();
+      stelle(darf, 1, x);
+      zeigen();
+      await screen.findByRole('heading', { level: 1 });
+      await act(async () => void (await new Promise((r) => setTimeout(r, 20))));
+      expect(gz.begrenzungNachziehen).not.toHaveBeenCalled();
+      cleanup();
+    }
+  });
+
+  it('alle zwei Minuten, solange die Veranstaltung offen ist – ein offenes Fenster bleibt samt Eingabe stehen', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    stelle(true, 1, einst);
+    zeigen();
+    const k = await karteIn('Anmeldung');
+    await waitFor(() => expect(gz.begrenzungNachziehen).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(k).getByRole('button', { name: 'Bearbeiten' }));
+    const feld = () => screen.getByLabelText<HTMLInputElement>('Höchstens … Anmeldungen');
+    fireEvent.change(feld(), { target: { value: '25' } });
+    await act(() => vi.advanceTimersByTimeAsync(ZAEHL_TAKT_MS));
+    expect(gz.begrenzungNachziehen).toHaveBeenCalledTimes(2);
+    expect(feld().value).toBe('25');
+    cleanup();
+    await vi.advanceTimersByTimeAsync(3 * ZAEHL_TAKT_MS);
+    expect(gz.begrenzungNachziehen).toHaveBeenCalledTimes(2);
+  });
+
+  it('scheitert das Zählen, bleibt die Seite, wie sie ist', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    gz.begrenzungNachziehen.mockRejectedValue(new ApiError(502, 'x'));
+    stelle(true, 1, einst);
+    zeigen();
+    const k = await karteIn('Anmeldung');
+    await waitFor(() => expect(console.warn).toHaveBeenCalled());
+    expect(k.textContent).toMatch(/höchstens 20 Anmeldungen/);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('„Als Vorlage speichern“ einer vollen Veranstaltung nimmt nie die Sperrzahl mit', async () => {
+    va.alsVorlageSpeichern.mockResolvedValue('neu');
+    stelle(true, 1, einst);
+    m.anmeldungVon.mockResolvedValue({ maxPlaetze: 20, warteliste: true, ab: null, bis: null });
+    zeigen(undefined, 'vorbereiten', () => {}, vi.fn());
+    await screen.findByRole('heading', { level: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' }));
+    await waitFor(() => expect(va.alsVorlageSpeichern).toHaveBeenCalled());
+    expect(va.alsVorlageSpeichern.mock.lastCall![0].plaetze).toEqual({
+      max: null,
+      warteliste: true,
+    });
   });
 });

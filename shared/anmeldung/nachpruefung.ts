@@ -8,12 +8,13 @@
  * wer dazugehörte, und jede Prüfung wäre ein Fehlalarm. Anmeldungen ohne Nr. **danach** kamen an der Erweiterung vorbei
  * (CT-Seite, direkt in ChurchTools) und stehen als eigener Befund da (`ohneFormular`, E120).
  */
+import { grenzLage, type GrenzLage } from './begrenzung';
 import type { OeffentlicheEinstellungen } from './formular';
 import { optionenBelegt } from './kontingent';
 import { centAusEuroText, kannEtwasKosten } from './preis';
 import { istEigeneZahlung, vonHandBetrag } from './zahlung';
 import { sollBetrag } from './sollbetrag';
-import { ohneFormular, type ListenAnmeldung, type Mitgliederstand } from './liste';
+import { listenZahlen, ohneFormular, type ListenAnmeldung, type Mitgliederstand } from './liste';
 import { bedingungsBefunde, type Bedingungsbefund } from './antwortenAusListe';
 
 /** Ein Mitglied der Veranstaltung, wie die Nachprüfung es braucht. */
@@ -79,6 +80,8 @@ export interface OhneFormularBefund {
 
 export interface Nachpruefung {
   plaetze: PlatzZahlen;
+  /** G3: nur bei „höchstens … Anmeldungen“ – wie voll es danach ist; `zuViel` zählt als Hinweis. */
+  begrenzt?: GrenzLage;
   /** `null`, wenn es keinen Grundpreis „nach Auswahl“ gibt. */
   auswahl: { name: string; optionen: AuswahlBelegung[] } | null;
   betraege: Betragsbefund[];
@@ -90,14 +93,6 @@ export interface Nachpruefung {
   ohneFormular: OhneFormularBefund[];
   /** Was Aufmerksamkeit braucht – `preise` ist nur eine Info und zählt nicht. */
   hinweise: number;
-}
-
-/**
- * **Plätze frei, aber jemand wartet** – ChurchTools lässt dann niemanden von selbst nachrücken, Neue kommen hinten an
- * (gemessen 17.10.2026, #619). Die eine Stelle für Nachprüfung und Liste (A7).
- */
-export function wartenTrotzPlatz(p: PlatzZahlen): boolean {
-  return p.wartend > 0 && (p.max === null || p.belegt < p.max);
 }
 
 const SCHLUESSEL = ['nr', 'kontakt', 'betrag', 'aufschluesselung', 'auswahl', 'extras'] as const;
@@ -261,13 +256,27 @@ export function nachpruefen(
       personId: a.personen[0].personId,
       angemeldetAm: a.angemeldetAm!,
     }));
+  const begrenzt = e.begrenzung
+    ? grenzLage(
+        e,
+        {
+          belegt: plaetze.belegt,
+          wartend: plaetze.wartend,
+          anmeldungen: listenZahlen(e, anmeldungen).anmeldungen,
+        },
+        plaetze.max,
+      )
+    : null;
   const hinweise =
+    (begrenzt && begrenzt.zuViel > 0 ? 1 : 0) +
     (auswahl?.optionen.filter((o) => o.zustand === 'ueberbucht').length ?? 0) +
     betraege.filter((b) => b.grund !== 'preise').length +
     bedingungen.length +
     ohne.length;
   return {
-    plaetze,
+    // Die Sperrzahl in ChurchTools ist keine Grenze des Teams – gezeigt wird dessen eigene für Personen.
+    plaetze: begrenzt ? { ...plaetze, max: begrenzt.personen } : plaetze,
+    ...(begrenzt ? { begrenzt } : {}),
     auswahl,
     betraege,
     geprueft,

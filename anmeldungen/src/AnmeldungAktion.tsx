@@ -120,7 +120,13 @@ export function NachrueckenFrage({
   const max = plan.neuesMax ?? plan.max;
   return (
     <section className={a.teil}>
-      {plan.neuesMax !== null && (
+      {plan.ueber && (
+        <p className={a.hinweisBlau}>
+          <b>Die Anmeldung ist voll.</b> {vor} rückt trotzdem nach – dann sind es{' '}
+          <b>{plan.ueber}</b>. Eure Grenze bleibt, wie sie ist.
+        </p>
+      )}
+      {!plan.nachAnmeldungen && plan.neuesMax !== null && (
         <p className={a.hinweisBlau}>
           <b>Alle {plan.max} Plätze sind belegt.</b> {vor} rückt trotzdem nach – die Plätze werden
           dabei auf <b>{plan.neuesMax}</b> erhöht. Neue Anmeldungen kommen danach weiter auf die
@@ -134,9 +140,10 @@ export function NachrueckenFrage({
         </p>
       )}
       <p className={a.summe}>
-        <span>Plätze</span>
+        <span>{plan.nachAnmeldungen ? 'Personen' : 'Plätze'}</span>
         <span>
-          {platzText(plan.belegt, plan.max)} → <b>{platzText(plan.belegt + 1, max)}</b>
+          {platzText(plan.belegt, plan.nachAnmeldungen ? null : plan.max)} →{' '}
+          <b>{platzText(plan.belegt + 1, plan.nachAnmeldungen ? null : max)}</b>
         </span>
       </p>
       {plan.zahlung && (

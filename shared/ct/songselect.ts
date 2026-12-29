@@ -36,7 +36,7 @@ import { arrangementAus, type CtSchreiber } from './schreibKern';
 import type { CtVerwalter } from './liedVerwaltung';
 import { liedinfoBeimImport } from './liedinfoImport';
 import { liedtextZuChordPro } from '../lieder/liedtextBlatt';
-import type { CtArrangementFile, CtSong } from './typen';
+import { arrangementTonart, type CtArrangementFile, type CtSong } from './typen';
 
 /**
  * Der Anschluss an ChurchTools: die alte Schnittstelle (`AltPort`, nur noch für den Liedtext) **plus** ein
@@ -472,7 +472,7 @@ export async function notenblattAusSongSelect(
   const song = await s.song(songId);
   const arrangement = arrangementAus(song, arrangementId, (st, m) => s.fehler(st, m));
   ccliNummerPruefen(s, song, songNumber);
-  const tonart = arrangement.keyOfArrangement ?? arrangement.key ?? null;
+  const tonart = arrangementTonart(arrangement);
   const ausCcli = tonart ? null : await songSelectLied(p, songNumber);
   const tonality = tonart ?? ausCcli?.defaultKey ?? null;
   if (!tonality) {
@@ -527,7 +527,7 @@ export async function liedtextNotenblattAusSongSelect(
   const song = await s.song(songId);
   const arrangement = arrangementAus(song, arrangementId, (st, m) => s.fehler(st, m));
   ccliNummerPruefen(s, song, songNumber);
-  const tonart = arrangement.keyOfArrangement ?? arrangement.key ?? null;
+  const tonart = arrangementTonart(arrangement);
 
   const { angelegt } = await ccliImport(s, songId, arrangementId, { type: 'lyrics' });
   const xIds = angelegt

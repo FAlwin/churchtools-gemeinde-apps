@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LivePunkt } from '@shared/ct/liveAgenda';
 import { blattSicht } from '@shared/live/blaettern';
-import { liedZuLive, liveBand, weiterSchritt } from './liveBlatt';
+import { liedZuLive, liveBand, stelleNachUmbau, weiterSchritt } from './liveBlatt';
 
 /** Begrüßung · A · Gebet · B · C (ohne Dauer, hängt an B) · D · Segen. Lieder haben die IDs 2, 4, 5, 6. */
 const p = (id: number, title: string, lied = false, dauerSek = 60): LivePunkt => ({
@@ -146,5 +146,31 @@ describe('liveBand', () => {
         scrollen: false,
       }),
     ).toEqual({ art: 'alter-start', name: 'A' });
+  });
+});
+
+describe('stelleNachUmbau', () => {
+  const seiten = (...n: number[]) =>
+    n.flatMap((anzahl, songIdx) =>
+      Array.from({ length: anzahl }, (_, localPage) => ({ songIdx, localPage })),
+    );
+
+  it('dieselbe Seite desselben Lieds, die gewählte bleibt rechts', () => {
+    expect(stelleNachUmbau({ links: 0, aktiv: 1 }, seiten(1, 1, 1), seiten(2, 1, 1), 2)).toEqual({
+      links: 1,
+      aktiv: 2,
+    });
+  });
+
+  it('hat das Lied weniger Seiten, gilt seine letzte', () => {
+    expect(stelleNachUmbau({ links: 1, aktiv: 1 }, seiten(2, 1), seiten(1, 1), 1)).toEqual({
+      links: 0,
+      aktiv: 0,
+    });
+  });
+
+  it('steht das Lied nicht mehr an seinem Platz: unverändert', () => {
+    const s = { links: 1, aktiv: 1 };
+    expect(stelleNachUmbau(s, seiten(1, 1), seiten(1), 0)).toBe(s);
   });
 });

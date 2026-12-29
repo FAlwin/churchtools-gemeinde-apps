@@ -1094,7 +1094,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   ChurchTools liegen und gelten mit v2.48.0 wieder; was eine noch offene v2.48.0-App in der Zwischenzeit umstellt, geht
   verloren (der Abgleich nimmt es auch vom Gerät). Eigene Einträge zeigt v2.47.0 rot als „fehlt im Text“, das Blatt
   lässt sie weg. Bekannt: Im Querformat mit zwei Seiten zählt das letzte Lied beim Weiterblättern nicht ein
-  (TF-CHART-34); bei ausgeblendeten Leisten ist der Puls nicht zu sehen; „Auf meinem Blatt“ und „Akkord ohne Kapo“ machen
+  (TF-CHART-34; danach behoben: ein weiteres „Weiter“ wählt das rechte Lied, mit „Live“ an unverändert); bei ausgeblendeten Leisten ist der Puls nicht zu sehen; „Auf meinem Blatt“ und „Akkord ohne Kapo“ machen
   Anmerkungen vor dem Umschalten nicht fest; „Eigene Einträge auch im Blatt“ gilt für alle Lieder, festgemacht wird aber nur
   das offene Lied und nur aus dem Lied-Menü, aus den Einstellungen (`Settings.tsx`) nichts (am offenen Blatt danach behoben, Zweig
   `fix/notizen-festmachen`; `Settings.tsx` weiterhin nicht). **Auf dem NAS

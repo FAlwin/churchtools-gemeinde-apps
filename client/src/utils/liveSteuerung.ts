@@ -258,6 +258,18 @@ export class LiveSteuerung {
     this.einreihen({ ziel: ziel.id, name: punktName(ziel), rueck });
   }
 
+  /** Nach einem Neuaufbau der Seiten: die gemerkten Stellen unter ihren neuen Nummern. */
+  blattUmrechnen(neu: (s: BlattStelle) => BlattStelle): void {
+    const { rueck } = this.zustand;
+    if (!rueck?.blatt) return;
+    const { vorher, nachher } = rueck.blatt;
+    const blatt = { vorher: neu(vorher), nachher: neu(nachher) };
+    if (JSON.stringify(blatt) === JSON.stringify(rueck.blatt)) return;
+    // Dasselbe Objekt: Ein laufendes Schalten erkennt seinen Schritt daran wieder.
+    rueck.blatt = blatt;
+    this.setze({ rueck });
+  }
+
   /** „Rückgängig“ – liefert die Stelle, an die das Blatt zurückgeht (`null` = es bleibt). */
   zurueck(): BlattStelle | null {
     const { rueck, termin } = this.zustand;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { SetlistPageOwner } from '@ui/lied/chordPdf';
 import { useLandscape } from './useLandscape';
+import { seiteNachUmbau } from '../utils/seiteNachUmbau';
 import { pedalRichtung, type PedalRichtung } from '../utils/pedalTasten';
 
 interface UseChartNavigationArgs {
@@ -60,12 +61,7 @@ export function useChartNavigation({
     const alt = Math.min(activePage, aufbau.length - 1);
     const vorher = aufbau[alt];
     if (vorher) {
-      // Die letzte Seite des Lieds, die nicht hinter der bisherigen liegt.
-      let ziel = -1;
-      owners.forEach((o, i) => {
-        const gleich = o.songIdx === vorher.songIdx && o.songId === vorher.songId;
-        if (gleich && (ziel < 0 || o.localPage <= vorher.localPage)) ziel = i;
-      });
+      const ziel = seiteNachUmbau(vorher, owners);
       if (ziel >= 0 && ziel !== activePage) {
         // Im 2-up bleibt die aktive Seite in ihrer Hälfte.
         const rechts = landscape && alt > Math.min(streamPage, Math.max(0, aufbau.length - 2));
@@ -81,10 +77,23 @@ export function useChartNavigation({
   const activeIdx = Math.min(activePage, lastPage);
   const atStart = pageIdx <= 0;
   const atEnd = pageIdx >= maxLeft;
+  // Im 2-up rückt das letzte Lied nie nach links. Steht rechts ein ANDERES Lied als das gewählte, wählt ein weiteres
+  // „Weiter“ dieses – nicht schon beim Erscheinen, denn links wird noch gespielt.
+  const weiterRechts =
+    atEnd && activeIdx < lastPage && owners[lastPage].songIdx !== owners[activeIdx].songIdx;
 
   // ── Navigation im Strom (Wischen/Footer): immer um 1 Seite; aktive = neue linke Seite ──
   function go(delta: PedalRichtung) {
     if (vorDemBlaettern?.current?.(delta)) return;
+    // Am Ende bleibt das Blatt stehen. Ist rechts schon gewählt (oder dasselbe Lied), passiert nichts – auch die
+    // Auswahl springt nicht nach links zurück.
+    if (delta === 1 && atEnd) {
+      if (weiterRechts) {
+        setActivePage(lastPage);
+        vonHand();
+      }
+      return;
+    }
     const nextP = Math.min(Math.max(0, pageIdx + delta), maxLeft);
     setStreamPage(nextP);
     setActivePage(nextP);
@@ -167,6 +176,7 @@ export function useChartNavigation({
     zug,
     atStart,
     atEnd,
+    weiterRechts,
     next,
     prev,
     goToSong,

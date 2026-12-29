@@ -45,7 +45,7 @@ vi.mock('@ui/abwesenheiten/ctDienst', () => ({ abwesenheitenDienst: () => dienst
 // Die Hilfsgruppe in ChurchTools (R-5b): Der echte Anschluss ginge ins Netz – die Tests geben eine nachgebaute.
 const anschluss = vi.hoisted(() => ({ aktuell: null as AutomatikAnschluss | null }));
 vi.mock('./einrichtenAbfragen', async (orig) => ({
-  // Die Pfade zur Hilfsgruppe (`mitgliederPfad`, `routinenPfad`) bleiben die echten – sie stehen nur dort.
+  // Der Pfad zur Hilfsgruppe (`mitgliederPfad`) bleibt der echte – er steht nur dort.
   ...(await orig<typeof import('./einrichtenAbfragen')>()),
   ctAutomatikAnschluss: () => ({
     port: {

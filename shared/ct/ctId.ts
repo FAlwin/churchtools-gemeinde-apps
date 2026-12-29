@@ -22,3 +22,8 @@ export function ctId(v: unknown): number | null {
   // `null`, `undefined`, `true`, Objekte, leere Zeichenketten – nichts davon ist eine ID.
   return null;
 }
+
+/** Die neue Nummer aus der Antwort auf ein `POST` (`{ id }`) – `null`, wenn keine dabei ist. */
+export function idAusAntwort(antwort: unknown): number | null {
+  return ctId((antwort as { id?: unknown } | null | undefined)?.id);
+}

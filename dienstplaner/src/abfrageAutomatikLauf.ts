@@ -20,7 +20,7 @@ import { ApiError } from '@ui/ct/fehler';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { ctId } from '@shared/ct/ctId';
 import { listeHolen } from '@shared/ct/gruppenart';
-import type { RoutinenSchritt } from '@shared/ct/routinen';
+import { routinenPfad, type RoutineRoh, type RoutinenSchritt } from '@shared/ct/routinen';
 import type { Einrichtung } from '@shared/dienstplan/abfragen';
 import {
   istLeitung,
@@ -28,7 +28,7 @@ import {
   rollenAus,
   type RohMitglied,
 } from '@shared/organigramm/mitglieder';
-import { mitgliederPfad, routinenPfad, type EinrichtenAnschluss } from './einrichtenAbfragen';
+import { mitgliederPfad, type EinrichtenAnschluss } from './einrichtenAbfragen';
 
 /** Was die Automatik von ChurchTools braucht – dieselben Wege wie das Einrichten (`ui/ct/mitglieder.ts` ist der EINE Weg). */
 export type AutomatikAnschluss = Pick<
@@ -47,19 +47,12 @@ const ist404 = (e: unknown) => e instanceof ApiError && e.status === 404;
 const NEU_EINRICHTEN =
   'Bitte unter Einstellungen › Erinnerungen per Mail („In ChurchTools“) neu einrichten (Planer prüfen …).';
 
-interface RoutineZeile {
-  id?: unknown;
-  groupTypeRoleId?: unknown;
-  groupMemberStatus?: unknown;
-  routine?: { name?: unknown; isEnabled?: unknown; steps?: unknown } | null;
-}
-
 /** Die Routine der Einrichtung samt ihrer Rolle – `null`, wenn es sie in der Gruppe nicht (mehr) gibt. */
 async function routineLesen(
   a: AutomatikAnschluss,
   e: Einrichtung,
-): Promise<{ rolle: number; zeile: RoutineZeile } | null> {
-  const zeilen = await listeHolen<RoutineZeile>(a.port, routinenPfad(e.gruppeId), 'Die Routinen');
+): Promise<{ rolle: number; zeile: RoutineRoh } | null> {
+  const zeilen = await listeHolen<RoutineRoh>(a.port, routinenPfad(e.gruppeId), 'Die Routinen');
   const z = zeilen.find((x) => ctId(x.id) === e.routineId && x.groupMemberStatus === 'active');
   const rolle = z ? ctId(z.groupTypeRoleId) : null;
   return z && rolle !== null ? { rolle, zeile: z } : null;

@@ -258,3 +258,45 @@ describe('holeAnmeldeSchluessel – bestes Bemühen, wirft nie', () => {
     expect(await holeAnmeldeSchluessel('c', 42)).toBeNull();
   });
 });
+
+describe('login – Zwei-Faktor wird benannt (#1373)', () => {
+  const CODE =
+    'Für dein Konto ist die Zwei-Faktor-Anmeldung an. Die App unterstützt sie hier noch nicht. Öffne die Musik App stattdessen in ChurchTools.';
+  const EINRICHTEN =
+    'Deine Gemeinde verlangt eine Zwei-Faktor-Anmeldung. Richte sie zuerst in ChurchTools ein und öffne die Musik App dann dort.';
+
+  function mitRumpf(json: () => Promise<unknown>): Response {
+    return { ...antwort(200, V2_GUELTIG), ok: true, json };
+  }
+  const rumpf = (daten: unknown) => mitRumpf(() => Promise.resolve({ data: daten }));
+
+  beforeEach(() =>
+    vi.mocked(ctGet).mockResolvedValue({ id: 42, firstName: 'Anna', lastName: 'B' }),
+  );
+
+  it.each([
+    ['code', { status: 'totp', personId: 4242 }, CODE],
+    ['einrichten', { status: 'twoFactorSetup', personId: 4242 }, EINRICHTEN],
+  ])('%s: 403 mit Erklärung, kein whoami, nichts Persönliches im Log', async (art, daten, text) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(rumpf(daten)));
+
+    await expect(login('a@b.de', 'geheim')).rejects.toMatchObject({ status: 403, message: text });
+    expect(ctGet).not.toHaveBeenCalled();
+    expect(warn.mock.calls).toEqual([[`[churchtools] login → 200, zweiter Schritt fehlt: ${art}`]]);
+    warn.mockRestore();
+  });
+
+  it.each([
+    ['fertig', rumpf({ status: 'success', personId: 42 })],
+    ['ohne status', rumpf({ personId: 42 })],
+    ['unbekannter Status', rumpf({ status: 'neu', personId: 42 })],
+    ['totp ohne Personen-ID (unklar)', rumpf({ status: 'totp' })],
+    ['leerer Rumpf', mitRumpf(() => Promise.resolve(null))],
+    ['unlesbarer Rumpf', mitRumpf(() => Promise.reject(new SyntaxError('kein JSON')))],
+  ])('%s: wie bisher entscheidet whoami', async (_fall, res) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(res));
+    await expect(login('a@b.de', 'geheim')).resolves.toMatchObject({ user: { id: 42 } });
+    expect(ctGet).toHaveBeenCalled();
+  });
+});

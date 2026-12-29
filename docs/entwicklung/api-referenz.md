@@ -52,7 +52,7 @@
   (Ja/Nein, Standard ja) – das App-Logo oben rechts auf dem Liedblatt, im geteilten PDF, im Liederheft
   und in der Editor-Vorschau; nur in der angemeldeten Antwort (ein Liedblatt gibt es erst nach dem Anmelden)
 
-- `POST /api/auth/login` {email, password} → `{authenticated, user}` + setzt signiertes Session-Cookie; holt dabei den persönlichen ChurchTools-Anmelde-Schlüssel (bestes Bemühen) und legt ihn verschlüsselt mit ins Cookie
+- `POST /api/auth/login` {email, password} → `{authenticated, user}` + setzt signiertes Session-Cookie; holt dabei den persönlichen ChurchTools-Anmelde-Schlüssel (bestes Bemühen) und legt ihn verschlüsselt mit ins Cookie. Falsche Zugangsdaten: 401. Verlangt ChurchTools einen Zwei-Faktor-Schritt (Code nötig oder noch einzurichten): 403 mit Erklärung, keine Sitzung (#1373)
 - `POST /api/auth/logout` → Session + ChurchTools-Session beenden (den Anmelde-Schlüssel widerruft er bewusst NICHT).
   Seit #460 merkt sich der Server die Anmeldung (Konto + Login-Zeitpunkt) in `abmeldungen.json` als
   beendet: Eine vorher kopierte App-Sitzung gilt danach nicht mehr und kann sich auch mit dem Schlüssel

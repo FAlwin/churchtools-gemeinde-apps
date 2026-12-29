@@ -233,3 +233,25 @@ ohne Netz geändert und nicht mehr hochgeladen hat.
 - **Historie:** 30.10.2026, gefunden über die Protokolle (S7-3)
 
 </details>
+
+### TF-AUTH-10 · Anmeldung nennt die Zwei-Faktor-Anmeldung
+
+**Das brauchst du:** Ein ChurchTools-Konto mit eingeschalteter Zwei-Faktor-Anmeldung und die App mit eigenem Login
+(nicht die ChurchTools-Erweiterung).
+
+**Das muss passieren:** Die App sagt, warum die Anmeldung nicht geht, und nicht „Passwort falsch“ oder „Der Server
+antwortet gerade nicht“.
+
+1. Mit diesem Konto und dem richtigen Passwort anmelden.
+2. Die Meldung lesen: Sie nennt die Zwei-Faktor-Anmeldung und verweist auf die Musik App in ChurchTools.
+3. Mit einem falschen Passwort anmelden: wie bisher „E-Mail oder Passwort falsch.“
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `server/src/services/ctAuth.ts`, `shared/ct/anmeldung.ts`, `client/src/utils/loginError.ts`
+- **Automatisiert:** teilweise – `server/src/services/ctAuth.test.ts`, `client/src/pages/Login.test.tsx`; die Antwort
+  eines echten Zwei-Faktor-Kontos ist nicht gemessen
+- **Historie:** #1373
+
+</details>

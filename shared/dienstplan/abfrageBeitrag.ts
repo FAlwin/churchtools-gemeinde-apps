@@ -85,6 +85,12 @@ export function beitragRechteSatz(gruppen: readonly BeitragGruppe[]): string | n
   return `Ein Beitrag geht hier nicht: In ${namenText(gruppen.map((g) => g.name))} darfst du keine Beiträge schreiben.`;
 }
 
+/** Steht im Fenster, solange der Beitrag unterwegs ist. */
+export const BEITRAG_LAEUFT = 'Der Beitrag wird veröffentlicht …';
+
+/** Der Haken sitzt, aber die Rechte werden gerade neu gelesen. */
+export const BEITRAG_WIRD_GEPRUEFT = 'Ob du Beiträge schreiben darfst, wird gerade geprüft …';
+
 export const BEITRAG_SPAETER_SATZ =
   'Ein Beitrag geht nur, wenn die Abfrage sofort startet – sonst stünde er schon vorher in der Gruppe.';
 

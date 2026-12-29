@@ -112,16 +112,17 @@ ChurchTools-App und zusätzlich im Dienstplaner.
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit
 deren Sitzung. **Ein eigenes Rechte-System gibt es nicht.**
 
-| Wer                                | Darf im Dienstplaner                     | Woher (ChurchTools)                                                                                |
-| ---------------------------------- | ---------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| alle mit Zugang zur Erweiterung    | eigene Dienste und Gruppen sehen         | Erweiterung „Dienstplaner“ sehen                                                                   |
-| Planer einer Dienstgruppe          | diese Dienstgruppe planen                | Recht „Dienste einzelner Dienstkategorien bearbeiten“ (`edit servicegroup`) für diese Dienstgruppe |
-| Leitung der Gruppe eines Dienstes  | diesen Dienst planen                     | Rolle mit Leitung in der ChurchTools-Gruppe des Dienstes                                           |
-| Admin eines Termins                | an diesem Termin planen                  | als Admin am Termin eingetragen                                                                    |
-| Ablauf-Pflege                      | Abläufe bearbeiten (ab E6)               | Recht „Ablauf bearbeiten“ für den Kalender oder Admin des Termins                                  |
-| Vorlagen-Pflege                    | Ablaufvorlagen bearbeiten (E10)          | Recht „Ablaufvorlagen bearbeiten“ (`edit agenda templates`) für den Kalender der Vorlage           |
-| Planer mit Entwürfen               | Entwürfe einer Gruppe eintragen          | Rechte auf die Kategorie „Dienstplaner: Entwürfe <Gruppe>“ (s. u.)                                 |
-| Admin („Berechtigungen verwalten“) | Einrichtung, Erinnerungen in ChurchTools | Recht „Berechtigungen verwalten“ (`churchcore: administer persons`) – Schritt 13 unten             |
+| Wer                                | Darf im Dienstplaner                     | Woher (ChurchTools)                                                                                     |
+| ---------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| alle mit Zugang zur Erweiterung    | eigene Dienste und Gruppen sehen         | Erweiterung „Dienstplaner“ sehen                                                                        |
+| Planer einer Dienstgruppe          | diese Dienstgruppe planen                | Recht „Dienste einzelner Dienstkategorien bearbeiten“ (`edit servicegroup`) für diese Dienstgruppe      |
+| Leitung der Gruppe eines Dienstes  | diesen Dienst planen                     | Rolle mit Leitung in der ChurchTools-Gruppe des Dienstes                                                |
+| Admin eines Termins                | an diesem Termin planen                  | als Admin am Termin eingetragen                                                                         |
+| Ablauf-Pflege                      | Abläufe bearbeiten (ab E6)               | Recht „Ablauf bearbeiten“ für den Kalender oder Admin des Termins                                       |
+| Vorlagen-Pflege                    | Ablaufvorlagen bearbeiten (E10)          | Recht „Ablaufvorlagen bearbeiten“ (`edit agenda templates`) für den Kalender der Vorlage                |
+| Planer mit Entwürfen               | Entwürfe einer Gruppe eintragen          | Rechte auf die Kategorie „Dienstplaner: Entwürfe <Gruppe>“ (s. u.)                                      |
+| wer eine Abfrage startet           | die Abfrage als Beitrag veröffentlichen  | Rechte der **Gruppenrolle**: Beiträge erstellen (`+create posts`), intern (`+create post group intern`) |
+| Admin („Berechtigungen verwalten“) | Einrichtung, Erinnerungen in ChurchTools | Recht „Berechtigungen verwalten“ (`churchcore: administer persons`) – Schritt 13 unten                  |
 
 **Dienstkategorie nicht „für alle sichtbar“ (z. B. „Jugend“):** Wer die Dienstgruppe nicht sehen darf, bekommt das Event aus dem
 Gemeindekalender von ChurchTools trotzdem, aber **ohne Plätze** (`eventServices: []`; gemessen 27.11.2026, Test-Instanz). Der Dienstplaner
@@ -1020,6 +1021,22 @@ halbe Zeile sähe aus wie „nicht vorgesehen“. Die eigenen Dienste stehen imm
 **Selbst prüfen:** In der Test-Instanz als Admin eine Person öffnen → Symbol „Benutzer simulieren“ (der
 Browser-Bereich der App unterdrückt die Rückfrage; dann `?q=simulate&id=<Person>&location=churchdb`
 aufrufen). Testnutzer Spike (19) hat nur „Dienstplaner sehen“.
+
+## Abfrage als Beitrag in der Gruppe (Z5)
+
+Beim Starten einer Abfrage („⋯ → Abfrage …“ oder von der Startseite) kann man sie zusätzlich als Beitrag in der ChurchTools-Gruppe
+der Dienstgruppe veröffentlichen: Haken **„Als Beitrag in der Gruppe veröffentlichen“**. Er ist jedes Mal aus.
+
+- **Titel und Text** sind vorgeschlagen (Zeitraum, Frist, Link zum Antworten) und vor dem Start änderbar. Solange man nichts
+  daran ändert, folgen sie Zeitraum und Frist. Bei „Nur abwesend“ fragt der Text nach dem, wann man nicht kann.
+- **Recht:** Es hängt an der Rolle in der Gruppe, auch für Admins. Ohne das Recht gibt es keinen Haken, sondern einen Satz.
+  Einzurichten in ChurchTools bei den Rechten der Gruppenrolle (Beiträge erstellen, intern); der Einrichtungsassistent setzt es
+  nicht. Hat die Dienstgruppe mehrere Gruppen mit diesem Recht, wählt man aus; alle sind vorausgewählt.
+- **Nur beim sofortigen Start:** Öffnet die Abfrage an einem späteren Tag, gibt es den Haken nicht.
+- **Reihenfolge:** erst die Abfrage, dann der Beitrag (sichtbar nur in der Gruppe, Kommentare aus). Scheitert der Beitrag, läuft
+  die Abfrage trotzdem, und die Meldung sagt, was fehlt. Ist der Ausgang unklar (keine Antwort, Serverfehler), wird **nicht**
+  wiederholt: erst in ChurchTools nachsehen, sonst steht der Beitrag doppelt da.
+- Mails und Erinnerungen bleiben, wie sie sind. Bearbeiten und Löschen des Beitrags geht in ChurchTools.
 
 ## Zauberstab-Regeln: Wie oft je Person, nicht zu oft hintereinander, wichtige Termine zuerst (Z1-1 bis Z1-3 seit v2.7.0; freier Zeitraum und neue Bedienung aus EO-2/EO-2b seit v2.8.0)
 

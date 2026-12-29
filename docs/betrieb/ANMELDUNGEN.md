@@ -608,8 +608,9 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
   später den Anmeldeschluss verschiebt oder leert. Ändert ihn jemand direkt in ChurchTools, steht der Hinweis an der Karte
   „Bezahlung“. Das Datum steht in der Bestätigung, in „Deine Anmeldung“, in der Mail nach dem Nachrücken und in der
   Zahlungserinnerung. **Wer erst nach dem Datum nachrückt,** liest in der automatischen Bestätigung das Datum und den Satz
-  „Ist dieser Tag schon vorbei, überweise bitte gleich.“ – ChurchTools kann dort nicht nach dem Tag unterscheiden; die Mails,
-  die ihr selbst schickt, und „Deine Anmeldung“ sagen dann nur noch „gleich“. Eine Kopie und eine Vorlage übernehmen das
+  „Ist dieser Tag schon vorbei, überweise bitte gleich.“ – ChurchTools kann dort nicht nach dem Tag unterscheiden; in den
+  Mails, die ihr selbst schickt, steht dann nur noch „gleich“. „Deine Anmeldung“ nennt weiter das Datum und bittet danach alle, die
+  noch nicht überwiesen haben, es gleich zu tun. Eine Kopie und eine Vorlage übernehmen das
   Datum nicht, dort gilt wieder die übliche Frist von 14 Tagen.
 
 ## Formular und Gestaltung

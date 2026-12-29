@@ -4,7 +4,7 @@ import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { istLeitung, mailGueltig } from '@shared/anmeldung/formular';
 import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
 import { heuteImKalender } from '@shared/ct/zeit';
-import { fristAn } from '@shared/anmeldung/zahlungsziel';
+import { ueberweisenSatz } from '@shared/anmeldung/zahlungsziel';
 import { FormularFuss } from './FormularFuss';
 import { FormularRahmen, type Ansicht } from './FormularRahmen';
 import s from './AnmeldeFormular.module.scss';
@@ -150,13 +150,7 @@ export function DeineAnmeldung({
         {bankZeigen && (
           <section className={s.sec} aria-label="Bezahlung">
             <h2>Bezahlung</h2>
-            <p className={s.help}>
-              Bitte überweise den Betrag aus deiner Anmeldung
-              {b.fristTage > 0
-                ? ` bis ${b.fristTage} Tage nach der Anmeldung`
-                : fristAn(b, heuteImKalender())}
-              .
-            </p>
+            <p className={s.help}>{ueberweisenSatz(b, heuteImKalender())}</p>
             <dl className={s.bank}>
               {b.kontoinhaber && (
                 <>

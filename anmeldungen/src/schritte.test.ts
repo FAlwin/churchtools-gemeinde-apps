@@ -111,6 +111,7 @@ describe('Schritt „Bezahlung“ und das feste Zahlungsziel', () => {
       expect(s(bis)).toMatchObject({
         fertig: false,
         text: 'Bankverbindung da · Zahlungsziel passt nicht',
+        satz: 'Das Zahlungsziel passt nicht zum Anmeldeschluss – bitte anpassen.',
       });
   });
 });

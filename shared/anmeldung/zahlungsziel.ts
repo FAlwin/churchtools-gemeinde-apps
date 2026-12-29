@@ -55,6 +55,20 @@ export function fristAn(b: Frist, heute: string): string {
 }
 
 /**
+ * **Der Satz auf „Deine Anmeldung“.** Die Seite weiß nicht, ob schon bezahlt ist – nach dem Datum steht darum nicht für alle
+ * „gleich“, sondern nur für die, die noch nicht überwiesen haben.
+ */
+export function ueberweisenSatz(b: Frist, heute: string): string {
+  const frist = b.fristAm
+    ? ` bis zum ${tagPunkt(b.fristAm)}`
+    : b.fristTage > 0
+      ? ` bis ${b.fristTage} Tage nach der Anmeldung`
+      : '';
+  const danach = vorbei(b, heute) ? ' Hast du noch nicht überwiesen, dann bitte gleich.' : '';
+  return `Bitte überweise den Betrag aus deiner Anmeldung${frist}.${danach}`;
+}
+
+/**
  * **Für die automatische Bestätigung** – sie steht fest in ChurchTools und kennt keinen heutigen Tag; Bedingungen gibt es
  * dort nur für „Feld gefüllt“. Wer nach dem Datum nachrückt, liest darum den zweiten Satz. `§bank§` ersetzt `ablaufMails`.
  */

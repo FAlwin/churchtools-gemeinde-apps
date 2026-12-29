@@ -20,6 +20,8 @@ export interface Schritt {
   /** Was dazu eingestellt ist – oder was fehlt. */
   text: string;
   fertig: boolean;
+  /** Eigener Satz im Band statt des üblichen aus `NAECHSTER`. */
+  satz?: string;
 }
 
 /** Fragen, die jemand beantworten kann: an, und nicht nur Text (Überschrift, Hinweis, Trenner). */
@@ -72,6 +74,9 @@ export function schritteBisZurFreigabe(
       titel: 'Bezahlung',
       text: `Bankverbindung ${e.bezahlung.iban ? 'da' : 'fehlt'}${zielPasst ? '' : ' · Zahlungsziel passt nicht'}`,
       fertig: !!e.bezahlung.iban && zielPasst,
+      ...(e.bezahlung.iban && !zielPasst
+        ? { satz: 'Das Zahlungsziel passt nicht zum Anmeldeschluss – bitte anpassen.' }
+        : {}),
     });
   schritte.push({
     id: 'freigeben',
@@ -97,7 +102,7 @@ export const NAECHSTER: Record<SchrittId, { satz: string; knopf: string }> = {
     knopf: 'Formular öffnen',
   },
   bezahlung: {
-    satz: 'Prüf Bankverbindung und Zahlungsziel – beides steht in der Bestätigung.',
+    satz: 'Trag die Bankverbindung ein – sie steht in der Bestätigung.',
     knopf: 'Bezahlung eintragen',
   },
   freigeben: {

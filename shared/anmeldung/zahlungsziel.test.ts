@@ -8,6 +8,7 @@ import {
   ohneFristAm,
   schlussTag,
   ueberweisenAbsatz,
+  ueberweisenSatz,
 } from './zahlungsziel';
 
 const tage = (n: number): Bezahlung => ({ ...STANDARD_BEZAHLUNG, fristTage: n });
@@ -47,6 +48,18 @@ describe('Wortlaut', () => {
     expect(fristAn(datum('2027-05-01'), '2027-05-01')).toBe(' bis zum 01.05.2027');
     expect(fristAn(datum('2027-05-01'), '2027-05-02')).toBe(' gleich');
     expect(fristAn(tage(14), '2027-05-02')).toBe('');
+  });
+
+  it('„Deine Anmeldung“: nach dem Datum bleibt es stehen, „gleich“ gilt nur, wenn noch nicht überwiesen ist', () => {
+    const start = 'Bitte überweise den Betrag aus deiner Anmeldung';
+    expect(ueberweisenSatz(datum('2027-05-01'), '2027-05-01')).toBe(`${start} bis zum 01.05.2027.`);
+    expect(ueberweisenSatz(datum('2027-05-01'), '2027-05-02')).toBe(
+      `${start} bis zum 01.05.2027. Hast du noch nicht überwiesen, dann bitte gleich.`,
+    );
+    expect(ueberweisenSatz(tage(14), '2027-05-02')).toBe(
+      `${start} bis 14 Tage nach der Anmeldung.`,
+    );
+    expect(ueberweisenSatz(tage(0), '2027-05-02')).toBe(`${start}.`);
   });
 
   it('automatische Bestätigung: Datum mit dem Satz für Nachrücker; Tage und keine Frist wie bisher', () => {

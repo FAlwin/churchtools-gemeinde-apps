@@ -339,7 +339,7 @@ function Dienstplaner() {
     () =>
       start
         ? ctCsvImport({
-            gruppen: planbareDienstgruppen(start),
+            gruppen: start.dienstgruppen,
             darfAbwesenheiten: start.rechte.abwesenheitenAller,
             zeitzone,
             onGeschrieben: () => setImportStand((n) => n + 1),

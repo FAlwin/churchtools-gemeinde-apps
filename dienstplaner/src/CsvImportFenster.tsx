@@ -81,7 +81,7 @@ export function CsvImportFenster({
     ...quelle,
     gruppe,
     spalten: plan.spalten.map((_, i) => i),
-    antwortenAus: anschluss.gruppenIds,
+    ladeAntworten: anschluss.ladeAntworten,
   });
   const gruppeId = gruppe?.gruppe?.id;
   const { ablageStand } = anschluss;

@@ -65,10 +65,10 @@ const alles: Schreiben = (_g, auftraege) =>
 function oeffnen(
   o: Partial<CsvImportAnschluss> & { start?: typeof START; antworten?: AntwortenLader } = {},
 ) {
-  const { start = nurMusik, antworten, ...mehr } = o;
+  const { start = nurMusik, antworten = () => Promise.resolve(ANTWORTEN), ...mehr } = o;
   localStorage.setItem('dienstplaner.planen.ansicht', JSON.stringify({ unteransicht: 'matrix' }));
   const anschluss: CsvImportAnschluss = {
-    gruppenIds: [3, 4],
+    ladeAntworten: antworten,
     darfAbwesenheiten: true,
     ablageStand: () => Promise.resolve('bereit'),
     schreiben: alles,
@@ -92,7 +92,7 @@ function oeffnen(
           ]),
         )
       }
-      ladeAntworten={antworten ?? (() => Promise.resolve(ANTWORTEN))}
+      ladeAntworten={antworten}
       csvImport={anschluss}
     />,
   );
@@ -158,7 +158,24 @@ describe('Aus CSV einlesen', () => {
     fireEvent.click(within(f).getByRole('button', { name: /Nicht übernommen/ }));
     within(f).getByText('ChurchTools hat die Abwesenheit nicht bestätigt');
     within(f).getByText('Ben Test, So, 15.11. 09:00 Gottesdienst');
-    within(f).getByText('Die Antwort wurde inzwischen geändert und bleibt stehen');
+    within(f).getByText(/eine andere Antwort oder eine Abwesenheit, und die bleibt/);
+  });
+
+  it('das alte Ja ließ sich nicht entfernen: gesagt, was das heißt und wen es betrifft', async () => {
+    const f = oeffnen({
+      schreiben: (_g, a) =>
+        Promise.resolve(
+          a.map((auftrag, i) => ({
+            auftrag,
+            ok: true,
+            ...(i === 1 && { alteAntwortBleibt: true }),
+          })),
+        ),
+    });
+    await lade(f, DATEI);
+    fireEvent.click(await uebernehmen(f));
+    const satz = await within(f).findByText(/noch gespeichert/);
+    expect(satz.textContent).toMatch(/zählt es wieder.*Ben Test, So, 15\.11\./);
   });
 
   it('während des Schreibens lässt sich das Fenster nicht schließen; scheitert der Anfang, steht es da', async () => {

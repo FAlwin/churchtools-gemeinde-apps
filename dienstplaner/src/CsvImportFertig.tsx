@@ -19,7 +19,7 @@ function schreibText(e: ImportErgebnis & { ok: false }): { text: string; tipp?: 
   switch (g) {
     case 'geaendert':
       return {
-        text: 'Die Antwort wurde inzwischen geändert und bleibt stehen',
+        text: 'Inzwischen steht dort eine andere Antwort oder eine Abwesenheit, und die bleibt',
         tipp: 'Lies die Datei noch einmal ein, dann siehst du den neuen Stand.',
       };
     case 'unklar':
@@ -44,12 +44,7 @@ function schreibText(e: ImportErgebnis & { ok: false }): { text: string; tipp?: 
             : 'ChurchTools erlaubt dir nicht, alle Antworten dieser Person zu lesen oder zu ändern',
       };
     default:
-      return e.teilweise
-        ? {
-            text: 'Nur für einen Teil der Dienstgruppen dieser Person gespeichert',
-            tipp: NOCHMAL,
-          }
-        : { text: grundSatz(g).replace(/\.$/, '') };
+      return { text: grundSatz(g).replace(/\.$/, '') };
   }
 }
 
@@ -77,8 +72,9 @@ export function CsvImportFertig({ ergebnis, wer, vorherNicht }: CsvImportAusgang
       </div>
       {alteBleibt.length > 0 && (
         <p className={styles.hinweis}>
-          Das alte Ja oder Vielleicht ließ sich nicht entfernen. Die Abwesenheit gilt trotzdem:{' '}
-          {alteBleibt.map((x) => x.wer).join(' · ')}
+          Die Abwesenheit steht und gilt. Das alte Ja oder Vielleicht ist aber noch gespeichert:
+          Wird die Abwesenheit gelöscht, zählt es wieder. Wer keine Abwesenheiten sehen darf, sieht
+          es weiter. Betrifft: {alteBleibt.map((x) => x.wer).join(' · ')}
         </p>
       )}
       <div className={styles.karte}>

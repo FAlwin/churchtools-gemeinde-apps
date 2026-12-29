@@ -133,9 +133,17 @@ export function csvLesen(roh: string): CsvGelesen {
   const [ueberschrift, ...rest] = beste.saetze;
   const breite = ueberschrift.felder.length;
   if (breite > CSV_MAX_SPALTEN || beste.saetze.length > CSV_MAX_ZEILEN) return fehler('zu-gross');
+  // Hinter der letzten benannten Spalte darf nichts stehen.
+  const benannt = ueberschrift.felder
+    .map((f) => f.trim())
+    .join('\n')
+    .trimEnd()
+    .split('\n').length;
   const zeilen: CsvZeile[] = [];
   for (const s of rest) {
-    if (s.felder.slice(breite).some((f) => f.trim() !== ''))
+    // Auch wenn das Überzählige leer ist: Dann sind die Antworten davor vielleicht verrutscht. Excel und Numbers hängen Trennzeichen
+    // an alle Zeilen, auch an die Überschrift – das passt.
+    if (s.felder.length > breite || s.felder.slice(benannt).some((f) => f.trim() !== ''))
       return fehler('spalten', `(Zeile ${s.nr})`);
     zeilen.push({
       nr: s.nr,

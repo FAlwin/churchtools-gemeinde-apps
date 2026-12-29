@@ -3,6 +3,7 @@
 import type { Wert } from '../ct/modulDaten';
 import type { EntwurfPort } from './entwuerfe';
 import { Fehler } from './einteilen.testutil';
+import { nachtraegeJePerson } from './nachtrag';
 import { personenWertAus } from './verfuegbarkeit';
 
 type Auftrag = { method: 'POST' | 'PUT' | 'DELETE'; kat: number; json?: unknown };
@@ -74,5 +75,6 @@ export function speicher() {
   const inKat = (kat: number) => s.werte.filter((w) => w.dataCategoryId === kat);
   const eigene = (kat: number, person: number) =>
     inKat(kat).filter((w) => personenWertAus(w)?.person === person);
-  return { s, port, inKat, eigene };
+  const nachtrag = (kat: number, person: number) => nachtraegeJePerson(inKat(kat)).get(person);
+  return { s, port, inKat, eigene, nachtrag };
 }

@@ -1,7 +1,7 @@
 /**
- * **Der CSV-Import am echten ChurchTools** (Scheibe Z4): sucht die Ablagen „Antworten …“ der planbaren Dienstgruppen und reicht
- * sie dem Schreibkern (`shared/dienstplan/csvImportSchreiben.ts`, dort alle Regeln). Wie bei `ladeAntworten` gilt „sehen“ zum
- * Lesen, geschrieben wird nur, wo die Ablage `bereit` ist.
+ * **Der CSV-Import am echten ChurchTools** (Scheibe Z4): sucht die Ablagen „Antworten …“ aller Dienstgruppen und reicht sie
+ * dem Schreibkern (`shared/dienstplan/csvImportSchreiben.ts`, dort alle Regeln). Gelesen wird aus **jeder**, die man sehen darf –
+ * für die Vorschau genauso (`ladeAntworten`), sonst gälte ein neuerer Stand als „geändert“. Geschrieben wird nur in die gewählte.
  */
 import type { Lauf } from '@shared/ct/lauf';
 import type { Dienstgruppe } from '@shared/ct/dienstgruppen';
@@ -14,14 +14,15 @@ import {
 import { modulRechteAus, type SchubladenStand } from '@shared/dienstplan/entwuerfe';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { abwesenheitPort } from '@ui/ct/abwesenheitPort';
+import { ladeAntworten, type AntwortenLader } from './ladeAntworten';
 import { modulId, port } from './ladeEntwuerfe';
 import { antwortenAblage, antwortenAblageStand } from './ladeVerfuegbarkeit';
 import { MODUL_KUERZEL } from './start';
 
 /** Was das Fenster braucht – `Planen` bekommt es von der App. */
 export interface CsvImportAnschluss {
-  /** Alle planbaren Dienstgruppen, auch die gerade ausgeblendeten. */
-  gruppenIds: readonly number[];
+  /** Die Antworten aus allen sichtbaren Ablagen, für die Vorschau. */
+  ladeAntworten: AntwortenLader;
   /** `churchservice: manage absent`. */
   darfAbwesenheiten: boolean;
   /** Darf man in die Ablage dieser Dienstgruppe schreiben? Wirft bei Lesefehlern. */
@@ -35,6 +36,7 @@ export interface CsvImportAnschluss {
 }
 
 export function ctCsvImport(o: {
+  /** Alle Dienstgruppen, nicht nur die planbaren. */
   gruppen: readonly Dienstgruppe[];
   darfAbwesenheiten: boolean;
   zeitzone: string;
@@ -42,7 +44,7 @@ export function ctCsvImport(o: {
   onGeschrieben: () => void;
 }): CsvImportAnschluss {
   return {
-    gruppenIds: o.gruppen.map((g) => g.id),
+    ladeAntworten: () => ladeAntworten(o.gruppen),
     darfAbwesenheiten: o.darfAbwesenheiten,
     ablageStand: antwortenAblageStand,
     async schreiben(gruppeId, auftraege, lauf) {
@@ -65,8 +67,7 @@ export function ctCsvImport(o: {
             abwesenheiten: abwesenheitPort,
             modul,
             lesbar: ablagen.map((a) => a.kategorie),
-            bereit: ablagen.filter((a) => a.stand === 'bereit').map((a) => a.kategorie),
-            ziel: ablagen.find((a) => a.id === gruppeId)?.kategorie ?? null,
+            ziel: ablagen.find((a) => a.id === gruppeId && a.stand === 'bereit')?.kategorie ?? null,
             zeitzone: o.zeitzone,
             heute: heuteImKalender(),
             lauf,

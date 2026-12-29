@@ -49,11 +49,23 @@ describe('csvLesen', () => {
       ['Ben', ''],
     ]);
   });
-  it('fehlende Felder am Ende sind leer, zusätzliche leere stören nicht', () => {
-    expect(lesen('Name;A;B\nAnna\nBen;1;2;;').zeilen.map((z) => z.felder)).toEqual([
+  it('fehlende Felder am Ende sind leer', () => {
+    expect(lesen('Name;A;B\nAnna\nBen;1;2').zeilen.map((z) => z.felder)).toEqual([
       ['Anna', '', ''],
       ['Ben', '1', '2'],
     ]);
+  });
+  it('Trennzeichen am Ende jeder Zeile, auch der Überschrift (Excel, Numbers), stören nicht', () => {
+    expect(lesen('Name;A;;\nAnna;1;;\nBen;2;;').zeilen.map((z) => z.felder.slice(0, 2))).toEqual([
+      ['Anna', '1'],
+      ['Ben', '2'],
+    ]);
+  });
+  it.each([
+    ['ein leeres Feld mehr als die Überschrift', 'Name;A;B\nAnna;Ja;Nein\nBen;;Ja;'],
+    ['ein Wert hinter der letzten benannten Spalte', 'Name;A;B;\nAnna;Ja;Nein;\nBen;;Ja;Nein'],
+  ])('verrutschte Spalten kommen nie durch: %s', (_, text) => {
+    expect(csvLesen(text)).toMatchObject({ ok: false });
   });
   it('nimmt das Hochkomma nur vor einer Formel weg', () => {
     expect(lesen("Name;A\n'=1;'s Haus").zeilen[0].felder).toEqual(['=1', "'s Haus"]);

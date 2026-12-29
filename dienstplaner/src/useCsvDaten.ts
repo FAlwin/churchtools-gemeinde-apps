@@ -34,11 +34,6 @@ export function useCsvDaten(
     /** Indizes in `plan.spalten`. */
     spalten: readonly number[];
     gruppe: PlanGruppe | undefined;
-    /**
-     * Woraus die Antworten gelesen werden, wenn nicht nur aus `gruppen`: Der Import schreibt in alle Ablagen der planbaren
-     * Dienstgruppen und muss darum aus denselben lesen – sonst gälte ein neuerer Stand aus einer ausgeblendeten als „geändert“.
-     */
-    antwortenAus?: readonly number[];
   },
 ) {
   const { plan, gruppen, gruppe } = o;
@@ -54,7 +49,7 @@ export function useCsvDaten(
     [...new Set(gruppen.flatMap(ctGruppenVon))],
     zeitraum,
   );
-  const antw = usePersonenAntworten(o.ladeAntworten, o.antwortenAus ?? ids);
+  const antw = usePersonenAntworten(o.ladeAntworten, ids);
   const regeln = useAbfrageRegeln(o.ladeAbfragen, ids, o.heute);
 
   const gruppeId = gruppe?.gruppe?.id;

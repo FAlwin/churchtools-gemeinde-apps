@@ -146,7 +146,7 @@ describe('Schreiben', () => {
     expect(Object.keys(personenWertAus(eigene(K1, ANNA)[0])!.antworten)).toEqual(['2', '3']);
   });
 
-  it('nur Vergangenes oder leer → eigener Wert wird gelöscht, kein leerer geschrieben', async () => {
+  it('nur Vergangenes oder leer → ein leerer Wert bleibt, sein `stand` hält ältere Stände zurück', async () => {
     const { port, s, eigene } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     const r = await eigeneAntwortenSchreiben(
@@ -158,11 +158,11 @@ describe('Schreiben', () => {
       HEUTE,
     );
     expect(r).toEqual([{ kategorie: K1, ok: true }]);
-    expect(eigene(K1, ANNA)).toHaveLength(0);
-    expect(s.auftraege.at(-1)?.method).toBe('DELETE');
+    expect(eigene(K1, ANNA).map((w) => personenWertAus(w)?.antworten)).toEqual([{}]);
+    expect(s.auftraege.at(-1)?.method).toBe('PUT');
     // Leer und nichts da: nichts zu tun, trotzdem Erfolg, kein Schreibvorgang
     const n = s.auftraege.length;
-    expect(await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, {}, HEUTE)).toEqual([
+    expect(await eigeneAntwortenSchreiben(port, MODUL, [K1], BERT, {}, HEUTE)).toEqual([
       { kategorie: K1, ok: true },
     ]);
     expect(s.auftraege).toHaveLength(n);
@@ -207,7 +207,7 @@ describe('Schreiben', () => {
     ]);
   });
 
-  it('Nachlesen: Löschen ohne Wirkung → nicht-angekommen', async () => {
+  it('Nachlesen: Leeren ohne Wirkung → nicht-angekommen', async () => {
     const { port, s } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     s.verschlucken.add(K1);
@@ -347,18 +347,26 @@ describe('Lesen', () => {
     });
   });
 
-  it('eine Kategorie nicht lesbar: die übrigen zählen; keine lesbar → Fehler, nicht „leer“', async () => {
+  it('eine Kategorie ohne Recht: die übrigen zählen; vorübergehend, abgemeldet oder keine lesbar → Fehler, nicht „leer“', async () => {
     const { port, s } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K2], ANNA, A1, HEUTE);
-    s.lesenWirft.set(K1, new Fehler(503));
+    s.lesenWirft.set(K1, new Fehler(403));
     expect(await eigeneAntwortenLesen(port, MODUL, [K1, K2], ANNA)).toMatchObject({
       ok: true,
       wert: { antworten: A1 },
     });
+    for (const [status, grund] of [
+      [503, 'voruebergehend'],
+      [401, 'abgemeldet'],
+    ] as const) {
+      s.lesenWirft.set(K1, new Fehler(status));
+      expect(await eigeneAntwortenLesen(port, MODUL, [K1, K2], ANNA)).toEqual({ ok: false, grund });
+    }
+    s.lesenWirft.set(K1, new Fehler(403));
     s.lesenWirft.set(K2, new Fehler(403));
     expect(await eigeneAntwortenLesen(port, MODUL, [K1, K2], ANNA)).toEqual({
       ok: false,
-      grund: 'voruebergehend',
+      grund: 'kein-recht',
     });
   });
 
@@ -763,11 +771,11 @@ describe('Vertretung gesucht – Markierung im eigenen Wert', () => {
     expect(await markierungen(port, [K1])).toEqual({ [SCHLUESSEL]: markierung() });
   });
 
-  it('ohne Antworten UND ohne Markierung wird der Wert gelöscht wie bisher', async () => {
+  it('ohne Antworten UND ohne Markierung bleibt ein leerer Wert', async () => {
     const { port, eigene } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, {}, HEUTE);
-    expect(eigene(K1, ANNA)).toHaveLength(0);
+    expect(eigene(K1, ANNA).map((w) => personenWertAus(w)?.antworten)).toEqual([{}]);
   });
 
   it('Vergangenes fällt aus den Markierungen heraus – beim Speichern der Antworten und beim ausdrücklichen Schreiben', async () => {
@@ -1070,7 +1078,7 @@ describe('„Fertig“ bei „Nur abwesend“ – Bestätigung im eigenen Wert (
     expect(await bestaetigt(port, K1)).toEqual(vorher);
   });
 
-  it('der Wert bleibt wegen der Bestätigung stehen, auch wenn alle Antworten entfernt werden; ohne alles wird er gelöscht', async () => {
+  it('der Wert bleibt wegen der Bestätigung stehen, auch wenn alle Antworten entfernt werden', async () => {
     const { port, eigene } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     await fertigMarkieren(port, MODUL, [K1], ANNA, ABFRAGE, HEUTE);
@@ -1079,11 +1087,6 @@ describe('„Fertig“ bei „Nur abwesend“ – Bestätigung im eigenen Wert (
     ]);
     expect(eigene(K1, ANNA)).toHaveLength(1);
     expect(Object.keys((await bestaetigt(port, K1)) ?? {})).toEqual([ABFRAGE]);
-    // Ohne Antworten, Vertretung UND Bestätigung: gelöscht (der Erzeuger mit leerem `fertig` – hier direkt über ein Doppel-Wert-Beispiel).
-    const frisch = speicher();
-    await eigeneAntwortenSchreiben(frisch.port, MODUL, [K1], ANNA, A1, HEUTE);
-    await eigeneAntwortenSchreiben(frisch.port, MODUL, [K1], ANNA, {}, HEUTE);
-    expect(frisch.eigene(K1, ANNA)).toHaveLength(0);
   });
 
   it('abwärtskompatibel: ein alter Wert ohne das Feld gilt (fertig leer); ohne Bestätigung schreibt der Erzeuger kein Feld', async () => {

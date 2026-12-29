@@ -75,7 +75,7 @@ import { schilder } from '@shared/dienstplan/vertretung';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { dienstFarben } from './personenFarben';
 import { listenStand } from './listenStand';
-import { useCsvExport } from './useCsvExport';
+import { useCsv } from './useCsv';
 import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { fehlerHinweis, useEinteilen, type WerKannZurueck } from './useEinteilen';
 import { VorgabeFach } from './VorgabeFach';
@@ -443,7 +443,7 @@ export function Planen({
           .map((g) => plan.gruppen.find((x) => schluessel(x) === schluessel(g)) ?? g)
       : [];
   const erinnernGruppen: PlanGruppe[] = erinnern ? planbareGruppen : [];
-  const csv = useCsvExport({
+  const csv = useCsv({
     plan,
     spalten: teilenSpalten,
     gruppen: planbareGruppen,

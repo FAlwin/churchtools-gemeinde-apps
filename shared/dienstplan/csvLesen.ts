@@ -38,7 +38,7 @@ export type CsvGelesen =
     }
   | { ok: false; fehler: CsvFehler; text: string };
 
-const TEXTE: Record<CsvFehler, string> = {
+export const CSV_FEHLER_TEXT: Record<CsvFehler, string> = {
   leer: 'Die Datei ist leer.',
   'zu-gross': 'Die Datei ist zu groß.',
   anfuehrung: 'Die Datei ist beschädigt: Ein Anführungszeichen passt nicht.',
@@ -50,7 +50,7 @@ const TEXTE: Record<CsvFehler, string> = {
 const fehler = (art: CsvFehler, zusatz = ''): CsvGelesen => ({
   ok: false,
   fehler: art,
-  text: zusatz ? `${TEXTE[art]} ${zusatz}` : TEXTE[art],
+  text: zusatz ? `${CSV_FEHLER_TEXT[art]} ${zusatz}` : CSV_FEHLER_TEXT[art],
 });
 
 /** Zerlegt mit einem Trennzeichen. `kaputt` = Zeile des unpassenden Anführungszeichens; `saetze` sind die davor. */

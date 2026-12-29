@@ -14,7 +14,7 @@ type Eingabe = Pick<CsvExportDaten, 'spalten' | 'gruppen' | 'heute' | 'ladeAbfra
  * Der Eintrag „Als CSV exportieren …“ im ⋯-Menü von „Planen“ und sein Fenster. Ohne Plan, Anschluss oder eine
  * Dienstgruppe, die man planen darf (`gruppen`), gibt es den Eintrag nicht.
  */
-export function useCsvExport(o: Eingabe) {
+export function useCsv(o: Eingabe) {
   const [offen, setOffen] = useState(false);
   const { plan, ladePersonen, ladeAntworten } = o;
   const da = !!plan && !!ladePersonen && !!ladeAntworten && o.gruppen.length > 0;

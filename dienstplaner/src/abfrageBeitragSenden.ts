@@ -59,7 +59,12 @@ export function beitragAnschluss(
         id = ctId((neu as { id?: unknown } | null | undefined)?.id);
       } catch (e) {
         if (e instanceof ChurchToolsBremst)
-          return { art: 'nicht', warum: fehlerMeldung(e).text, gebremst: true };
+          return {
+            art: 'nicht',
+            warum:
+              'ChurchTools bremst gerade. Du kannst ihn später in ChurchTools von Hand schreiben.',
+            gebremst: true,
+          };
         if (abgelehnt(e)) return { art: 'nicht', warum: fehlerMeldung(e).text };
         // Nicht `fehlerMeldung`: Sie rät zum Wiederholen – genau das darf hier nicht passieren.
         return { art: 'unklar', warum: 'ChurchTools hat nicht verlässlich geantwortet.' };

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
@@ -153,6 +153,14 @@ export function AbfrageFenster({
   const [arbeitet, setArbeitet] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
+  // Die Meldungen stehen oben: Wer unten auf „Abfrage starten“ getippt hat, sähe sie sonst nicht. Von Hand, nie `scrollIntoView`.
+  const meldungsAnker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    for (let e = meldungsAnker.current?.parentElement; e; e = e.parentElement) {
+      e.scrollTop = 0;
+      if (e.getAttribute('role') === 'dialog') break;
+    }
+  }, [meldung, problem]);
   const [beendenFrage, setBeendenFrage] = useState(false);
   /** Die Hilfsgruppe ist nicht leer (Reste einer früheren Abfrage) – „Gruppe leeren“ wird angeboten. */
   const [leerenAngebot, setLeerenAngebot] = useState(false);
@@ -565,6 +573,7 @@ export function AbfrageFenster({
   );
   const meldungen = (
     <>
+      <span ref={meldungsAnker} />
       {meldung && (
         <p className={styles.status} role="status">
           {meldung}

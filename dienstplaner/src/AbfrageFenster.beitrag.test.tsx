@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
+import { ChurchToolsBremst, KeinSpeicherRecht } from '@ui/ct/verbindung';
 import { diensteAus } from '@shared/ct/dienste';
 import {
   VORSCHLAG_PLAN,
@@ -56,7 +57,11 @@ const stand = (inhalt: AbfragenInhalt = standardInhalt()): AbfragenStand => ({
 
 /** ChurchTools unter dem Anschluss: Gruppen 9 (Chor) und 6 (Band), je mit Recht. */
 function ct(
-  o: { recht?: Record<number, boolean | Error>; post?: (gruppe: number) => Promise<unknown> } = {},
+  o: {
+    recht?: Record<number, boolean | Error>;
+    post?: (gruppe: number) => Promise<unknown>;
+    nachlesen?: () => Promise<unknown>;
+  } = {},
 ) {
   const posts: { groupId: number; title: string; content: string }[] = [];
   const port: CtPort = {
@@ -70,7 +75,7 @@ function ct(
           ? Promise.reject(recht)
           : Promise.resolve({ churchdb: { '+create post group intern': recht } } as T);
       }
-      return Promise.resolve({ id: 19 } as T);
+      return (o.nachlesen ?? (() => Promise.resolve({ id: 19 })))() as Promise<T>;
     },
     schicken: (_pfad, _methode, json) => {
       const b = json as (typeof posts)[number];
@@ -332,26 +337,23 @@ describe('Nach dem Start', () => {
     },
   );
 
+  const da = () => Promise.resolve({ id: 19 });
+  const scheitert = (e: Error) => () => Promise.reject(e);
   it.each([
-    [
-      '403',
-      () => Promise.reject(new ApiError(400, 'Forbidden to create post')),
-      /wurde nicht veröffentlicht/,
-    ],
-    [
-      '5xx',
-      () => Promise.reject(new ApiError(502, 'kaputt')),
-      /ist unklar.*in ChurchTools nachsehen/,
-    ],
+    ['403', scheitert(new KeinSpeicherRecht('Kein Recht.')), da, /wurde nicht veröffentlicht/],
+    ['429', scheitert(new ChurchToolsBremst(60_000)), da, /wurde nicht veröffentlicht/],
+    ['5xx', scheitert(new ApiError(502, 'kaputt')), da, /ist unklar.*in ChurchTools nachsehen/],
     [
       'Netz',
-      () => Promise.reject(new TypeError('Failed to fetch')),
+      scheitert(new TypeError('Failed to fetch')),
+      da,
       /ist unklar.*in ChurchTools nachsehen/,
     ],
+    ['Nachlesen fehlt', da, scheitert(new ApiError(404, 'weg')), /ist unklar.*nicht nachlesen/],
   ])(
     'Beitrag scheitert (%s): die Abfrage läuft, die Meldung sagt genau was',
-    async (_n, post, satz) => {
-      const { welt, speichern } = zeige({ welt: ct({ post }) });
+    async (_n, post, nachlesen, satz) => {
+      const { welt, speichern } = zeige({ welt: ct({ post, nachlesen }) });
       await anhakenUndStarten();
       const meldung = await screen.findByRole('alert');
       expect(meldung.textContent).toMatch(/^Die Abfrage läuft\./);
@@ -364,6 +366,16 @@ describe('Nach dem Start', () => {
       expect(welt.posts).toHaveLength(1);
     },
   );
+
+  it('nichts wird gemerkt: nach „Abfrage beenden“ ist der Haken wieder aus', async () => {
+    zeige();
+    await anhakenUndStarten();
+    await screen.findByText(/Der Beitrag steht/);
+    fireEvent.click(await laeuft());
+    const knoepfe = await screen.findAllByRole('button', { name: /beenden/i });
+    fireEvent.click(knoepfe[knoepfe.length - 1]);
+    expect((await haken()).checked).toBe(false);
+  });
 
   it('Doppelklick: eine Abfrage, ein Beitrag', async () => {
     let fertig: (v: unknown) => void = () => {};

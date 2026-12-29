@@ -3,6 +3,7 @@
  * „möchte Zugang“ > „kein Zugang“. Er wird EINMAL gerechnet (beim Zusammenstellen der Liste, `mitgliederstandAus`) und von
  * Etikett, Spalte und Filter nur noch gelesen. Wen eine Einladung trifft, steht in `zugang.ts` (E118).
  */
+import { istAktiveMitgliedschaft } from '../ct/gruppen';
 import type { OeffentlicheEinstellungen } from './formular';
 
 // ── Der Zustand je Person ───────────────────────────────────────────────────────────────────────────────────────
@@ -78,6 +79,7 @@ export function moechteZugangIds(
     personId?: number;
     groupTypeRoleId?: number;
     groupMemberStatus?: string;
+    memberEndDate?: string | null;
   }[],
   leitung: ReadonlySet<number>,
 ): Set<number> {
@@ -85,7 +87,7 @@ export function moechteZugangIds(
   for (const m of mitglieder)
     if (
       typeof m.personId === 'number' &&
-      m.groupMemberStatus === 'active' &&
+      istAktiveMitgliedschaft(m) &&
       !leitung.has(m.groupTypeRoleId ?? -1)
     )
       ids.add(m.personId);

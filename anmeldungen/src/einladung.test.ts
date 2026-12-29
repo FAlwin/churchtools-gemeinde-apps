@@ -46,7 +46,12 @@ interface G {
   note: string;
   settings: Record<string, unknown>;
   newMember: Record<string, unknown>;
-  mitglieder: { personId: number; groupTypeRoleId: number; groupMemberStatus: string }[];
+  mitglieder: {
+    personId: number;
+    groupTypeRoleId: number;
+    groupMemberStatus: string;
+    memberEndDate?: string | null;
+  }[];
 }
 interface R {
   id: number;
@@ -183,11 +188,14 @@ function ct() {
       if (mm && (m === 'PUT' || m === 'PATCH')) {
         if (schluckeMitglied) return json(200, {});
         const person = Number(mm[1]);
+        const alt = g.mitglieder.find((x) => x.personId === person)?.memberEndDate;
         g.mitglieder = g.mitglieder.filter((x) => x.personId !== person);
         g.mitglieder.push({
           personId: person,
           groupTypeRoleId: Number(body.groupTypeRoleId),
           groupMemberStatus: String(body.groupMemberStatus),
+          // Wie gemessen: Das Enddatum bleibt stehen, solange es nicht mitgeschickt wird.
+          ...(alt && !('memberEndDate' in body) ? { memberEndDate: alt } : {}),
         });
         return json(200, {});
       }
@@ -378,6 +386,24 @@ describe('Einladung einrichten (L4)', () => {
     expect(routinen.size).toBe(1);
     expect(schreibend().filter((a) => a !== 'PATCH /routines/101')).toEqual([]);
     expect(ablage.gemerkt).toEqual([100]);
+  });
+
+  it('die Leitung ist beendet (Status bleibt „active“): wer einrichtet, wird wieder Leitung – das Enddatum ist weg', async () => {
+    await einladungEinrichten(JETZT);
+    gruppen.get(100)!.mitglieder = [
+      {
+        personId: ICH,
+        groupTypeRoleId: LEITUNG,
+        groupMemberStatus: 'active',
+        memberEndDate: '2026-12-13',
+      },
+    ];
+    aufrufe = [];
+    await einladungEinrichten(JETZT);
+    expect(schreibend()).toContain('PATCH /groups/100/members/7');
+    expect(gruppen.get(100)!.mitglieder).toEqual([
+      { personId: ICH, groupTypeRoleId: LEITUNG, groupMemberStatus: 'active' },
+    ]);
   });
 
   it('noch nichts festgehalten: Lesen sagt „fehlt“', async () => {

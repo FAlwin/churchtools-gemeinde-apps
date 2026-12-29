@@ -531,6 +531,20 @@ describe('Bearbeiten', () => {
     expect(falsch.schreibend('/members/').map((a) => a.methode)).toEqual(['PATCH']);
   });
 
+  it('beendete Vertrauensperson: zählt nicht mehr – wieder eingetragen, ist das Enddatum weg', async () => {
+    const id = await angelegt();
+    falsch.mitglieder.get(id)!.find((m) => m.personId === 8)!.memberEndDate = '2026-10-20';
+    const vertrauen = async () =>
+      (await nachweisArtenLesen(11)).find((a) => a.id === id)?.vertrauen?.map((p) => p.personId);
+    expect(await vertrauen()).toEqual([7]);
+    await nachweisArtSichern(
+      { gruppeId: id, name: 'Führungszeugnis', einstellungen: E, vertrauen: [7, 8] },
+      ICH,
+    );
+    expect(await vertrauen()).toEqual([7, 8]);
+    expect(falsch.schreibend('/members/').map((a) => a.methode)).toEqual(['PATCH']);
+  });
+
   it('Entfernen nur auf ausdrücklichen Wunsch: ohne eigene Angaben wird die Mitgliedschaft entfernt', async () => {
     const id = await angelegt();
     await nachweisArtSichern(

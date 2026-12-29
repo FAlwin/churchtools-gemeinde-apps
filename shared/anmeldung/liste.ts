@@ -60,6 +60,8 @@ export interface MitgliedRoh {
   groupTypeRoleId?: number;
   groupMemberStatus?: string;
   memberStartDate?: string | null;
+  /** Gesetzt = beendet (der Status bleibt dabei „active“ bzw. „waiting“, gemessen 23.10.2026). */
+  memberEndDate?: string | null;
   waitinglistPosition?: number | null;
   fields?: { id?: unknown; value?: unknown }[];
 }
@@ -234,6 +236,7 @@ export function mitgliederstandAus(
   }
 
   const mitglieder: ListenMitglied[] = [];
+  const absagen: Absage[] = [];
   const da = new Set<number>();
   for (const m of roh) {
     if (typeof m.personId !== 'number' || leitung.has(m.groupTypeRoleId ?? -1)) continue;
@@ -246,6 +249,21 @@ export function mitgliederstandAus(
     }
     const attr = m.person?.domainAttributes;
     const p = personen.get(m.personId);
+    // Beendet, aber noch in der Liste von ChurchTools: wie eine Absage – so bleiben Name und Zahlung sichtbar.
+    if (m.memberEndDate) {
+      absagen.push({
+        personId: m.personId,
+        name: p?.name || m.person?.title || `Person ${m.personId}`,
+        am: tag(m.memberEndDate) ?? '',
+        selbst: false,
+        warVorher: m.groupMemberStatus === 'waiting' ? 'wartet' : 'aktiv',
+        werte,
+        angemeldetAm: tag(dazu.get(m.personId)) ?? tag(m.memberStartDate),
+        email: p?.email ?? null,
+        geburtstag: p?.geburtstag ?? null,
+      });
+      continue;
+    }
     mitglieder.push({
       personId: m.personId,
       vor: attr?.firstName ?? m.person?.title ?? '',
@@ -269,7 +287,6 @@ export function mitgliederstandAus(
     });
   }
 
-  const absagen: Absage[] = [];
   for (const [personId, v] of weg) {
     // Wieder dabei (später neu angemeldet) → keine Absage.
     if (da.has(personId)) continue;

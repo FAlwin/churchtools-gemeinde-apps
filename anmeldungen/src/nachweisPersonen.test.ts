@@ -149,6 +149,7 @@ describe('Personen einer Nachweis-Art lesen', () => {
     falsch.mitgliedSetzen(g.id, { personId: 7, title: 'Lea Leitung', groupTypeRoleId: LEITER });
     dabei(g.id, 11, 'Ben Weg', { groupMemberStatus: 'to_delete' });
     dabei(g.id, 12, 'Cleo Wartet', { groupMemberStatus: 'requested' });
+    dabei(g.id, 13, 'Dora Beendet', { memberEndDate: '2026-10-20' });
     const l = (await nachweisPersonenLesen({ id: g.id, einstellungen: E }, TEILNEHMER))!;
     expect(l.map((p) => p.personId)).toEqual([10]);
   });

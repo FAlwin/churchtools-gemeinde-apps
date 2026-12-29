@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { WEBSITE_LEITUNG } from '@shared/website/zugang';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, Entzogen } from '@ui/ct/fehler';
 import { Einrichtung } from './Einrichtung';
 import * as E from './einrichten';
 import * as R from './rechte';
@@ -158,6 +158,18 @@ describe('Einrichtung: Rechte je Rolle (W3b-1)', () => {
     await waitFor(() => expect(fertig).toHaveBeenCalledTimes(1));
     expect(e.einrichten).toHaveBeenCalledTimes(2);
     expect(re.rechteSetzen).toHaveBeenCalledTimes(2);
+  });
+
+  it('einzelne Rechte in ChurchTools entzogen: eingerichtet, erst der Satz dazu, dann „Weiter“', async () => {
+    re.rechteSetzen.mockRejectedValueOnce(new Entzogen('X steht als entzogen.'));
+    const fertig = vi.fn();
+    render(<Einrichtung start={MIT_RECHTEN} onEingerichtet={fertig} />);
+    await screen.findByLabelText('Stufe von Leiter');
+    fireEvent.click(screen.getByRole('button', { name: 'Einrichten' }));
+    expect(await screen.findByText('X steht als entzogen.')).toBeTruthy();
+    expect(fertig).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(fertig).toHaveBeenCalledTimes(1);
   });
 
   it('„Einrichten“ wartet, bis die Rollen geladen sind (sonst würde ohne Wahl eingerichtet)', async () => {

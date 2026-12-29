@@ -1,6 +1,12 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
-import { inReihenfolge, istVonHand } from '@shared/ct/einrichtung';
+import {
+  entzogenBei,
+  entzogenSatz,
+  inReihenfolge,
+  istBehebbar,
+  istVonHand,
+} from '@shared/ct/einrichtung';
 import {
   kachelUebersicht,
   kachelZahl,
@@ -160,7 +166,8 @@ export function EinrichtungsFenster({
   // Was die App nur prüfen kann: ohne Häkchen, nicht mitgezählt – sonst käme man nie bei „fertig“ an.
   const vonHand = befunde.filter((b) => istVonHand(b.punkt) && b.stand.art !== 'ok');
   const machbar = befunde.filter((b) => !istVonHand(b.punkt));
-  const zeigen = machbar.filter((b) => b.stand.art === 'fehlt' || b.stand.art === 'weggelassen');
+  const zeigen = machbar.filter((b) => istBehebbar(b) || b.stand.art === 'weggelassen');
+  const entzogen = machbar.filter((b) => entzogenBei(b).length > 0);
   const unklar = machbar.filter((b) => b.stand.art === 'nichtPruefbar');
   /** Nichts zu tun, aber auch nicht alles geprüft – dann ist „Fertig“ falsch, nur „Erneut prüfen“ führt weiter. */
   const nurUnklar = zeigen.length === 0 && unklar.length > 0;
@@ -305,12 +312,13 @@ export function EinrichtungsFenster({
                 <b>{b.punkt.titel}:</b> Ließ sich nicht prüfen, daran wird nichts geändert.
               </p>
             ))}
+            <Entzogen befunde={entzogen} ablagen={ablagen} />
             {unklar.length > 0 && !nurUnklar && (
               <TextKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</TextKnopf>
             )}
             {zeigen.length === 0 && !nurUnklar && (
               <p>
-                {vonHand.length > 0
+                {vonHand.length + entzogen.length > 0
                   ? 'Was die App einrichten kann, ist schon eingerichtet.'
                   : 'Alles ist schon eingerichtet.'}
               </p>
@@ -459,6 +467,7 @@ export function EinrichtungsFenster({
           Den Stand findest du später unter {fertigWeg}.
         </p>
         <Weggelassen befunde={jetzt} />
+        <Entzogen befunde={jetzt} ablagen={ablagen} />
         <VonHand befunde={bleibt} ablagen={ablagen} />
       </>
     ) : (
@@ -471,6 +480,7 @@ export function EinrichtungsFenster({
             : `${punkteText(getan.length)} ${getan.length === 1 ? 'ist' : 'sind'} eingerichtet und in ChurchTools nachgeprüft.`}{' '}
           Den Stand findest du später unter {fertigWeg}.
         </p>
+        <Entzogen befunde={jetzt} ablagen={ablagen} />
         <VonHand befunde={bleibt} ablagen={ablagen} />
         {fertigZusatz}
       </>
@@ -520,6 +530,23 @@ function Weggelassen({ befunde }: { befunde: readonly Befund[] }) {
       </ul>
     </section>
   );
+}
+
+/** Was in ChurchTools bewusst entzogen ist: Die App lässt es so, sagt es aber. */
+function Entzogen({
+  befunde,
+  ablagen,
+}: {
+  befunde: readonly Befund[];
+  ablagen: readonly KategorieAngabe[];
+}) {
+  return befunde
+    .filter((b) => entzogenBei(b).length > 0)
+    .map((b) => (
+      <p key={b.punkt.id} className={styles.hinweis}>
+        <b>{b.punkt.titel}:</b> {entzogenSatz(b, ablagen)}
+      </p>
+    ));
 }
 
 /** Was die App nur prüfen kann: gehört gesagt, hält die Einrichtung aber nicht auf. */

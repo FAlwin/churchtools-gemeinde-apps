@@ -19,7 +19,7 @@
  */
 import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import { ctPortMit } from '@ui/ct/ctPort';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
 import { mitgliedAendern, mitgliedAnlegen, mitgliedEntfernen } from '@ui/ct/mitglieder';
 import { ctId } from '@shared/ct/ctId';
@@ -217,23 +217,42 @@ export interface NachweiseSeite {
   /** `typId` null: die Gruppenart gibt es noch nicht. */
   grundlage: Awaited<ReturnType<typeof nachweisGrundlageLesen>>;
   arten: NachweisArtMitPersonen[];
+  /** Was in ChurchTools bewusst entzogen ist und die App darum nicht einrichtet (nur für Admins). */
+  entzogen?: string[];
+}
+
+/** Ein Entzug in ChurchTools hält nichts auf (er ist gewollt und bleibt): Der Satz geht an `melde`, jeder andere Fehler wirft. */
+async function trotzEntzug(schritt: Promise<void>, melde: (text: string) => void): Promise<void> {
+  try {
+    await schritt;
+  } catch (e) {
+    if (!(e instanceof Entzogen)) throw e;
+    melde(e.message);
+  }
 }
 
 /**
  * **Beim Öffnen durch einen Admin nachziehen** (N3a, E19/E22): fehlende Rechte der Leiter-Rolle (z. B. 10107 bei Arten von
  * vor N3a, „Gruppen eines Gruppentyps sehen“ seit N3c – auch beim Öffnen der Erweiterung, `nachweiseBeimOeffnen`), die Ablage „Nachweis-Stand“ und das Leserecht für neue Träger von „Anmeldungen sehen“, seit N5a je Art die Kategorie der Angaben mit den Rechten der Leitung dieser Art – nur ergänzen. Ein Fehler
- * stört die Seite nicht (er kommt beim nächsten Öffnen wieder dran); `true`, wenn alles steht.
+ * stört die Seite nicht (er kommt beim nächsten Öffnen wieder dran); `true`, wenn alles steht. Ist etwas in ChurchTools bewusst
+ * entzogen, bleibt es so und hält das Übrige nicht auf – `melde` bekommt den Satz dazu.
  */
-export async function adminNachziehen(): Promise<boolean> {
+export async function adminNachziehen(melde: (text: string) => void = () => {}): Promise<boolean> {
+  let alles = true;
+  const weiter = (schritt: Promise<void>) =>
+    trotzEntzug(schritt, (text) => {
+      alles = false;
+      melde(text);
+    });
   try {
     const g = await nachweisGrundlageSichern();
-    await nachweisStandEinrichten(g.leiterRolle);
+    await weiter(nachweisStandEinrichten(g.leiterRolle));
     // N5a: je fertiger Art die Kategorie der Angaben samt Rechten der Leitung – nur, was fehlt (Arten von vor N5a).
     const arten = (await gruppenDerArt(g.typId))
       .filter((x) => nachweisEinstellungenLesen(x.information?.note) !== null)
       .map((x) => ({ id: x.id, name: nachweisNameAus(x.name) }));
-    await nachweisAngabenEinrichten(arten, g.leiterRolle);
-    return true;
+    await weiter(nachweisAngabenEinrichten(arten, g.leiterRolle));
+    return alles;
   } catch (e) {
     console.warn('Nachweise: Rechte oder Ablagen („Nachweis-Stand“, Angaben) nicht nachgezogen', e);
     return false;
@@ -245,7 +264,8 @@ export async function nachweiseSeiteLaden(): Promise<NachweiseSeite> {
   let grundlage = await nachweisGrundlageLesen();
   const typId = grundlage.typId;
   if (typId === null) return { grundlage, arten: [] };
-  if (grundlage.darfEinrichten && (await adminNachziehen()))
+  const entzogen: string[] = [];
+  if (grundlage.darfEinrichten && (await adminNachziehen((text) => entzogen.push(text))))
     grundlage = { ...grundlage, rechtFehlt: false };
   // Wer nicht alles einrichten darf, sieht nur die Arten, die er leitet – samt Personen (Entwurf N2, abgenommen 20.11.2026).
   const ich = grundlage.darfEinrichten ? null : (await ichLaden()).personId;
@@ -269,7 +289,7 @@ export async function nachweiseSeiteLaden(): Promise<NachweiseSeite> {
   } catch (e) {
     console.warn('Nachweise: Stand für die Leitungen nicht geschrieben', e);
   }
-  return { grundlage, arten };
+  return { grundlage, arten, entzogen };
 }
 
 /** Was die Startseite von den Nachweisen braucht (N2a). */
@@ -380,6 +400,8 @@ export interface NachweisErgebnis {
   /** Nummer der Vorlage des Antrags, sobald es sie gibt – damit „Nochmal“ keine zweite anlegt. */
   vorlageId: number | null;
   erledigt: NachweisSchrittName[];
+  /** Was dabei in ChurchTools bewusst entzogen ist und so blieb – als Sätze; kein Fehler. */
+  entzogen: string[];
   /** Woran es gescheitert ist (`null`: alles geschrieben und nachgelesen). */
   fehler: unknown;
   /** Das Gesamtbild nach dem Nachlesen – nur, wenn alles gelungen ist. */
@@ -988,6 +1010,7 @@ export async function nachweisArtSichern(
     gruppeId: e.gruppeId,
     vorlageId: e.einstellungen.antrag?.vorlageId ?? null,
     erledigt: [],
+    entzogen: [],
     fehler: null,
     befund: null,
   };
@@ -1009,7 +1032,11 @@ export async function nachweisArtSichern(
     await einstellungenSichern(id, note, einstellungen);
     erg.erledigt.push('einstellungen');
     // N5a: Kategorie der Angaben im Datenspeicher + Rechte an der Leitung DIESER Art (nicht mehr Gruppenfelder, M16/E72).
-    await nachweisAngabenEinrichten([{ id, name: e.name }], grundlage.leiterRolle);
+    const melde = (text: string) => void erg.entzogen.push(text);
+    await trotzEntzug(
+      nachweisAngabenEinrichten([{ id, name: e.name }], grundlage.leiterRolle),
+      melde,
+    );
     erg.erledigt.push('angaben');
     const vertrauen = await leitungSichern(id, grundlage.leiterRolle, e);
     erg.erledigt.push('leitung');
@@ -1034,7 +1061,7 @@ export async function nachweisArtSichern(
     });
     erg.erledigt.push('antrag');
     // N3a: die Ablage für die Leitungen – ein eigener Schritt, damit ein Fehler dort klar benannt ist (die Art steht dann schon).
-    await nachweisStandEinrichten(grundlage.leiterRolle);
+    await trotzEntzug(nachweisStandEinrichten(grundlage.leiterRolle), melde);
     erg.erledigt.push('stand');
     erg.befund = await nachweisArtBefund(id, grundlage.leiterRolle, grundlage.teilnehmerRolle);
   } catch (x) {

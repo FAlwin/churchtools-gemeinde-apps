@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, NichtUebernommen, Unklar } from './fehler';
+import { ApiError, Entzogen, NichtUebernommen, Unklar } from './fehler';
 import { ChurchToolsBremst } from './verbindung';
 import { fehlerMeldung } from './fehlerMeldung';
 
@@ -26,6 +26,10 @@ describe('fehlerMeldung', () => {
   });
 
   it('unklar (S5-2): die eigene Meldung, ohne „noch einmal versuchen“', () => {
+    expect(fehlerMeldung(new Entzogen('X steht als entzogen.'))).toEqual({
+      text: 'X steht als entzogen.',
+      nochmal: false,
+    });
     expect(fehlerMeldung(new Unklar('Bitte im Kalender nachsehen.'))).toEqual({
       text: 'Bitte im Kalender nachsehen.',
       nochmal: false,

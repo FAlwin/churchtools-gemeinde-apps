@@ -10,7 +10,7 @@ nie in der Live-Instanz der Gemeinde. Das Paket baut `npm run build -w website` 
 „Website“ und eine Person ohne Admin-Recht (ein zweites Konto in einem zweiten Browser).
 
 **Das muss passieren:** Der Admin sieht „Website einrichten“ mit der vorgewählten Gruppe „Website“ und dem Knopf
-**Einrichten**. Danach steht der Hinweis „Diese Website hat noch keine Startseite“, und unter Administration → Berechtigungen
+**Einrichten**. Danach steht der Hinweis „Diese Website hat noch keine Startseite“, und in der Rechteverwaltung
 stehen bei der Erweiterung die Kategorien „Website: Entwürfe · Website“ und „Website: Veröffentlicht · Website“ – jede genau
 einmal. Eine Person ohne Admin-Recht sieht keinen Einrichten-Knopf, sondern einen Hinweis.
 
@@ -18,7 +18,7 @@ einmal. Eine Person ohne Admin-Recht sieht keinen Einrichten-Knopf, sondern eine
 2. Hat dein Konto in ChurchTools „Personen administrieren“, steht über dem Knopf **Einrichten** die Liste der Rollen mit je einer Stufe
    (siehe TF-WEBSITE-12). **Einrichten** tippen: „Wird eingerichtet …“, danach der Rahmen mit den Reitern Seiten · Aussehen · Freigaben.
 3. Die Seite neu laden: kein „Einrichten“ mehr.
-4. Unter **Administration → Berechtigungen** bei „Website“: beide Kategorien, keine doppelt.
+4. In der **Rechteverwaltung** bei „Website“: beide Kategorien, keine doppelt.
 5. Mit dem Konto ohne Admin-Recht (zweiter Browser) die Seite öffnen: Hinweis, kein Knopf.
 
 <details><summary>Technisches</summary>
@@ -344,7 +344,7 @@ aber weder **Aussehen** noch **Einstellungen**, kein Menü in „Seite einstelle
 sieht alles. Wer nicht „Personen administrieren“ hat, sieht „Wer darf was“ nicht.
 
 1. **Einrichten (frisch):** Die Gruppe wählen: Die Rollen stehen mit Stufen da – Leiter und Co-Leiter = Leitung, Mitarbeiter, Coach,
-   Organisator = Redakteur. Eine Rolle auf „Kein Zugriff“ stellen, **Einrichten**. Unter Administration → Berechtigungen bei der
+   Organisator = Redakteur. Eine Rolle auf „Kein Zugriff“ stellen, **Einrichten**. In der Rechteverwaltung bei der
    Erweiterung „Website“: Leiter-Rolle hat Modul sehen sowie an „Entwürfe“ **und** „Veröffentlicht“ Kategorie/Daten sehen, anlegen,
    ändern, löschen; die Mitarbeiter-Rolle an „Entwürfe“ alles, an „Veröffentlicht“ **nur** Kategorie sehen und Daten sehen; die Rolle
    mit „Kein Zugriff“ nichts.
@@ -615,8 +615,8 @@ ihre Rechte abweichen.
 2. **Wer darf was:** **Wer darf was** im Hinweis tippen. Unter der Liste der Website zwei Abschnitte „Website – Jugend“ und „Website – Technik“,
    der Enkel fehlt. Bei „Website – Jugend“ steht bei der Mitarbeiter-Rolle „Weicht ab“, bei „Website – Technik“ der Hinweis „noch nicht
    eingerichtet“ mit Leiter = Leitung, Mitarbeiter = Redakteur.
-3. **Jugend richten:** Bei „Website – Jugend“ **Rechte setzen** → „Die Rechte sind gesetzt und nachgelesen.“ In ChurchTools (Administration →
-   Berechtigungen, Erweiterung „Website“): Jugend-Mitarbeiter (3320) hat Modul sehen, „Entwürfe“ alles, **„Veröffentlicht“ (107) nur
+3. **Jugend richten:** Bei „Website – Jugend“ **Rechte setzen** → „Die Rechte sind gesetzt und nachgelesen.“ In ChurchTools (Rechteverwaltung,
+   Erweiterung „Website“): Jugend-Mitarbeiter (3320) hat Modul sehen, „Entwürfe“ alles, **„Veröffentlicht“ (107) nur
    sehen** und an **117 nur sehen**; Jugend-Leiter (3323) zusätzlich **117 anlegen/ändern/löschen** – aber **nie** Schreiben an 107. Es wurde
    **keine** zweite Kategorie `veroeffentlicht-g347` angelegt.
 4. **Technik einrichten:** Bei „Website – Technik“ eine Rolle auf „Kein Zugriff“ stellen, **Rechte setzen**: Die neue Kategorie „Website:

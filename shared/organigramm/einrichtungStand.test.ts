@@ -86,7 +86,7 @@ const rollenRoh = [
 const rechtZeile = (r: { authId: number; dataId: number | null }) => ({
   ...r,
   isInherited: false,
-  type: 'group',
+  type: 'grant',
 });
 
 /** Der Stand, wie ihn „Einrichten“ hinterlässt – aus den Erzeugern, nicht von Hand. */
@@ -291,16 +291,18 @@ describe('Zeile Rechte der Leitung am Typ', () => {
     expect(s.text).toContain('zusätzlich bei den Teilnehmern');
   });
 
-  it('geerbte Rechte zählen als vorhanden und werden nicht als „zusätzlich“ gemeldet', () => {
+  it('Rechte nur für Untergruppen: kein Ersatz für die in der Gruppe, aber auch nichts „Zusätzliches“', () => {
     const d = gut();
     d.rechte = {
       leiter: ok([
-        ...LEITER_RECHTE.map((r) => ({ ...rechtZeile(r), isInherited: true })),
+        ...LEITER_RECHTE.map(rechtZeile),
         { ...rechtZeile({ authId: 99999, dataId: null }), isInherited: true },
       ]),
       teilnehmer: ok([{ ...rechtZeile({ authId: 10101, dataId: 1 }), isInherited: true }]),
     };
     expect(zeile(zeilen(d), 'rechte').art).toBe('ok');
+    d.rechte.leiter = ok(LEITER_RECHTE.map((r) => ({ ...rechtZeile(r), isInherited: true })));
+    expect(zeile(zeilen(d), 'rechte').text).toContain('fehlt:');
   });
 
   it('Rechte nicht lesbar (z. B. 401 ohne Recht) → nicht prüfbar, nicht „fehlt“', () => {
@@ -796,13 +798,13 @@ describe('Sammelhinweis und Stufen', () => {
 });
 
 describe('fehlendeLeiterRechte und routineBefund (eine Stelle für Zeile und Plan, O9-5c-2)', () => {
-  it('fehlendeLeiterRechte: alle da → leer; eins weg → genau dieses, mit Stufe; geerbt zählt als da', () => {
+  it('fehlendeLeiterRechte: alle da → leer; eins weg → genau dieses, mit Stufe; nur für Untergruppen genügt nicht', () => {
     expect(fehlendeLeiterRechte(LEITER_RECHTE.map(rechtZeile))).toEqual([]);
     const ohne = LEITER_RECHTE.filter((r) => r.authId !== 10102);
     expect(fehlendeLeiterRechte(ohne.map(rechtZeile)).map((r) => r.authId)).toEqual([10102]);
     expect(fehlendeLeiterRechte([])).toEqual(LEITER_RECHTE);
-    const geerbt = LEITER_RECHTE.map((r) => ({ ...rechtZeile(r), isInherited: true }));
-    expect(fehlendeLeiterRechte(geerbt)).toEqual([]);
+    const unten = LEITER_RECHTE.map((r) => ({ ...rechtZeile(r), isInherited: true }));
+    expect(fehlendeLeiterRechte(unten)).toEqual(LEITER_RECHTE);
   });
 
   it('routineBefund: gut → ok; keine → fehlt; andere Wartezeit → Problem; nicht lesbar → unlesbar; andere Wartezeit der Einstellung', () => {

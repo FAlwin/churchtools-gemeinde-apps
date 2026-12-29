@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { istVonHand, type Befund } from '@shared/ct/einrichtung';
+import { entzogenBei, istBehebbar, istVonHand, type Befund } from '@shared/ct/einrichtung';
 import { auchIn, lueckenSaetze, type KachelAngabe } from '@shared/ct/einrichtungKacheln';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { KlickZeile } from '../bedienung/KlickZeile';
@@ -33,7 +33,17 @@ export function KachelVorschau({
   const [einzeln, setEinzeln] = useState(false);
   const saetze = lueckenSaetze(
     k,
-    befunde.filter((b) => !istVonHand(b.punkt)),
+    // Entzogenes ergänzt der Lauf nicht – es steht darum nicht unter dem, was sich ändert.
+    befunde
+      .filter((b) => !istVonHand(b.punkt))
+      .map((b) =>
+        b.stand.art === 'fehlt' && entzogenBei(b).length > 0
+          ? {
+              ...b,
+              stand: istBehebbar(b) ? { art: 'fehlt', rechte: b.stand.rechte } : { art: 'ok' },
+            }
+          : b,
+      ),
   );
   const teile = k.liste.flatMap((x) => {
     const eigene = zeigen.filter((b) => k.zu(b.punkt.id).includes(x.id));

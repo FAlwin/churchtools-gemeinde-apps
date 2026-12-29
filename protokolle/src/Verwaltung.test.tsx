@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import type { GruppenEinstellung } from '@shared/protokolle/einrichten';
 import * as E from './einrichten';
 import { Verwaltung } from './Verwaltung';
@@ -157,6 +157,17 @@ describe('Fenster „Gruppe einrichten“', () => {
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Einrichten' }).disabled).toBe(
       false,
     );
+  });
+
+  it('einzelne Rechte in ChurchTools entzogen: eingerichtet, der Satz steht da, „Fertig“ lädt die Liste neu', async () => {
+    m.gruppeEinrichten.mockRejectedValue(new Entzogen('X steht als entzogen.'));
+    render(<Verwaltung modul={24} />);
+    await oeffnen('Technik');
+    fireEvent.click(screen.getByRole('button', { name: 'Einrichten' }));
+    expect(await screen.findByText('X steht als entzogen.')).toBeTruthy();
+    expect(screen.getByText('Die Gruppe ist eingerichtet.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    await waitFor(() => expect(m.ladeVerwaltung).toHaveBeenCalledTimes(2));
   });
 
   it('während des Einrichtens: Knopf gesperrt, Abbrechen schließt nicht', async () => {

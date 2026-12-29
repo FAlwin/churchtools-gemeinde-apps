@@ -145,7 +145,7 @@ Organigramm). Ein Eintrag aus G2 (ohne Version, nur in der Test-Instanz) gilt al
 ## Rechte
 
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit deren Sitzung.
-Vergeben werden sie vom Assistenten (siehe „Einrichten“) oder von Hand unter **Administration → Berechtigungen**: für die
+Vergeben werden sie vom Assistenten (siehe „Einrichten“) oder von Hand in der **Rechteverwaltung** von ChurchTools: für die
 Zuhörer über den **Status** (z. B. „Mitglied“), für die Technik über die **Technik-Gruppe**. **Diese Tabelle ist die eine Stelle für alle Rechte des
 Gemeinde-Streams**; braucht eine neue Funktion ein Recht, kommt es hier dazu.
 

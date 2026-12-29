@@ -10,10 +10,18 @@ import {
   modulRechtAus,
   modulRechtHolen,
   rechteErgaenzen,
+  jedesZiel,
   rechteErgaenzenAn,
+  rechteLage,
   rechtTraegerAus,
   rechtTraegerLesen,
 } from './gruppenart';
+import {
+  NACHWEIS_LEITER,
+  TEAM_MITARBEITER,
+  TYP_LEITER,
+  TYP_MITARBEITER,
+} from './rechteZeilen.testutil';
 import { FalschesCt } from './gruppenart.testutil';
 
 const POST_TYP = (ct: FalschesCt) => ct.aufrufe.filter((a) => a.pfad === '/group/grouptypes');
@@ -116,7 +124,7 @@ describe('gruppenartAnlegen', () => {
 });
 
 describe('fehlendeRechte', () => {
-  it('Schlüssel ist authId + dataId; geerbt zählt als da; Zeilen ohne authId fallen weg', () => {
+  it('Schlüssel ist authId + dataId; Zeilen ohne authId fallen weg', () => {
     const soll = [
       { authId: 1, dataId: 3, name: 'a' },
       { authId: 2, dataId: null, name: 'b' },
@@ -127,7 +135,7 @@ describe('fehlendeRechte', () => {
       fehlendeRechte(
         [
           { authId: 1, dataId: 3 },
-          { authId: 2, dataId: null, isInherited: true },
+          { authId: 2, dataId: null, isInherited: false, type: 'grant' },
         ],
         soll,
       ),
@@ -152,6 +160,130 @@ describe('fehlendeRechte', () => {
  * haben seit N5b sieben; das prüfen die Tests der Anmeldungen gegen `NACHWEIS_LEITER_RECHTE`).
  */
 const EIN_RECHT = [{ authId: 10110, name: 'Follow-ups durchführen', dataId: null }] as const;
+
+describe('rechteLage an echten Zeilen (Test-Instanz, 28.12.2026)', () => {
+  const s = (authId: number, dataId: number | null = null, stufe?: true) => ({
+    authId,
+    dataId,
+    stufe,
+    name: `${authId}`,
+  });
+  const ANLEGEN = s(10115, 5);
+
+  it('ein Recht nur für Untergruppen fehlt im Team selbst: Ein Leiter darf dort keine Anmeldung anlegen', () => {
+    expect(TYP_LEITER).toContainEqual({
+      authId: 10115,
+      dataId: -1,
+      isInherited: true,
+      type: 'grant',
+    });
+    expect(rechteLage(TYP_LEITER, [ANLEGEN])).toEqual({ fehlt: [ANLEGEN], entzogen: [] });
+    // Dieselbe Zeile für das Team selbst (so hat es die Rolle „Coach“): Dann ist es da.
+    expect(rechteLage([{ authId: 10115, dataId: -1 }], [ANLEGEN]).fehlt).toEqual([]);
+  });
+
+  it('eine höhere Stufe für Untergruppen erfüllt keine im Team', () => {
+    // An der Rolle stehen 10101 mit Stufe 2 (Team) und 3 (Untergruppen).
+    expect(rechteLage(TYP_LEITER, [s(10101, 2, true)]).fehlt).toEqual([]);
+    expect(rechteLage(TYP_LEITER, [s(10101, 3, true)]).fehlt).toHaveLength(1);
+    expect(rechteLage(TEAM_MITARBEITER, [s(10107), s(10102, 1, true)]).fehlt).toHaveLength(2);
+  });
+
+  it('kein Fehlalarm: Was die Apps heute brauchen und im Team steht, bleibt „da“', () => {
+    // Dienstplaner „Mitmachen“ über den Gruppentyp: Dienste sehen, Abwesenheiten sehen, Gruppeninfos ab Stufe 1.
+    const team = [s(10301), s(10321), s(10102, 1, true)];
+    expect(rechteLage(TYP_LEITER, team).fehlt).toEqual([]);
+    expect(rechteLage(TYP_MITARBEITER, [team[0], team[2], s(10302)]).fehlt).toEqual([]);
+    expect(rechteLage(NACHWEIS_LEITER, NACHWEIS_LEITER_RECHTE)).toEqual({
+      fehlt: [],
+      entzogen: [],
+    });
+  });
+
+  it('entzogen ist nicht da – und etwas anderes als „fehlt“', () => {
+    const zeilen = [
+      { authId: 10301, dataId: null, type: 'revoke' },
+      { authId: 10115, dataId: 5, type: 'revoke' },
+    ];
+    const soll = [s(10301), ANLEGEN, s(10115, 7)];
+    expect(rechteLage(zeilen, soll)).toEqual({ fehlt: [soll[2]], entzogen: [soll[0], soll[1]] });
+    expect(fehlendeRechte(zeilen, soll)).toEqual(soll);
+    // Ein Entzug nur für die Untergruppen sagt nichts über das Team.
+    const unten = [{ authId: 10301, dataId: null, isInherited: true, type: 'revoke' }];
+    expect(rechteLage(unten, [soll[0]])).toEqual({ fehlt: [soll[0]], entzogen: [] });
+  });
+
+  it('die genaueste Zeile gilt: eine Auswahl vor „-- Alle --“, in beide Richtungen', () => {
+    const z = (dataId: number, type: string) => ({ authId: 10115, dataId, type });
+    expect(rechteLage([z(-1, 'grant'), z(5, 'revoke')], [ANLEGEN]).entzogen).toEqual([ANLEGEN]);
+    expect(rechteLage([z(-1, 'revoke')], [ANLEGEN]).entzogen).toEqual([ANLEGEN]);
+    expect(rechteLage([z(-1, 'revoke'), z(5, 'grant')], [ANLEGEN])).toEqual({
+      fehlt: [],
+      entzogen: [],
+    });
+  });
+
+  it('Stufen: Ein Entzug auf irgendeiner Stufe zählt, außer eine genügende ist erteilt', () => {
+    const soll = s(10101, 1, true);
+    const zwei = { authId: 10101, dataId: 2, type: 'revoke' };
+    expect(rechteLage([zwei], [soll]).entzogen).toEqual([soll]);
+    expect(rechteLage([zwei, { authId: 10101, dataId: 3 }], [soll])).toEqual({
+      fehlt: [],
+      entzogen: [],
+    });
+  });
+});
+
+describe('rechteErgaenzenAn und ein Entzug', () => {
+  const soll = [
+    { authId: 1, dataId: 3, name: 'a' },
+    { authId: 2, dataId: null, name: 'b' },
+  ];
+
+  it('setzt das Übrige, überschreibt den Entzug nicht und meldet ihn mit Namen', async () => {
+    const ct = new FalschesCt();
+    ct.rechteAn.set('group_role:5', [{ authId: 1, dataId: 3, type: 'revoke' }]);
+    const e = await rechteErgaenzenAn(
+      ct.port,
+      { art: 'group_role', id: 5 },
+      soll,
+      'der Rolle „Team“',
+    ).catch((x: unknown) => x);
+    expect(e).toMatchObject({
+      art: 'entzogen',
+      message:
+        'Die Rechte der Rolle „Team“: In ChurchTools steht „a“ als entzogen. Die App überschreibt das nicht. Soll es doch gelten, ändere es in ChurchTools in der Rechteverwaltung.',
+    });
+    expect(ct.rechteAn.get('group_role:5')).toEqual([
+      { authId: 1, dataId: 3, type: 'revoke' },
+      { authId: 2, dataId: null },
+    ]);
+  });
+
+  it('steht es nur für die Untergruppen da, kommt die Zeile für das Team dazu; die andere bleibt', async () => {
+    const ct = new FalschesCt();
+    ct.rechte.set(5, [{ authId: 2, dataId: null, isInherited: true }]);
+    await rechteErgaenzen(ct.port, 5, [soll[1]]);
+    expect(ct.rechte.get(5)).toEqual([
+      { authId: 2, dataId: null, isInherited: true },
+      { authId: 2, dataId: null },
+    ]);
+  });
+
+  it('jedesZiel: Ein Entzug hält die übrigen nicht auf, ein anderer Fehler schon', async () => {
+    const getan: number[] = [];
+    const lauf = (fehler: Error) =>
+      jedesZiel([1, 2, 3], (z) => {
+        if (z === 2) return Promise.reject(fehler);
+        getan.push(z);
+        return Promise.resolve();
+      });
+    await expect(lauf(new GruppenartFehler('entzogen', 'E', 'x'))).rejects.toThrow('E');
+    expect(getan).toEqual([1, 3]);
+    await expect(lauf(new Error('503'))).rejects.toThrow('503');
+    expect(getan).toEqual([1, 3, 1]);
+  });
+});
 
 describe('rechteErgaenzen', () => {
   it('fehlt das Recht: PUT mit authId (ohne dataId bei null), danach nachgelesen', async () => {

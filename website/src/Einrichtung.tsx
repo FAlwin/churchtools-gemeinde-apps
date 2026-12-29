@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
+import { Entzogen } from '@ui/ct/fehler';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
 import { useLaden } from '@ui/ct/useLaden';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
@@ -38,6 +39,8 @@ export function Einrichtung({
   const [gewaehlt, setGewaehlt] = useState<number | null>(null);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
+  /** Eingerichtet, aber einzelne Rechte sind in ChurchTools bewusst entzogen: erst sagen, dann weiter. */
+  const [entzogen, setEntzogen] = useState<string | null>(null);
 
   const gruppeId = vorhanden?.gruppe ?? gewaehlt ?? vorschlag;
   const gruppe = vorhanden
@@ -78,10 +81,21 @@ export function Einrichtung({
         },
         (e: unknown) => {
           setLaeuft(false);
-          setFehler(fehlerMeldung(e));
+          if (e instanceof Entzogen) setEntzogen(e.message);
+          else setFehler(fehlerMeldung(e));
         },
       );
   };
+
+  if (entzogen !== null)
+    return (
+      <Hinweis titel="Die Website ist eingerichtet">
+        <p role="status">{entzogen}</p>
+        <div className={styles.knoepfe}>
+          <FensterKnopf onClick={onEingerichtet}>Weiter</FensterKnopf>
+        </div>
+      </Hinweis>
+    );
 
   return (
     <Hinweis titel="Website einrichten">

@@ -11,6 +11,7 @@ import {
   type Stufe,
 } from '@shared/website/rechte';
 import { RollenStufen } from './RollenStufen';
+import { Entzogen } from '@ui/ct/fehler';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
 import { ladeWerDarfWas, rechteSetzen, untergruppeRechteSetzen } from './rechte';
 import fenster from './Fenster.module.scss';
@@ -168,6 +169,7 @@ function StufenBereich({
   const [gesetzt, setGesetzt] = useState(false);
   /**
    * Die Rechte sind gesetzt, nur ein Nachschritt ist gescheitert (Leitung festhalten, W3b-3; Website-Rollen nachziehen, W3b-4a)
+   * oder einzelne sind in ChurchTools bewusst entzogen
    * – das ist nicht „noch nicht gesetzt“.
    */
   const [teilweise, setTeilweise] = useState(false);
@@ -198,9 +200,15 @@ function StufenBereich({
         onLaeuft(false);
         setFehler(fehlerMeldung(e));
         // Etwas steht schon – neu lesen, damit die Stufen zeigen, was jetzt gilt.
-        if (e instanceof LeitungNichtFestgehalten || e instanceof WebsiteNichtNachgezogen) {
+        if (
+          e instanceof LeitungNichtFestgehalten ||
+          e instanceof WebsiteNichtNachgezogen ||
+          e instanceof Entzogen
+        ) {
           setTeilweise(true);
-          setEigene(null);
+          // Nach einem Entzug zeigt ChurchTools die Rolle als „weicht ab“, und vorbelegt wäre dann der Vorschlag – vielleicht eine
+          // höhere Stufe. Darum bleibt die Wahl stehen.
+          setEigene(e instanceof Entzogen ? wahl : null);
           onGesetzt();
         }
       },

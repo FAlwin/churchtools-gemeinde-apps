@@ -9,8 +9,9 @@
  * (`sollRechte` je Erweiterung) und **welche Kategorien der Erweiterung gehören** – das kommt als `verwaltet` herein.
  *
  * **Bewusst nicht hier:** die Rechte an **Gruppenart-Rollen** (`group_type_role`, `shared/ct/gruppenart.ts`) – dort wird
- * nur ergänzt, nie entzogen, und der Schlüssel kennt keine Rolle; die Nummern-Suche (`modulRechtAus`) und der Schlüssel
- * (`rechtSchluessel`) kommen von dort und werden hier benutzt, nicht ein zweites Mal geschrieben.
+ * nur ergänzt, nie entzogen, und der Schlüssel kennt keine Rolle; die Nummern-Suche (`modulRechtAus`), der Schlüssel
+ * (`rechtSchluessel`) und das Lesen der Zeilen (`rechteAus`) kommen von dort und werden hier benutzt, nicht ein zweites Mal
+ * geschrieben.
  *
  * Gemessen (16.10. und S0 am 22.10.2026, Protokolle):
  * - Rechte hängen an „Rolle X in Gruppe Y“ (`group_role`, ID aus `GET /groups/{id}/roles` → `id`) und folgen Rollenwechseln
@@ -22,7 +23,14 @@
  * - Ein `204` ist kein Beleg (Lehre vom 11.08.2026) – darum liest `rechteAusrichten` nach.
  */
 import { ctId } from './ctId';
-import { modulRechtAus, rechtSchluessel as schluesselOhneRolle } from './gruppenart';
+import {
+  ALLE_DATEN,
+  entzogenText,
+  modulRechtAus,
+  rechteAus as zeilenLesen,
+  rechtSchluessel as schluesselOhneRolle,
+  type RechtRoh,
+} from './gruppenart';
 import type { ModulPort } from './modulDaten';
 
 export interface Recht {
@@ -90,18 +98,46 @@ export function istDatenRechtAn(
   return datenRechte.includes(r.authId) && r.dataId !== null && kategorien.has(r.dataId);
 }
 
+const zeilenAus = (rolle: number, zeilen: unknown, entzogen: boolean): Recht[] =>
+  (Array.isArray(zeilen) ? zeilenLesen(zeilen as RechtRoh[]) : [])
+    .filter((z) => !z.untergruppen && z.entzogen === entzogen)
+    .map(({ authId, dataId }) => ({ rolle, authId, dataId }));
+
 /**
  * Rechte einer Rolle aus `GET /permissions/group_role/{rolle}` (ausgepackt). Mehrere `dataId` zu einem Recht kommen als
- * eigene Zeilen (gemessen 16.10.2026); fehlt `dataId`, gilt es ohne Daten.
+ * eigene Zeilen (gemessen 16.10.2026); fehlt `dataId`, gilt es ohne Daten. Nur, was in der Gruppe selbst gilt: Zeilen für die
+ * Untergruppen sind ein anderes Recht – sie zählen nicht und werden auch nie entzogen.
  */
-export function rechteAus(rolle: number, zeilen: unknown): Recht[] {
-  if (!Array.isArray(zeilen)) return [];
-  const out: Recht[] = [];
-  for (const z of zeilen as { authId?: unknown; dataId?: unknown; type?: unknown }[]) {
-    if (typeof z.authId !== 'number' || (z.type !== undefined && z.type !== 'grant')) continue;
-    out.push({ rolle, authId: z.authId, dataId: typeof z.dataId === 'number' ? z.dataId : null });
-  }
-  return out;
+export const rechteAus = (rolle: number, zeilen: unknown): Recht[] =>
+  zeilenAus(rolle, zeilen, false);
+
+/** Was an der Rolle bewusst **entzogen** ist. Ein `PUT` würde das überschreiben (gemessen 29.12.2026) – also nie setzen. */
+export const entzogeneAus = (rolle: number, zeilen: unknown): Recht[] =>
+  zeilenAus(rolle, zeilen, true);
+
+/** Die Meldung, wenn `rechteAusrichten` etwas Entzogenes stehen ließ – mit den Rollen, damit man die Stelle in ChurchTools findet. */
+export function entzogenMeldung(
+  entzogen: readonly Recht[],
+  rollen: readonly { id: number; name: string }[],
+): string {
+  const namen = [...new Set(entzogen.map((r) => r.rolle))].map(
+    (id) => `„${rollen.find((r) => r.id === id)?.name ?? `Rolle ${id}`}“`,
+  );
+  const zahl = entzogen.length;
+  return entzogenText(
+    `${zahl === 1 ? 'ein Recht' : `${zahl} Rechte`} von ${namen.join(' und ')}`,
+    zahl,
+  );
+}
+
+/** Aus `rechte`, was laut `entzogen` entzogen ist – genau diese Auswahl oder „-- Alle --“. */
+function davonEntzogen(rechte: readonly Recht[], entzogen: readonly Recht[]): Recht[] {
+  const weg = new Set(entzogen.map(rechtSchluessel));
+  return rechte.filter(
+    (r) =>
+      weg.has(rechtSchluessel(r)) ||
+      (r.dataId !== null && weg.has(rechtSchluessel({ ...r, dataId: ALLE_DATEN }))),
+  );
 }
 
 /** Der Rumpf für `PUT`/`DELETE /permissions/group_role/{rolle}`. */
@@ -130,24 +166,30 @@ export function darfVerwalten(globaleRechte: unknown): boolean {
  * (S0; welche Rolle, ist gleich – S2-1). `null`, wenn nichts entzogen wird. Bleibt nach dem Entziehen gar kein Recht
  * übrig, wird „Modul sehen“ (`modulSehen`) an die erste betroffene Rolle gesetzt: Das schadet nicht – ohne Kategorie-Rechte
  * sieht sie nichts – und wird nie entzogen.
+ *
+ * `entzogen`: was an den Rollen als entzogen steht. Es wird nicht gesetzt, auch nicht zum Nachschieben.
  */
 export function rechteVergleichen(
   soll: readonly Recht[],
   ist: readonly Recht[],
   verwaltet: (r: Recht) => boolean,
   modulSehen: number,
+  entzogen: readonly Recht[] = [],
 ): { setzen: Recht[]; entziehen: Recht[]; nachschieben: Recht | null } {
   const sollSet = new Set(soll.map(rechtSchluessel));
   const istSet = new Set(ist.map(rechtSchluessel));
-  const setzen = soll.filter((r) => !istSet.has(rechtSchluessel(r)));
+  const gesperrt = new Set(davonEntzogen(soll, entzogen));
+  const setzbar = soll.filter((r) => istSet.has(rechtSchluessel(r)) || !gesperrt.has(r));
+  const setzen = setzbar.filter((r) => !istSet.has(rechtSchluessel(r)));
   const entziehen = ist.filter((r) => verwaltet(r) && !sollSet.has(rechtSchluessel(r)));
   const bleibt = [
-    ...soll,
+    ...setzbar,
     ...ist.filter((r) => !entziehen.some((x) => rechtSchluessel(x) === rechtSchluessel(r))),
   ];
   if (!entziehen.length) return { setzen, entziehen, nachschieben: null };
   const ersatz: Recht = { rolle: entziehen[0].rolle, authId: modulSehen, dataId: null };
-  return { setzen, entziehen, nachschieben: bleibt[0] ?? ersatz };
+  const ersatzGeht = davonEntzogen([ersatz], entzogen).length === 0;
+  return { setzen, entziehen, nachschieben: bleibt[0] ?? (ersatzGeht ? ersatz : null) };
 }
 
 /**
@@ -178,10 +220,24 @@ export async function rechteDerRollen(
   port: Pick<ModulPort, 'daten'>,
   rollen: readonly number[],
 ): Promise<Recht[]> {
+  return (await standDerRollen(port, rollen)).ist;
+}
+
+/** Dasselbe samt dem, was an den Rollen entzogen ist. */
+async function standDerRollen(
+  port: Pick<ModulPort, 'daten'>,
+  rollen: readonly number[],
+): Promise<{ ist: Recht[]; entzogen: Recht[] }> {
   const listen = await Promise.all(
-    rollen.map(async (r) => rechteAus(r, await port.daten(`/permissions/group_role/${r}`))),
+    rollen.map(async (r) => {
+      const zeilen = await port.daten<unknown>(`/permissions/group_role/${r}`);
+      return { ist: rechteAus(r, zeilen), entzogen: entzogeneAus(r, zeilen) };
+    }),
   );
-  return listen.flat();
+  return {
+    ist: listen.flatMap((l) => l.ist),
+    entzogen: listen.flatMap((l) => l.entzogen),
+  };
 }
 
 /** Ein Recht an einer Rolle setzen (`PUT`) oder entziehen (`DELETE`). */
@@ -203,6 +259,8 @@ export interface Ausgerichtet {
   plan: { setzen: Recht[]; entziehen: Recht[]; nachschieben: Recht | null };
   fehlt: Recht[];
   nochDa: Recht[];
+  /** Gehört zum Soll, ist in ChurchTools aber bewusst entzogen und blieb darum, wie es ist. Der Aufrufer **sagt** das. */
+  entzogen: Recht[];
 }
 
 /**
@@ -230,18 +288,16 @@ export async function rechteAusrichten(
     verweigert: string;
   },
 ): Promise<Ausgerichtet> {
-  const ist = await rechteDerRollen(port, a.rollen);
-  const plan = rechteVergleichen(a.soll, ist, a.verwaltet, a.modulSehen);
+  const vorher = await standDerRollen(port, a.rollen);
+  const plan = rechteVergleichen(a.soll, vorher.ist, a.verwaltet, a.modulSehen, vorher.entzogen);
   for (const r of plan.setzen) await rechtSchreiben(port, 'PUT', r, a.verweigert);
   for (const r of plan.entziehen) await rechtSchreiben(port, 'DELETE', r, a.verweigert);
   // Ohne dieses PUT wirkt ein Entzug unbestimmt lange weiter (S0, S2-1) – auch ein entzogenes Leserecht.
   if (plan.nachschieben) await rechtSchreiben(port, 'PUT', plan.nachschieben, a.verweigert);
-  const { fehlt, nochDa } = abweichungen(
-    a.soll,
-    plan.entziehen,
-    await rechteDerRollen(port, a.rollen),
-  );
-  return { plan, fehlt, nochDa };
+  const nachher = await standDerRollen(port, a.rollen);
+  const { fehlt, nochDa } = abweichungen(a.soll, plan.entziehen, nachher.ist);
+  const entzogen = davonEntzogen(fehlt, nachher.entzogen);
+  return { plan, fehlt: fehlt.filter((r) => !entzogen.includes(r)), nochDa, entzogen };
 }
 
 /** Eine Rolle der Gruppe, wie ChurchTools sie liefert (`GET /groups/{id}/roles`) – nur was hier zählt. */

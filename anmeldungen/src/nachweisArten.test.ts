@@ -735,6 +735,32 @@ describe('Einstieg auf der Startseite', () => {
   });
 });
 
+describe('Nachweis-Art speichern, wenn in ChurchTools etwas entzogen ist', () => {
+  it('alle Schritte laufen, die Zusammenfassung kommt – der Entzug bleibt und steht als Satz im Ergebnis, nicht als Fehler', async () => {
+    falsch.mitArt();
+    const erst = await nachweisArtSichern(EINGABE, ICH);
+    expect(erst).toMatchObject({ entzogen: [], fehler: null });
+    const zeileAn = (k: string, liste: { dataId: number | null; type?: string }[]) => {
+      const id = falsch.basis.kategorien.find((x) => x.shorty === k)!.id;
+      return liste.find((r) => r.dataId === id)!;
+    };
+    const rolle = falsch.rollenVon(erst.gruppeId!).find((r) => r.groupTypeRoleId === 56)!.id;
+    const stand = zeileAn(NACHWEIS_STAND_KATEGORIE.kuerzel, falsch.basis.rechte.get(56)!);
+    const angaben = zeileAn(
+      nachweisAngabenKuerzel(erst.gruppeId!),
+      falsch.basis.rechteAn.get(`group_role:${rolle}`)!,
+    );
+    stand.type = 'revoke';
+    angaben.type = 'revoke';
+    const erg = await nachweisArtSichern({ ...EINGABE, gruppeId: erst.gruppeId }, ICH);
+    expect(erg.fehler).toBeNull();
+    expect(erg.erledigt).toEqual([...NACHWEIS_SCHRITTE]);
+    expect(erg.befund).not.toBeNull();
+    expect(erg.entzogen).toHaveLength(2);
+    expect([stand.type, angaben.type]).toEqual(['revoke', 'revoke']);
+  });
+});
+
 describe('Admin zieht nach (N5a): Kategorie und Rechte für Arten von früher', () => {
   /** Zwei fertige Arten und eine unfertige (ohne Einstellungen), wie vor N5a angelegt: ohne Kategorie der Angaben. */
   function altBestand() {
@@ -784,6 +810,37 @@ describe('Admin zieht nach (N5a): Kategorie und Rechte für Arten von früher', 
     const puts = falsch.schreibend('PUT /permissions/group_role');
     expect(puts.map((x) => x.json)).toEqual([{ authId: fehlt.authId, dataId: [fehlt.dataId] }]);
     expect(falsch.basis.rechteAn.get(schluessel)).toHaveLength(5);
+  });
+
+  it('in ChurchTools entzogen: bleibt so und wird gemeldet – die anderen Ablagen und Arten kommen trotzdem dran', async () => {
+    const { a, b } = altBestand();
+    await adminNachziehen();
+    const rolleVon = (g: number) =>
+      `group_role:${falsch.rollenVon(g).find((r) => r.groupTypeRoleId === 56)!.id}`;
+    const entzug = falsch.basis.rechteAn.get(rolleVon(a.id))![0];
+    entzug.type = 'revoke';
+    falsch.basis.rechteAn.get(rolleVon(b.id))!.pop();
+    const gesagt: string[] = [];
+    expect(await adminNachziehen((t) => gesagt.push(t))).toBe(false);
+    expect(gesagt).toHaveLength(1);
+    expect(gesagt[0]).toMatch(/„Nachweis: Führungszeugnis“: In ChurchTools steht .+ als entzogen/);
+    expect(entzug.type).toBe('revoke');
+    expect(anKategorie(b.id).rechte).toHaveLength(5);
+  });
+
+  it('auch am „Nachweis-Stand“ entzogen: Die Angaben je Art werden trotzdem eingerichtet', async () => {
+    const { a } = altBestand();
+    await adminNachziehen();
+    const stand = falsch.basis.kategorien.find(
+      (k) => k.shorty === NACHWEIS_STAND_KATEGORIE.kuerzel,
+    )!;
+    const zeile = falsch.basis.rechte.get(56)!.find((r) => r.dataId === stand.id)!;
+    zeile.type = 'revoke';
+    anKategorie(a.id).rechte!.pop();
+    const gesagt: string[] = [];
+    await adminNachziehen((t) => gesagt.push(t));
+    expect(gesagt).toHaveLength(1);
+    expect(anKategorie(a.id).rechte).toHaveLength(5);
   });
 
   it('scheitert das Nachziehen (503), meldet sie false und wirft nicht – die Seite bleibt', async () => {

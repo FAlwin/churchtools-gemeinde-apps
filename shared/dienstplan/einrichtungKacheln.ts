@@ -73,7 +73,8 @@ export function dienstgruppenKacheln(a: Auswahl, namen: Namen): KachelAngabe {
     if (punkt.id.startsWith('leitung:')) return ['Niemand kann planen'];
     if (punkt.art === 'ablage')
       return [ablagen.get(punkt.kategorie.kuerzel)?.satz ?? 'Eine Ablage fehlt'];
-    const alle = stand.rechte
+    // Entzogenes fehlt genauso – nur ergänzt die App es nicht (das sagt der Satz am Punkt).
+    const alle = [...stand.rechte, ...(stand.entzogen ?? [])]
       .map((r) => lueckeVon(r, punkt.id))
       .filter((l) => kachel === undefined || l.gruppe === null || l.gruppe === kachel);
     const saetze = [...new Set(alle.map((l) => l.satz))];

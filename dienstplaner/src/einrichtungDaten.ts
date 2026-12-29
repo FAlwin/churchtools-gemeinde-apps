@@ -436,7 +436,7 @@ export function pruefPunkte(s: EinrichtungsStand, auswahl: Auswahl): EigenerPunk
     ...leitungen,
     nurPruefen(
       { id: EVENTS_PUNKT, titel: `Recht ${GRUNDRECHTE.events.name}`, link },
-      `Ohne dieses Recht zeigt ChurchTools keine Termine. Du gibst es unter Administration, Berechtigungen, am einfachsten dem Status eurer Mitglieder.`,
+      `Ohne dieses Recht zeigt ChurchTools keine Termine. Du gibst es in der Rechteverwaltung von ChurchTools, am einfachsten dem Status eurer Mitglieder.`,
       async () => {
         const { authId } = await q.rechtNummer(GRUNDRECHTE.events);
         return wemFehlt(new Set(await q.personenMit(authId, null)));

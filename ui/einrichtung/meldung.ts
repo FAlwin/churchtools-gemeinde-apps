@@ -4,7 +4,7 @@
  */
 import { GruppenartFehler } from '@shared/ct/gruppenart';
 import type { Hindernis } from '@shared/ct/lauf';
-import { ApiError, NichtUebernommen, Unklar } from '../ct/fehler';
+import { ApiError, Entzogen, NichtUebernommen, Unklar } from '../ct/fehler';
 import { fehlerMeldung, type Fehlermeldung } from '../ct/fehlerMeldung';
 import { bremsRestMs, ChurchToolsBremst } from '../ct/verbindung';
 
@@ -14,12 +14,14 @@ import { bremsRestMs, ChurchToolsBremst } from '../ct/verbindung';
  *
  * - `nichtUebernommen` → `NichtUebernommen` (sagt, WAS fehlt),
  * - `unlesbar` → 502: ließ sich nicht nachlesen – vorübergehend, „Erneut versuchen“,
+ * - `entzogen` → `Entzogen` (422): eine Entscheidung in ChurchTools, noch einmal versuchen hilft nicht,
  * - `anders` (z. B. „Rollen fehlen“) → **422** mit dem Text des Bausteins: Das ist keine Störung von ChurchTools, sondern
  *   etwas, das jemand in ChurchTools ansehen muss. Mit 502 las `fehlerMeldung` es als „antwortet gerade nicht“ (N1b).
  */
 export function uebersetzt(e: unknown): unknown {
   if (!(e instanceof GruppenartFehler)) return e;
   if (e.art === 'nichtUebernommen') return new NichtUebernommen(e.was);
+  if (e.art === 'entzogen') return new Entzogen(e.message);
   return new ApiError(e.art === 'anders' ? 422 : 502, e.message);
 }
 

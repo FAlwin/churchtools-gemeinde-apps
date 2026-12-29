@@ -63,7 +63,7 @@ export function ErstEinrichten({
         </ul>
         <p>
           {lage.verwalten
-            ? '„Kategorien erstellen“ kannst du dir in ChurchTools unter Administration, Berechtigungen selbst geben. Öffne danach diese Seite neu.'
+            ? '„Kategorien erstellen“ kannst du dir in der Rechteverwaltung von ChurchTools selbst geben. Öffne danach diese Seite neu.'
             : 'Bitte jemanden, der Berechtigungen verwalten darf, die Anmeldungen einmal zu öffnen und einzurichten.'}
         </p>
       </Karte>

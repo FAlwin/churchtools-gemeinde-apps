@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { ApiError } from '@ui/ct/fehler';
+import { ApiError, Entzogen } from '@ui/ct/fehler';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
 import { WerDarfWas } from './WerDarfWas';
 import * as R from './rechte';
@@ -226,6 +226,41 @@ describe('Wer darf was – Untergruppen (W3b-4a)', () => {
     const meldung = await screen.findByText(/„Website – Technik“ ist eingerichtet/);
     expect(meldung.textContent).not.toMatch(/Noch nicht gesetzt/);
     expect(r.ladeWerDarfWas).toHaveBeenCalledTimes(2);
+  });
+
+  it('in ChurchTools entzogen: gesagt ohne „Noch nicht gesetzt“, neu gelesen', async () => {
+    r.untergruppeRechteSetzen.mockRejectedValueOnce(new Entzogen('X steht als entzogen.'));
+    render(<WerDarfWas gruppe={344} kategorien={KAT} />);
+    await screen.findByLabelText(feld('Technik-Leiter'));
+    fireEvent.click(bereich('Website – Technik').querySelector('button')!);
+    const meldung = await screen.findByText(/X steht als entzogen/);
+    expect(meldung.textContent).not.toMatch(/Noch nicht gesetzt/);
+    expect(r.ladeWerDarfWas).toHaveBeenCalledTimes(2);
+  });
+
+  it('nach einem Entzug bleibt die gewählte Stufe stehen – nie der Vorschlag, der mehr erlauben könnte', async () => {
+    const vorher = {
+      rollen: TECHNIK_ROLLEN,
+      ist: [
+        { rolle: 3401, stufe: 'redakteur' as const },
+        { rolle: 3402, stufe: 'keine' as const },
+      ],
+      untergruppen: [],
+      bildablage: true,
+      baudienst: true,
+    };
+    r.ladeWerDarfWas.mockReset();
+    r.ladeWerDarfWas.mockResolvedValueOnce(vorher).mockResolvedValue({
+      ...vorher,
+      ist: [{ rolle: 3401, stufe: 'abweicht' }, vorher.ist[1]],
+    });
+    r.rechteSetzen.mockRejectedValueOnce(new Entzogen('X steht als entzogen.'));
+    render(<WerDarfWas gruppe={344} kategorien={KAT} />);
+    const feldLeiter = await screen.findByLabelText<HTMLSelectElement>(/Technik-Leiter/);
+    expect(feldLeiter.value).toBe('redakteur');
+    fireEvent.click(screen.getByRole('button', { name: 'Rechte setzen' }));
+    await screen.findByText(/Weicht ab/);
+    expect(screen.getByLabelText<HTMLSelectElement>(/Technik-Leiter/).value).toBe('redakteur');
   });
 
   it('während ein Bereich setzt, warten die anderen (beide ändern die Rechte der Website-Rollen)', async () => {

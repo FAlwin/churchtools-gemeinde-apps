@@ -12,6 +12,19 @@ export interface RechtZeile {
   authId: number;
   dataId: number | null;
   isInherited?: boolean;
+  type?: 'grant' | 'revoke';
+}
+
+/** Wie ChurchTools ein `PUT` übernimmt (gemessen 29.12.2026): Es ergänzt – und hebt einen Entzug derselben Auswahl auf. */
+function erteilen(liste: RechtZeile[], k: { authId: number; dataId?: number[] }): RechtZeile[] {
+  const gleich = (r: RechtZeile, dataId: number | null) =>
+    r.authId === k.authId && r.dataId === dataId && !r.isInherited;
+  for (const dataId of k.dataId ?? [null]) {
+    const da = liste.find((r) => gleich(r, dataId) && r.type === 'revoke');
+    if (da) da.type = 'grant';
+    else liste.push({ authId: k.authId, dataId });
+  }
+  return liste;
 }
 
 /** Die Rechte des Datenspeichers der Erweiterung „anmeldungen“, wie die Test-Instanz sie hat (gelesen 27.11.2026). */
@@ -158,9 +171,7 @@ export class FalschesCt {
     }
     if ((m = /^\/permissions\/group_type_role\/(\d+)$/.exec(pfad)) && methode === 'PUT') {
       const k = json as { authId: number; dataId?: number[] };
-      const liste = this.rechte.get(Number(m[1])) ?? [];
-      for (const dataId of k.dataId ?? [null]) liste.push({ authId: k.authId, dataId });
-      this.rechte.set(Number(m[1]), liste);
+      this.rechte.set(Number(m[1]), erteilen(this.rechte.get(Number(m[1])) ?? [], k));
       return {};
     }
     if (
@@ -169,9 +180,7 @@ export class FalschesCt {
     ) {
       const k = json as { authId: number; dataId?: number[] };
       const schluessel = `${m[1]}:${m[2]}`;
-      const liste = this.rechteAn.get(schluessel) ?? [];
-      for (const dataId of k.dataId ?? [null]) liste.push({ authId: k.authId, dataId });
-      this.rechteAn.set(schluessel, liste);
+      this.rechteAn.set(schluessel, erteilen(this.rechteAn.get(schluessel) ?? [], k));
       return {};
     }
     if ((m = /^\/custommodules\/(\d+)\/customdatacategories$/.exec(pfad)) && methode === 'POST') {

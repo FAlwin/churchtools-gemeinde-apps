@@ -156,7 +156,7 @@ function RechtFehlt({ start }: { start: Start }) {
       </ul>
       <p className={styles.hinweis}>
         {start.verwalten
-          ? '„Kategorien erstellen“ kannst du dir in ChurchTools unter Administration, Berechtigungen selbst geben. Öffne danach diese Seite neu.'
+          ? '„Kategorien erstellen“ kannst du dir in der Rechteverwaltung von ChurchTools selbst geben. Öffne danach diese Seite neu.'
           : 'Bitte jemanden, der Berechtigungen verwalten darf, den Dienstplaner einmal zu öffnen und einzurichten.'}
       </p>
     </section>

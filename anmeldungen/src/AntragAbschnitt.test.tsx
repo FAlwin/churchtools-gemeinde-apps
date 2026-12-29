@@ -54,6 +54,7 @@ const alles: NachweisErgebnis = {
   gruppeId: 99,
   vorlageId: 17,
   erledigt: [...NACHWEIS_SCHRITTE],
+  entzogen: [],
   fehler: null,
   befund: {
     gruppeId: 99,
@@ -338,6 +339,7 @@ describe('Ergebnis und „Nochmal“', () => {
         ...alles,
         vorlageId: 55,
         erledigt: NACHWEIS_SCHRITTE.filter((s) => s !== 'antrag'),
+        entzogen: [],
         fehler: new Error('x'),
         befund: null,
       })

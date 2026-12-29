@@ -293,7 +293,7 @@ describe('Anmelden von Hand', () => {
           betrag={null}
         />,
       );
-      return document.body.textContent!;
+      return document.body.textContent;
     };
     expect(zeigen(lage(20, 58))).toMatch(/20 von 20 · 58 Personen/);
     expect(zeigen(lage(20, 58))).toMatch(/Trotzdem einen Platz geben \(dann 21 von 20 Anm/);

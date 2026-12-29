@@ -20,12 +20,7 @@ import type { AnmeldeEinstellungen } from './einrichten';
  */
 const ct = vi.hoisted(() => ({
   e: null as unknown as Record<string, unknown>,
-  a: { maxPlaetze: null, warteliste: true, ab: 'AB', bis: 'BIS' } as {
-    maxPlaetze: number | null;
-    warteliste: boolean;
-    ab: string | null;
-    bis: string | null;
-  },
+  a: { maxPlaetze: null, warteliste: true, ab: 'AB', bis: 'BIS' },
   log: [] as string[],
   darf: true,
   /** Diese Schreibaufrufe scheitern. */

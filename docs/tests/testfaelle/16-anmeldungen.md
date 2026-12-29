@@ -911,3 +911,37 @@ ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
 - **Historie:** neu mit ER-6c (29.12.2026); gemessen ist nur lesend, wo ChurchTools das Recht „Anmelden sehen“ und die Altersgruppen nennt, der Lauf über die Oberfläche noch nicht
 
 </details>
+
+### TF-ANM-30 · Höchstens … Anmeldungen
+
+**Das brauchst du:** Eine freigegebene Veranstaltung mit „Weitere Personen“ und Warteliste in der Test-Instanz, das Formular,
+und ChurchTools in einem zweiten Fenster. Nimm eine kleine Grenze, zum Beispiel 2.
+
+**Das muss passieren:** Es werden Anmeldungen gezählt, nicht Personen. Ist die Zahl erreicht, nimmt das Formular niemanden mehr
+mit Platz an.
+
+1. Karte **Anmeldung → Bearbeiten → Anmeldungen**, „Höchstens … Anmeldungen“ auf 2, Personen leer, **Speichern**: Die Karte
+   zeigt „höchstens 2 Anmeldungen · danach Warteliste“. In ChurchTools steht keine Teilnehmerzahl.
+2. Zwei Familien mit je drei Personen über das Formular anmelden, dann die Veranstaltung in der Erweiterung öffnen: Die Kachel
+   zeigt „2 von 2“ und „6 Personen“. In ChurchTools steht jetzt die Teilnehmerzahl 2.
+3. Das Formular neu öffnen: „ausgebucht – Warteliste“. Eine dritte Familie anmelden: Alle kommen auf die Warteliste. Die Mail
+   sagt „auf der Warteliste“, ohne Nummer.
+4. Eine einzelne Person einer Familie absagen: Es bleibt „2 von 2“, das Formular bleibt voll.
+5. Die ganze Familie absagen: Die Kachel „Warteliste“ wird blau („Platz für 1 Anmeldung“). Das Formular bleibt zu, weil jemand
+   wartet. Die wartende Familie nachrücken lassen: wieder „2 von 2“.
+6. Noch jemanden **Von Hand** anmelden und **Trotzdem einen Platz geben**: Dort steht „dann 3 von 2 Anmeldungen“. Danach steht
+   auf der Startseite „1 zu viel“. In der Karte „Anmeldung“ steht weiter „höchstens 2“.
+7. Die Veranstaltung kopieren und als Vorlage speichern: In der Kopie steht „höchstens 2 Anmeldungen“, in ChurchTools aber
+   keine Teilnehmerzahl.
+8. Die Veranstaltung offen lassen, die Grenze auf 4 stellen und zwei Familien anmelden: Spätestens nach zwei Minuten zeigt die
+   Kachel „voll“, ohne neu zu laden.
+9. Zurück auf **Personen**, Plätze 30, **Speichern**: In ChurchTools steht 30.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/begrenzung.ts`, `anmeldungen/src/begrenzungNachziehen.ts`, `anmeldungen/src/useZaehlTakt.ts`, `anmeldungen/src/Bearbeiten.tsx`, `anmeldungen/src/Fuellstand.tsx`
+- **Automatisiert:** ja für die Regeln und das Schreiben – `begrenzung.test.ts`, `begrenzungNachziehen.test.ts`, `Begrenzung.test.tsx`, `VeranstaltungSeite.test.tsx`; dass ChurchTools mit der Sperrzahl wirklich zumacht, zeigt nur dieser Durchlauf
+- **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>

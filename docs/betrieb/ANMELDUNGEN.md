@@ -92,6 +92,27 @@ jemand, rückt in ChurchTools niemand von selbst nach, auch wenn ihr Plätze daz
 hinten an. Das zeigen seit U2-1 die blaue Kachel „Warteliste“ und der Reiter „Warteliste“ im Bereich „Anmeldungen“
 (dort mit „… nachrücken lassen“) – die Nachprüfung wiederholt es nicht mehr.
 
+**Höchstens … Anmeldungen:** Unter „Vorbereiten“, Karte „Anmeldung“, wählt ihr „Begrenzen nach: Personen | Anmeldungen“.
+„Anmeldungen“ passt, wenn Familien zusammen kommen und nicht die Zahl der Personen zählt, sondern die der Familien. Dazu
+könnt ihr eine Grenze für Personen setzen.
+
+- **So wird zugemacht:** ChurchTools kann nur Personen begrenzen. Darum zählt die Erweiterung. Ist die Zahl erreicht, macht
+  sie die Anmeldung in ChurchTools zu. Neue kommen auf die Warteliste oder werden nicht mehr angenommen, je nachdem, was bei
+  „Wenn alles belegt ist“ steht.
+- **Wann gezählt wird:** wenn jemand mit Bearbeiten-Recht „Anmeldungen“ oder die Veranstaltung öffnet, nach jeder Änderung
+  dort und alle zwei Minuten, solange die Veranstaltung offen ist. **Bis dahin können mehr ankommen.** Lasst die
+  Veranstaltung beim Anmeldestart also offen.
+- **Zu viele:** Dann steht „22 von 20 Anmeldungen, 2 zu viel“ auf der Startseite. Es wird niemand von selbst abgemeldet.
+- **Meldet sich jeder nur selbst an,** gilt die Grenze von Anfang an.
+- **Jemand sagt ab:** Eine einzelne Person aus einer Familie macht keinen Platz frei. Sagt eine ganze Familie ab, geht die
+  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken.
+- **Trotzdem einen Platz geben** (nachrücken lassen oder von Hand) geht immer. Eure Grenze bleibt dabei stehen.
+- **In ChurchTools** steht dann bei „Maximale Teilnehmerzahl“ eine kleine Zahl, zum Beispiel 20 bei 62 Personen. Das ist die
+  Sperre. Ändert sie dort nicht von Hand: Beim nächsten Zählen wird sie wieder gesetzt.
+- **Gäste** sehen vorher keine Zahl. Ist es voll, steht dort „ausgebucht“. Die Mails nennen keinen Platz auf der Warteliste.
+- Meldet eine Familie später über das Formular noch jemanden an, zählt das als weitere Anmeldung. „Person dazu“ im Fenster
+  der Anmeldung zählt nicht.
+
 **Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
 (`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,
 Fragen und die Mail ans Team. Sperren lässt sich die Seite nicht, ohne auch das eigene Formular zu sperren (beide nutzen
@@ -911,7 +932,7 @@ verschieben, löschen“). Was wo gespeichert ist und wer es lesen kann: [DATENS
 | „ChurchTools antwortet gerade nicht“                                                                 | vorübergehend (Zeitgrenze, zu viele Anfragen, Störung); die Angaben bleiben stehen               | gleich noch einmal                                                        |
 | „Keine Verbindung zu ChurchTools“                                                                    | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 3 bei „Das Formular für Gäste“ prüfen                             |
 | „ChurchTools hat nicht rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen …“ | unklar, ob die Anmeldung ankam                                                                   | erst ins Postfach (Bestätigung) bzw. in die Liste schauen, dann erneut    |
-| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze voll, keine Warteliste                                                                    | Plätze erhöhen oder Warteliste einschalten                                |
+| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze oder Anmeldungen voll, keine Warteliste                                                   | Grenze erhöhen oder Warteliste einschalten                                |
 | „Dieser Link gilt nicht (mehr)“ (Deine Anmeldung)                                                    | der Link aus der Mail passt zu keiner Anmeldung mehr, z. B. schon abgesagt                       | nichts; bei Bedarf neu anmelden                                           |
 | „Leitung – hier nicht absagen“                                                                       | die Person leitet die Veranstaltung (R2-1)                                                       | Leitung in ChurchTools ändern                                             |
 

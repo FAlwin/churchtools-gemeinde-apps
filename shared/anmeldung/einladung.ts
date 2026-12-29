@@ -90,7 +90,7 @@ export const EINLADUNG_TEXT: Record<EinladungErgebnis, string> = {
   bestaetigen:
     'Für den Zugang zu ChurchTools kommt eine eigene E-Mail zum Bestätigen – danach folgt die Einladung.',
   gescheitert:
-    'Die Einladung zu ChurchTools hat gerade nicht geklappt – an deiner Anmeldung ändert das nichts, die Gemeinde kann dich später einladen.',
+    'Die Einladung zu ChurchTools hat gerade nicht geklappt – an deiner Anmeldung ändert das nichts, der Veranstalter kann dich später einladen.',
 };
 
 // ── Die Gruppe ──────────────────────────────────────────────────────────────────────────────────────────────────

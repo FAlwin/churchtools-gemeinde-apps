@@ -24,12 +24,9 @@ import {
   ladeFuerWenStammdaten,
   type AnmeldeEinstellungen,
 } from './einrichten';
-import {
-  AnmeldungFenster,
-  BezahlungFenster,
-  LoeschfristFenster,
-  TerminFenster,
-} from './Bearbeiten';
+import { AnmeldungFenster, LoeschfristFenster, TerminFenster } from './Bearbeiten';
+import { BezahlungFenster } from './BezahlungFenster';
+import { schlussTag } from '@shared/anmeldung/zahlungsziel';
 import { PreisFensterZeigen } from './Preise';
 import { FuerWenFenster } from './FuerWenFenster';
 import type { FuerWenStamm } from './VorbereitenKarten';
@@ -375,10 +372,7 @@ export function VeranstaltungSeite({
 
   useEffect(laden, [laden]);
 
-  /**
-   * Nach dem Speichern eines Fensters: neu laden und „Rückgängig“ anbieten. Der Stand VOR der Änderung ist
-   * der, den die Seite gerade zeigt – `wiederherstellen` schreibt ihn zurück (eine Stelle für alle Fenster).
-   */
+  /** Nach dem Speichern eines Fensters: neu laden, „Rückgängig“ schreibt den gerade gezeigten Stand zurück. */
   const gespeichert = (was: string) => () => {
     setFenster(null);
     if (daten) {
@@ -658,7 +652,7 @@ export function VeranstaltungSeite({
           stand={daten}
           onOeffnen={setFenster}
           onFormular={() => onReiter('formular')}
-          onNachweiseGespeichert={gespeichert('Nachweise gespeichert.')}
+          gespeichert={gespeichert}
         />
       )}
 
@@ -713,6 +707,7 @@ export function VeranstaltungSeite({
           kontakt={e.kontakt}
           zeitzone={zeitzone}
           loeschDatum={ablauf !== null && ablauf !== 'fehler' ? ablauf.loeschDatum : null}
+          bezahlung={b}
           onClose={() => setFenster(null)}
           onGespeichert={gespeichert('Anmeldung gespeichert.')}
         />
@@ -731,6 +726,7 @@ export function VeranstaltungSeite({
           id={id}
           bezahlung={b}
           kostet={kostet}
+          schluss={schlussTag(a.bis, zeitzone)}
           zahlarten={zahlarten}
           onClose={() => setFenster(null)}
           onGespeichert={gespeichert('Bezahlung gespeichert.')}

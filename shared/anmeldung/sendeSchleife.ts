@@ -57,7 +57,7 @@ export const VORUEBERGEHEND =
   'ChurchTools antwortet gerade nicht. Deine Angaben sind noch da – bitte gleich noch einmal versuchen.';
 /** 500: kein „antwortet gerade nicht“ – ChurchTools hat geantwortet, mit einem Fehler (#602: so fiel er auf). */
 export const SERVERFEHLER =
-  'ChurchTools hat einen Fehler gemeldet. Deine Angaben sind noch da – bitte noch einmal versuchen. Klappt es wieder nicht, gib bitte der Gemeinde Bescheid.';
+  'ChurchTools hat einen Fehler gemeldet. Deine Angaben sind noch da – bitte noch einmal versuchen. Klappt es wieder nicht, gib bitte dem Veranstalter Bescheid.';
 export const KEIN_NETZ =
   'Keine Verbindung. Deine Angaben sind noch da – bitte die Internetverbindung prüfen und noch einmal versuchen.';
 /** Beim `signup` nicht rechtzeitig geantwortet: Die Anmeldung kann angekommen sein – nicht gleich noch einmal schicken. */
@@ -81,7 +81,7 @@ export interface AnfrageTexte {
 
 export const ANMELDEN: AnfrageTexte = {
   gesperrt:
-    'Zu dieser Veranstaltung kann man sich gerade nicht anmelden – vielleicht ist sie voll oder schon geschlossen. Bei Fragen hilft die Gemeinde weiter.',
+    'Zu dieser Veranstaltung kann man sich gerade nicht anmelden – vielleicht ist sie voll oder schon geschlossen. Bei Fragen hilft der Veranstalter weiter.',
   abgelehnt: (text) =>
     `ChurchTools hat die Anmeldung nicht angenommen${text ? `: „${text}“` : ''}. Bitte die Angaben prüfen.`,
 };
@@ -279,7 +279,7 @@ export async function abschickenMit(
   } catch (fehler) {
     if (fehler instanceof PasstNicht)
       throw new SendeProblem(
-        'Diese Anmeldung ist gerade nicht richtig eingerichtet. Bitte der Gemeinde Bescheid geben – abgeschickt wurde nichts.',
+        'Diese Anmeldung ist gerade nicht richtig eingerichtet. Bitte dem Veranstalter Bescheid geben – abgeschickt wurde nichts.',
       );
     throw fehler;
   }

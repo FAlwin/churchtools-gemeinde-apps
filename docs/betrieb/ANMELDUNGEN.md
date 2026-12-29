@@ -534,6 +534,17 @@ gespeicherte Wahl beim Freigeben bekommen – und damit sie die Startseite nicht
 brauchen sie in ChurchTools das Recht, diese Kategorie zu **sehen** (Kategorie sehen + Daten sehen, nur Lesen). Das setzt die
 geführte Einrichtung nach der Vorschau (Abschnitt „Geführt einrichten“).
 
+**Impressum und Datenschutzerklärung:** Beide Links tragt ihr einmal in den Einstellungen der Gemeinde ein. Sie stehen dann unten
+auf dem Anmeldeformular, auf „Deine Anmeldung“ und bei „Anmelden“. Eine Veranstaltung kann eigene Links haben, zum Beispiel ein
+Camp mit eigener Internetseite: **Vorbereiten → Mails & Datenschutz → „Links in der Fußzeile“ → Bearbeiten**. Bleibt dort ein
+Feld leer, gilt der Link der Gemeinde.
+
+- **Schon vorhandene Veranstaltungen** bekommen neue oder geänderte Links erst, wenn dort einmal gespeichert wird: dieselbe Karte
+  öffnen, **Bearbeiten**, **Speichern**. Die Karte sagt, wenn das noch fehlt. Eigene Links der Veranstaltung bleiben dabei
+  stehen. Entfernt ihr einen Link in den Einstellungen der Gemeinde, verschwindet er auf demselben Weg.
+- **Das Formular neu hochladen:** Ein älteres Formular läuft weiter, zeigt die Links aber nicht.
+- Die Erweiterung prüft nur, ob es eine Internet-Adresse ist, nicht, ob die Seite erreichbar ist.
+
 **Wer bei einer Anmeldung Mitglied wird** (Alwin, 14.10.2026, „Variante A“): genau die Personen unter „Wer
 nimmt teil?“. Name der Kontaktperson („Angemeldet von“), Telefon, Bemerkungen, Betrag, Aufschlüsselung, Auswahl
 und Extras stehen als Felder bei der **ersten** Person; alle bekommen die E-Mail-Adresse der Kontaktperson. Bei
@@ -591,6 +602,16 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
 - **Bankverbindung:** je Veranstaltung („wie eine frühere“ übernimmt sie). Sie steht im öffentlichen
   Formular und in der Bestätigung, ist also **ohne Anmeldung lesbar**. Bitte nur das Konto der Gemeinde
   eintragen. Im Verwendungszweck wird `[Nachname]` durch den Nachnamen ersetzt.
+- **Zahlungsfrist:** entweder **Tage** nach der Anmeldung (0 = keine Frist) oder ein **festes Datum**, zum Beispiel „bis
+  01.05.“ für alle. Ein festes Datum geht nur mit Anmeldeschluss und liegt am selben Tag oder danach – sonst bekäme
+  jemand bei der Anmeldung ein Datum, das schon vorbei ist. Das Speichern verhindert beides und sagt, warum, auch wenn ihr
+  später den Anmeldeschluss verschiebt oder leert. Ändert ihn jemand direkt in ChurchTools, steht der Hinweis an der Karte
+  „Bezahlung“. Das Datum steht in der Bestätigung, in „Deine Anmeldung“, in der Mail nach dem Nachrücken und in der
+  Zahlungserinnerung. **Wer erst nach dem Datum nachrückt,** liest in der automatischen Bestätigung das Datum und den Satz
+  „Ist dieser Tag schon vorbei, überweise bitte gleich.“ – ChurchTools kann dort nicht nach dem Tag unterscheiden; in den
+  Mails, die ihr selbst schickt, steht dann nur noch „gleich“. „Deine Anmeldung“ nennt weiter das Datum und bittet danach alle, die
+  noch nicht überwiesen haben, es gleich zu tun. Eine Kopie und eine Vorlage übernehmen das
+  Datum nicht, dort gilt wieder die übliche Frist von 14 Tagen.
 
 ## Formular und Gestaltung
 
@@ -860,7 +881,7 @@ verschieben, löschen“). Was wo gespeichert ist und wer es lesen kann: [DATENS
 | „Hier ist kein Anmeldeformular hinterlegt“                                                           | die Gruppe hat keine Einstellungen der Erweiterung                                               | Veranstaltung in der Erweiterung anlegen bzw. einmal speichern            |
 | „… ist gerade nicht richtig eingerichtet …“                                                          | Formular und Gruppenfelder in ChurchTools passen nicht zusammen (z. B. Feld gelöscht)            | Veranstaltung öffnen – die Nachprüfung zeigt, was fehlt; einmal speichern |
 | „ChurchTools antwortet gerade nicht“                                                                 | vorübergehend (Zeitgrenze, zu viele Anfragen, Störung); die Angaben bleiben stehen               | gleich noch einmal                                                        |
-| „Keine Verbindung zur Gemeinde“                                                                      | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 3 bei „Das Formular für Gäste“ prüfen                             |
+| „Keine Verbindung zu ChurchTools“                                                                    | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 3 bei „Das Formular für Gäste“ prüfen                             |
 | „ChurchTools hat nicht rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen …“ | unklar, ob die Anmeldung ankam                                                                   | erst ins Postfach (Bestätigung) bzw. in die Liste schauen, dann erneut    |
 | „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze voll, keine Warteliste                                                                    | Plätze erhöhen oder Warteliste einschalten                                |
 | „Dieser Link gilt nicht (mehr)“ (Deine Anmeldung)                                                    | der Link aus der Mail passt zu keiner Anmeldung mehr, z. B. schon abgesagt                       | nichts; bei Bedarf neu anmelden                                           |

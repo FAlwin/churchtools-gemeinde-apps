@@ -231,6 +231,23 @@ describe('Mail', () => {
     );
   });
 
+  it('nachgerückt mit festem Zahlungsziel: das Datum – oder „gleich“, wenn es vorbei ist', () => {
+    const x = e();
+    x.bezahlung = { ...x.bezahlung, iban: 'XXTEST', fristTage: 0, fristAm: '2026-11-10' };
+    const text = (heute: string) =>
+      bescheidMail(x, {
+        art: 'nachgerueckt',
+        veranstaltung: 'Kinderfreizeit',
+        x: anmeldung(x, mitglieder('AAAAAA', [true, false], JONAS)),
+        person: { vor: 'Lena', nach: 'Beispiel' },
+        betragCent: 600,
+        rueckzahlungCent: 0,
+        heute,
+      }).text;
+    expect(text('2026-11-10')).toMatch(/Bitte überweise 6,00 € bis zum 10\.11\.2026:/);
+    expect(text('2026-11-11')).toMatch(/Bitte überweise 6,00 € gleich:/);
+  });
+
   it('ohne Bankverbindung ein Satz statt Kontodaten; abgesagt mit Rückzahlung', () => {
     const x = e();
     const a = anmeldung(x, mitglieder('AAAAAA', [true, true], JONAS));

@@ -15,11 +15,13 @@ import {
 } from '@shared/anmeldung/termin';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
+import { fristAmProblem, fristText, schlussTag } from '@shared/anmeldung/zahlungsziel';
 import { zahlartenFuer } from '@shared/anmeldung/zahlung';
 import type { AblaufStand } from './ablaeufe';
 import type { AnmeldeEinstellungen } from './einrichten';
 import { AnmeldeLinkKarte } from './AnmeldeLink';
 import { NachweiseKarte } from './NachweiseKarte';
+import { RechtsLinksKarte } from './RechtsLinksKarte';
 import { PreiseKarte, ProbeRechnen, type PreisFenster } from './Preise';
 import { Karte, Zeile } from './VeranstaltungKarte';
 import { DatenschutzKarte, FuerWenKarte, MailsKarte, type FuerWenStamm } from './VorbereitenKarten';
@@ -85,8 +87,8 @@ export interface VorbereitenProps {
   stand: unknown;
   onOeffnen: (f: VorbereitenFenster) => void;
   onFormular: () => void;
-  /** Nach dem Speichern der Nachweise: Seite neu laden, „Rückgängig“ anbieten. */
-  onNachweiseGespeichert: () => void;
+  /** Nach dem Speichern in einer Karte mit eigenem Fenster: Seite neu laden, „Rückgängig“ mit diesem Text anbieten. */
+  gespeichert: (was: string) => () => void;
 }
 
 const SPRUNG: Record<VorbereitenId, number> = {
@@ -144,6 +146,8 @@ export function Vorbereiten(p: VorbereitenProps) {
   const kostet = kannEtwasKosten(e.preis);
   const b = e.bezahlung;
   const t = e.termin;
+  // Der Anmeldeschluss lässt sich auch in ChurchTools ändern – dann passt ein festes Zahlungsziel nicht mehr.
+  const zielProblem = fristAmProblem(b, schlussTag(a.bis, p.zeitzone));
   const zahlartenHier = zahlartenFuer(p.zahlarten, b.ohneZahlarten ?? []);
   const zeit = (iso: string) => datumText(ortszeitAus(iso, p.zeitzone).slice(0, 10));
   const formularText = schritte[SPRUNG.formular].summe;
@@ -243,7 +247,12 @@ export function Vorbereiten(p: VorbereitenProps) {
                 )}
               </Zeile>
               <Zeile titel="Zahlungsfrist">
-                {b.fristTage === 0 ? 'keine' : `${b.fristTage} Tage nach der Anmeldung`}
+                {fristText(b)}
+                {zielProblem && (
+                  <small className={v.klein}>
+                    <span className={v.fehlt}>{zielProblem}</span>
+                  </small>
+                )}
               </Zeile>
               <Zeile titel="Zahlarten">{zahlartenHier.join(', ')}</Zeile>
               <Zeile titel="Verwendungszweck">
@@ -275,13 +284,19 @@ export function Vorbereiten(p: VorbereitenProps) {
               heute={p.heute}
               onBearbeiten={bearbeiten('loeschfrist')}
             />
+            <RechtsLinksKarte
+              id={p.id}
+              e={e}
+              darf={darf}
+              onGespeichert={p.gespeichert('Links in der Fußzeile gespeichert.')}
+            />
             <Selten titel="Nachweise">
               <NachweiseKarte
                 id={p.id}
                 name={p.name}
                 e={e}
                 darf={darf}
-                onGespeichert={p.onNachweiseGespeichert}
+                onGespeichert={p.gespeichert('Nachweise gespeichert.')}
               />
             </Selten>
           </>

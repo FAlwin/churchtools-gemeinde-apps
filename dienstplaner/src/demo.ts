@@ -15,6 +15,7 @@
  * **Meine Anzeige (L4-5):** Reiter „Einstellungen“ → sechs Haken; gespeichert wird in einer Personen-Datei (hier im Speicher, `personenDateiDemo`).
  * Wird nie mitgebaut (siehe `main.tsx`).
  */
+import { beitragDemo, DEMO_GESANG_GRUPPEN } from './demoBeitrag';
 import { einrichtungDemo, grosseAblagen, grosseDaten, istEinrichtenDemo } from './demoEinrichtung';
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
@@ -605,10 +606,8 @@ function grundDaten(fall: string): Record<string, unknown> {
       [52, 'Clara Dyck'],
     ),
     '/api/groups/6/members': mitglieder([19, 'Spike Musiker'], [55, 'David Penner']),
-    // Abwesenheiten aller Mitglieder einer Gruppe (`GET /groups/{id}/absences`), gemessen: auch solche, die vor `from`
-    // beginnen (David: mehrtägig, vor heute begonnen, deckt den ersten Gottesdienst); Spike ist am letzten Termin
-    // abwesend UND als Ton eingeteilt – der Warnfall; Clara hat am dritten Gottesdienst Urlaub. Gruppe 6 (Programm)
-    // liefert nie etwas: Dort fehlt das Recht, die Abfrage wird gar nicht gestellt.
+    // `GET /groups/{id}/absences`, wie gemessen auch vor `from` begonnene (David). Spike fehlt am letzten Termin und ist als
+    // Ton eingeteilt (Warnfall), Clara hat am dritten Urlaub; Gruppe 6 (Programm): ohne Recht, wird gar nicht gefragt.
     '/api/groups/7/absences': {
       data: [
         abwesenheit(1, 55, 'Urlaub', zeit(-3, '00:00'), zeit(5, '00:00')),
@@ -656,7 +655,7 @@ function grundDaten(fall: string): Record<string, unknown> {
         // Kamera: Technik, aber an keinem Termin im Zeitraum eingeplant – im Plätze-Fach steht sie mit 0 („nicht
         // vorgesehen“), „+“ schaltet sie ein; die Vorlage „Gottesdienst mit Kamera“ nimmt sie dazu.
         { id: 8, name: 'Kamera', serviceGroupId: 3, groupIds: [7] },
-        { id: 9, name: 'Gesang', serviceGroupId: 4, groupIds: [9] },
+        { id: 9, name: 'Gesang', serviceGroupId: 4, groupIds: DEMO_GESANG_GRUPPEN },
       ],
     },
     // Terminvorlagen (Plätze-Fach „Vorlage übernehmen“), Form wie gemessen am 13.11.2026. Kalender 1 = Gottesdienste.
@@ -1673,6 +1672,7 @@ export function demoStarten(fall: string): void {
     const s =
       speicher.anfrage(methode, url.pathname, rumpf) ??
       einrichtung(methode, url.pathname, rumpf, url.searchParams) ??
+      beitragDemo(methode, url.pathname) ??
       ablaeufe.reduce<ReturnType<(typeof ablaeufe)[number]['anfrage']>>(
         (r, a) => r ?? a.anfrage(methode, url.pathname, rumpf, url.searchParams),
         null,

@@ -19,6 +19,7 @@ import {
   type GemeindeEinstellungen,
 } from '@ui/anmeldeformular/gemeindeAblage';
 import { formularAdresseAus, herkunftVon } from '@shared/anmeldung/oeffentlich';
+import { linksSauber, type RechtsLinks } from '@shared/anmeldung/rechtsLinks';
 import { zahlartenSauber } from '@shared/anmeldung/zahlung';
 import {
   vorgabenVorschlag,
@@ -136,13 +137,20 @@ export async function speichereGemeindeEinstellungen(g: {
   neuePersonen: NeuePersonVorgaben;
   formularAdresse: string;
   zahlarten: string[];
+  /** Impressum und Datenschutzerklärung – leer heißt „keine“; fehlt die Angabe, bleibt der gespeicherte Stand. */
+  links?: RechtsLinks;
 }): Promise<void> {
   const adresse = formularAdresseAus(g.formularAdresse);
   if (!adresse)
     throw new ApiError(422, 'Bitte eine gültige https-Adresse für das Formular eintragen.');
   const zahlarten = zahlartenSauber(g.zahlarten);
   if (zahlarten.length === 0) throw new ApiError(422, 'Bitte mindestens eine Zahlart eintragen.');
-  await ablageSchreiben({ neuePersonen: g.neuePersonen, formularAdresse: adresse, zahlarten });
+  await ablageSchreiben({
+    neuePersonen: g.neuePersonen,
+    formularAdresse: adresse,
+    zahlarten,
+    ...(g.links ? { links: linksSauber(g.links) } : {}),
+  });
 }
 
 /**

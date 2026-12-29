@@ -90,6 +90,29 @@ beforeEach(() => {
   ei.stammdaten.mockResolvedValue(STAMM);
 });
 
+describe('Gemeinde-Einstellung: Impressum und Datenschutzerklärung', () => {
+  const g = { neuePersonen: VORSCHLAG, formularAdresse: ADRESSE, zahlarten: Z };
+  const links = { impressum: 'https://beispiel.de/impressum' };
+
+  it('nie gespeichert: nicht bekannt. Gespeichert: gilt. Leer gespeichert: bekannt und leer', async () => {
+    await speichereGemeindeEinstellungen(g);
+    expect((await gemeindeEinstellungen()).links).toBeUndefined();
+    await speichereGemeindeEinstellungen({ ...g, links });
+    expect((await gemeindeEinstellungen()).links).toEqual(links);
+    // Ohne Angabe (und bei der Einladung) bleibt der gespeicherte Stand.
+    await speichereGemeindeEinstellungen(g);
+    await einladungGruppeMerken(77);
+    expect((await gemeindeEinstellungen()).links).toEqual(links);
+    await speichereGemeindeEinstellungen({ ...g, links: {} });
+    expect((await gemeindeEinstellungen()).links).toEqual({});
+  });
+
+  it('kein Recht: nicht bekannt, nicht „leer“', async () => {
+    stoerung = new KeinSpeicherRecht('nein');
+    expect((await gemeindeEinstellungen()).links).toBeUndefined();
+  });
+});
+
 describe('Gemeinde-Einstellung: Vorgaben für neue Personen', () => {
   it('nichts gespeichert → der Vorschlag', async () => {
     expect(await gespeicherteVorgaben()).toBeNull();

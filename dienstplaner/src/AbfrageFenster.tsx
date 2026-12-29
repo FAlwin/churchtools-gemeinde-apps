@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
@@ -31,6 +31,11 @@ import {
 import { abfrageRoutinenSchritte } from '@shared/dienstplan/abfrageAutomatik';
 import type { SchubladenStand } from '@shared/dienstplan/entwuerfe';
 import { abfrageRegelAus } from '@shared/dienstplan/erinnern';
+import {
+  beitraegeVeroeffentlichen,
+  beitragMeldungen,
+  beitragVorschlag,
+} from '@shared/dienstplan/abfrageBeitrag';
 import type { Personenliste } from '@shared/dienstplan/personenliste';
 import { gruppenName, type Plan, type PlanGruppe } from '@shared/dienstplan/plan';
 import {
@@ -43,6 +48,8 @@ import {
   type AutomatikAnschluss,
   type PersonNr,
 } from './abfrageAutomatikLauf';
+import { AbfrageBeitrag } from './AbfrageBeitrag';
+import type { BeitragAnschluss } from './abfrageBeitragSenden';
 import { AbfrageStand } from './AbfrageStand';
 import { AbfrageStart } from './AbfrageStart';
 import { ABFRAGE_UNLESBAR, abfrageOhneAblage, abfragenFehlerText } from './abfragenTexte';
@@ -50,6 +57,7 @@ import type { AntwortenLader } from './ladeAntworten';
 import type { PersonenLader } from './ladePersonen';
 import { abfrageLink } from './ladeErinnern';
 import type { TermineDaten } from './ladeTermine';
+import { useAbfrageBeitrag, type BeitragAuftrag } from './useAbfrageBeitrag';
 import { useAbfrageLage } from './useAbfrageLage';
 import styles from './AbfrageFenster.module.scss';
 
@@ -74,6 +82,8 @@ export interface AbfrageAnschluss {
    * ohne Erinnerungen von ChurchTools.
    */
   automatik?: AutomatikAnschluss;
+  /** Die Abfrage als Beitrag in der Gruppe (Z5). Fehlt er, gibt es das Häkchen nicht. */
+  beitrag?: BeitragAnschluss;
   /** Die Adresse von „Verfügbarkeit“ mit der Abfrage **der Dienstgruppe** (Knopf in der Mail). Standard: `abfrageLink`. */
   link?: (dienstgruppeId: number) => string;
   /** Nur für Tests: die ID einer neuen Abfrage und der Zeitpunkt. */
@@ -143,6 +153,14 @@ export function AbfrageFenster({
   const [arbeitet, setArbeitet] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [meldung, setMeldung] = useState<string | null>(null);
+  // Die Meldungen stehen oben: Wer unten auf „Abfrage starten“ getippt hat, sähe sie sonst nicht. Von Hand, nie `scrollIntoView`.
+  const meldungsAnker = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    for (let e = meldungsAnker.current?.parentElement; e; e = e.parentElement) {
+      e.scrollTop = 0;
+      if (e.getAttribute('role') === 'dialog') break;
+    }
+  }, [meldung, problem]);
   const [beendenFrage, setBeendenFrage] = useState(false);
   /** Die Hilfsgruppe ist nicht leer (Reste einer früheren Abfrage) – „Gruppe leeren“ wird angeboten. */
   const [leerenAngebot, setLeerenAngebot] = useState(false);
@@ -234,6 +252,7 @@ export function AbfrageFenster({
     setMeldung(null);
     setLeerenAngebot(false);
     setAbgleich(null);
+    beitrag.zuruecksetzen();
   };
 
   // ── Automatik: nur mit Einrichtung, Anschluss und einem bekannten Absender ──
@@ -334,6 +353,23 @@ export function AbfrageFenster({
   };
 
   const fehler = formularFehler(formular, heute);
+  // Z5: Titel und Text folgen Zeitraum und Frist, bis die Person sie selbst ändert.
+  const beitrag = useAbfrageBeitrag({
+    anschluss: anschluss.beitrag,
+    dienstgruppeId,
+    aktiv: schreibbar && laufend === null,
+    sofort: oeffnenTagAus(formular, heute) === heute,
+    vorschlag:
+      fehler === null && dienstgruppeId !== null && lese !== null && anschluss.beitrag
+        ? beitragVorschlag({
+            abfrage: formular,
+            gruppe: name,
+            link: (anschluss.link ?? abfrageLink)(dienstgruppeId),
+            art: lese.inhalt.verfuegbarkeit,
+          })
+        : null,
+  });
+  const startLaeuft = useRef(false);
   /**
    * Wem beim Start Erinnerungen gelten: alle, die jetzt offen sind (nicht pausiert – `fehlendeInGruppe`, dieselbe Rechnung wie
    * die Zahlen im Fenster; auch Planer, die im Team sind). `null`: nicht zu sagen (gesperrt, lädt) – mit Automatik **kein Start**,
@@ -343,9 +379,11 @@ export function AbfrageFenster({
     lage.ergebnis?.art === 'ok' && !lage.laedt && !lage.planLaedt
       ? lage.ergebnis.personen.map((p) => ({ id: p.personId, name: p.name }))
       : null;
-  const starten = async () => {
-    if (!schreibbar || laufend || fehler || lage.termine.length === 0 || gruppe === null) return;
-    if (startAuto && startPersonen === null) return;
+  /** Startet die Abfrage – `true`, wenn sie im Dokument steht. */
+  const abfrageStarten = async (): Promise<boolean> => {
+    if (!schreibbar || laufend || fehler || lage.termine.length === 0 || gruppe === null)
+      return false;
+    if (startAuto && startPersonen === null) return false;
     // „Nur abwesend“ ohne bereite Ablage der Antworten: nicht starten – es gäbe kein „Fertig“ (V-4). Zusagen-Gruppen unverändert.
     if (lese.inhalt.verfuegbarkeit === 'abwesend' && anschluss.ablageStand) {
       setArbeitet(true);
@@ -358,10 +396,10 @@ export function AbfrageFenster({
         setProblem(fehlerMeldung(e).text);
       }
       setArbeitet(false);
-      if (ablage === null) return;
+      if (ablage === null) return false;
       if (ablage !== 'bereit') {
         setProblem(abfrageOhneAblage(name));
-        return;
+        return false;
       }
     }
     const abfrage = neueAbfrage({
@@ -375,8 +413,9 @@ export function AbfrageFenster({
     const neuerInhalt = mitNeuerAbfrage(lese.inhalt, abfrage, heute);
     // Ohne Automatik: wie bisher.
     if (!startAuto || !einrichtung || startPersonen === null) {
-      if (await schreiben(neuerInhalt)) setMeldung('Die Abfrage läuft.');
-      return;
+      if (!(await schreiben(neuerInhalt))) return false;
+      setMeldung('Die Abfrage läuft.');
+      return true;
     }
     // (a) Gruppe lesen, (b) Schritte ersetzen und nachlesen – ohne etwas im Dokument zu ändern.
     setArbeitet(true);
@@ -397,15 +436,15 @@ export function AbfrageFenster({
     if (v.art === 'gestoppt') {
       setProblem(v.text);
       setLeerenAngebot(v.leeren);
-      return;
+      return false;
     }
     if (v.art === 'ohneAutomatik') {
       // Ehrlich: Die Abfrage startet, aber ChurchTools erinnert nicht.
-      if (await schreiben(neuerInhalt))
-        setMeldung(
-          `Die Abfrage läuft ohne automatische Erinnerungen: ${v.text} Erinnern geht weiter per „Erinnern“.`,
-        );
-      return;
+      if (!(await schreiben(neuerInhalt))) return false;
+      setMeldung(
+        `Die Abfrage läuft ohne automatische Erinnerungen: ${v.text} Erinnern geht weiter per „Erinnern“.`,
+      );
+      return true;
     }
     // (c) die Abfrage ins Dokument (Version wie gelesen). Der Abgleich beim Öffnen darf NICHT dazwischenfunken: Sobald die
     // Abfrage läuft, würde er die Hilfsgruppe halb gefüllt lesen, während (d) noch einträgt (Zähler stimmte dann nicht).
@@ -417,7 +456,7 @@ export function AbfrageFenster({
       setProblem((p) =>
         `${p ?? ''} Die Schritte der Routine stehen schon in ChurchTools; ohne Mitglieder in der Hilfsgruppe wird aber nichts verschickt.`.trim(),
       );
-      return;
+      return false;
     }
     // (d) alle Offenen als Teilnehmer eintragen, nachlesen – nichts wird automatisch wiederholt
     setArbeitet(true);
@@ -431,6 +470,32 @@ export function AbfrageFenster({
     // Wer nachgelesen als Teilnehmer drinsteht – dieselbe Zahl wie in der Meldung (nichts war vorher drin: Start nur bei leerer Gruppe).
     if (!r.unklar) setAbgleich({ drin: r.eingetragen.length, ausgetragen: 0 });
     setMeldung(`Die Abfrage läuft. ${eintragenText(r, startPersonen.length) ?? ''}`.trim());
+    return true;
+  };
+  /** Erst nach dem Start: je Gruppe ein Versuch. Die Meldungen sagen, was steht und was fehlt. */
+  const beitragSenden = async (auftrag: BeitragAuftrag) => {
+    const an = anschluss.beitrag;
+    if (!an) return;
+    setArbeitet(true);
+    const { gut, problem: fehlt } = beitragMeldungen(
+      await beitraegeVeroeffentlichen(auftrag.gruppen, (id) => an.veroeffentlichen(id, auftrag)),
+    );
+    setArbeitet(false);
+    if (gut) setMeldung((m) => `${m ?? ''} ${gut}`.trim());
+    if (fehlt) setProblem(fehlt);
+  };
+  const starten = async () => {
+    // Sofort gesperrt, nicht erst mit dem nächsten Zeichnen: Ein Doppelklick gäbe zwei Beiträge.
+    if (startLaeuft.current) return;
+    startLaeuft.current = true;
+    try {
+      const auftrag = beitrag.auftrag();
+      if (!(await abfrageStarten())) return;
+      beitrag.zuruecksetzen();
+      if (auftrag) await beitragSenden(auftrag);
+    } finally {
+      startLaeuft.current = false;
+    }
   };
   const gruppeLeerenKlick = async () => {
     if (!auto || !einrichtung) return;
@@ -508,6 +573,7 @@ export function AbfrageFenster({
   );
   const meldungen = (
     <>
+      <span ref={meldungsAnker} />
       {meldung && (
         <p className={styles.status} role="status">
           {meldung}
@@ -688,6 +754,7 @@ export function AbfrageFenster({
             lage.planLaedt ||
             lage.planFehler !== null ||
             lage.termine.length === 0 ||
+            beitrag.fehler !== null ||
             (startAuto !== null && startPersonen === null)
           }
           onClick={() => void starten()}
@@ -711,6 +778,7 @@ export function AbfrageFenster({
         eingerichtet={eingerichtet}
         mails={mailsAn}
       />
+      <AbfrageBeitrag beitrag={beitrag} />
     </Sheet>
   );
 }

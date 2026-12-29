@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { mailGueltig, type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
+import { type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
 import { ersteFuelltAus, gefragt, mehrerePersonen, reihe } from '@shared/anmeldung/teilnehmende';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
@@ -20,6 +20,7 @@ import { leereAntworten, loginAntworten, loginVersteckt, type LoginModus } from 
 import { HONIGTOPF_NAME } from '@shared/anmeldung/spamschutz';
 import s from './AnmeldeFormular.module.scss';
 import { FeldEingabe } from './FeldEingabe';
+import { FormularFuss } from './FormularFuss';
 import { FormularRahmen, Symbol, type Ansicht } from './FormularRahmen';
 import { EINLADUNG_HAKEN, einladungErlaubt } from '@shared/anmeldung/einladung';
 import { Ergebnis } from './FormularErgebnis';
@@ -316,6 +317,7 @@ export function AnmeldeFormular({
             fehler={fehler}
             zusatz={baukasten?.hinweis?.(f.id)}
             loeschtag={loeschtag}
+            veranstalter={ansicht.gemeinde}
             {...bedingt(f, `anmeldung.${f.id}`)}
           />,
         );
@@ -828,16 +830,7 @@ export function AnmeldeFormular({
           )}
         </form>
       )}
-      <footer className={s.foot}>
-        {ansicht.gemeinde ?? 'Gemeinde'}
-        {/* Nicht „Antwort auf die Bestätigungsmail“: Die Mail von ChurchTools kommt von noreply (A6-4). */}
-        {mailGueltig(e.kontakt) && (
-          <>
-            {' · Fragen an '}
-            <a href={`mailto:${e.kontakt}`}>{e.kontakt}</a>
-          </>
-        )}
-      </footer>
+      <FormularFuss ansicht={ansicht} />
     </FormularRahmen>
   );
 }

@@ -794,3 +794,82 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 - **Historie:** neu mit ER-6b (29.12.2026); die Rechte und Wege sind am 29.12.2026 in der Test-Instanz gemessen, der Lauf über die Oberfläche noch nicht
 
 </details>
+
+### TF-ANM-25 · Formular: „der Veranstalter“ statt „die Gemeinde“
+
+**Das brauchst du:** Eine freigegebene Veranstaltung in der Test-Instanz und das neu hochgeladene Formular.
+
+**Das muss passieren:** Gäste lesen überall „der Veranstalter“, im Datenschutz-Haken mit dem Namen aus ChurchTools.
+
+1. Den Anmelde-Link öffnen. Am Datenschutz-Haken steht „Ich bin einverstanden, dass der Veranstalter (Name) die Angaben für diese
+   Veranstaltung speichert.“ und danach der Löschtag. Der Name ist der aus ChurchTools (System-Einstellungen).
+2. Im Link die Nummer der Veranstaltung durch eine erfundene ersetzen: Auch die Fehlermeldung spricht nicht von „der Gemeinde“.
+3. Auf der Seite „Anmelden“ dieselbe Veranstaltung öffnen: derselbe Text am Haken.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/einwilligung.ts`, `ui/anmeldeformular/FeldEingabe.tsx`, `ui/anmeldeformular/FormularFuss.tsx`, `shared/anmeldung/oeffentlich.ts`
+- **Automatisiert:** ja – `einwilligung.test.ts`, `veranstalter.test.tsx` (samt Wächter über die Texte für Gäste)
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-26 · Links zu Impressum und Datenschutzerklärung
+
+**Das brauchst du:** Die Test-Instanz, ein Konto, das die Einstellungen der Gemeinde ändern darf, eine schon freigegebene
+Veranstaltung und das neu hochgeladene Formular.
+
+**Das muss passieren:** Die Links der Gemeinde stehen unten auf jedem Formular, eigene Links einer Veranstaltung gehen vor. Eine
+vorhandene Veranstaltung ändert sich erst, wenn man sie speichert.
+
+1. Reiter **Einstellungen**: beide Links eintragen, einen davon ohne „https://“. **Speichern**. Die Meldung sagt, dass schon
+   vorhandene Veranstaltungen die Links erst nach dem Speichern zeigen.
+2. Die freigegebene Veranstaltung öffnen, Schritt **Mails & Datenschutz**: In der Karte „Links in der Fußzeile“ steht der
+   Hinweis, dass die Links der Gemeinde noch nicht übernommen sind. Im Formular (Anmelde-Link) steht noch kein Link.
+3. **Bearbeiten → Speichern**, ohne etwas einzutragen: Der Hinweis ist weg. Im neu geladenen Formular stehen beide Links ganz unten
+   und öffnen einen neuen Tab.
+4. **Bearbeiten**, einen eigenen Link nur für das Impressum eintragen, speichern: Im Formular führt das Impressum zum eigenen Link, die
+   Datenschutzerklärung weiter zu dem der Gemeinde.
+5. In den Einstellungen den Link zum Impressum ändern und speichern: Die Veranstaltung zeigt keinen Hinweis, ihr eigener Link bleibt.
+6. In einer Bestätigungsmail „Deine Anmeldung“ öffnen und die Veranstaltung auf der Seite „Anmelden“ ansehen: dieselben Links unten.
+7. In den Einstellungen den Link zur Datenschutzerklärung leeren und speichern, dann die Veranstaltung wie in Schritt 3 speichern: Er
+   ist auch im Formular weg.
+8. Den Link wieder eintragen und eine neue Veranstaltung anlegen: Sie hat die Links der Gemeinde von selbst.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/rechtsLinks.ts`, `anmeldungen/src/gemeindeAngaben.ts`, `anmeldungen/src/RechtsLinksKarte.tsx`, `anmeldungen/src/GemeindeFenster.tsx`, `ui/anmeldeformular/FormularFuss.tsx`
+- **Automatisiert:** ja für die Regeln – `rechtsLinks.test.ts` (Adresse, Vorrang, Platz), `gemeindeAngaben.test.ts` (Übernahme beim Speichern, Aussetzer, volle Beschreibung), `RechtsLinksKarte.test.tsx`, `GemeindeFenster.test.tsx`, `gemeinde.test.ts`, `FormularFuss.test.tsx`
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-27 · Festes Zahlungsziel
+
+**Das brauchst du:** Eine freigegebene Veranstaltung mit Preis, Bankverbindung und Warteliste in der Test-Instanz und das neu
+hochgeladene Formular.
+
+**Das muss passieren:** Ein festes Datum steht überall, wo bisher die Tage standen, und passt immer zum Anmeldeschluss.
+
+1. Karte **Bezahlung → Bearbeiten → Festes Datum**, ohne dass ein Anmeldeschluss eingetragen ist: Es steht da, dass zuerst ein
+   Anmeldeschluss nötig ist; **Speichern** ist gesperrt.
+2. Bei „Anmeldung“ einen Anmeldeschluss eintragen, dann ein Zahlungsziel davor wählen: gesperrt mit Grund. Am selben Tag: Es lässt
+   sich speichern, die Karte zeigt „bis …“.
+3. Den Anmeldeschluss hinter das Zahlungsziel verschieben oder leeren: gesperrt mit Grund.
+4. Den Anmeldeschluss in ChurchTools selbst hinter das Zahlungsziel verschieben, die Veranstaltung neu öffnen: Der Grund steht an
+   der Karte „Bezahlung“. Danach zurückstellen.
+5. Sich über das Formular anmelden: Die Bestätigung nennt das Datum und den Satz „Ist dieser Tag schon vorbei, überweise bitte
+   gleich.“ „Deine Anmeldung“ nennt dasselbe Datum.
+6. Bei einer Rundmail die Vorlage „Zahlungserinnerung“ wählen: Das Datum steht im Text (nicht abschicken).
+7. Die Veranstaltung kopieren: Die Kopie hat wieder „14 Tage nach der Anmeldung“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/zahlungsziel.ts`, `shared/anmeldung/bezahlungSchema.ts`, `anmeldungen/src/bezahlungSpeichern.ts`, `anmeldungen/src/BezahlungFenster.tsx`, `ui/anmeldeformular/DeineAnmeldung.tsx`
+- **Automatisiert:** ja für die Regeln – `zahlungsziel.test.ts`, `bezahlungSpeichern.test.ts`, `BezahlungFenster.test.tsx`, `ablaeufe.test.ts`, `bewegung.test.ts`, `rundmail.test.ts`, `abmelden.test.tsx`
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>

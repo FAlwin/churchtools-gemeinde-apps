@@ -270,10 +270,20 @@
   outline: 2px solid var(--p-text);
   outline-offset: 2px;
 }
+// Steht direkt auf der Seite (oder dem Titelbild) – Impressum und Kontakt müssen auch auf dunklem Grund lesbar sein.
 .pv .foot {
   font-size: 12px;
-  color: var(--p-muted);
+  color: var(--p-auf-seite);
   padding: 14px 0 22px;
+}
+.pv .foot a {
+  color: inherit;
+}
+.pv .fussLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 0;
 }
 .pv .done ul {
   margin: 0;
@@ -703,7 +713,8 @@
   min-height: 0;
   padding: 0 0 6px;
 }
-.a-karte .info {
+.a-karte .info,
+.a-karte .foot {
   color: var(--p-text);
 }
 .a-karte .info,

@@ -211,6 +211,17 @@ export function arrangementTempo(arr: Pick<CtArrangement, 'tempo' | 'bpm'>): num
   return alsTempoZahl(arr.tempo ?? arr.bpm);
 }
 
+/**
+ * Die Tonart eines Arrangements – die EINE Lesestelle: `key` schlägt `keyOfArrangement` (ChurchTools’ veralteter
+ * Name für dasselbe Feld). Leer oder nur Leerzeichen zählt als fehlend. Nicht die Tonart aus dem Ablauf
+ * (`item.song.key`).
+ */
+export function arrangementTonart(
+  arr: Partial<Pick<CtArrangement, 'key' | 'keyOfArrangement'>> | undefined,
+): string | null {
+  return arr?.key?.trim() || arr?.keyOfArrangement?.trim() || null;
+}
+
 export interface CtArrangement {
   id: number;
   name: string;

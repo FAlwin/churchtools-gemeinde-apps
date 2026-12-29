@@ -14,8 +14,6 @@ import { schreibbareKalender } from '@shared/ct/kalenderRechte';
 import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
-import { modulId, modulPort } from '@ui/ct/modulPort';
-import { gemeindeEinstellungenLesen } from '@ui/anmeldeformular/gemeindeAblage';
 import { mapLimit } from '@shared/ct/mapLimit';
 import {
   gleicheWahl,
@@ -25,6 +23,7 @@ import {
   type FuerWenWahl,
 } from '@shared/anmeldung/fuerWen';
 import { gemerkt } from './gemerkt';
+import { mitGemeindeAngaben } from './gemeindeAngaben';
 import {
   SYSTEMFELDER,
   einstellungenAlsText,
@@ -47,21 +46,14 @@ import {
 } from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
-import { zahlartenSauber } from '@shared/anmeldung/zahlung';
-import {
-  NACHNAME,
-  ZWECK_MAX,
-  ibanNormal,
-  pruefeBezahlung,
-  zweckMitNeuemNamen,
-  type Bezahlung,
-} from '@shared/anmeldung/bezahlung';
+import { NACHNAME, ZWECK_MAX, zweckMitNeuemNamen } from '@shared/anmeldung/bezahlung';
 import {
   LOGO_KENNUNG,
   belegungAus,
   istAnmeldungArt,
   istLogoGruppe,
 } from '@shared/anmeldung/uebersicht';
+import { ohneFristAm } from '@shared/anmeldung/zahlungsziel';
 import { felderNeuZuordnen, systemfeldAnlage } from '@shared/anmeldung/felder';
 import { neueEinstellungen, type Vorlage } from '@shared/anmeldung/vorlagen';
 import type { VorlagenPlaetze } from '@shared/anmeldung/vorlagenAblage';
@@ -215,50 +207,6 @@ function alsText(e: OeffentlicheEinstellungen, sichtbar?: string): string {
 }
 
 /**
- * **Was die Gemeinde dem Formular mitgibt, in die Einstellungen der Veranstaltung** – die EINE Stelle: Jeder Weg, der
- * Einstellungen in die Beschreibung schreibt, geht durch `einstellungenSchreiben` (Speichern, Anlegen, Freigeben,
- * Kopieren, Vorlagen, Wiederherstellen, Reparieren). Ein Mitglied ohne Rechte und das anonyme Formular können die
- * Einstellungen der Gemeinde nicht lesen, die Beschreibung der Veranstaltung schon.
- * - die **Adresse des öffentlichen Formulars** (Paket L, L2b, E113) – „Anmelden“ liest sie dort;
- * - die **Einladungsgruppe** „Zugang zu ChurchTools“ (L4, E115) – das Formular zeigt damit den freiwilligen Haken;
- * - die **Leitung dieser Veranstaltung** (R2-1, nur Nummern, `leitungVon`) – „Deine Anmeldung“ und „Anmelden“ zeigen sie
- *   nicht als Teilnehmer; anonym liefert ChurchTools keine Rolle.
- * Gilt die Gemeinde-Einstellung, steht sie drin. Kennt man sie gerade nicht (ChurchTools antwortet nicht, kein Recht,
- * noch nicht eingerichtet), bleibt die bisherige Angabe stehen – ein Aussetzer löscht sie nicht. Ohne beides: kein Feld.
- * Bei der Leitung heißt „ohne“ erst, wenn ChurchTools die Mitglieder geliefert hat und keiner Leitung ist – ein Fehler beim
- * Lesen ist KEIN „keine Leitung“.
- */
-async function mitGemeindeAngaben(
-  id: number,
-  e: OeffentlicheEinstellungen,
-): Promise<OeffentlicheEinstellungen> {
-  let gemeinde: { formularAdresse: string | null; einladungGruppe?: number | null } | null = null;
-  try {
-    gemeinde = await gemeindeEinstellungenLesen(modulPort, () =>
-      modulId('Die Erweiterung „Anmeldungen“'),
-    );
-  } catch {
-    // vorübergehend nicht lesbar: die bisherigen Angaben behalten
-  }
-  let leitung: number[] | null = null;
-  try {
-    leitung = await leitungVon(id);
-  } catch {
-    // vorübergehend nicht lesbar (oder kein Recht an den Mitgliedern): die bisherige Angabe behalten
-  }
-  const { formularAdresse: _alt, einladungGruppe: _altGruppe, leitung: _altLeitung, ...ohne } = e;
-  const adresse = gemeinde?.formularAdresse ?? _alt;
-  const einladung = gemeinde?.einladungGruppe ?? _altGruppe;
-  const neueLeitung = leitung ?? _altLeitung;
-  return {
-    ...ohne,
-    ...(adresse ? { formularAdresse: adresse } : {}),
-    ...(einladung ? { einladungGruppe: einladung } : {}),
-    ...(neueLeitung?.length ? { leitung: neueLeitung } : {}),
-  };
-}
-
-/**
  * **Die eigenen Ansichten gehören nicht in die Beschreibung** (E129 – sie ist ohne Anmeldung lesbar). Die EINE Stelle, an
  * der beim Schreiben entschieden wird, was mit ihnen geschieht; liefert die Einstellungen für die Beschreibung:
  * - **Unverändert** (`ansichten` fehlt oder ist genau das, was noch in der Beschreibung steht): Stehen dort alte Ansichten,
@@ -300,7 +248,11 @@ async function einstellungenSchreiben(
     e,
     alteAnsichten ?? einstellungenLesen(vorher)?.ansichten,
   );
-  const text = alsText(await mitGemeindeAngaben(id, beschreibung), sichtbarerText(vorher));
+  const sichtbar = sichtbarerText(vorher);
+  const text = alsText(
+    await mitGemeindeAngaben(beschreibung, () => leitungVon(id), sichtbar),
+    sichtbar,
+  );
   await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ note: text }) });
   if ((await gruppe(id)).information?.note !== text)
     throw new NichtUebernommen('die Einstellungen');
@@ -746,7 +698,7 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
     kopieVon: quelleId,
     ctFelder: felderNeuZuordnen(quelle.ctFelder, alt, neu),
     bezahlung: {
-      ...quelle.bezahlung,
+      ...ohneFristAm(quelle.bezahlung),
       zweck: zweckMitNeuemNamen(quelle.bezahlung.zweck, quellName, name),
     },
   });
@@ -838,22 +790,6 @@ export async function belegungNachziehen(id: number): Promise<boolean> {
     },
   }));
   return true;
-}
-
-/** **Bezahlung speichern** (A4) – IBAN und BIC ohne Leerzeichen, geprüft wie im Fenster. */
-export async function speichereBezahlung(id: number, b: Bezahlung): Promise<void> {
-  const sauber: Bezahlung = {
-    kontoinhaber: b.kontoinhaber.trim(),
-    iban: ibanNormal(b.iban),
-    bic: ibanNormal(b.bic),
-    fristTage: b.fristTage,
-    zweck: b.zweck.trim(),
-  };
-  const ohne = zahlartenSauber(b.ohneZahlarten ?? []);
-  if (ohne.length) sauber.ohneZahlarten = ohne;
-  const fehler = pruefeBezahlung(sauber);
-  if (fehler.length) throw new ApiError(422, fehler.join(' '));
-  await aendereEinstellungen(id, (e) => ({ ...e, bezahlung: sauber }));
 }
 
 /**

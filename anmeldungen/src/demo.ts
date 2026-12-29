@@ -2019,6 +2019,10 @@ const DATEN: {
         fassung: 1,
         neuePersonen: { statusId: 2, campusId: 0, departmentId: 1 },
         formularAdresse: 'https://anmeldung.beispiel.de/',
+        links: {
+          impressum: 'https://www.beispiel.de/impressum',
+          datenschutz: 'https://www.beispiel.de/datenschutz',
+        },
       }),
     },
     // N3c/E35: Die Art 99 (im Worship-Workshop eingeschaltet) sieht in der Demo niemand – ihr Name steht in der Ablage.

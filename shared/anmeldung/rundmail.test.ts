@@ -87,7 +87,7 @@ describe('Vorlagen', () => {
       zweck: 'Freizeit [Nachname]',
     };
     x.kontakt = 'freizeit@gemeinde.test';
-    const v = rundmailVorlage('zahlung', x, 'Kinderfreizeit');
+    const v = rundmailVorlage('zahlung', x, 'Kinderfreizeit', '2026-10-19');
     expect(v.betreff).toBe('Kinderfreizeit: Bitte noch überweisen');
     expect(v.text).toMatch(
       /^Hallo \[Angemeldet von\],\n\nfür eure Anmeldung \[Anmelde-Nr\.\] zu „Kinderfreizeit“ ist noch \[Betrag\] offen\./,
@@ -101,17 +101,30 @@ describe('Vorlagen', () => {
     // Alle Platzhalter der Vorlage gibt es (mit den Feldern einer Anmeldung).
     const ct = new Map(['Angemeldet von', 'Anmelde-Nr.', 'Betrag'].map((n) => [n, `{{{${n}}}}`]));
     expect(mitCtPlatzhaltern(v.text, ct).unbekannt).toEqual([]);
-    expect(rundmailVorlage('zahlung', e(), 'Kinderfreizeit').text).toMatch(
+    expect(rundmailVorlage('zahlung', e(), 'Kinderfreizeit', '2026-10-19').text).toMatch(
       /Wie ihr bezahlt, sagen wir euch noch\./,
     );
+  });
+
+  it('Zahlungserinnerung mit festem Zahlungsziel: das Datum, danach „gleich“; mit Tagen keine Frist', () => {
+    const x = e();
+    x.bezahlung = { ...x.bezahlung, iban: 'XXTEST', fristTage: 14 };
+    const text = (heute: string) => rundmailVorlage('zahlung', x, 'Kinderfreizeit', heute).text;
+    expect(text('2026-10-19')).toMatch(/Bitte überweist ihn an:/);
+    x.bezahlung = { ...x.bezahlung, fristTage: 0, fristAm: '2026-11-10' };
+    expect(text('2026-10-19')).toMatch(/Bitte überweist ihn bis zum 10\.11\.2026 an:/);
+    expect(text('2026-11-11')).toMatch(/Bitte überweist ihn gleich an:/);
   });
 
   it('Infos vorab mit Datum, Uhrzeit und Ort aus dem Termin; leer ist leer', () => {
     const x = e();
     x.termin = { beginn: '2026-11-20T10:00', ende: null, ort: 'Gemeindehaus', terminId: null };
-    expect(rundmailVorlage('vorab', x, 'Kinderfreizeit').text).toMatch(
+    expect(rundmailVorlage('vorab', x, 'Kinderfreizeit', '2026-10-19').text).toMatch(
       /bald ist es so weit: „Kinderfreizeit“ am 20\.11\.2026, 10:00 Uhr in Gemeindehaus\./,
     );
-    expect(rundmailVorlage('leer', x, 'Kinderfreizeit')).toEqual({ betreff: '', text: '' });
+    expect(rundmailVorlage('leer', x, 'Kinderfreizeit', '2026-10-19')).toEqual({
+      betreff: '',
+      text: '',
+    });
   });
 });

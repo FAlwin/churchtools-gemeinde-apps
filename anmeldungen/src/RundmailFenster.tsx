@@ -14,6 +14,7 @@ import {
   type RundmailFilter,
   type RundmailVorlage,
 } from '@shared/anmeldung/rundmail';
+import { heuteImKalender } from '@shared/ct/zeit';
 import { meineId } from './einrichten';
 import { UnklarObVerschickt, platzhalterLaden, rundmailSenden, vorschauLaden } from './rundmail';
 import { fehlerMeldung } from './zustand';
@@ -54,7 +55,7 @@ export function RundmailFenster({
   const [vorlage, setVorlage] = useState<RundmailVorlage>(
     startFilter === 'offen' ? 'zahlung' : 'leer',
   );
-  const start = rundmailVorlage(vorlage, e, veranstaltung);
+  const start = rundmailVorlage(vorlage, e, veranstaltung, heuteImKalender());
   const [betreff, setBetreff] = useState(start.betreff);
   const [text, setText] = useState(start.text);
   const [ersetzen, setErsetzen] = useState<RundmailVorlage | null>(null);
@@ -81,13 +82,13 @@ export function RundmailFenster({
     !!ct && an.length > 0 && betreff.trim() !== '' && text.trim() !== '' && unbekannt.length === 0;
 
   const vorlageWaehlen = (v: RundmailVorlage) => {
-    const jetzt = rundmailVorlage(vorlage, e, veranstaltung);
+    const jetzt = rundmailVorlage(vorlage, e, veranstaltung, heuteImKalender());
     // Eigener Text wird nicht still überschrieben.
     if (text.trim() && (text !== jetzt.text || betreff !== jetzt.betreff)) return setErsetzen(v);
     uebernehmen(v);
   };
   const uebernehmen = (v: RundmailVorlage) => {
-    const neu = rundmailVorlage(v, e, veranstaltung);
+    const neu = rundmailVorlage(v, e, veranstaltung, heuteImKalender());
     setVorlage(v);
     setBetreff(neu.betreff);
     setText(neu.text);

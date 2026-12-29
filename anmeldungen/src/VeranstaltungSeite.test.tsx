@@ -13,6 +13,7 @@ import * as NP from './nachpruefung';
 import * as MG from './mitglieder';
 import * as ZA from './zahlung';
 import * as AB from './ablaeufe';
+import * as BZ from './bezahlungSpeichern';
 import * as NA from './nachweisArten';
 import * as VA from './vorlagenAblage';
 import { OHNE_EIGENEN_TEXT } from '@shared/anmeldung/ablaeufe';
@@ -65,10 +66,11 @@ vi.mock('./einrichten', async (original) => {
     istGruppenAdmin: vi.fn(),
     wiederherstellen: vi.fn(),
     aenderePreise: vi.fn(),
-    speichereBezahlung: vi.fn(),
   };
 });
 const m = vi.mocked(E);
+vi.mock('./bezahlungSpeichern', () => ({ speichereBezahlung: vi.fn(), schlussPruefen: vi.fn() }));
+const bz = vi.mocked(BZ);
 vi.mock('./gemeinde', () => ({ gemeindeVorgaben: vi.fn() }));
 vi.mock('./ablaeufe', async (original) => ({
   ...(await original<typeof import('./ablaeufe')>()),
@@ -1130,7 +1132,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
 
   it('Bezahlung: Zahlarten der Gemeinde an- und abwählen (A7-2); keine gewählt → Speichern gesperrt', async () => {
     stelle(true, 2);
-    m.speichereBezahlung.mockResolvedValue();
+    bz.speichereBezahlung.mockResolvedValue();
     zeigen();
     const karte = await karteIn('Bezahlung');
     expect(within(karte).getByText('Überweisung, Bar, PayPal')).toBeTruthy();
@@ -1144,7 +1146,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Bar' }));
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
-      expect(m.speichereBezahlung).toHaveBeenCalledWith(
+      expect(bz.speichereBezahlung).toHaveBeenCalledWith(
         91,
         expect.objectContaining({ ohneZahlarten: ['PayPal', 'Überweisung'] }),
       ),
@@ -1162,7 +1164,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
 
   it('Bezahlung: falsche IBAN → Meldung, Speichern gesperrt; richtige → gespeichert wie eingegeben', async () => {
     stelle(true, 2, { preis: zwoelfEuro });
-    m.speichereBezahlung.mockResolvedValue();
+    bz.speichereBezahlung.mockResolvedValue();
     zeigen();
     const karte = await karteIn('Bezahlung');
     fireEvent.click(within(karte).getByRole('button', { name: 'Bearbeiten' }));
@@ -1178,7 +1180,7 @@ describe('Bezahlung, Freigeben, Geburtsdatum (A4)', () => {
     expect(screen.getByText(/IBAN stimmt \(Prüfziffer passt\)/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
-      expect(m.speichereBezahlung).toHaveBeenCalledWith(91, {
+      expect(bz.speichereBezahlung).toHaveBeenCalledWith(91, {
         kontoinhaber: 'Gemeinde e.V.',
         iban: 'DE89370400440532013000',
         bic: '',

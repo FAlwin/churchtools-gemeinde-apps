@@ -15,6 +15,7 @@ import {
   bedingungSatz,
   feldSichtbar,
   kurzname,
+  schrittGezeigt,
   schrittVon,
   ungueltigeAntworten,
 } from './bedingungen';
@@ -148,7 +149,9 @@ export function bedingungsBefunde(
     const gestellt = (f: Feld, w: Antwort, person?: number) => {
       if (w === undefined || feldSichtbar(fo, f, a, person)) return;
       const s = schrittVon(fo, f);
-      if (s?.bed && !feldSichtbar(fo, s, a, person))
+      const gezeigt =
+        !s || (person === undefined ? schrittGezeigt(fo, s, a) : feldSichtbar(fo, s, a, person));
+      if (s?.bed && !gezeigt)
         dazu(f, person, {
           art: 'frage',
           bedingung: bedingungSatz(fo, s.bed),

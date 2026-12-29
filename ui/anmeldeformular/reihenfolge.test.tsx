@@ -249,4 +249,41 @@ describe('Reihenfolge frei (A2-3a, E84)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
     expect(screen.getByRole('alert').textContent).toMatch(/markierten Angaben/);
   });
+
+  it('Pflichtfrage unter dem Kasten in einem Schritt je Person: steht auf der Seite und wird verlangt', () => {
+    const roh = mitPreis(neueEinstellungen('einfach'));
+    const fo = roh.formular;
+    const sp: Feld = {
+      ...bausteinFeld('schritt', 'sp'),
+      frage: 'Nur mit Allergie',
+      bed: { modus: 'eine', regeln: [{ feld: 'essen', op: 'ausgefuellt' }] },
+    };
+    const text = (id: string, extra: Partial<Feld>): Feld => ({
+      ...bausteinFeld('text', id),
+      frage: id,
+      ...extra,
+    });
+    const i = fo.anmeldung.findIndex((f) => f.typ === 'price');
+    const e: OeffentlicheEinstellungen = {
+      ...roh,
+      formular: {
+        anmeldung: [
+          ...frei(fo.anmeldung.slice(0, i)),
+          text('fahrt', { zustand: 'pflicht', unterKasten: true }),
+          ...frei(fo.anmeldung.slice(i)),
+        ],
+        person: [...frei(fo.person), text('essen', {}), sp],
+      },
+    };
+    const muster = musterAntworten(e, HEUTE);
+    const start = {
+      anmeldung: { ...muster.anmeldung, fahrt: undefined, priv: true },
+      personen: muster.personen.map((p) => ({ ...p, essen: 'Nüsse' })),
+    };
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau start={start} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(imDom()).toContain('anmeldung.fahrt');
+    fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/markierten Angaben/);
+  });
 });

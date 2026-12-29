@@ -1,6 +1,6 @@
 # Organigramm – ChurchTools-Erweiterung
 
-> **Stand: v1.0.0 (07.12.2026, „Suchen und Finden“: eine Lupe sucht Gruppen und Personen in allen Ansichten; eine Gruppe unter mehreren Obergruppen trägt „2×“, das Gruppenfenster nennt „Auch unter“ mit „Dorthin“ und „zurück“; im Reiter Hinweise eine Karte „Gruppen unter mehreren Obergruppen“ mit Haken „gewollt“ (Kategorie „Geprüfte Hinweise“, Rechte siehe unten); Gruppen unter einer Obergruppe, die man nicht sehen darf, stehen zusammen unter einem grauen Kasten mit Schloss. v0.4.0, 20.11.2026, „Ruhige Bedienung“: eine Werkzeugzeile mit Ansicht, Bereich, Filter, Präsentieren und ⋯; „Neue Gliederung“ jetzt im ⋯ des Reiters Organigramm statt als eigener Reiter, am Handy heißt „Kinder & Jugend“ kurz „Kinder“; Einstellungen als letzter Reiter; Auswahlen am Handy als Fenster. v0.3.3, 19.11.2026: Stufe über die Überschrift wählen, Fenster am iPhone ruckeln nicht mehr, Esc schließt Fenster; Gruppenwechsel O9 seit v0.3.0–v0.3.2)** – der ganze Baum (Bereiche als Karten, Gruppen mit Personen, Leitung, Diensten und
+> **Stand: v1.1.0 (29.12.2026, geführt einrichten mit Prüfliste; wer von v1.0.0 kommt, liest kurz „Von v1.0.0 auf v1.1.0“ unter „Installieren“. v1.0.0, 07.12.2026, „Suchen und Finden“: eine Lupe sucht Gruppen und Personen in allen Ansichten; eine Gruppe unter mehreren Obergruppen trägt „2×“, das Gruppenfenster nennt „Auch unter“ mit „Dorthin“ und „zurück“; im Reiter Hinweise eine Karte „Gruppen unter mehreren Obergruppen“ mit Haken „gewollt“ (Kategorie „Geprüfte Hinweise“, Rechte siehe unten); Gruppen unter einer Obergruppe, die man nicht sehen darf, stehen zusammen unter einem grauen Kasten mit Schloss. v0.4.0, 20.11.2026, „Ruhige Bedienung“: eine Werkzeugzeile mit Ansicht, Bereich, Filter, Präsentieren und ⋯; „Neue Gliederung“ jetzt im ⋯ des Reiters Organigramm statt als eigener Reiter, am Handy heißt „Kinder & Jugend“ kurz „Kinder“; Einstellungen als letzter Reiter; Auswahlen am Handy als Fenster. v0.3.3, 19.11.2026: Stufe über die Überschrift wählen, Fenster am iPhone ruckeln nicht mehr, Esc schließt Fenster; Gruppenwechsel O9 seit v0.3.0–v0.3.2)** – der ganze Baum (Bereiche als Karten, Gruppen mit Personen, Leitung, Diensten und
 > offenen Plätzen; Gruppenfenster), die **Präsentation** (für Gruppen-Admins auch die
 > **neue Gliederung**), für Gruppen-Admins **Gruppen umhängen und anlegen** und die Seite **Neue Gliederung** (Plan
 > und Umbau, im „⋯“ des Reiters Organigramm) und – für alle, die es in ChurchTools dürfen – **Leitung und Mitglieder pflegen**. Für die **Leitung eines
@@ -31,10 +31,15 @@ eigenen Server.
 
 **Aktualisieren:** beim Eintrag auf den Stift und die neue ZIP hochladen, sonst nichts ändern.
 
+**Von v1.0.0 auf v1.1.0:** Das Hochladen ändert keine Rechte. Habt ihr die Rechte von Hand gesetzt, öffnet danach einmal
+**Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“): Unsere Anleitung nannte für „Was das Organigramm zeigt“ bisher nur
+das Recht „Daten sehen“, nötig ist auch „Kategorien sehen“. Fehlt es, sieht die Person auch Gruppen, die für alle ausgeblendet
+sind. Steht dort „Es fehlt: …“, holt **Beheben …** es nach einer Vorschau nach.
+
 > ⚠️ Es gibt eine andere Organigramm-Erweiterung mit dem Kürzel `organigram` (ohne zweites „m“, von Dritten).
 > Beide können nebeneinander installiert sein, heißen dann aber im Menü gleich – im Namen unterscheiden.
 
-## Einrichten (geführt, ab ER-5b)
+## Einrichten (geführt, ab v1.1.0)
 
 Das Organigramm läuft auch ohne Einrichtung. Sie sorgt dafür, dass alle es öffnen können, die es sollen, und dass für alle gilt,
 was Gruppen-Admins ausblenden. Du brauchst in ChurchTools **zwei Rechte**: **„Kategorien erstellen“** bei der Erweiterung
@@ -47,11 +52,12 @@ schon da, genügt „Berechtigungen verwalten“.) Wer keines der beiden hat, si
 3. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
    wählst du ab (nur die Ablage ist nötig). Erst der Knopf darunter speichert.
 
-Rechte werden nur ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts. Bremst ChurchTools, wartet die App und macht
-danach selbst weiter.
+Rechte werden nur ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts. Ist ein Recht in ChurchTools ausdrücklich
+**entzogen**, überschreibt die App das nicht: Es steht als fehlend da, mit dem Hinweis, dass du es nur in der Rechteverwaltung
+ändern kannst. Bremst ChurchTools, wartet die App und macht danach selbst weiter.
 
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“, auch ohne „Gruppen verwalten“) zeigt die
-Ablage und alle, die das Organigramm heute öffnen dürfen, und sagt genau, wem welches Recht fehlt. **Beheben …** zeigt wieder erst
+Ablage und alle, die das Organigramm heute öffnen dürfen, und nennt fehlende Rechte. **Beheben …** zeigt wieder erst
 die Vorschau. „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
 
 - Deine Auswahl wird **nicht gespeichert**, sondern jedes Mal aus ChurchTools abgelesen. Wen du abwählst, obwohl er schon Zugang
@@ -86,7 +92,7 @@ Sitzung. **Ein eigenes Rechte-System gibt es nicht.** Gemessen an der Test-Insta
 | Wer                             | Sieht / darf                                                                                | Woher (ChurchTools)                           |
 | ------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | alle mit Zugang zur Erweiterung | die Gruppen, die ChurchTools ihnen zeigt, und den Baum                                      | Erweiterung „Organigramm“ sehen               |
-| wer einrichten darf             | „Einstellungen“ → „Einrichtung“, sonst nichts zusätzlich (ER-5b)                            | „Berechtigungen verwalten“                    |
+| wer einrichten darf             | „Einstellungen“ → „Einrichtung“, sonst nichts zusätzlich (ab v1.1.0)                        | „Berechtigungen verwalten“                    |
 | Mitglied einer Gruppe           | deren Mitglieder **und die aller Untergruppen** – nicht die der Obergruppe                  | Mitgliedschaft (Rechte wirken nur nach unten) |
 | Leitung einer Gruppe            | Personen aufnehmen, Rollen ändern (O6) – **nicht** austragen, umhängen oder Gruppen anlegen | Rolle mit Leitung                             |
 | Leitung einer Gruppe            | Reiter Personen und Hinweise für diese Gruppe **samt Untergruppen** (O3)                    | Rolle mit Leitung                             |

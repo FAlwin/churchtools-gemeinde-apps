@@ -10,8 +10,11 @@ import { ohneKapo, setOhneKapo } from '../utils/ohneKapo';
 function zeige(capo = 0) {
   const onPick = vi.fn();
   const onClose = vi.fn();
+  // Spielt das Blatt nach: erst festmachen, dann ändern.
+  const onAlleAendern = vi.fn((aendern: () => void) => aendern());
   render(
     <KapoSeite
+      onAlleAendern={onAlleAendern}
       capo={capo}
       shapeKey="F"
       soundingKey="G"
@@ -20,7 +23,7 @@ function zeige(capo = 0) {
       zurueck={vi.fn()}
     />,
   );
-  return { onPick, onClose };
+  return { onPick, onClose, onAlleAendern };
 }
 
 const vorschau = () => screen.getByTestId('kapo-vorschau').textContent;
@@ -85,5 +88,30 @@ describe('KapoSeite – Akkord ohne Kapo (für alle Lieder)', () => {
     expect(ohneKapo()).toMatchObject({ klein: true, farbe: 'Rot' });
     const kling = within(screen.getByTestId('kapo-vorschau')).getByText('G');
     expect(kling.style.color).toBe('rgb(231, 0, 11)');
+  });
+});
+
+describe('KapoSeite – erst festmachen, dann ändern (OSN)', () => {
+  it('jeder neue Wert läuft über `onAlleAendern` – vorher steht noch der alte', () => {
+    setOhneKapo({ stelle: 'dahinter' });
+    const { onAlleAendern } = zeige(2);
+    onAlleAendern.mockImplementation((aendern) => {
+      const vorher = ohneKapo();
+      aendern();
+      expect(ohneKapo()).not.toBe(vorher);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Davor' }));
+    fireEvent.click(screen.getByRole('button', { name: 'F (G)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kleiner' }));
+    expect(onAlleAendern).toHaveBeenCalledTimes(3);
+  });
+
+  it('derselbe Wert noch einmal: nichts festmachen, nichts schreiben', () => {
+    setOhneKapo({ stelle: 'dahinter' });
+    const { onAlleAendern } = zeige(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Dahinter' }));
+    fireEvent.click(screen.getByRole('button', { name: 'F G' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Gleich groß' }));
+    expect(onAlleAendern).not.toHaveBeenCalled();
   });
 });

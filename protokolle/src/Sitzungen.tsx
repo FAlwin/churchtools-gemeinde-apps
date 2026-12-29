@@ -596,6 +596,7 @@ export function Sitzungen({
           protokolle={zustand.daten.protokolle}
           teile={zustand.daten.teile}
           aufgaben={zustand.aufgaben}
+          vorschlaege={zustand.vorschlaege}
           zeitzone={gemeindeZeitzone()}
           springeZu={zuPunkt}
           mitlesen={

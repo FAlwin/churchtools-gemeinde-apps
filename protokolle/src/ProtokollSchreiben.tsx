@@ -226,6 +226,8 @@ export function ProtokollSchreiben({
     [schreiber.person, vollerName],
   );
   const {
+    vorschlaege,
+    vertagt,
     vorschlaegeNeu,
     vorschlaegeGelesen,
     vorschlagNeu,
@@ -558,6 +560,7 @@ export function ProtokollSchreiben({
   }, [gruppeId, sitzung.beginn, sitzung.ende, zeitzone, ort]);
 
   const zone = gemeindeZeitzone();
+  const vertagtIds = useMemo(() => new Set(vertagt.keys()), [vertagt]);
 
   // Freigeben (S6-1): Hinweise im Fenster – die Anwesenheit kommt frisch aus ChurchTools nach. Ob ein Beitrag in der
   // Gruppe geht (S6-2), ebenso; bis beides da ist, wartet „Freigeben“.
@@ -667,6 +670,7 @@ export function ProtokollSchreiben({
       protokolle={protokolle}
       teile={teile}
       aufgaben={aufgaben}
+      vorschlaege={vorschlaege}
       zeitzone={zeitzone}
       name={nameVon}
       status={mOrt ? statusFest : undefined}
@@ -817,6 +821,7 @@ export function ProtokollSchreiben({
           kopf={laden.art === 'bereit' ? laden.kopf : sitzung.kopf}
           dokument={teilenDokument}
           aufgaben={aufgaben}
+          vertagt={vertagtIds}
           protokolle={protokolle}
           naechste={teilen.naechste}
           zeitzone={zeitzone}
@@ -859,7 +864,11 @@ export function ProtokollSchreiben({
             rahmen(
               <>
                 <section className={ansicht.karte} aria-label="Protokoll">
-                  <ProtokollAnsicht dokument={laden.dokument} aufgaben={aufgaben} />
+                  <ProtokollAnsicht
+                    dokument={laden.dokument}
+                    aufgaben={aufgaben}
+                    vertagt={vertagtIds}
+                  />
                 </section>
                 <Bereiche dokument={laden.dokument} aufgaben={aufgaben} naechste={naechste} />
               </>,
@@ -1046,7 +1055,7 @@ export function ProtokollSchreiben({
             </div>
             {lesen && (
               <section className={ansicht.karte} aria-label="Protokoll">
-                <ProtokollAnsicht dokument={dok} aufgaben={aufgaben} />
+                <ProtokollAnsicht dokument={dok} aufgaben={aufgaben} vertagt={vertagtIds} />
               </section>
             )}
             <Bereiche dokument={dok} aufgaben={aufgaben} naechste={naechste} />

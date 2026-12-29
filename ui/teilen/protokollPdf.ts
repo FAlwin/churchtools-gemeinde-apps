@@ -105,8 +105,9 @@ const RAENDER: Record<Rand, { farbe: Farbe | null; balken: Farbe }> = {
   aufgabe: { farbe: null, balken: TEXT3 },
 };
 
-/** Überschriften sind fett – Kursiv, Farben und Links bleiben. */
-const alsFett = (a: Absatz): Absatz => a.map((l) => ({ ...l, stil: 'fett' }));
+/** Überschriften sind fett – Kursiv, Farben und Links bleiben; Graues (der Vermerk „(vertagt)“) bleibt dezent. */
+const alsFett = (a: Absatz): Absatz =>
+  a.map((l) => (l.stil === 'grau' ? l : { ...l, stil: 'fett' }));
 
 class ProtokollZeichner extends PdfSatz {
   constructor(

@@ -1512,3 +1512,32 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 - **Historie:** 07.12.2026 (Alwin: „nur Start bekommt alles“, nach Art gruppiert, Gruppe im Fenster); in der Demo am PC und 375 px als Leitung und Mitglied durchgeklickt; von Alwin in der Test-Instanz abgenommen (`test-07.12d`, Release `protokolle-v1.12.0`; welche Schritte, ist nicht festgehalten).
 
 </details>
+
+### TF-PROT-42 · Vertagte Punkte: Vorschlag, Übernehmen mit Notizen, Vermerk „vertagt“
+
+**Das brauchst du:** Vorerst die **Demo** (den Knopf „Vertagen“ am Punkt gibt es noch nicht): im normalen Fall stehen die im
+September vertagten Punkte „Technik“ und „Saal streichen“ als Vorschläge für den Entwurf vom 21.10. bereit.
+
+**Das muss passieren:** Der vertagte Punkt trägt im alten Protokoll den Vermerk, kommt mit seinen Notizen ins neue und steht
+nirgends doppelt.
+
+1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Saal streichen“ steht das graue Etikett **vertagt**, bei den
+   anderen Punkten nicht.
+2. **Teilen / PDF** dort: Hinter den beiden Titeln steht dezent **(vertagt)**, nicht fett.
+3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom
+   9. September“ (bei „Saal streichen“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
+   Sitzung kommen beim Übernehmen mit.“, die Knöpfe **Übernehmen · Nächstes Mal · Streichen**.
+4. **Übernehmen** bei „Saal streichen“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
+   beide Aufzählungspunkte, eine leere Zeile. Bei „Technik“ steht der Beschluss als „Beschluss vom 9. September: …“ (kein
+   zweiter Beschluss in der Liste unter dem Protokoll).
+5. **Streichen** bei einem (nach dem Neuladen): Das Fenster heißt „Punkt streichen“. Im September-Protokoll bleibt das
+   Etikett stehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
+- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`; **nur von Hand:** Aussehen, PDF, echtes ChurchTools (erst mit dem Knopf)
+- **Historie:** 30.12.2026 neu (Scheibe V1a).
+
+</details>

@@ -794,3 +794,23 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 - **Historie:** neu mit ER-6b (29.12.2026); die Rechte und Wege sind am 29.12.2026 in der Test-Instanz gemessen, der Lauf über die Oberfläche noch nicht
 
 </details>
+
+### TF-ANM-25 · Formular: „der Veranstalter“ statt „die Gemeinde“
+
+**Das brauchst du:** Eine freigegebene Veranstaltung in der Test-Instanz und das neu hochgeladene Formular.
+
+**Das muss passieren:** Gäste lesen überall „der Veranstalter“, im Datenschutz-Haken mit dem Namen aus ChurchTools.
+
+1. Den Anmelde-Link öffnen. Am Datenschutz-Haken steht „Ich bin einverstanden, dass der Veranstalter (Name) die Angaben für diese
+   Veranstaltung speichert.“ und danach der Löschtag. Der Name ist der aus ChurchTools (System-Einstellungen).
+2. Im Link die Nummer der Veranstaltung durch eine erfundene ersetzen: Auch die Fehlermeldung spricht nicht von „der Gemeinde“.
+3. Auf der Seite „Anmelden“ dieselbe Veranstaltung öffnen: derselbe Text am Haken.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/einwilligung.ts`, `ui/anmeldeformular/FeldEingabe.tsx`, `ui/anmeldeformular/FormularFuss.tsx`, `shared/anmeldung/oeffentlich.ts`
+- **Automatisiert:** ja – `einwilligung.test.ts`, `veranstalter.test.tsx` (samt Wächter über die Texte für Gäste)
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>

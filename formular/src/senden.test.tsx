@@ -281,7 +281,7 @@ describe('Echt anmelden (A6-2)', () => {
     expect((await screen.findByRole('alert')).textContent).toMatch(/„E-Mail ungültig“/);
   });
 
-  it('Formular passt nicht zu ChurchTools (Feld fehlt) → nichts abgeschickt, Gemeinde Bescheid geben', async () => {
+  it('Formular passt nicht zu ChurchTools (Feld fehlt) → nichts abgeschickt, Veranstalter Bescheid geben', async () => {
     antworten['GET /api/publicgroups/66/form'] = [
       { status: 200, body: { data: { ...FORM, form: FORM.form.filter((x) => x.id !== 580) } } },
     ];
@@ -435,12 +435,12 @@ describe('Mehrere Personen (#602) – jede einzeln, Plätze beim Hinzufügen', (
     expect(screen.queryByRole('button', { name: /noch einmal anmelden/ })).toBeNull();
   });
 
-  it('500 → ehrliche Meldung („Fehler gemeldet … Gemeinde Bescheid“), nicht „antwortet gerade nicht“', async () => {
+  it('500 → ehrliche Meldung („Fehler gemeldet … Veranstalter Bescheid“), nicht „antwortet gerade nicht“', async () => {
     antworten['POST /api/publicgroups/66/signup'] = [{ status: 500 }];
     await ausfuellenUndAbschicken();
     const meldung = (await screen.findByRole('alert')).textContent;
     expect(meldung).toMatch(/Fehler gemeldet/);
-    expect(meldung).toMatch(/Gemeinde Bescheid/);
+    expect(meldung).toMatch(/Veranstalter Bescheid/);
   });
 });
 

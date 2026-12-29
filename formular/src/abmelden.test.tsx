@@ -197,7 +197,7 @@ describe('Deine Anmeldung (A6-4)', () => {
     expect(screen.getAllByRole('button', { name: 'Absagen' })).toHaveLength(2);
     // Ohne Einstellungen keine Bankdaten und kein Kontakt.
     expect(screen.queryByRole('region', { name: 'Bezahlung' })).toBeNull();
-    expect(screen.getByText(/Wende dich dafür an die Gemeinde/)).toBeTruthy();
+    expect(screen.getByText(/Wende dich dafür an den Veranstalter/)).toBeTruthy();
   });
 
   it('niemand mehr angemeldet → Hinweis statt leerer Liste', async () => {

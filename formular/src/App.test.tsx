@@ -199,7 +199,7 @@ describe('Öffentliches Formular (A6-1)', () => {
   it('keine Antwort (Netz weg / Herkunft nicht erlaubt) → eigener Hinweis mit „Nochmal“', async () => {
     antworten['/api/publicgroups/66'] = ['netz'];
     render(<App />);
-    expect(await screen.findByText('Keine Verbindung zur Gemeinde')).toBeTruthy();
+    expect(await screen.findByText('Keine Verbindung zu ChurchTools')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Noch einmal versuchen' })).toBeTruthy();
   });
 

@@ -131,8 +131,8 @@ describe('Anmeldeformular (A5)', () => {
   it('Kopf: Name, Datum und Ort, Preis in einem Wort; „noch 3 Plätze“ nur wenn knapp; kein Gemeindename', () => {
     const e = freizeit();
     zeigen(e);
-    // Gemeindename im Kopf gibt es nicht mehr (Alwin, 13.10.2026: „kann weg“); unten im Fuß steht er noch.
-    expect(screen.getAllByText(/ECG Donrath/).every((x) => x.closest('footer'))).toBe(true);
+    // Gemeindename im Kopf gibt es nicht mehr (Alwin, 13.10.2026: „kann weg“); er steht unten im Fuß und im Datenschutz-Haken.
+    expect(screen.getAllByText(/ECG Donrath/).every((x) => !x.closest('aside'))).toBe(true);
     expect(screen.getByRole('heading', { level: 1, name: 'Silvesterfreizeit' })).toBeTruthy();
     expect(screen.getByText('Mo, 28.12.2026 – Sa, 02.01.2027 · Haus Lutzenberg')).toBeTruthy();
     expect(screen.getByText('ab 65,52 € p. P.')).toBeTruthy();

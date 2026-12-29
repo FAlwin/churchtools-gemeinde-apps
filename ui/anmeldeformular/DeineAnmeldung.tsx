@@ -181,7 +181,7 @@ export function DeineAnmeldung({
                 Schreib dafür an <a href={`mailto:${e.kontakt}`}>{e.kontakt}</a>.
               </>
             ) : (
-              'Wende dich dafür an die Gemeinde.'
+              'Wende dich dafür an den Veranstalter.'
             )}{' '}
             Kommt noch jemand mit? Dann bitte eine neue, eigene Anmeldung ausfüllen – diese hier
             bleibt, wie sie ist.

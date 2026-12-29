@@ -7,7 +7,8 @@
  * Gruppenart-Rollen (die Leitung der Nachweise) und einzelne Personen. Bis ER-6a bekamen sie alle die Rechte still beim
  * Öffnen; jetzt nennt die Prüfliste sie, und „Beheben …“ ergänzt nach der Vorschau.
  *
- * Die Rechte je Team und Kalender stehen in `teamSoll.ts` (ER-6b). Nicht dabei: die Nachweise (`fremdeAblage`) und die Einladung.
+ * Die Rechte je Team und Kalender stehen in `teamSoll.ts` (ER-6b), „Anmelden“ und die Einladung in `anmeldenSoll.ts` (ER-6c).
+ * Nicht dabei: die Nachweise (`fremdeAblage`).
  */
 import { ctId } from '../ct/ctId';
 import type { Punkt, RechtSoll } from '../ct/einrichtung';
@@ -15,6 +16,7 @@ import { nummernAus, type GruppenWahl } from '../ct/einrichtungAuswahl';
 import { zielSchluessel, type GruppenartVorgabe, type RechtZiel } from '../ct/gruppenart';
 import type { KategorieAngabe } from '../ct/modulDaten';
 import type { Dokumentart } from '../ct/versionierterWert';
+import { anmeldenAus, istAnmeldenPunkt } from './anmeldenSoll';
 import { ANSICHTEN_KATEGORIE } from './ansichtenAblage';
 import { EINSTELLUNGEN_KATEGORIE } from './einstellungenKategorie';
 import { istTeamPunkt, teamsAus, type TeamWahl } from './teamSoll';
@@ -66,6 +68,10 @@ export interface Auswahl {
   gruppen: GruppenWahl[];
   /** Teams, die Veranstaltungen anbieten (seit ER-6b; ältere Werte haben keine). */
   teams: TeamWahl[];
+  /** Status, die die Seite „Anmelden“ sehen (seit ER-6c). Fehlt: nie gefragt – nicht dasselbe wie „niemand“. */
+  anmelden?: number[];
+  /** Die Einladung zu ChurchTools anbieten (seit ER-6c). */
+  einladung: boolean;
   /** Punkte (`Punkt.id`), die in der Vorschau bewusst abgewählt wurden – sie zählen nicht als offen. */
   weggelassen: string[];
   /** `false`: angefangen, aber noch nicht zu Ende. */
@@ -89,6 +95,8 @@ export function auswahlAus(roh: unknown): Auswahl | null {
       },
     ),
     teams: teamsAus(r.teams),
+    anmelden: anmeldenAus(r.anmelden),
+    einladung: r.einladung === true,
     weggelassen: Array.isArray(r.weggelassen)
       ? r.weggelassen.filter((x): x is string => typeof x === 'string')
       : [],
@@ -105,6 +113,7 @@ export function vorschlag(traeger: readonly RechtZiel[], gruppen: readonly Grupp
     status: traeger.filter((z) => z.art === 'status').map((z) => z.id),
     gruppen: gruppen.map((g) => ({ ...g })),
     teams: [],
+    einladung: false,
     weggelassen: [],
     fertig: false,
   };
@@ -162,6 +171,7 @@ export type Abschnitt =
   | 'ablagen'
   | 'zugriff'
   | 'teams'
+  | 'anmelden'
   | 'neuePersonen'
   | 'gruppenart'
   | 'formular';
@@ -169,6 +179,7 @@ export type Abschnitt =
 export function abschnittVon(p: Punkt): Abschnitt {
   if (p.art === 'ablage') return 'ablagen';
   if (istTeamPunkt(p.id)) return 'teams';
+  if (istAnmeldenPunkt(p.id)) return 'anmelden';
   if (p.art === 'rechte' || p.id === TRAEGER_PUNKT) return 'zugriff';
   if (p.id === VORGABEN_PUNKT) return 'neuePersonen';
   return p.id === GRUPPENART_PUNKT ? 'gruppenart' : 'formular';

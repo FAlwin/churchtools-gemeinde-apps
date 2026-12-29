@@ -107,6 +107,22 @@ describe('Pruefliste', () => {
     expect(screen.getByRole('link').getAttribute('href')).toBe('https://beispiel.de/anleitung');
   });
 
+  it('sagt ein eigener Punkt selbst, was offen ist (`offenText`), steht dieser Satz da', () => {
+    const punkt = {
+      art: 'eigen' as const,
+      id: 'x',
+      titel: 'Offene Veranstaltungen',
+      zeilen: [],
+      vonHand: true as const,
+      offenText: 'einmal speichern: Sommerfest',
+      stimmt: () => Promise.resolve(false),
+      tun: () => Promise.resolve(),
+    };
+    zeigen([{ punkt, stand: { art: 'fehlt', rechte: [] } }]);
+    expect(screen.getByText('einmal speichern: Sommerfest')).toBeTruthy();
+    expect(screen.queryByText(/von Hand ein/)).toBeNull();
+  });
+
   it('nicht prüfbar und weggelassen zählen nicht als offen', () => {
     zeigen([befund('a', { art: 'nichtPruefbar' }), befund('b', { art: 'weggelassen' })]);
     expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();

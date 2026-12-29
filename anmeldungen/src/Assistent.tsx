@@ -10,6 +10,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { EINRICHTUNG_KATEGORIEN, zieleAus, type Auswahl } from '@shared/anmeldung/einrichtungSoll';
 import { zielName, type GruppenWahl, type RollenJe } from '@shared/ct/einrichtungAuswahl';
 import { zielSchluessel } from '@shared/ct/gruppenart';
+import { anmeldenVorschlag } from '@shared/anmeldung/anmeldenSoll';
 import { mitVorschlag, teamGewaehlt, type TeamZeile } from '@shared/anmeldung/teamSoll';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import {
@@ -19,6 +20,7 @@ import {
   pruefen,
   type EinrichtungsStand,
 } from './einrichtungDaten';
+import { AnmeldenFrage } from './AnmeldenFrage';
 import { TeamsFrage } from './TeamsFrage';
 import { VorgabenFelder } from './VorgabenFelder';
 import f from './Formular.module.scss';
@@ -27,12 +29,15 @@ import f from './Formular.module.scss';
 export const FRAGE_ZUGRIFF = 0;
 export const FRAGE_TEAMS = 1;
 export const FRAGE_NEUE_PERSONEN = 2;
+export const FRAGE_ANMELDEN = 3;
 
 export interface AssistentProps {
   /** Bei welcher Frage es losgeht; `null` = keine Fragen, nur die Vorschau („Beheben …“). */
   schritt: number | null;
   /** Schon eingerichtet: „Ändern …“ / „Beheben …“. */
   aendern: boolean;
+  /** Die Einladung zu ChurchTools ist vorgewählt – wer sie unter „Einstellungen“ einrichten wollte, kommt hierher. */
+  einladung?: boolean;
   /** Was der letzte Knopf tut, z. B. „Weiter zur Adresse“. */
   fertigKnopf: string;
   onSchliessen: (gelaufen: boolean) => void;
@@ -63,6 +68,7 @@ export function Assistent(props: AssistentProps) {
 function Fragen({
   schritt,
   aendern,
+  einladung: einladungGewollt = false,
   fertigKnopf,
   onSchliessen,
   onFertig,
@@ -73,6 +79,11 @@ function Fragen({
   const [gruppen, setGruppen] = useState<GruppenWahl[]>(daten.auswahl.gruppen);
   const [teamZeilen, setTeamZeilen] = useState<TeamZeile[]>(daten.auswahl.teams);
   const [vorgaben, setVorgaben] = useState<Partial<NeuePersonVorgaben>>(daten.vorgaben);
+  const [anmeldenVorher] = useState(
+    () => daten.auswahl.anmelden ?? anmeldenVorschlag(daten.anmelden, daten.stammdaten.status),
+  );
+  const [anmelden, setAnmelden] = useState(anmeldenVorher);
+  const [einladung, setEinladung] = useState(daten.auswahl.einladung || einladungGewollt);
 
   // Rollen einer dazugenommenen Gruppe werden einmal geholt und behalten.
   const geholt = useRef<RollenJe>({ ...daten.namen.rollen });
@@ -90,6 +101,9 @@ function Fragen({
     status,
     gruppen: gruppen.filter((g) => g.rollen.length > 0),
     teams: teams.filter(teamGewaehlt),
+    // Der Vorschlag gilt nur, wenn die Frage auch gestellt wird: nicht bei „Beheben …“ und nicht ohne die Erweiterung.
+    ...(schritt !== null && daten.anmelden.art !== 'fehlt' && { anmelden }),
+    einladung,
   };
   const punkte = allePunkte(daten, auswahl, vorgaben, rollen);
 
@@ -176,12 +190,43 @@ function Fragen({
       bereit: vorgabenVollstaendig(vorgaben),
       inhalt: <VorgabenFelder daten={daten.stammdaten} wahl={vorgaben} onWahl={setVorgaben} />,
     },
+    {
+      titel: 'Wer darf sich mit eigenem Zugang anmelden?',
+      text: 'Auf der Seite „Anmelden“ sehen alle mit Zugang zu ChurchTools die offenen Veranstaltungen und melden sich und ihre Familie an. Hier legst du fest, wer die Seite sieht.',
+      bereit: true,
+      inhalt: (
+        <>
+          <AnmeldenFrage
+            lage={daten.anmelden}
+            alleStatus={daten.namen.status}
+            vorher={anmeldenVorher}
+            status={anmelden}
+            onStatus={setAnmelden}
+            einladung={einladung}
+            eingerichtet={daten.einladungGruppe !== null}
+            onEinladung={setEinladung}
+          />
+          {nichtsWeg}
+        </>
+      ),
+    },
   ];
 
   return (
     <EinrichtungsFenster
       titel={titelVon(aendern)}
       fertigTitel="Die Grundeinrichtung ist fertig"
+      fertigZusatz={
+        einladung &&
+        daten.einladungGruppe === null &&
+        daten.offene?.length !== 0 && (
+          <p>
+            Den Haken für die Einladung zeigt eine Veranstaltung erst, wenn sie einmal gespeichert
+            wurde. Ändere dafür an jeder offenen Veranstaltung eine Kleinigkeit. Welche noch fehlen,
+            steht in der Prüfliste.
+          </p>
+        )
+      }
       fertigKnopf={fertigKnopf}
       schritte={schritt === null ? [] : fragen}
       startSchritt={schritt ?? 0}

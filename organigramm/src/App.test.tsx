@@ -2347,6 +2347,31 @@ describe('O10-2: „Auch unter …“', () => {
     expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
   });
 
+  it('gibt es die Ausgangsstelle nicht mehr (im offenen Fenster umgehängt): alle Stellen unter „Steht im Organigramm unter“', async () => {
+    // Stream ist zuerst ein eigener Bereich; währenddessen hängt ihn jemand unter Technik UND Café, die Seite lädt neu.
+    const einzeln = elternAus([{ groupId: 10, children: [7] }]);
+    const vorher = start({
+      baum: baumAus(GRUPPEN, einzeln),
+      eltern: einzeln,
+      rechte: { ...start().rechte, gruppenVerwalten: true },
+    });
+    const nachher = { ...vorher, baum: baumAus(GRUPPEN, ELTERN_ZWEI), eltern: ELTERN_ZWEI };
+    laden.mockResolvedValueOnce(vorher).mockResolvedValue(nachher);
+    ct.eltern.set(12, []);
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: 'Stream' }));
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    fireEvent.click(d.getByRole('button', { name: '＋ Unter eine Gruppe hängen' }));
+    fireEvent.click(d.getByRole('button', { name: /Café/ }));
+    fireEvent.click(d.getByRole('button', { name: 'Einhängen' }));
+    const alle = within(await d.findByRole('region', { name: 'Steht im Organigramm unter' }));
+    expect(alle.getByText('Gottesdienst › Technik')).toBeTruthy();
+    expect(alle.getByText('Café')).toBeTruthy();
+    expect(auchUnter(d)).toBeNull();
+  });
+
   it('„Dorthin“: Fenster zu, Vorfahren aufgeklappt, die Stelle blinkt kurz; „zurück“ führt zur Ausgangsstelle', async () => {
     const d = await streamKlicken();
     expect(screen.getByRole('button', { name: 'Technik aufklappen' })).toBeTruthy();
@@ -3871,20 +3896,23 @@ describe('O10-4: Obergruppen, die man nicht sehen darf (#1263)', () => {
       const kachel = h2.closest<HTMLElement>('[data-verborgen]')!;
       expect(kachel.querySelector('svg')).not.toBeNull(); // das Schloss
       expect(within(kachel).queryByText('Leitung')).toBeNull();
-      expect(within(kachel).getByText(/2 Gruppen/)).toBeTruthy();
+      expect(within(kachel).getByText('2 Gruppen')).toBeTruthy(); // nur die Zahl, keine Aussage über Personen
       fireEvent.click(kachel);
       expect(within(d).queryByRole('heading', { level: 1, name: NAME })).toBeNull();
       for (let i = 0; i < 4; i++)
         fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
       expect(within(d).getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
+      expect(within(d).queryByText(/von \d/)).toBeNull(); // „4 von 3“ gibt es nicht
       expect(within(d).getByRole('region', { name: 'Hauskreis Nord' })).toBeTruthy();
       expect(within(d).getByRole('region', { name: 'Hauskreis Süd' })).toBeTruthy();
     });
 
     it('die Zahl der Gruppen zählt den Kasten unter Gottesdienst als Untergruppe, die Personen nur die echten', async () => {
       const d = await oeffnen();
-      // 4 Bereiche: Gottesdienst, Café, Infos und der Kasten (900).
-      expect(within(d).getByText(/^4 Bereiche/)).toBeTruthy();
+      // 3 Bereiche: Gottesdienst, Café und Infos – der Kasten (900) ist keiner (Alwin 29.12.2026).
+      expect(within(d).getByText(/^3 Bereiche/)).toBeTruthy();
+      fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+      expect(within(d).getByText('1 von 3 · Gottesdienst')).toBeTruthy();
     });
   });
 });

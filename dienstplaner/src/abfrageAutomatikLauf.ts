@@ -19,6 +19,7 @@
 import { ApiError } from '@ui/ct/fehler';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { ctId } from '@shared/ct/ctId';
+import { istAktiveMitgliedschaft } from '@shared/ct/gruppen';
 import { listeHolen } from '@shared/ct/gruppenart';
 import type { RoutinenSchritt } from '@shared/ct/routinen';
 import type { Einrichtung } from '@shared/dienstplan/abfragen';
@@ -382,7 +383,7 @@ export async function austretenWennFertig(
   };
   try {
     const m = await eigene();
-    if (m === null || m.groupMemberStatus !== 'active' || m.memberEndDate) return 'nichts';
+    if (m === null || !istAktiveMitgliedschaft(m)) return 'nichts';
     // Leiter früherer Probe-Einrichtungen trägt niemand aus (die Routine hängt am Teilnehmer).
     // Mitarbeitende dürfen die Rollen lesen (gemessen 25.11.2026) – die Prüfung darf den Austritt trotzdem nie verhindern.
     const rolleId = ctId(m.groupTypeRoleId);

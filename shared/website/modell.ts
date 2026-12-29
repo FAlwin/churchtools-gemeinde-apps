@@ -18,6 +18,7 @@
  * `Einstellungen.eigenesCss` (siehe dort).
  */
 import { z } from 'zod';
+import { sichererLink } from '../ct/sichereAdresse';
 import {
   EIGENE_DATEI_MUSTER,
   GEWICHTE_MUSTER,
@@ -26,9 +27,6 @@ import {
 } from './schriften';
 
 // ── Adressen ─────────────────────────────────────────────────────────────────────────────────────────────────
-
-/** Was ein externer Link sein darf. Alles andere (`javascript:`, `data:`, `vbscript:` …) scheitert. */
-const ERLAUBTE_PROTOKOLLE = ['https:', 'http:', 'mailto:', 'tel:'];
 
 /** Leerzeichen, Tabs, Zeilenumbrüche oder Steuerzeichen irgendwo im Text? */
 export function hatLeerOderSteuerzeichen(text: string): boolean {
@@ -39,16 +37,13 @@ export function hatLeerOderSteuerzeichen(text: string): boolean {
 /**
  * Ist das eine erlaubte externe Adresse? Streng: **kein** Trimmen und **keine** Leerzeichen/Steuerzeichen irgendwo –
  * Browser entfernen Tabs und Zeilenumbrüche mitten in der Adresse (`java\tscript:`) und Leerzeichen am Anfang, ein
- * Schema-Vergleich auf dem rohen Text würde das übersehen. Geprüft wird über `URL` (Groß-/Kleinschreibung).
+ * Schema-Vergleich auf dem rohen Text würde das übersehen. Das Protokoll prüft `sichererLink`: `http(s):`, `mailto:`,
+ * `tel:` – alles andere (`javascript:`, `data:`, `vbscript:` …) scheitert.
  */
 export function istErlaubteAdresse(roh: unknown): boolean {
   if (typeof roh !== 'string' || roh.length === 0 || roh.length > 2000) return false;
   if (hatLeerOderSteuerzeichen(roh)) return false;
-  try {
-    return ERLAUBTE_PROTOKOLLE.includes(new URL(roh).protocol);
-  } catch {
-    return false;
-  }
+  return sichererLink(roh, { mailto: true, tel: true }) !== null;
 }
 
 // ── Bausteine der Schemas ────────────────────────────────────────────────────────────────────────────────────
@@ -406,10 +401,13 @@ export const einstellungenSchema = z.object({
   fusszeile: z.array(z.object({ titel: z.string().min(1).max(60), ziel: linkSchema })).max(10),
   /** Test-Adresse: Suchmaschinen sollen sie nicht aufnehmen. */
   noindex: z.boolean(),
-  /** Wohin das Kontaktformular sendet (`https:`/`http:`). Ohne Adresse zeigt der Baustein einen Hinweis. */
+  /**
+   * Wohin das Kontaktformular sendet. Ohne Adresse zeigt der Baustein einen Hinweis. Neu eingegeben wird nur `https:`
+   * (`einstellungenMeldung`); das Schema **liest** auch gespeichertes `http:`, sonst würde der Bestand unlesbar.
+   */
   kontaktAdresse: z
     .string()
-    .refine((a) => /^https?:/i.test(a) && istErlaubteAdresse(a), {
+    .refine((a) => istErlaubteAdresse(a) && sichererLink(a) !== null, {
       message: 'Die Adresse für das Kontaktformular muss mit https:// beginnen.',
     })
     .optional(),

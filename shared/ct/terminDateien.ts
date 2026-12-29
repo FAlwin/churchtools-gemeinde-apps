@@ -213,13 +213,7 @@ export async function dateiHochladen(
 /** Eine Link-Adresse, die ChurchTools annimmt (gemessen: nur mit `http(s)://`, höchstens 255 Zeichen) – oder `null`. */
 export function linkAdresse(eingabe: string): string | null {
   const roh = eingabe.trim();
-  if (!roh || roh.length > DATEI_NAME_MAX) return null;
-  try {
-    const u = new URL(roh);
-    return (u.protocol === 'https:' || u.protocol === 'http:') && u.host ? roh : null;
-  } catch {
-    return null;
-  }
+  return roh.length <= DATEI_NAME_MAX ? sichererLink(roh) : null;
 }
 
 /** **Einen Link anhängen** – ohne Namen nimmt ChurchTools die Adresse als Namen (gemessen), hier genauso. */

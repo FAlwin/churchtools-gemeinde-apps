@@ -145,6 +145,17 @@ describe('Fußzeile: hinzufügen, entfernen, verschieben, ändern', () => {
 });
 
 describe('einstellungenMeldung', () => {
+  it('Kontaktadresse: neu nur https – ein gespeichertes http bleibt und sperrt andere Änderungen nicht', () => {
+    const HTTP = 'http://kontakt.example/senden';
+    const meldung = /Kontaktformular muss mit https/;
+    expect(einstellungenMeldung(basis({ kontaktAdresse: HTTP }))).toMatch(meldung);
+    expect(einstellungenMeldung(basis({ kontaktAdresse: HTTP }), basis())).toMatch(meldung);
+    const alt = basis({ kontaktAdresse: HTTP });
+    expect(einstellungenMeldung({ ...alt, name: 'Neuer Name' }, alt)).toBeNull();
+    expect(einstellungenMeldung(basis({ kontaktAdresse: `${HTTP}2` }), alt)).toMatch(meldung);
+    expect(einstellungenMeldung(basis({ kontaktAdresse: 'https://k.example' }), alt)).toBeNull();
+  });
+
   it('Einstellungen, die das Schema bestehen: keine Meldung', () => {
     expect(einstellungenMeldung(basis())).toBeNull();
   });

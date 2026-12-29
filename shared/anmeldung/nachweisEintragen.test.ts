@@ -592,6 +592,18 @@ describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angabe
     expect(zuletzt(10)).toBeNull();
   });
 
+  it('in der Nachweis-Gruppe beendet: kein „zuletzt dabei“', async () => {
+    ct.mitglieder.get(FZ)!.push({
+      personId: 11,
+      groupTypeRoleId: TEILNEHMER,
+      groupMemberStatus: 'active',
+      memberEndDate: '2026-10-31',
+    });
+    ct.veranstaltungen.set(V1, { e: mit(nurFotoJa(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(zuletzt(11)).toBeNull();
+  });
+
   it('wartet in der Veranstaltung: kein „zuletzt dabei“ – auch wer schon Teilnehmer der Art ist', async () => {
     ct.mitglieder
       .get(FZ)!

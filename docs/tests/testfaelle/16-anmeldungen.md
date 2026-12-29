@@ -944,3 +944,25 @@ verwalten“, ein Konto als Vertrauensperson einer Art ohne dieses Recht. Dazu e
 - **Historie:** neu mit ER-6d (30.12.2026); gemessen sind nur lesend die Schlüssel der Rechte
 
 </details>
+
+### TF-ANM-35 · Beendete Mitgliedschaften zählen nicht mehr mit
+
+**Das brauchst du:** Eine freigegebene Veranstaltung (**nie live**) mit einer Anmeldung aus zwei Personen und offenem Betrag, dazu eine Nachweis-Art
+mit zwei Vertrauenspersonen. Beendet wird in ChurchTools in der Gruppe (Enddatum heute) oder im Organigramm mit „Austragen“.
+
+**Das muss passieren:** Wer beendet ist, zählt nicht mehr als angemeldet, als Leitung oder als Vertrauensperson. Nichts verschwindet still.
+
+1. Die erste Person der Anmeldung beenden, die Veranstaltung neu öffnen: Sie steht bei den Absagen, der offene Betrag ist noch zu sehen, die
+   zweite Person hat weiter ihren Platz.
+2. Eine Vertrauensperson beenden, die Seite „Nachweise“ neu öffnen: Sie steht nicht mehr bei der Nachweis-Art.
+3. Dieselbe Person dort wieder als Vertrauensperson eintragen und speichern: Sie steht wieder da, in ChurchTools ist das Enddatum leer.
+4. Am nächsten Tag nachsehen, ob ChurchTools die Person aus Schritt 1 noch in der Gruppe nennt. Bitte notieren, das ist noch nicht gemessen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** mittel
+- **Betrifft:** `shared/ct/gruppen.ts`, `shared/anmeldung/liste.ts`, `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/zugangStatus.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisPersonen.ts`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/ablaeufe.ts`
+- **Automatisiert:** ja – je Stelle ein Test in `gruppen.test.ts`, `liste.test.ts`, `nachweisEintragen.test.ts`, `zugang.test.ts`, `einrichten.test.ts`, `nachweisArten.test.ts`, `nachweisPersonen.test.ts`, `einladung.test.ts`, `ablaeufe.test.ts`. Von Hand bleibt, was ChurchTools am Tag nach dem Beenden liefert
+- **Historie:** neu am 30.12.2026
+
+</details>

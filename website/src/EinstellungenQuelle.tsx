@@ -114,6 +114,8 @@ function Arbeit({
   const anfang = (e: EinstellungenWert): Einstellungen => e ?? vorlaeufigeEinstellungen(gemeinde);
   const [arbeit, setArbeit] = useState<Einstellungen>(() => anfang(stand.einstellungen));
   const arbeitRef = useRef(arbeit);
+  // Der Stand aus dem Speicher – gegen ihn prüft `einstellungenMeldung`, was neu eingegeben ist.
+  const gespeichert = useRef(stand.einstellungen);
   const [meldung, setMeldung] = useState<string | null>(null);
 
   const aktuell = useRef({ ort, ich, onGespeichert });
@@ -151,6 +153,7 @@ function Arbeit({
     },
     anwenden: (wert) => {
       const e = anfang(wert);
+      gespeichert.current = wert;
       arbeitRef.current = e;
       setArbeit(e);
       ausstehend.current = null;
@@ -173,7 +176,7 @@ function Arbeit({
 
   /** Prüfen und – nach kurzer Wartezeit – speichern. Ungültiges wird nie geschrieben, die Meldung bleibt stehen. */
   const planen = (neuerStand: Einstellungen) => {
-    const m = einstellungenMeldung(neuerStand);
+    const m = einstellungenMeldung(neuerStand, gespeichert.current);
     if (m) {
       ausstehend.current = null;
       if (timer.current) clearTimeout(timer.current);
@@ -202,7 +205,7 @@ function Arbeit({
     if (!(await sicherstellen())) return { art: 'abgelehnt' };
     // `arbeitRef` ist der neueste Stand – auch eine Änderung im Aussehen, die noch auf ihre Verzögerung wartet, steckt darin.
     const neuerStand = f(arbeitRef.current);
-    const m = einstellungenMeldung(neuerStand);
+    const m = einstellungenMeldung(neuerStand, gespeichert.current);
     if (m) return { art: 'ungueltig', meldung: m };
     arbeitRef.current = neuerStand;
     setArbeit(neuerStand);

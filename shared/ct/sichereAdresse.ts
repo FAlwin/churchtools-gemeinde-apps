@@ -11,15 +11,22 @@
  * Leerzeichen, `https://instanz.church.tools.fremd.de`).
  */
 
-/** Ein Link, der sicher zu öffnen ist: nur `http(s)` – auf Wunsch auch `mailto:`. Sonst `null`. */
-export function sichererLink(roh: unknown, o: { mailto?: boolean } = {}): string | null {
+/**
+ * Ein Link, der sicher zu öffnen ist: nur `http(s)` – auf Wunsch auch `mailto:` und `tel:`, oder strenger nur `https:`.
+ * Sonst `null`.
+ */
+export function sichererLink(
+  roh: unknown,
+  o: { mailto?: boolean; tel?: boolean; nurHttps?: boolean } = {},
+): string | null {
   if (typeof roh !== 'string') return null;
   const adresse = roh.trim();
   try {
     // Geprüft über `URL`, zurück kommt die Adresse wie geschrieben (ohne angehängten „/“ o. Ä.).
     const u = new URL(adresse);
-    if (u.protocol === 'https:' || u.protocol === 'http:') return adresse;
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && !o.nurHttps)) return adresse;
     if (o.mailto && u.protocol === 'mailto:') return adresse;
+    if (o.tel && u.protocol === 'tel:') return adresse;
   } catch {
     // keine gültige Adresse
   }

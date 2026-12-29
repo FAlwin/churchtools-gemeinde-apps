@@ -373,6 +373,36 @@ describe('EinrichtungsFenster: ChurchTools macht Pause', () => {
     expect(screen.getByRole('alert')).toBeTruthy();
   });
 
+  it('Folgen stehen offen in der Vorschau, nicht erst unter „Mehr“', async () => {
+    zeigen({ pruefen: befunde([FEHLT, { ...FEHLT, folgen: ['Damit gilt auch anderes.'] }]) });
+    await weiter(0);
+    expect(screen.getByText('Damit gilt auch anderes.')).toBeTruthy();
+  });
+
+  it('`unklarVonHand`: nicht prüfbar bleibt es für Menschen, und die Einrichtung gilt als vollständig', async () => {
+    const eigen: Punkt = {
+      art: 'eigen',
+      id: 'e',
+      titel: 'Schalter',
+      zeilen: [],
+      unklarVonHand: true,
+      stimmt: () => Promise.resolve(false),
+      tun: () => Promise.resolve(),
+    };
+    const { ausfuehren } = zeigen({
+      pruefen: async () => [
+        { punkt: PUNKTE[1], stand: FEHLT },
+        { punkt: eigen, stand: { art: 'nichtPruefbar' } },
+      ],
+    });
+    await weiter(0);
+    expect(screen.getByText('Das bleibt für dich')).toBeTruthy();
+    expect(screen.getByText('Das kann die App gerade nicht selbst einrichten.')).toBeTruthy();
+    klick('1 Punkt einrichten');
+    await weiter(0);
+    expect(ausfuehren.mock.calls[0][3]).toBe(true);
+  });
+
   it('Prüfen: Fortschritt, Pause, Anhalten und Weiter', async () => {
     const lesen = vi
       .fn()

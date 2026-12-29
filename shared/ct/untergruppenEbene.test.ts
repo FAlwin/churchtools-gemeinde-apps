@@ -142,7 +142,7 @@ describe('der Punkt „Eine Ebene“', () => {
     ]);
     const stand = await pruefen();
     expect('folgen' in stand && stand.folgen).toEqual([
-      'Weckt auch, was dort schon für Untergruppen steht. „Rolle 72“: Eins (Stufe 3 (Hoch)), Zwei.',
+      'Damit gelten auch Rechte, die hier schon für Untergruppen eingetragen sind. „Rolle 72“: Eins (Stufe 3 (Hoch)), Zwei.',
     ]);
   });
 

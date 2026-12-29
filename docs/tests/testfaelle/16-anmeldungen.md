@@ -740,7 +740,7 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
    Seite beide und zeigt, welches fehlt.
 2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Unter der Auswahl steht, wer die Anmeldungen schon heute sieht
    (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
-3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**.
+3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; bei den Teams nichts wählen (dafür TF-ANM-24), **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**.
 4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
    stehen da; „Mehr“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
 5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
@@ -756,5 +756,38 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 - **Betrifft:** `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/VorgabenFelder.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/GemeindeFenster.tsx`, `anmeldungen/src/einrichtungDaten.ts`, `shared/anmeldung/einrichtungSoll.ts`, `shared/ct/einrichtung.ts`, `ui/einrichtung/Pruefliste.tsx`
 - **Automatisiert:** ja für die Regeln – `einrichtungSoll.test.ts` (Umfang, zweiter Lauf, Wächter gegen die Rechte-Tabelle der Anleitung), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, Abbruch, Aussetzer, abgewählt), `App.test.tsx`, `GemeindeFenster.test.tsx`, `einrichtung.test.ts`, `Pruefung.test.tsx`, `Pruefliste.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
 - **Historie:** neu mit ER-6a (26.12.2026); 27.12.2026 in der Test-Instanz bestanden (Wegwerf-Erweiterung, Rolle ohne Status; den Gruppentyp gab es dort schon)
+
+</details>
+
+### TF-ANM-24 · Einrichtung: ein Team darf Veranstaltungen anbieten
+
+**Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen (**nie die Live-Instanz**), dein Konto mit „Berechtigungen
+verwalten“, ein Team mit den Rollen Leiter und Mitarbeiter, das in ChurchTools noch **keine** Rechte für Untergruppen hat, dazu je ein
+Konto als Leiter und als Mitarbeiter in diesem Team.
+
+**Das muss passieren:** Allein über die Oberfläche darf das Team danach Veranstaltungen anlegen, einrichten und Anmeldungen bearbeiten.
+Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
+
+1. **Einstellungen → Einrichtung**, bei „Welche Teams bieten Veranstaltungen an?“ auf **Ändern …**: Noch ist kein Team gewählt.
+2. Das Team dazunehmen: Leiter, Co-Leiter und Organisator sind bei „Legt Veranstaltungen an …“ vorgewählt, Mitarbeiter bei
+   „Bearbeitet die Anmeldungen“. Kein Kalender ist vorgewählt. Einen Kalender anhaken, **Weiter** bis zur Vorschau.
+3. **Vorschau:** Je Rolle eine Zeile, dazu „Rechte in den Untergruppen einschalten“ und „Veranstaltungen anlegen“. „Mehr“ zeigt die
+   einzelnen Rechte. Bis hier ist in ChurchTools nichts geändert. Einrichten: Jede Zeile bekommt ihren Haken.
+4. In ChurchTools, **Rechteverwaltung → Gruppe → das Team**: Unter „Berechtigung für die Untergruppen“ steht „Eine Ebene von
+   Untergruppen“, die Rechte stimmen mit der Tabelle „Rechte je Team“ der Anleitung überein. Beim Leiter ist nur der gewählte Kalender an.
+5. Als **Leiter** eine Veranstaltung mit einem neuen Termin im gewählten Kalender anlegen, einrichten und freigeben: klappt.
+6. Als **Mitarbeiter** diese Veranstaltung öffnen: Anmeldungen sind zu sehen und zu bearbeiten, „Neue Veranstaltung“ gibt es nicht.
+7. **Ändern …** ohne Änderung bis zur Vorschau: nichts zu tun.
+8. In ChurchTools beim Team einer dritten Rolle ein Recht für Untergruppen geben und die Ebenen auf „Keine“ stellen. **Beheben …**: Die
+   Vorschau nennt dieses Recht bei „Rechte in den Untergruppen einschalten“. Noch nicht einrichten.
+9. Die Ebenen in ChurchTools auf **zwei** stellen, neu prüfen: „in Ordnung“, und nach **Beheben …** steht dort immer noch zwei.
+10. In ChurchTools dem Leiter ein Recht aus der Tabelle **entziehen** (rot): Die Prüfliste nennt es als entzogen, **Beheben …** lässt es stehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/teamSoll.ts`, `shared/ct/untergruppenEbene.ts`, `shared/ct/einrichtung.ts`, `shared/ct/gruppenart.ts`, `ui/ct/untergruppenEbene.ts`, `anmeldungen/src/TeamsFrage.tsx`, `anmeldungen/src/teamDaten.ts`, `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`
+- **Automatisiert:** ja für die Regeln – `teamSoll.test.ts` (Wächter gegen die Tabelle „Rechte je Team“, Vorschlag), `untergruppenEbene.test.ts` (nur 0 auf 1, geweckte Rechte, nicht lesbar), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Lauf, alte Schnittstelle weg), `TeamsFrage.test.tsx`. Ob die Rechte in ChurchTools wirklich genügen, zeigt nur dieser Fall
+- **Historie:** neu mit ER-6b (29.12.2026); die Rechte und Wege sind am 29.12.2026 in der Test-Instanz gemessen, der Lauf über die Oberfläche noch nicht
 
 </details>

@@ -163,7 +163,9 @@ export function ebenePunkt(
     async folgen(b) {
       const saetze = await ruhende(b, gruppe, eigene);
       return saetze.length
-        ? [`Weckt auch, was dort schon für Untergruppen steht. ${saetze.join('. ')}.`]
+        ? [
+            `Damit gelten auch Rechte, die hier schon für Untergruppen eingetragen sind. ${saetze.join('. ')}.`,
+          ]
         : [];
     },
     async tun() {

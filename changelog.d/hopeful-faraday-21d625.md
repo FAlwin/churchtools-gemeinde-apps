@@ -3,9 +3,8 @@
 - **Geführt einrichten:** Admins legen in einem kurzen Assistenten fest, wer das Organigramm öffnen darf: nach Status, nach Rollen
   eines Gruppentyps oder nach Rollen einzelner Gruppen. Vorher zeigt die App jede Änderung, erst nach deinem Klick setzt sie die
   Rechte. Sie nimmt nie ein Recht weg.
-- **Sehen, ob alles stimmt:** Unter „Einstellungen → Einrichtung“ steht, wem welches Recht fehlt, und „Beheben …“ holt es nach. Dafür
-  genügt „Berechtigungen verwalten“, „Gruppen verwalten“ braucht es nicht.
-- Wer schon von Hand eingerichtet hat, muss nichts tun. Alles läuft weiter wie bisher.
+- **Später nachsehen:** „Einstellungen → Einrichtung“ zeigt, wer das Organigramm öffnen darf, und nennt fehlende Rechte. „Beheben …“
+  ergänzt sie nach einer Vorschau. Dafür genügt „Berechtigungen verwalten“, „Gruppen verwalten“ braucht es nicht.
 
 ### Behoben (Organigramm)
 

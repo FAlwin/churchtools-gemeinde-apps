@@ -2629,8 +2629,41 @@ jeweils **Einstellungen › Einrichtung**. Die Gruppe „Fürbitte“ gehört do
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `shared/dienstplan/csv.ts`, `shared/dienstplan/verfuegbarkeitCsv.ts`, `dienstplaner/src/CsvExportFenster.tsx`, `dienstplaner/src/useCsvExport.tsx`
+- **Betrifft:** `shared/dienstplan/csv.ts`, `shared/dienstplan/verfuegbarkeitCsv.ts`, `dienstplaner/src/CsvExportFenster.tsx`, `dienstplaner/src/useCsv.tsx`
 - **Automatisiert:** teilweise – `csv.test.ts`, `verfuegbarkeitCsv.test.ts`, `Planen.csv.test.tsx`; Excel und Gerät nur von Hand
 - **Historie:** Scheibe Z3 (29.12.2026)
+
+</details>
+
+---
+
+### TF-ABLAUF-89 · Dienstplaner: Antworten aus einer CSV-Datei einlesen
+
+**Vorbereitung:** Demo `?demo&csv=fehler` als Planer (Beispieldateien unten rechts herunterladen). Danach in der Test-Instanz
+mit erfundenen Antworten und einem Konto mit dem Recht „Abwesenheiten verwalten“.
+
+**Das muss passieren:** Vor dem Übernehmen steht da, was geschrieben wird, danach ehrlich, was ankam.
+
+1. **Planen** → **⋯** → **Aus CSV einlesen …**, **Musik** wählen, `antworten-beispiel.csv` wählen: Der erste Satz nennt, wie
+   viele Antworten übernommen werden und wie viele nicht, darunter die Abwesenheiten.
+2. Beide „Kim Test“ aussuchen (unterscheidbar am Dienst), „Anna K.“ auf „Nicht übernehmen“, den Termin aussuchen: Die Zahlen
+   ändern sich sofort. Bei „Toni Muster“ steht, dass man die beiden nicht unterscheiden kann.
+3. Alle vier Gruppen aufklappen: Namen, Termine und Gründe stimmen.
+4. Übernehmen: Fortschritt, das Fenster lässt sich nicht schließen. Danach stehen zwei Abwesenheiten unter „Nicht übernommen“,
+   jede mit ihrem Grund.
+5. **Fertig**, dann „Personen“: Die neuen Antworten sind zu sehen, ohne neu zu laden.
+6. Dieselbe Datei noch einmal: Das Übernommene steht unter „Schon so“.
+7. `spalten-unklar.csv`: „Spalten ändern“ ist gleich offen. „Eine Zeile je Person und Termin“ und die Spalten wählen.
+8. `?demo&csv=recht`: „Kann nicht“ wird nicht übernommen, der Hinweis nennt das fehlende Recht, der Rest geht.
+9. In Excel mit Umlauten als „CSV“ ohne UTF-8 speichern: Hinweis „CSV UTF-8“, nichts eingelesen.
+10. **Test-Instanz:** Ein „Kann nicht“ steht danach im ChurchTools-Kalender der Person, zur Zeit des Termins. Eine vorhandene
+    Notiz bleibt, wenn sich nur Ja/Vielleicht ändert.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/dienstplan/csvImport.ts`, `shared/dienstplan/csvImportPruefen.ts`, `shared/dienstplan/csvImportSchreiben.ts`, `dienstplaner/src/CsvImportFenster.tsx`, `dienstplaner/src/csvImportAnschluss.ts`
+- **Automatisiert:** teilweise – `csvImport.test.ts`, `csvImportPruefen.test.ts`, `csvImportSchreiben.test.ts`, `Planen.csvImport.test.tsx`; Excel, Gerät und echtes ChurchTools nur von Hand
+- **Historie:** Scheibe Z4 (29.12.2026)
 
 </details>

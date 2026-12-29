@@ -1,0 +1,7 @@
+### Neu (Dienstplaner)
+
+- **Antworten aus einer CSV-Datei einlesen:** In „Planen“ unter ⋯ liest „Aus CSV einlesen …“ Antworten aus Excel, Numbers oder
+  dem eigenen Export ein. Vor dem Speichern steht da, was neu ist, was sich ändert und was nicht geht. Unklare Namen und
+  Termine wählst du aus.
+- „Kann nicht“ wird dabei als Abwesenheit in ChurchTools eingetragen, wenn du das Recht dafür hast. Vorhandene Abwesenheiten
+  löscht der Import nie.

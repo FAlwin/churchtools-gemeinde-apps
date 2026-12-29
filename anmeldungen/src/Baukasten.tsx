@@ -32,7 +32,6 @@ import {
   standardStelle,
   type Bereich,
   type Lage,
-  type Ziel,
 } from '@shared/anmeldung/baukasten';
 import {
   bedingungenNachziehen,
@@ -48,7 +47,7 @@ import {
 } from '@shared/anmeldung/bedingungen';
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
-import { kastenStelle, kastenVon, reihe, type Kasten } from '@shared/anmeldung/teilnehmende';
+import { kastenVon, reihe, type Kasten } from '@shared/anmeldung/teilnehmende';
 import {
   antwortenZaehlen,
   feldEinordnen,
@@ -76,7 +75,15 @@ import { useFarbFavoriten } from './farbFavoriten';
 import { HERVOR_MS, darfEntfernen, ersetzeFeld, istFest, mitAntworten } from './baukastenEntwurf';
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
-import { hinweisZu } from './hinweise';
+import { hinweisUnter, useHinweise } from './useHinweise';
+import {
+  kastenPfeilZiel,
+  lueckeNach,
+  lueckeVor,
+  pfeilZiel,
+  sichtbar,
+  sichtbareListe,
+} from './baukastenReihe';
 import { KASTEN_TEXT } from './anzeige';
 import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { FeldWerkzeug } from './FeldWerkzeug';
@@ -95,8 +102,6 @@ import { ctBasis } from '@ui/ct/basis';
  * eins nach dem anderen (`useSchlange`). Bis ChurchTools geantwortet hat, zeigt der Baukasten den Zwischenstand
  * (`lokal…`); danach gilt wieder, was gespeichert ist.
  */
-
-const sichtbar = (f: Feld) => f.zustand !== 'aus';
 
 /** Ein Textfeld so hoch wie sein Inhalt (nicht jeder Browser kann `field-sizing: content`). */
 function hoeheAnpassen(el: HTMLTextAreaElement | null) {
@@ -158,8 +163,6 @@ export function Baukasten({
   const [lokalF, setLokalFZustand] = useState<Formular | null>(null);
   const [lokalG, setLokalG] = useState<Gestaltung | null>(null);
   const [lokalWer, setLokalWer] = useState<OeffentlicheEinstellungen['wer'] | null>(null);
-  /** Welches ⓘ gerade aufgeklappt ist (Feld-ID oder Bereich). */
-  const [offenerHinweis, setOffenerHinweis] = useState<string | null>(null);
   const [ziehenAn] = useState(mitMaus);
   const [nameEntwurf, setNameEntwurf] = useState(name);
   /** Der Name von Schritt 1 (F2c) – steht in den Einstellungen, nicht an einem Baustein. */
@@ -181,6 +184,7 @@ export function Baukasten({
   const formular = lokalF ?? e.formular;
   const gestaltung = lokalG ?? e.gestaltung;
   const wer = lokalWer ?? e.wer;
+  const { hinweisUmschalten, hinweisKnopf, hinweisKasten } = useHinweise(wer);
 
   // Refs für die Zeitgeber: Sie feuern später und brauchen den Stand von dann, nicht den beim Anlegen.
   const formularRef = useRef(formular);
@@ -355,14 +359,8 @@ export function Baukasten({
   const kastenEntfernen = () => kastenAendern(null);
   /** Den Kasten um ein Anmeldungsfeld nach oben oder unten (am Handy statt Ziehen). */
   function kastenHochRunter(um: -1 | 1) {
-    const { oben, unten } = reihe(formularRef.current);
-    const sichtbarOben = oben.filter(sichtbar);
-    // Hoch: vor das letzte Feld darüber. Runter: hinter das erste Feld darunter, also vor das übernächste (oder ans Ende).
-    const vorId =
-      um === -1 ? (sichtbarOben.at(-1)?.id ?? null) : (unten.filter(sichtbar)[1]?.id ?? null);
-    if (um === -1 && !sichtbarOben.length) return;
-    if (um === 1 && !unten.filter(sichtbar).length) return;
-    if (kasten) kastenAendern(kasten, vorId);
+    const vorId = kastenPfeilZiel(formularRef.current, um);
+    if (kasten && vorId !== undefined) kastenAendern(kasten, vorId);
   }
 
   /**
@@ -387,50 +385,6 @@ export function Baukasten({
       () => feldSpeichern(id, 'person', neu),
     );
   }
-
-  // ── Das kleine ⓘ „Woher kommt das?“ (Entwurf v5, 14.10.2026) ──
-  const hinweisUmschalten = (wo: string) => setOffenerHinweis((alt) => (alt === wo ? null : wo));
-  /**
-   * Wurde auf ein ⓘ in einem Feld getippt? Der Inhalt eines Felds ist `inert` – der Tipp landet bei der Hülle,
-   * also wird das ⓘ an der Stelle gesucht.
-   */
-  function hinweisUnter(ev: React.MouseEvent<HTMLElement>): string | null {
-    const direkt = (ev.target as HTMLElement).closest<HTMLElement>('[data-hinweis]');
-    if (direkt) return direkt.dataset.hinweis ?? null;
-    for (const el of ev.currentTarget.querySelectorAll<HTMLElement>('[data-hinweis]')) {
-      const r = el.getBoundingClientRect();
-      const x = ev.clientX;
-      const y = ev.clientY;
-      if (r.width && x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4)
-        return el.dataset.hinweis ?? null;
-    }
-    return null;
-  }
-  const hinweisKnopf = (wo: string) =>
-    hinweisZu(wo, wer) ? (
-      <button
-        type="button"
-        className={k.info}
-        data-hinweis={wo}
-        aria-label="Woher kommt das?"
-        aria-expanded={offenerHinweis === wo}
-        onClick={(ev) => {
-          ev.stopPropagation();
-          ev.preventDefault();
-          hinweisUmschalten(wo);
-        }}
-      >
-        <Icon name="info" size={16} />
-      </button>
-    ) : null;
-  const hinweisKasten = (wo: string) => {
-    const text = offenerHinweis === wo ? hinweisZu(wo, wer) : null;
-    return text ? (
-      <p className={k.hinweisKasten} role="note">
-        {text}
-      </p>
-    ) : null;
-  };
 
   /** Einen Baustein ins Formular setzen – vor `vorId` in `bereich`, sonst unter das gewählte Feld. */
   function einfuegen(b: NeuerBaustein, wohin?: { bereich: Bereich; vorId: string | null }) {
@@ -569,37 +523,9 @@ export function Baukasten({
     );
   }
 
-  /**
-   * Die sichtbaren Felder eines Bereichs – in der Reihenfolge, in der das Formular sie zeigt (`reihe`: bei der
-   * Anmeldung erst die über, dann die unter dem Kasten).
-   */
-  const sichtbareListe = (bereich: Bereich) => {
-    const r = reihe(formular);
-    return (bereich === 'anmeldung' ? [...r.oben, ...r.unten] : r.person).filter(sichtbar);
-  };
-  /**
-   * Nach welchem Feld die Lücke steht, wenn sie ans Ende gehört (`vorId: null`) – dann unter dem letzten Feld. Beim Ziehen
-   * eines Felds heißt die Stelle des Kastens „ans Ende der oberen Fragen“: Die Lücke steht dann unter dem letzten Feld
-   * davor, nicht über dem ersten darunter (`null`: Die Lücke steht vor ihrem Ziel).
-   */
-  const lueckeNach = (z: Ziel): string | null => {
-    const alle = sichtbareListe(z.bereich);
-    if (z.vorId === null) return alle.at(-1)?.id ?? null;
-    if (ziehtKasten || z.bereich !== 'anmeldung' || z.vorId !== kastenStelle(formular)) return null;
-    const i = alle.findIndex((x) => x.id === z.vorId);
-    return i > 0 ? alle[i - 1].id : null;
-  };
-  /** Steht die Lücke vor diesem Feld? Nicht an der Stelle des Kastens: Dort steht sie unter dem Feld davor (`lueckeNach`). */
-  const lueckeVor = (z: Ziel, feldId: string): boolean =>
-    z.vorId === feldId && (ziehtKasten || lueckeNach(z) === null);
-
   function hochRunter(f: Feld, bereich: Bereich, um: -1 | 1) {
-    const liste = sichtbareListe(bereich);
-    const i = liste.findIndex((x) => x.id === f.id);
-    if (um === -1 && i > 0) verschieben(f.id, bereich, liste[i - 1].id);
-    // „Vor das übernächste Feld“ (`null` hieße wirklich ganz unten).
-    if (um === 1 && i >= 0 && i < liste.length - 1)
-      verschieben(f.id, bereich, liste[i + 2]?.id ?? null);
+    const vorId = pfeilZiel(formular, f.id, bereich, um);
+    if (vorId !== undefined) verschieben(f.id, bereich, vorId);
   }
 
   // ── Ziehen und Ablegen (`useZiehen`) ──
@@ -676,11 +602,11 @@ export function Baukasten({
     // Name, E-Mail, Datenschutz und der Preis: verschiebbar, aber nicht zu bearbeiten oder zu entfernen (A2-3a, A2-4).
     const fest = istFest(f);
     const istAktiv = aktiv === f.id && (fest || entwurf?.feld.id === f.id);
-    const liste = sichtbareListe(bereich);
+    const liste = sichtbareListe(formular, bereich);
     const i = liste.findIndex((x) => x.id === f.id);
     const hierLuecke = !!ziel && ziel.bereich === bereich;
-    const lueckeDavor = hierLuecke && lueckeVor(ziel, f.id);
-    const lueckeDanach = hierLuecke && lueckeNach(ziel) === f.id;
+    const lueckeDavor = hierLuecke && lueckeVor(formular, ziel, f.id, ziehtKasten);
+    const lueckeDanach = hierLuecke && lueckeNach(formular, ziel, ziehtKasten) === f.id;
     const entfernt = info && info.feldId === f.id ? info : null;
     // F2c: Ein Schritt steht im Baukasten als Balken mit Nummer da (im Formular blättert er die Seite um).
     const schritt = f.typ === 'schritt' ? schrittImBaukasten(anzeigeFormular, f) : null;

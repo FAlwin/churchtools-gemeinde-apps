@@ -59,6 +59,14 @@ import {
   type EinrichtungsLage,
 } from '@shared/anmeldung/einrichtungSoll';
 import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
+import {
+  anmeldenPunkte,
+  niemandFuerAnmelden,
+  speichernPunkt,
+  type AnmeldenLage,
+  type OffeneVeranstaltung,
+} from '@shared/anmeldung/anmeldenSoll';
+import type { RechtsLinks } from '@shared/anmeldung/rechtsLinks';
 import { teamRollen } from '@shared/anmeldung/teamSoll';
 import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
 import {
@@ -68,6 +76,7 @@ import {
   type NeuePersonVorgaben,
   type Stammdaten,
 } from '@shared/anmeldung/vorbereiten';
+import { einladungPunkt, kinderAltersgruppe, ladeAnmelden, ladeOffene } from './anmeldenDaten';
 import { stammdaten } from './einrichten';
 import {
   gemeindeVorgaben,
@@ -355,17 +364,27 @@ export interface EinrichtungsStand {
   stammdaten: Stammdaten;
   vorgaben: Partial<NeuePersonVorgaben>;
   formularAdresse: string | null;
+  /** Gibt es die Erweiterung „Anmelden“, und wer sieht sie? */
+  anmelden: AnmeldenLage;
+  /** Die festgehaltene Einladungsgruppe – ist eine da, wird sie immer mit geprüft. */
+  einladungGruppe: number | null;
+  links: RechtsLinks | undefined;
+  /** Freigegebene Veranstaltungen, die noch nicht vorbei sind. `null`: ließen sich nicht lesen. */
+  offene: OffeneVeranstaltung[] | null;
 }
 
 export async function ladeStand(): Promise<EinrichtungsStand> {
-  const [stamm, gruppen, { auswahl }, traeger, wert, kalender] = await Promise.all([
-    stammdaten(),
-    ladeGruppen(),
-    auswahlLesen(),
-    traegerOderNull(ct()),
-    gemeindeWert(),
-    ladeKalender(),
-  ]);
+  const [stamm, gruppen, { auswahl }, traeger, wert, kalender, anmelden, offene] =
+    await Promise.all([
+      stammdaten(),
+      ladeGruppen(),
+      auswahlLesen(),
+      traegerOderNull(ct()),
+      gemeindeWert(),
+      ladeKalender(),
+      ladeAnmelden(ct()),
+      ladeOffene(),
+    ]);
   const ziele = traeger?.ziele ?? [];
   const wahl = auswahl ?? vorschlag(ziele, traeger?.gruppen ?? []);
   const [rollen, artRollen, personen, vorgaben] = await Promise.all([
@@ -390,6 +409,10 @@ export async function ladeStand(): Promise<EinrichtungsStand> {
     stammdaten: stamm,
     vorgaben,
     formularAdresse: wert?.formularAdresse ?? null,
+    anmelden,
+    einladungGruppe: wert?.einladungGruppe ?? null,
+    links: wert?.links,
+    offene,
   };
 }
 
@@ -417,6 +440,9 @@ export function allePunkte(
     // Erst die Vorgaben: Darf jemand keine Gruppentypen anlegen, ist alles andere schon gespeichert.
     vorgabenPunkt(vorgaben, s.stammdaten),
     gruppenartPunkt(),
+    ...anmeldenPunkte(auswahl.anmelden, s.anmelden, (z) => zielName(namen, z, [])),
+    ...(auswahl.einladung || s.einladungGruppe !== null ? [einladungPunkt(vorgaben)] : []),
+    ...(s.anmelden.art === 'da' ? [kinderAltersgruppe()] : []),
   ];
 }
 
@@ -486,12 +512,20 @@ export interface PruefStand {
   vorgabenOffen: boolean;
   /** Noch nie (fertig) eingerichtet: „Beheben …“ muss erst fragen, wer Zugriff bekommt – sonst bekäme ihn niemand. */
   neu: boolean;
+  /** Die Erweiterung „Anmelden“ gibt es in ChurchTools nicht – dann ist dort auch nichts offen. */
+  ohneAnmelden: boolean;
+  /** „Anmelden“ ist da, aber kein Status ist dafür ausgewählt – kein Mangel, muss aber gesagt werden (E101). */
+  anmeldenNiemand: boolean;
 }
 
 /** Für die Prüfliste – liest nur, frisch. */
 export async function ladePruefung(lauf: Lauf = OHNE_WARTEN): Promise<PruefStand> {
   const s = await lauf.lesen(ladeStand);
-  const punkte = [...allePunkte(s, s.auswahl, s.vorgaben), ...formularPunkte(s.formularAdresse)];
+  const punkte = [
+    ...allePunkte(s, s.auswahl, s.vorgaben),
+    ...formularPunkte(s.formularAdresse),
+    ...(s.formularAdresse ? [speichernPunkt(s.offene, s)] : []),
+  ];
   const befunde = await pruefen(punkte, s.auswahl.weggelassen, lauf);
   const ablageFehlt = befunde.some(
     (b) =>
@@ -504,5 +538,7 @@ export async function ladePruefung(lauf: Lauf = OHNE_WARTEN): Promise<PruefStand
     neu: ablageFehlt || (s.gespeichert && !s.auswahl.fertig),
     ohneAuswahl: !s.gespeichert,
     vorgabenOffen: !vorgabenVollstaendig(s.vorgaben),
+    ohneAnmelden: s.anmelden.art === 'fehlt',
+    anmeldenNiemand: niemandFuerAnmelden(s.auswahl.anmelden, s.anmelden),
   };
 }

@@ -15,6 +15,9 @@
  * **L5 (E117):** Dazu bekommt die Leiter-Rolle der Gruppenart „Anmeldung“ das Recht „Gruppenmitglieder zu ChurchTools
  * einladen“ – damit lädt die Leitung einer Veranstaltung früher Angemeldete einzeln ein. „Einrichten“ ergänzt es und liest
  * nach; `einladungLesen` meldet es als fehlend – aber nur, wenn die Rechte lesbar sind (403 ist „unbekannt“, nicht „fehlt“).
+ * Ist es in ChurchTools bewusst **entzogen**, bleibt es das, und alles andere wird trotzdem eingerichtet.
+ *
+ * **ER-6c:** Eingerichtet wird nur noch aus dem Einrichtungsassistenten, nach der Vorschau (`anmeldenDaten.ts`).
  */
 import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import { ctPortMit } from '@ui/ct/ctPort';
@@ -22,9 +25,10 @@ import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { mitgliedAendern, mitgliedAnlegen } from '@ui/ct/mitglieder';
 import { ctId } from '@shared/ct/ctId';
 import {
-  fehlendeRechte,
+  GruppenartFehler,
   listeHolen,
   rechteErgaenzen,
+  rechteLage,
   type CtPort,
   type RechtRoh,
 } from '@shared/ct/gruppenart';
@@ -49,7 +53,7 @@ import {
   teilnehmerRolle,
   type MitgliedRoh,
 } from './einrichten';
-import { einladungGruppeMerken, gemeindeEinstellungen } from './gemeinde';
+import { einladungGruppeMerken, gemeindeWert } from './gemeinde';
 import { uebersetzt } from '@ui/einrichtung/meldung';
 
 const json = (body: unknown) => JSON.stringify(body);
@@ -77,7 +81,13 @@ export type EinladungLage =
   | { art: 'verschwunden'; id: number }
   /** Festgehalten, aber etwas stimmt nicht (mehr) – „Einrichten“ zieht es nach. */
   | { art: 'unvollstaendig'; id: number; name: string; was: string[] }
-  | { art: 'eingerichtet'; id: number; name: string };
+  | {
+      art: 'eingerichtet';
+      id: number;
+      name: string;
+      /** Das Recht der Leitung ist in ChurchTools bewusst entzogen – die Erweiterung lässt es so. */
+      rechtEntzogen?: true;
+    };
 
 const gruppe = (id: number) => ctDaten<EinladungGruppeRoh>(`/groups/${id}`);
 
@@ -106,11 +116,11 @@ async function ablaufStimmt(id: number): Promise<boolean> {
 }
 
 /**
- * **Fehlt der Leitung das Recht zum Einladen?** (L5) `null` = nicht lesbar – ohne „Berechtigungen verwalten“ antwortet
+ * **Hat die Leitung das Recht zum Einladen?** (L5) `null` = nicht lesbar – ohne „Berechtigungen verwalten“ antwortet
  * ChurchTools mit 403, und **nicht lesbar ist nicht „fehlt“** (sonst sähe jede Leitung eine Mängelliste, die sie nicht
  * beheben kann). Nur 403 zählt so; alles andere (502/503/Netz/Zeit, auch „Antwort in unbekannter Gestalt“) wirft.
  */
-async function leiterRechtFehlt(art: number): Promise<boolean | null> {
+async function leiterRecht(art: number): Promise<'da' | 'fehlt' | 'entzogen' | null> {
   try {
     const rolle = await leiterRolle(art);
     const zeilen = await listeHolen<RechtRoh>(
@@ -118,7 +128,8 @@ async function leiterRechtFehlt(art: number): Promise<boolean | null> {
       `/permissions/group_type_role/${rolle}`,
       'Die Rechte der Rolle „Leiter“',
     );
-    return fehlendeRechte(zeilen, EINLADUNG_LEITER_RECHTE).length > 0;
+    const { fehlt, entzogen } = rechteLage(zeilen, EINLADUNG_LEITER_RECHTE);
+    return fehlt.length ? 'fehlt' : entzogen.length ? 'entzogen' : 'da';
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return null;
     throw uebersetzt(e);
@@ -129,35 +140,47 @@ async function leiterRechtFehlt(art: number): Promise<boolean | null> {
  * **Was an einer Gruppe fehlt** – Einstellungen (dieselbe Regel wie beim Schreiben), Ablauf und, wenn sonst alles steht,
  * was ChurchTools Gästen meldet (`anmeldeBedingungen`: Leitung, Vorgaben, Zeitraum …). Leer = eingerichtet.
  */
-async function befund(g: EinladungGruppeRoh, v: NeuePersonVorgaben): Promise<string[]> {
+async function befund(
+  g: EinladungGruppeRoh,
+  v: NeuePersonVorgaben,
+  streng: boolean,
+): Promise<{ was: string[]; rechtEntzogen: boolean }> {
   const was = einladungAenderung(g, v, '', true).was;
   if (!(await ablaufStimmt(g.id))) was.push('den Ablauf mit der Einladung');
   const art = Number(g.information?.groupTypeId);
-  if (Number.isInteger(art) && (await leiterRechtFehlt(art)) === true)
-    was.push(EINLADEN_RECHT_TEXT);
+  const recht = Number.isInteger(art) ? await leiterRecht(art) : null;
+  if (recht === null && streng)
+    throw new GruppenartFehler('unlesbar', 'Die Rechte der Leitung ließen sich nicht lesen.', '');
+  if (recht === 'fehlt') was.push(EINLADEN_RECHT_TEXT);
   if (was.length === 0) was.push(...(await anmeldeBedingungen(g.id)));
-  return was;
+  return { was, rechtEntzogen: recht === 'entzogen' };
 }
 
 /**
- * **Wie steht es um die Einladung?** Für das Fenster „Einstellungen der Gemeinde“. Wirft bei vorübergehenden Fehlern –
- * „unklar“ darf nie wie „nicht eingerichtet“ aussehen (sonst klickte jemand „Einrichten“ ein zweites Mal).
+ * **Wie steht es um die Einladung?** Für das Fenster „Einstellungen der Gemeinde“ und die Einrichtung. Wirft bei
+ * vorübergehenden Fehlern und wenn man die Einstellungen nicht lesen darf – „unklar“ darf nie wie „nicht eingerichtet“ aussehen.
+ *
+ * `streng` (Einrichtung): Auch nicht lesbare Rechte werfen. `vorgaben`: statt der gespeicherten Angaben für neue Personen.
  */
-export async function einladungLesen(): Promise<EinladungLage> {
-  const gemeinde = await gemeindeEinstellungen();
-  const id = gemeinde.einladungGruppe ?? null;
+export async function einladungLesen(
+  o: { streng?: boolean; vorgaben?: NeuePersonVorgaben } = {},
+): Promise<EinladungLage> {
+  const gemeinde = await gemeindeWert();
+  const id = gemeinde?.einladungGruppe ?? null;
   if (id === null) return { art: 'fehlt' };
   const g = await gruppeOderNichts(id);
   if (!g) return { art: 'verschwunden', id };
   const name = (g.name ?? EINLADUNG_NAME).trim();
   // Ohne gespeicherte Vorgaben lässt sich nichts vergleichen – dann gelten die der Gruppe als richtig.
-  const v = gemeinde.neuePersonen ?? {
-    statusId: g.settings?.newMember?.statusId ?? -1,
-    campusId: g.settings?.newMember?.campusId ?? -1,
-    departmentId: g.settings?.newMember?.departmentId ?? -1,
-  };
-  const was = await befund(g, v);
-  return was.length ? { art: 'unvollstaendig', id, name, was } : { art: 'eingerichtet', id, name };
+  const v = o.vorgaben ??
+    gemeinde?.neuePersonen ?? {
+      statusId: g.settings?.newMember?.statusId ?? -1,
+      campusId: g.settings?.newMember?.campusId ?? -1,
+      departmentId: g.settings?.newMember?.departmentId ?? -1,
+    };
+  const { was, rechtEntzogen } = await befund(g, v, o.streng === true);
+  if (was.length) return { art: 'unvollstaendig', id, name, was };
+  return { art: 'eingerichtet', id, name, ...(rechtEntzogen && { rechtEntzogen }) };
 }
 
 /**
@@ -275,24 +298,24 @@ async function ablaufSichern(id: number): Promise<void> {
 }
 
 /**
- * **Einrichten** – nur für Gruppen-Admins (das Recht prüft ChurchTools). Gibt die eingerichtete Gruppe zurück. Wirft beim
+ * **Einrichten** – nur aus der Einrichtung, nach der Vorschau (das Recht prüft ChurchTools). Gibt die eingerichtete Gruppe zurück. Wirft beim
  * ersten Fehler; was bis dahin steht, bleibt stehen, und ein neuer Klick macht dort weiter. Festgehalten (und damit im
  * Formular sichtbar) wird die Gruppe erst, wenn ChurchTools sie wie für Gäste als „nimmt Anmeldungen an“ meldet.
  */
 export async function einladungEinrichten(
   jetzt: Date = new Date(),
 ): Promise<{ id: number; name: string }> {
-  const gemeinde = await gemeindeEinstellungen();
-  const v = gemeinde.neuePersonen;
+  const gemeinde = await gemeindeWert();
+  const v = gemeinde?.neuePersonen;
   if (!v)
     throw new ApiError(
       422,
-      'Bitte zuerst die Einstellungen der Gemeinde speichern – neue Personen brauchen Status, Standort und Bereich.',
+      'Für die Einladung fehlen die Angaben für neue Personen (Status, Standort und Bereich). Bitte in der Einrichtung mit auswählen.',
     );
   const art = await anmeldungsArt();
   if (art === null) throw new ApiError(422, 'In ChurchTools fehlt die Gruppenart „Anmeldung“.');
   const ich = await meineId();
-  const id = await gruppeSichern(gemeinde.einladungGruppe ?? null, art);
+  const id = await gruppeSichern(gemeinde?.einladungGruppe ?? null, art);
   const iso = jetzt.toISOString();
   await einstellungenSichern(id, art, v, iso, false);
   await leitungSichern(id, art, ich);
@@ -308,8 +331,9 @@ export async function einladungEinrichten(
   try {
     await rechteErgaenzen(port(), await leiterRolle(art), EINLADUNG_LEITER_RECHTE);
   } catch (e) {
-    throw uebersetzt(e);
+    // Bewusst entzogen: Das bleibt so. Die Einladung über das Formular geht auch ohne dieses Recht.
+    if (!(e instanceof GruppenartFehler && e.art === 'entzogen')) throw uebersetzt(e);
   }
-  if (gemeinde.einladungGruppe !== id) await einladungGruppeMerken(id);
+  if (gemeinde?.einladungGruppe !== id) await einladungGruppeMerken(id);
   return { id, name: (g.name ?? EINLADUNG_NAME).trim() };
 }

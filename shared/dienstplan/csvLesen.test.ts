@@ -41,6 +41,14 @@ describe('csvLesen', () => {
   it('ein Semikolon in einer Überschrift der Komma-Datei täuscht nicht', () => {
     expect(lesen('Name,Lob; Preis\nAnna,Ja').trennzeichen).toBe(',');
   });
+  it('ein früh abbrechendes falsches Trennzeichen macht eine gültige Datei nicht „beschädigt“', () => {
+    const r = lesen('Name;So, 18.10.2026 10:00 A\n"Test; Anna";Ja\nBen');
+    expect(r.trennzeichen).toBe(';');
+    expect(r.zeilen.map((z) => z.felder)).toEqual([
+      ['Test; Anna', 'Ja'],
+      ['Ben', ''],
+    ]);
+  });
   it('fehlende Felder am Ende sind leer, zusätzliche leere stören nicht', () => {
     expect(lesen('Name;A;B\nAnna\nBen;1;2;;').zeilen.map((z) => z.felder)).toEqual([
       ['Anna', '', ''],
@@ -56,6 +64,7 @@ describe('csvLesen', () => {
     ['anfuehrung', 'Name;A\nAnna;Ja\nBen;"Ja\nCem;Nein'],
     ['anfuehrung', 'Name;A\n"Anna"x;Ja'],
     ['anfuehrung', '"Name;A'],
+    ['anfuehrung', 'Name;So, 18.10.2026 A\nAnna;"Ja'],
     ['keine-spalten', 'Name\nAnna'],
     ['spalten', 'Name;A\nAnna;Ja;Nein'],
     ['kein-text', 'N\u0000a\u0000;\u0000'],

@@ -115,12 +115,15 @@ export function csvLesen(roh: string): CsvGelesen {
   // zu zählen genügt nicht – „So, 18.10.2026“ enthält in jeder Terminspalte ein Komma.
   let beste: (ReturnType<typeof zerlegen> & { trenner: string; anteil: number }) | null = null;
   let kaputt: number | null = null;
+  const rohZeilen = text.split(/\r\n|\r|\n/).filter((z) => z.trim() !== '').length;
   for (const trenner of TRENNZEICHEN) {
     const r = zerlegen(text, trenner);
     kaputt ??= r.kaputt;
     const breite = r.saetze[0]?.felder.length ?? 0;
     if (breite < 2) continue;
-    const anteil = r.saetze.filter((s) => s.felder.length === breite).length / r.saetze.length;
+    // Nach einem Abbruch fehlt der Rest – dann zählt er als „passt nicht“, sonst gewänne die Überschrift allein.
+    const von = r.kaputt === null ? r.saetze.length : rohZeilen;
+    const anteil = r.saetze.filter((s) => s.felder.length === breite).length / von;
     if (!beste || anteil > beste.anteil) beste = { ...r, trenner, anteil };
   }
   const schaden = beste ? beste.kaputt : kaputt;

@@ -123,8 +123,12 @@ export interface ImportAngaben {
   nurAbwesend: boolean;
   /** `churchservice: manage absent`. */
   darfAbwesenheiten: boolean;
-  /** Von Hand ausgesucht: Name bzw. Termin (`nameText`/`terminText` eines Eintrags) → ID. */
-  wahl?: { namen?: ReadonlyMap<string, number>; termine?: ReadonlyMap<string, number> };
+  /**
+   * Von Hand ausgesucht. `namen`: **Zeilennummer** (`zeilen` eines Eintrags) → Personen-ID – nicht der Name, denn zwei
+   * gleichnamige Mitglieder stehen mit demselben Text in zwei Zeilen. `termine`: `terminText` → Termin-ID; gilt nicht, wenn
+   * derselbe Text über mehreren Terminspalten steht.
+   */
+  wahl?: { namen?: ReadonlyMap<number, number>; termine?: ReadonlyMap<string, number> };
 }
 
 interface Zelle {
@@ -187,16 +191,21 @@ export function importVorschau(o: ImportAngaben): ImportVorschau {
   >();
   // Je Name nur einmal suchen – in „eine Spalte je Termin“ steht er in jeder Zelle der Zeile.
   const namen = new Map<string, NameTreffer>();
-  const nameZu = (text: string): NameTreffer => {
-    const gewaehlt = personen.get(o.wahl?.namen?.get(text) ?? -1);
+  const nameZu = (nr: number, text: string): NameTreffer => {
+    const gewaehlt = personen.get(o.wahl?.namen?.get(nr) ?? -1);
     if (gewaehlt) return { art: 'da', person: gewaehlt };
     let treffer = namen.get(text);
     if (!treffer) namen.set(text, (treffer = nameFinden(text, o.stand.personen)));
     return treffer;
   };
+  const koepfe =
+    o.zuordnung.form === 'jeTermin' ? o.zuordnung.termine.map((i) => o.kopf[i] ?? '') : [];
+  const doppelt = new Set(koepfe.filter((k, i) => koepfe.indexOf(k) !== i));
   zellenAus(o).forEach((c, nummer) => {
-    const name = nameZu(c.nameText);
-    const gewaehlterTermin = termine.get(o.wahl?.termine?.get(c.terminText) ?? -1);
+    const name = nameZu(c.nr, c.nameText);
+    const gewaehlterTermin = doppelt.has(c.terminText)
+      ? undefined
+      : termine.get(o.wahl?.termine?.get(c.terminText) ?? -1);
     const termin: TerminTreffer = gewaehlterTermin
       ? { art: 'da', termin: gewaehlterTermin }
       : c.treffer();

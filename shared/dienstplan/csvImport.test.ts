@@ -181,15 +181,38 @@ describe('Regeln der Vorschau', () => {
   it('von Hand ausgesuchte Person und Termin', () => {
     const datei = eine('J. Muster', 'Ja', '26.10.2026');
     const wahl = {
-      namen: new Map([['J. Muster', 2]]),
+      namen: new Map([[2, 2]]),
       termine: new Map([['26.10.2026', 22]]),
     };
     expect(vorschau(datei, { wahl }).eintraege).toMatchObject([
       { art: 'neu', personId: 2, terminId: 22 },
     ]);
     // Eine ID außerhalb der Gruppe gilt nicht.
-    expect(arten(datei, { wahl: { namen: new Map([['J. Muster', 99]]) } })).toEqual([
-      'name-unklar',
+    expect(arten(datei, { wahl: { namen: new Map([[2, 99]]) } })).toEqual(['name-unklar']);
+  });
+  it('zwei Gleichnamige: jede Zeile bekommt ihre eigene Wahl', () => {
+    const doppelt = stand([
+      ['', '', ''],
+      ['', '', ''],
+    ]);
+    doppelt.personen = doppelt.personen.map((p) => ({ ...p, name: 'Chris Muster' }));
+    const datei = 'Name;24.10.2026;25.10.2026\nChris Muster;Ja;\nChris Muster;;Nein';
+    const wahl = {
+      namen: new Map([
+        [2, 1],
+        [3, 2],
+      ]),
+    };
+    expect(vorschau(datei, { stand: doppelt, wahl }).eintraege).toMatchObject([
+      { art: 'neu', personId: 1, terminId: 21 },
+      { art: 'neu', personId: 2, terminId: 22 },
+    ]);
+  });
+  it('gleiche Überschrift über zwei Spalten: die Termin-Wahl gilt nicht', () => {
+    const wahl = { termine: new Map([['26.10.2026', 22]]) };
+    expect(arten('Name;26.10.2026;26.10.2026\nJörg Muster;Ja;Nein', { wahl })).toEqual([
+      'termin-nicht-gefunden',
+      'termin-nicht-gefunden',
     ]);
   });
 });

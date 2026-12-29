@@ -341,6 +341,23 @@ describe('austretenWennFertig – Austritt beim Antworten', () => {
     expect(w.log).toEqual(['DELETE /groups/50/members/5']);
   });
 
+  it.each([
+    ['nicht aktiv', { groupMemberStatus: 'to_delete' }],
+    [
+      'schon beendet (ChurchTools lässt den Status dabei auf „active“)',
+      { memberEndDate: '2026-10-23' },
+    ],
+  ])('%s: nichts geschrieben', async (_name, anders) => {
+    const { w, a } = hilfsgruppe({ mitglieder: [tn(5)] });
+    const lesen = a.mitgliedOderNichts;
+    const anschluss: typeof a = {
+      ...a,
+      mitgliedOderNichts: async (g, p) => ({ ...((await lesen(g, p)) as object), ...anders }),
+    };
+    expect(await austretenWennFertig(anschluss, EINR, 5)).toBe('nichts');
+    expect(w.log).toEqual([]);
+  });
+
   it('Leiter (frühere Probe-Einrichtung) trägt sich nicht aus', async () => {
     const { w, a } = hilfsgruppe({ mitglieder: [{ person: 5, rolle: R_LEITER }] });
     expect(await austretenWennFertig(a, EINR, 5)).toBe('nichts');

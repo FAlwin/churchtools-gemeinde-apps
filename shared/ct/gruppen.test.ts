@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { aktiveMitgliedschaften, meineGruppen, type RohMitgliedschaft } from './gruppen';
+import {
+  aktiveMitgliedschaften,
+  istAktiveMitgliedschaft,
+  meineGruppen,
+  type RohMitgliedschaft,
+} from './gruppen';
 
 /** „Deine Gruppen" der Anmeldungen (#474) – Form der Rohdaten gemessen an der Test-Instanz, 12.10.2026. */
 function zeile(
@@ -58,5 +63,28 @@ describe('meineGruppen', () => {
       meineGruppen([zeile(9, '  ', 16), { ...zeile(1, 'X', 16), group: { title: 'X' } }], ROLLEN),
     ).toEqual([]);
     expect(meineGruppen(undefined, ROLLEN)).toEqual([]);
+  });
+});
+
+describe('istAktiveMitgliedschaft', () => {
+  it('Status „active“ ohne Enddatum zählt', () => {
+    expect(istAktiveMitgliedschaft({ groupMemberStatus: 'active', memberEndDate: null })).toBe(
+      true,
+    );
+    expect(istAktiveMitgliedschaft({ groupMemberStatus: 'active', memberEndDate: '' })).toBe(true);
+    expect(istAktiveMitgliedschaft({ groupMemberStatus: 'active' })).toBe(true);
+  });
+
+  it('ein anderer oder fehlender Status zählt nicht', () => {
+    for (const status of ['requested', 'waiting', 'to_delete', undefined])
+      expect(istAktiveMitgliedschaft({ groupMemberStatus: status, memberEndDate: null })).toBe(
+        false,
+      );
+  });
+
+  it('beendet zählt nicht, auch mit Status „active“', () => {
+    expect(
+      istAktiveMitgliedschaft({ groupMemberStatus: 'active', memberEndDate: '2026-01-01' }),
+    ).toBe(false);
   });
 });

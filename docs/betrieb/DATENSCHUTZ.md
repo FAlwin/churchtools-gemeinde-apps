@@ -194,7 +194,7 @@ eingetragenen Formular-Adresse ohne Daten (`fetch(..., { mode: 'no-cors' })`, `a
     angelegt.
   - **Unterschrift** wird als Strich-Daten (Text, höchstens 4.000 Zeichen) gespeichert, nicht als Bild
     (`shared/anmeldung/unterschrift.ts`).
-- **Einwilligung** als Pflichtfeld mit Löschdatum im Text (`ui/anmeldeformular/FeldEingabe.tsx:160-166`), an
+- **Einwilligung** als Pflichtfeld mit Löschdatum und Namen des Veranstalters im Text (`shared/anmeldung/einwilligung.ts`), an
   ChurchTools als `hasAcceptedPrivacyForSelf`.
 - „Deine Anmeldung“ und Absagen mit dem Abmelde-Schlüssel aus der Mail (`/signoutdata`, `/signout`). Der Schlüssel
   steht im Link.

@@ -4,9 +4,9 @@ import { GRUPPENFELD_MAX, zahlText } from '@shared/anmeldung/feldwert';
 import { wahlAntworten, type AntwortZustand } from '@shared/anmeldung/bedingungen';
 import { freiGewaehlt, freiMitText, freiName } from '@shared/anmeldung/freieAntwort';
 import { hinweisTeile } from '@shared/anmeldung/hinweisLinks';
-import { datumText } from '@shared/ct/datum';
 import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
 import { ANREDEN } from '@shared/anmeldung/anrede';
+import { einwilligungText } from '@shared/anmeldung/einwilligung';
 import { AdresseEingabe, ErziehungsEingabe, UnterschriftEingabe } from './Bausteine';
 import { ListeEingabe } from './ListeEingabe';
 import s from './AnmeldeFormular.module.scss';
@@ -49,6 +49,7 @@ export function FeldEingabe({
   fehler = [],
   gesperrt = false,
   loeschtag = null,
+  veranstalter = null,
   zusatz = null,
   antwortZu,
   geloest,
@@ -63,6 +64,8 @@ export function FeldEingabe({
   fehler?: string[];
   gesperrt?: boolean;
   loeschtag?: string | null;
+  /** Name aus ChurchTools – steht im Datenschutz-Haken (`einwilligungText`). */
+  veranstalter?: string | null;
   /** Steht hinter der (ersten) Beschriftung – im Baukasten das ⓘ. */
   zusatz?: ReactNode;
   /** F1b: Wie eine Antwort gerade erscheint (Bedingung an der Antwort) – ohne: alle wählbar (`useBedingungen`). */
@@ -193,14 +196,7 @@ export function FeldEingabe({
   }
 
   if (f.typ === 'check' || f.typ === 'privacy') {
-    const text =
-      f.typ === 'privacy'
-        ? `Ich bin einverstanden, dass die Gemeinde die Angaben für diese Veranstaltung speichert.${
-            loeschtag
-              ? ` Am ${datumText(loeschtag)} werden sie aus der Anmeldung gelöscht. ChurchTools behält zusätzlich einen Änderungsverlauf, den nur Berechtigte einsehen können.`
-              : ''
-          }`
-        : f.frage;
+    const text = f.typ === 'privacy' ? einwilligungText(veranstalter, loeschtag) : f.frage;
     return (
       <div className={`${s.pf} ${hatFehler() ? s.bad : ''}`}>
         <label className={`${s.check} ${hatFehler() ? s.bad : ''}`}>

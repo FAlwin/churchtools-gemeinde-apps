@@ -7,6 +7,7 @@
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
+import { DEMO_FEHLENDE_ABLAGEN, demoNachweisRechte } from './demoNachweise';
 import { DEMO_GRUPPENRECHTE, DEMO_KALENDERRECHTE, DEMO_RUHEND, demoEbenen } from './demoTeams';
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
@@ -804,6 +805,7 @@ export function demoStarten(fall: string): void {
   // ER-6a, die Grundeinrichtung: `einrichten` = ganz neu (keine Ablage, kein Gruppentyp), `rechtfehlt` = ebenso, aber ohne
   // „Kategorien erstellen“, `fehlt` = ebenso ohne beide Rechte, `stoerung` = das erste Recht scheitert einmal,
   // `ohneanmelden` = ganz neu, und die Erweiterung „Anmelden“ ist nicht installiert (ER-6c),
+  // `nachweise` = eingerichtet, aber bei den Nachweisen fehlt etwas (ER-6d, `demoNachweise.ts`),
   // `adresse` = eingerichtet, nur die Adresse des Formulars fehlt, `unlesbar` = wer Zugriff hat, ist nicht lesbar.
   const neu = [
     'einrichten',
@@ -815,8 +817,11 @@ export function demoStarten(fall: string): void {
   ].includes(fall);
   if (neu) {
     DATEN.werte = [];
-    DATEN.kategorien = DATEN.kategorien.filter((k) => ![50, 54, 55].includes(k.id));
+    // Ganz neu heißt auch: ohne Gruppentyp „Nachweis“ und seine Ablagen (ER-6d).
+    DATEN.kategorien = [];
   }
+  if (fall === 'nachweise')
+    DATEN.kategorien = DATEN.kategorien.filter((k) => !DEMO_FEHLENDE_ABLAGEN.includes(k.id));
   if (fall === 'adresse') DATEN.werte = DATEN.werte.filter((w) => w.dataCategoryId !== 50);
   // A5: `?demo=vorlagen` – das Team hat schon drei Vorlagen gespeichert („Eure Vorlagen“). Ohne den Zusatz gibt es keine
   // („Vorschläge zum Start“); „Als Vorlage speichern“ (⋯ an einer Veranstaltung) legt eine an, bis zum Neuladen.
@@ -881,7 +886,9 @@ export function demoStarten(fall: string): void {
   const LEITER_ROLLE = 56;
   const TEILNEHMER_ROLLE = 53;
   // Rechte je Rolle der Gruppenart (Leiter und – seit M6 – Teilnehmer).
-  const nachweisRechte = new Map<number, { authId: number; dataId: number | null }[]>();
+  const nachweise = demoNachweisRechte(LEITER_ROLLE, TEILNEHMER_ROLLE, fall === 'nachweise');
+  const nachweisRechte = new Map(neu ? [] : nachweise.amTyp);
+  let nachweisTypDa = !neu;
   /** Rechte an Status und Personen (ER-6a), Schlüssel `status:3`. */
   const weitereRechte = new Map<string, { authId: number; dataId: number | null }[]>();
   let gruppentypDa = !neu;
@@ -889,7 +896,7 @@ export function demoStarten(fall: string): void {
   const gruppenRollenRechte = new Map<
     number,
     { authId: number; dataId: number | null; isInherited?: boolean }[]
-  >([DEMO_RUHEND]);
+  >([DEMO_RUHEND, ...(neu ? [] : nachweise.inGruppen)]);
   // `?demo=ohneebenen`: Die alte Schnittstelle der Rechteverwaltung gibt es nicht mehr. `?demo=ebenenlesen`: ganz neu, und sie
   // lässt sich nur noch lesen.
   const ebenen = demoEbenen(
@@ -1139,14 +1146,16 @@ export function demoStarten(fall: string): void {
     }
     if (pfad === '/group/grouptypes') {
       if (m === 'POST') {
-        gruppentypDa = true;
-        return antwort({ data: { id: 5 } }, 201);
+        const id = body.name === 'Nachweis' ? NACHWEIS_TYP : 5;
+        if (id === 5) gruppentypDa = true;
+        else nachweisTypDa = true;
+        return antwort({ data: { id } }, 201);
       }
       return antwort({
         data: [
           { id: 2, name: 'Dienst', permissionDepth: 1 },
           ...(gruppentypDa ? [{ id: 5, name: 'Anmeldung' }] : []),
-          { id: NACHWEIS_TYP, name: 'Nachweis', sortKey: 100 },
+          ...(nachweisTypDa ? [{ id: NACHWEIS_TYP, name: 'Nachweis', sortKey: 100 }] : []),
         ],
       });
     }
@@ -1237,9 +1246,9 @@ export function demoStarten(fall: string): void {
           effectivePersonCount: 1,
           assignments: {
             statuses: an('status').map((statusId) => ({ statusId, personCount: 1 })),
-            groupTypes: [
-              { groupTypeId: NACHWEIS_TYP, groupTypeRoleIds: [LEITER_ROLLE], personCount: 1 },
-            ],
+            groupTypes: nachweisTypDa
+              ? [{ groupTypeId: NACHWEIS_TYP, groupTypeRoleIds: [LEITER_ROLLE], personCount: 1 }]
+              : [],
             groups: [...gruppenRollenRechte]
               .filter(([, l]) => sieht(l))
               .map(([id]) => ({
@@ -1640,6 +1649,7 @@ export function demoStarten(fall: string): void {
             .filter(([, x]) => status.includes(x.status) && (art === null || (x.typ ?? 5) === art))
             // Ohne den Gruppentyp gibt es auch noch keine Veranstaltungen.
             .filter(([, x]) => gruppentypDa || (x.typ ?? 5) !== 5)
+            .filter(([, x]) => nachweisTypDa || x.typ !== NACHWEIS_TYP)
             .map(([id, x]) => gruppeRoh(id, x)),
           // ER-6a: die Teams selbst – der Assistent bietet sie unter „Nach Gruppe“ an.
           ...(status.includes(1) && art === null

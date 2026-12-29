@@ -113,14 +113,38 @@ describe('Seite „Nachweise“', () => {
     expect(screen.getByText('Vertrauenspersonen: Anna Leitung, Ben Leitung')).toBeTruthy();
   });
 
-  it('was in ChurchTools entzogen ist, steht auf der Seite', async () => {
+  it('fehlt etwas an Rechten oder Ablagen, führt ein Knopf zur Einrichtung – sonst steht nichts da', async () => {
+    seite();
+    const { unmount } = render(<NachweisSeite onZurueck={vi.fn()} onGeaendert={vi.fn()} />);
+    await screen.findByText('Führungszeugnis');
+    expect(screen.queryByRole('button', { name: 'Zur Einrichtung' })).toBeNull();
+    unmount();
     arten.nachweiseSeiteLaden.mockResolvedValue({
       grundlage: grundlage(true),
       arten: [FZ],
-      entzogen: ['In ChurchTools steht „X“ als entzogen.'],
+      luecke: true,
     });
-    oeffnen();
-    expect(await screen.findByText('In ChurchTools steht „X“ als entzogen.')).toBeTruthy();
+    const onEinrichtung = vi.fn();
+    render(
+      <NachweisSeite onZurueck={vi.fn()} onEinrichtung={onEinrichtung} onGeaendert={vi.fn()} />,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Zur Einrichtung' }));
+    expect(onEinrichtung).toHaveBeenCalledTimes(1);
+  });
+
+  it('Personen nicht sichtbar: Leitungen erfahren, wen sie fragen; wer es selbst darf, hat oben den Weg', async () => {
+    for (const darf of [false, true]) {
+      arten.nachweiseSeiteLaden.mockResolvedValue({
+        grundlage: grundlage(darf),
+        arten: [{ ...FZ, personen: null }],
+      });
+      const { unmount } = render(<NachweisSeite onZurueck={vi.fn()} onGeaendert={vi.fn()} />);
+      const satz = await screen.findByText(/für dich nicht sichtbar\. In ChurchTools fehlt/);
+      expect(satz.textContent!.includes('Bitte jemanden mit „Berechtigungen verwalten“')).toBe(
+        !darf,
+      );
+      unmount();
+    }
   });
 
   it('mit „Berechtigungen verwalten“: „Neue Nachweis-Art“ und „Nachweis-Art bearbeiten“ im ⋯-Menü', async () => {
@@ -399,7 +423,7 @@ describe('Seite „Nachweise“: Stand je Person', () => {
       { ...JULEICA, personen: [] },
     ]);
     oeffnen();
-    expect(await screen.findByText('Die Personen sind für dich nicht sichtbar.')).toBeTruthy();
+    expect(await screen.findByText(/^Die Personen sind für dich nicht sichtbar\./)).toBeTruthy();
     expect(screen.getByText('Noch niemand eingetragen.')).toBeTruthy();
     expect(screen.queryByRole('table')).toBeNull();
   });

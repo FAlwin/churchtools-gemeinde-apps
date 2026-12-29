@@ -39,6 +39,7 @@ describe('Prüfliste: wohin „Beheben …“ führt', () => {
       neu,
       ohneAnmelden: false,
       anmeldenNiemand: false,
+      ablagen: [],
     });
     const onAssistent = vi.fn();
     render(<Pruefung onAssistent={onAssistent} />);
@@ -63,6 +64,7 @@ describe('Abschnitt „Anmelden“', () => {
       neu: false,
       ohneAnmelden: false,
       anmeldenNiemand: false,
+      ablagen: [],
       ...a,
     });
     render(<Pruefung onAssistent={vi.fn()} />);
@@ -86,5 +88,30 @@ describe('Abschnitt „Anmelden“', () => {
   it('sonst steht dieser Satz nicht da', async () => {
     mit({ befunde: [inOrdnung('anmelden:status:3')] });
     expect((await abschnitt()).textContent).not.toContain('kein Status');
+  });
+});
+
+describe('Abschnitt „Nachweise“ (ER-6d)', () => {
+  const zeigen = (befunde: Befund[]) => {
+    vi.mocked(ladePruefung).mockResolvedValue({
+      befunde,
+      ohneAuswahl: false,
+      vorgabenOffen: false,
+      neu: false,
+      ohneAnmelden: false,
+      anmeldenNiemand: false,
+      ablagen: [],
+    });
+    render(<Pruefung onAssistent={vi.fn()} />);
+  };
+  it('steht nur da, wenn die Gemeinde Nachweise nutzt', async () => {
+    zeigen([offen]);
+    await screen.findByRole('region', { name: 'Gruppentyp' });
+    expect(screen.queryByRole('region', { name: 'Nachweise' })).toBeNull();
+  });
+  it('mit einem Punkt: der Abschnitt mit dem Hinweis, was geprüft wird', async () => {
+    zeigen([{ ...offen, punkt: { ...offen.punkt, id: 'nachweise:vertrauen', titel: 'X' } }]);
+    const a = await screen.findByRole('region', { name: 'Nachweise' });
+    expect(a.textContent).toContain('die du sehen darfst');
   });
 });

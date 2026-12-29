@@ -55,6 +55,7 @@ export function NachweisSeite({
   filter = 'alle',
   onFilter = () => {},
   onZurueck,
+  onEinrichtung = () => {},
   onGeaendert,
 }: {
   /** Name der Gemeinde – Vorgabe für den Briefkopf des Antrags. */
@@ -63,6 +64,8 @@ export function NachweisSeite({
   filter?: NachweisFilter;
   onFilter?: (f: NachweisFilter) => void;
   onZurueck: () => void;
+  /** Öffnet die Prüfliste der Einrichtung (nur, wer Berechtigungen verwalten darf, kommt dorthin). */
+  onEinrichtung?: () => void;
   onGeaendert: (a: Aenderung) => void;
 }) {
   const { stand, neu } = useLaden(() => nachweiseSeiteLaden(), []);
@@ -118,7 +121,7 @@ export function NachweisSeite({
       </div>
     );
 
-  const { grundlage, arten, entzogen } = stand.daten;
+  const { grundlage, arten, luecke } = stand.daten;
   const darf = grundlage.darfEinrichten;
   // Der Stand je Art für heute; `null` = für dich nicht sichtbar.
   const karten = arten.map((a) => ({ art: a, personen: personenMitStand(a, heute) }));
@@ -143,11 +146,15 @@ export function NachweisSeite({
         Eine Nachweis-Art ist zum Beispiel das Führungszeugnis: Wer dafür eingetragen ist, bekommt
         eine Aufforderung, und die Vertrauenspersonen halten fest, wann sie es eingesehen haben.
       </p>
-      {entzogen?.map((text) => (
-        <p key={text} className={v.hinweis} role="status">
-          {text}
-        </p>
-      ))}
+      {luecke && (
+        <div className={`${n.kasten} ${n.kastenBlau} ${n.loeschHinweis}`} role="status">
+          <span>
+            Für die Nachweise fehlt in ChurchTools ein Recht oder eine Ablage. In der Einrichtung
+            siehst du, was, und kannst es ergänzen.
+          </span>
+          <TextKnopf onClick={onEinrichtung}>Zur Einrichtung</TextKnopf>
+        </div>
+      )}
       {arten.length > 0 && (
         <Werkzeugzeile
           handy={handy}
@@ -261,6 +268,7 @@ export function NachweisSeite({
                 )}
                 <PersonenBereich
                   personen={zeilen}
+                  darf={darf}
                   handy={handy}
                   // Festhalten kann, wer die Art sieht (Admin oder Vertrauensperson) – und nur eine fertig eingerichtete Art.
                   onWaehlen={
@@ -368,17 +376,26 @@ const vorschlaege = (l: PersonMitStand[] | null) => (l ?? []).filter((p) => p.vo
 /** Die Personen einer Art: Hinweis statt Tabelle, wenn es nichts zu zeigen gibt. */
 function PersonenBereich({
   personen,
+  darf,
   handy,
   onWaehlen,
 }: {
   /** `null`: für dich nicht sichtbar. */
   personen: PersonMitStand[] | null;
+  /** Darf „Berechtigungen verwalten“ – dann steht der Weg zur Einrichtung schon oben. */
+  darf: boolean;
   handy: boolean;
   /** Ein Klick auf eine Person (Einsicht festhalten); fehlt es, sind die Zeilen nur zum Ansehen. */
   onWaehlen?: (p: PersonMitStand) => void;
 }) {
   if (personen === null)
-    return <p className={`${s.leise} ${n.leer}`}>Die Personen sind für dich nicht sichtbar.</p>;
+    return (
+      <p className={`${s.leise} ${n.leer}`}>
+        Die Personen sind für dich nicht sichtbar. In ChurchTools fehlt dafür noch etwas.
+        {!darf &&
+          ' Bitte jemanden mit „Berechtigungen verwalten“, in den Anmeldungen unter „Einstellungen“ die Einrichtung zu prüfen.'}
+      </p>
+    );
   if (personen.length === 0)
     return <p className={`${s.leise} ${n.leer}`}>Noch niemand eingetragen.</p>;
   return (

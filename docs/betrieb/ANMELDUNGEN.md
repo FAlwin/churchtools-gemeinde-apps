@@ -540,7 +540,8 @@ Camp mit eigener Internetseite: **Vorbereiten → Mails & Datenschutz → „Lin
 Feld leer, gilt der Link der Gemeinde.
 
 - **Schon vorhandene Veranstaltungen** bekommen neue oder geänderte Links erst, wenn dort einmal gespeichert wird: dieselbe Karte
-  öffnen, **Bearbeiten**, **Speichern**. Die Karte sagt, wenn das noch fehlt. Eigene Links der Veranstaltung bleiben dabei stehen.
+  öffnen, **Bearbeiten**, **Speichern**. Die Karte sagt, wenn das noch fehlt. Eigene Links der Veranstaltung bleiben dabei
+  stehen. Entfernt ihr einen Link in den Einstellungen der Gemeinde, verschwindet er auf demselben Weg.
 - **Das Formular neu hochladen:** Ein älteres Formular läuft weiter, zeigt die Links aber nicht.
 - Die Erweiterung prüft nur, ob es eine Internet-Adresse ist, nicht, ob die Seite erreichbar ist.
 

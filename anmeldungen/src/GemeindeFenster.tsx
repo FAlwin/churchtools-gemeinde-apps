@@ -169,7 +169,7 @@ function Einstellungen({
       onGespeichert(
         gleicheLinks(linksSauber(links), g.links)
           ? 'Einstellungen der Gemeinde gespeichert.'
-          : 'Gespeichert. Schon vorhandene Veranstaltungen zeigen die neuen Links, sobald du sie einmal speicherst.',
+          : 'Gespeichert. Damit die Links überall stimmen: Bitte jede offene Veranstaltung einmal öffnen und speichern.',
       );
     } catch (e) {
       setFehler(fehlerMeldung(e).text);

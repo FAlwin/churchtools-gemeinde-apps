@@ -833,7 +833,9 @@ vorhandene Veranstaltung ändert sich erst, wenn man sie speichert.
    Datenschutzerklärung weiter zu dem der Gemeinde.
 5. In den Einstellungen den Link zum Impressum ändern und speichern: Die Veranstaltung zeigt keinen Hinweis, ihr eigener Link bleibt.
 6. In einer Bestätigungsmail „Deine Anmeldung“ öffnen und die Veranstaltung auf der Seite „Anmelden“ ansehen: dieselben Links unten.
-7. Eine neue Veranstaltung anlegen: Sie hat die Links der Gemeinde von selbst.
+7. In den Einstellungen den Link zur Datenschutzerklärung leeren und speichern, dann die Veranstaltung wie in Schritt 3 speichern: Er
+   ist auch im Formular weg.
+8. Den Link wieder eintragen und eine neue Veranstaltung anlegen: Sie hat die Links der Gemeinde von selbst.
 
 <details><summary>Technisches</summary>
 

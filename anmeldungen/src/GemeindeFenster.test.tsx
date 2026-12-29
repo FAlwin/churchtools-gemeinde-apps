@@ -157,7 +157,38 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
         }),
       ),
     );
-    expect(gespeichert).toHaveBeenCalledWith(expect.stringMatching(/Schon vorhandene/));
+    expect(gespeichert).toHaveBeenCalledWith(
+      expect.stringMatching(/Bitte jede offene Veranstaltung einmal öffnen und speichern\./),
+    );
+  });
+
+  it('ein geleerter Link wird als „keiner“ gespeichert – mit demselben Hinweis', async () => {
+    gm.gemeindeEinstellungen.mockResolvedValue({
+      neuePersonen: { statusId: 2, campusId: 0, departmentId: 1 },
+      formularAdresse: 'https://anmeldung.beispiel.de/',
+      zahlarten: ['Bar'],
+      links: { datenschutz: 'https://beispiel.de/datenschutz' },
+    });
+    gm.gemeindeVorgaben.mockResolvedValue({ statusId: 2, campusId: 0, departmentId: 1 });
+    const gespeichert = vi.fn();
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={gespeichert}
+      />,
+    );
+    fireEvent.change(await screen.findByLabelText(/Datenschutzerklärung \(Link\)/), {
+      target: { value: '' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(gm.speichereGemeindeEinstellungen).toHaveBeenCalledWith(
+        expect.objectContaining({ links: {} }),
+      ),
+    );
+    expect(gespeichert).toHaveBeenCalledWith(expect.stringMatching(/jede offene Veranstaltung/));
   });
 
   it('gespeicherte Adresse steht vorne drin', async () => {

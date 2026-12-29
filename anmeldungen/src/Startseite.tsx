@@ -14,6 +14,7 @@ import type { Start } from './start';
 import type { ReiterId } from './reiter';
 import type { Uebersicht } from './veranstaltungen';
 import type { Aenderung } from './Rueckgaengig';
+import { Fuellstand } from './Fuellstand';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { EndgueltigLoeschenFenster } from './EndgueltigLoeschenFenster';
 import { insArchiv } from './archiv';
@@ -384,29 +385,6 @@ function HinweisZeile({
   );
 }
 
-function Belegung({ v }: { v: Veranstaltung }) {
-  if (v.phase === 'entwurf' || !v.belegung) {
-    return v.maxPlaetze !== null ? (
-      <span className={styles.fuellung}>{anzahlText(v.maxPlaetze, 'Platz', 'Plätze')}</span>
-    ) : null;
-  }
-  const { aktiv } = v.belegung;
-  if (v.maxPlaetze === null) {
-    return <span className={styles.fuellung}>{aktiv} angemeldet</span>;
-  }
-  const prozent = Math.min(100, Math.round((aktiv / Math.max(1, v.maxPlaetze)) * 100));
-  return (
-    <span className={styles.fuellung}>
-      <span>
-        <b>{aktiv}</b> / {v.maxPlaetze} angemeldet
-      </span>
-      <span className={`${styles.balken}${aktiv >= v.maxPlaetze ? ' ' + styles.voll : ''}`}>
-        <i style={{ width: `${prozent}%` }} />
-      </span>
-    </span>
-  );
-}
-
 function VeranstaltungZeile({
   v,
   gruppenName,
@@ -444,7 +422,7 @@ function VeranstaltungZeile({
           {v.termin?.ort && <small>{v.termin.ort}</small>}
         </span>
       </div>
-      <Belegung v={v} />
+      <Fuellstand v={v} />
     </KlickZeile>
   );
 }

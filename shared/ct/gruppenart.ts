@@ -6,12 +6,13 @@
  * **Jeder Schritt liest nach.** Ein `200`/`201` ist kein Beleg (Lehre vom 11.08.2026): Erst was beim Nachlesen dasteht –
  * Gruppenart samt beider Rollen, Rechte an der Leiter-Rolle –, zählt als Erfolg.
  *
- * **Nur ergänzen, nie entziehen:** Was jemand von Hand an der Rolle gesetzt hat, bleibt. Angelegt wird nur, was es nicht
- * gibt (bei mehreren gleichen gilt die kleinste Nummer).
+ * **Nur ergänzen, nie entziehen:** Was jemand von Hand an der Rolle gesetzt hat, bleibt – auch ein **Entzug**: Ein Recht, das
+ * dort als entzogen eingetragen ist, wird nie überschrieben, sondern gemeldet. Angelegt wird nur, was es nicht gibt (bei
+ * mehreren gleichen gilt die kleinste Nummer).
  *
  * **Fehler:** `GruppenartFehler` – die Aufrufer ordnen ihn in ihre eigene Fehlerart ein (`unlesbar` = nicht nachlesbar,
- * also vorübergehend; `nichtUebernommen` = ChurchTools hat 200 gesagt und nichts übernommen; `anders`). Fehler des
- * Ports (`ApiError` …) gehen unverändert durch.
+ * also vorübergehend; `nichtUebernommen` = ChurchTools hat 200 gesagt und nichts übernommen; `entzogen` = steht dort
+ * bewusst als entzogen; `anders`). Fehler des Ports (`ApiError` …) gehen unverändert durch.
  */
 import { ctId } from './ctId';
 
@@ -23,11 +24,14 @@ export interface CtPort {
   schicken(pfad: string, methode: 'POST' | 'PUT' | 'PATCH', json?: unknown): Promise<unknown>;
 }
 
-/** Eine Zeile aus `GET /permissions/group_type_role/{id}` (nur was hier zählt). */
+/** Eine Zeile aus `GET /permissions/{art}/{id}` (nur was hier zählt). */
 export interface RechtRoh {
   authId?: unknown;
   dataId?: unknown;
+  /** Gilt **für die Untergruppen** – nicht „kommt von woanders“ (gemessen 29.12.2026, `messung-er6b.md`). */
   isInherited?: unknown;
+  /** `grant` oder `revoke` (entzogen; laut OpenAPI nur an einer Rolle in einer Gruppe). */
+  type?: unknown;
 }
 
 /** Ein Recht, das an einer Rolle stehen soll. `dataId` = z. B. die Stufe, oder `null` (ohne Einschränkung). */
@@ -48,13 +52,13 @@ export interface GruppenartVorgabe {
   description: string;
 }
 
-export type GruppenartFehlerArt = 'unlesbar' | 'nichtUebernommen' | 'anders';
+export type GruppenartFehlerArt = 'unlesbar' | 'nichtUebernommen' | 'entzogen' | 'anders';
 
 export class GruppenartFehler extends Error {
   constructor(
     readonly art: GruppenartFehlerArt,
     message: string,
-    /** `unlesbar`: was sich nicht nachlesen ließ („Die Liste der Gruppentypen“); `nichtUebernommen`: was fehlt. */
+    /** `unlesbar`: was sich nicht nachlesen ließ („Die Liste der Gruppentypen“); `nichtUebernommen`, `entzogen`: welche Rechte. */
     readonly was: string,
   ) {
     super(message);
@@ -227,16 +231,31 @@ export async function gruppenartAnlegen(
 export interface Recht {
   authId: number;
   dataId: number | null;
-  geerbt: boolean;
+  /**
+   * Gilt nur in den **Untergruppen** der Gruppe, nicht in ihr selbst. ChurchTools führt beides als eigene Zeilen: „Untergruppen
+   * erstellen“ hat ein Leiter von „Dienst“ so nur eine Ebene tiefer und darf im eigenen Team trotzdem keine anlegen.
+   */
+  untergruppen: boolean;
+  /** Bewusst entzogen (`type: revoke`): Das Recht ist damit nicht da. */
+  entzogen: boolean;
 }
+
+/** Ist die Zeile ein Entzug? Ohne `type` ist es ein erteiltes Recht. */
+const istEntzug = (type: unknown): boolean => type !== undefined && type !== 'grant';
 
 /** Die Zeilen aus ChurchTools als Rechte – Zeilen ohne lesbare `authId` fallen weg. */
 export function rechteAus(rows: readonly RechtRoh[]): Recht[] {
   return rows.flatMap((r) => {
     const authId = ctId(r.authId);
     if (authId === null) return [];
-    const dataId = ctId(r.dataId);
-    return [{ authId, dataId, geerbt: r.isInherited === true }];
+    return [
+      {
+        authId,
+        dataId: ctId(r.dataId),
+        untergruppen: r.isInherited === true,
+        entzogen: istEntzug(r.type),
+      },
+    ];
   });
 }
 
@@ -247,20 +266,44 @@ export const rechtSchluessel = (r: { authId: number; dataId: number | null }): s
 export const ALLE_DATEN = -1;
 
 /**
- * Welche Rechte aus `soll` in `rows` fehlen. Geerbte zählen als vorhanden (sie wirken), ebenso „-- Alle --“ und bei
- * Rechten mit Stufen (`stufe`) jede höhere.
+ * **Was von `soll` am Ziel selbst nicht da ist** – `fehlt`: steht dort nicht und lässt sich ergänzen; `entzogen`: steht dort als
+ * entzogen. Das ist die eine Rechnung für alle Apps.
+ *
+ * - Zeilen nur für Untergruppen zählen nicht: Sie wirken am Ziel selbst nicht. Wie tief sie reichen (`permissionDepth`), ist
+ *   dafür gleich.
+ * - Es gilt die genaueste Zeile: erst genau diese Auswahl, dann „-- Alle --“.
+ * - Bei Rechten mit Stufen (`stufe`) genügt jede höhere. Sonst zählt ein Entzug jeder Stufe – es ist dasselbe Recht.
+ *
+ * Ein Entzug gilt auch dann als Entzug, wenn der Gruppentyp das Recht gibt: ChurchTools rechnet es in dem Fall zwar weiter als
+ * wirksam (gemessen 29.12.2026), beschreibt es aber als aufgehoben. Verlassen kann man sich darauf nicht.
  */
+export function rechteLage<S extends { authId: number; dataId: number | null; stufe?: boolean }>(
+  rows: readonly RechtRoh[],
+  soll: readonly S[],
+): { fehlt: S[]; entzogen: S[] } {
+  const ist = rechteAus(rows).filter((r) => !r.untergruppen);
+  const lage = (s: S): 'da' | 'entzogen' | 'fehlt' => {
+    const gleich = ist.filter((r) => r.authId === s.authId);
+    const genau =
+      gleich.find((r) => r.dataId === s.dataId) ??
+      (s.dataId === null ? undefined : gleich.find((r) => r.dataId === ALLE_DATEN));
+    if (genau && !genau.entzogen) return 'da';
+    if (s.stufe && gleich.some((r) => !r.entzogen && (r.dataId ?? 0) > (s.dataId ?? 0)))
+      return 'da';
+    return genau || (s.stufe && gleich.some((r) => r.entzogen)) ? 'entzogen' : 'fehlt';
+  };
+  return {
+    fehlt: soll.filter((s) => lage(s) === 'fehlt'),
+    entzogen: soll.filter((s) => lage(s) === 'entzogen'),
+  };
+}
+
+/** Alles aus `soll`, was am Ziel nicht da ist – auch Entzogenes. Zum **Setzen** `rechteLage` nehmen: Entzogenes bleibt, wie es ist. */
 export function fehlendeRechte<
   S extends { authId: number; dataId: number | null; stufe?: boolean },
 >(rows: readonly RechtRoh[], soll: readonly S[]): S[] {
-  const ist = rechteAus(rows);
-  const da = new Set(ist.map(rechtSchluessel));
-  const hoeher = (r: S) =>
-    r.stufe === true && ist.some((x) => x.authId === r.authId && (x.dataId ?? 0) > (r.dataId ?? 0));
-  const alle = (r: S) => rechtSchluessel({ authId: r.authId, dataId: ALLE_DATEN });
-  return soll.filter(
-    (r) => !da.has(rechtSchluessel(r)) && !(r.dataId !== null && da.has(alle(r))) && !hoeher(r),
-  );
+  const { fehlt, entzogen } = rechteLage(rows, soll);
+  return soll.filter((s) => fehlt.includes(s) || entzogen.includes(s));
 }
 
 /**
@@ -296,9 +339,22 @@ function rechteRuempfe(
   return ruempfe;
 }
 
+const namenListe = (rechte: readonly { name: string }[]): string =>
+  rechte.map((r) => `„${r.name}“`).join(', ');
+
+/** Was bei einem Entzug zu sagen ist: Er ist eine Entscheidung in ChurchTools, und nur dort lässt er sich aufheben. */
+export const entzogenText = (namen: string, zahl: number): string =>
+  `In ChurchTools ${zahl === 1 ? 'steht' : 'stehen'} ${namen} als entzogen. Die App überschreibt das nicht. Soll es doch gelten, ändere es in ChurchTools in der Rechteverwaltung.`;
+
+const entzogenFehler = (rechte: readonly { name: string }[], was: string): GruppenartFehler => {
+  const namen = namenListe(rechte);
+  return new GruppenartFehler('entzogen', `${was}: ${entzogenText(namen, rechte.length)}`, namen);
+};
+
 /**
  * Ergänzt, was am Ziel fehlt (`PUT /permissions/{art}/{id}`, je Recht einer), und **liest nach**. Fehlt danach noch etwas, wirft
- * sie `nichtUebernommen` mit den Namen. Entzieht nie etwas. `name`: wie das Ziel in Meldungen heißt.
+ * sie `nichtUebernommen` mit den Namen. Entzieht nie etwas – und überschreibt keinen Entzug (ein `PUT` täte genau das, gemessen
+ * 29.12.2026): Das Übrige wird gesetzt, dann wirft sie `entzogen`. `name`: wie das Ziel in Meldungen heißt.
  */
 export async function rechteErgaenzenAn(
   port: CtPort,
@@ -309,17 +365,38 @@ export async function rechteErgaenzenAn(
   const pfad = `/permissions/${ziel.art}/${ziel.id}`;
   const was = `Die Rechte ${name}`;
   const vorher = await listeHolen<RechtRoh>(port, pfad, was);
-  for (const rumpf of rechteRuempfe(ziel, fehlendeRechte(vorher, soll)))
+  for (const rumpf of rechteRuempfe(ziel, rechteLage(vorher, soll).fehlt))
     await port.schicken(pfad, 'PUT', rumpf);
-  const fehlt = fehlendeRechte(await listeHolen<RechtRoh>(port, pfad, was), soll);
+  const { fehlt, entzogen } = rechteLage(await listeHolen<RechtRoh>(port, pfad, was), soll);
   if (fehlt.length > 0) {
-    const namen = fehlt.map((r) => `„${r.name}“`).join(', ');
+    const namen = namenListe(fehlt);
     throw new GruppenartFehler(
       'nichtUebernommen',
       `ChurchTools hat ${namen} nicht übernommen. Bitte noch einmal versuchen.`,
       namen,
     );
   }
+  if (entzogen.length > 0) throw entzogenFehler(entzogen, was);
+}
+
+/**
+ * Mehrere Ziele nacheinander, ohne dass ein Entzug an einem die übrigen aufhält – ein zweiter Lauf käme sonst nie weiter. Der erste
+ * Entzug wird am Ende geworfen; jeder andere Fehler bricht sofort ab.
+ */
+export async function jedesZiel<T>(
+  ziele: readonly T[],
+  tun: (ziel: T) => Promise<void>,
+): Promise<void> {
+  let entzug: GruppenartFehler | null = null;
+  for (const z of ziele) {
+    try {
+      await tun(z);
+    } catch (e) {
+      if (!(e instanceof GruppenartFehler && e.art === 'entzogen')) throw e;
+      entzug ??= e;
+    }
+  }
+  if (entzug) throw entzug;
 }
 
 /** Ergänzt, was an der Gruppenart-Rolle fehlt – `rechteErgaenzenAn` mit `group_type_role`. */

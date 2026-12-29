@@ -251,6 +251,18 @@ describe('standAblageSichern (Admin, E22)', () => {
     expect(nur(ct.rechte.get(70) ?? [], k)).toEqual([KAT_SEHEN, DATEN_SEHEN].sort());
   });
 
+  it('an einem Träger entzogen: Die anderen bekommen ihre Rechte trotzdem, der Entzug bleibt und wird gemeldet', async () => {
+    const k = (await sichern()).kategorie;
+    ct.rechteAn.set('group_role:91', [
+      { authId: SEHEN, dataId: null },
+      { authId: DATEN_SEHEN, dataId: k, type: 'revoke' },
+    ]);
+    ct.rechteAn.set('person:1', [{ authId: SEHEN, dataId: null }]);
+    await expect(sichern()).rejects.toMatchObject({ art: 'entzogen' });
+    expect(nur(an('person:1'), k)).toEqual([KAT_SEHEN, DATEN_SEHEN].sort());
+    expect(an('group_role:91')).toContainEqual({ authId: DATEN_SEHEN, dataId: k, type: 'revoke' });
+  });
+
   it('die Leiter-Rolle steht selbst unter den Trägern: einmal das volle Soll, nichts doppelt', async () => {
     ct.rechte.set(LEITER, [{ authId: SEHEN, dataId: null }]);
     await sichern();

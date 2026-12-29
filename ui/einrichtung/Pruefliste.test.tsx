@@ -56,6 +56,21 @@ describe('Pruefliste', () => {
     expect(onBeheben).toHaveBeenCalled();
   });
 
+  it('in ChurchTools entzogen: zählt als offen und sagt, was gilt – „Beheben“ nur, wenn auch etwas fehlt', () => {
+    const entzogen = [{ recht: 'modulSehen', kategorie: null }] as const;
+    zeigen([befund('a', { art: 'fehlt', rechte: [], entzogen })]);
+    expect(screen.getByText('1 Punkt offen')).toBeTruthy();
+    expect(
+      screen.getByText(/^In ChurchTools steht „Erweiterung sehen“ als entzogen\. Die App/),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Beheben …' })).toBeNull();
+    zeigen([
+      befund('b', { art: 'fehlt', rechte: [{ recht: 'datenSehen', kategorie: null }], entzogen }),
+    ]);
+    expect(screen.getByText(/^Es fehlt: Daten sehen\. In ChurchTools steht/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Beheben …' })).toBeTruthy();
+  });
+
   it('nur von Hand zu lösen: zählt als offen, aber ohne „Beheben“ – dafür mit Anleitung', () => {
     render(
       <Pruefliste

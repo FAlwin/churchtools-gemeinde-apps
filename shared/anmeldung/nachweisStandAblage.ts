@@ -18,6 +18,7 @@
  */
 import {
   GruppenartFehler,
+  jedesZiel,
   rechteErgaenzenAn,
   rechtTraegerLesen,
   type CtPort,
@@ -399,9 +400,9 @@ export async function traegerRechteErgaenzen(
   vorab?: { ziel: RechtZiel; soll: SollRecht[] },
 ): Promise<RechtZiel[]> {
   const traeger = await rechtTraegerLesen(ct, n.modulSehen);
-  if (vorab) await rechteErgaenzenAn(ct, vorab.ziel, vorab.soll, zielName(vorab.ziel));
-  for (const z of traeger) await rechteErgaenzenAn(ct, z, soll, zielName(z));
-  return vorab ? [vorab.ziel, ...traeger] : traeger;
+  const alle = [...(vorab ? [vorab] : []), ...traeger.map((ziel) => ({ ziel, soll }))];
+  await jedesZiel(alle, (z) => rechteErgaenzenAn(ct, z.ziel, z.soll, zielName(z.ziel)));
+  return alle.map((z) => z.ziel);
 }
 
 /**

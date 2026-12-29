@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { istVonHand, rechtText, type Befund } from '@shared/ct/einrichtung';
+import {
+  entzogenBei,
+  entzogenSatz,
+  istVonHand,
+  rechtText,
+  type Befund,
+} from '@shared/ct/einrichtung';
 import type { KategorieAngabe } from '@shared/ct/modulDaten';
 import { KlickZeile } from '../bedienung/KlickZeile';
 import { Details } from './Details';
@@ -19,6 +25,10 @@ function satz(b: Befund, ablagen: readonly KategorieAngabe[]): string {
   if (b.stand.art === 'nichtPruefbar') return 'nicht prüfbar';
   if (b.stand.art === 'weggelassen') return 'weggelassen';
   if (istVonHand(b.punkt)) return 'fehlt, das trägst du von Hand ein';
+  if (entzogenBei(b).length > 0) {
+    const fehlt = b.stand.rechte.map((r) => rechtText(r, ablagen)).join(', ');
+    return `${fehlt && `Es fehlt: ${fehlt}. `}${entzogenSatz(b, ablagen)}`;
+  }
   // Fehlt einer Rolle viel und alles, wäre die Aufzählung nur eine Wand – die Zeilen stehen beim Aufklappen.
   if (
     b.punkt.art === 'rechte' &&

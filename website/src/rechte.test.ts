@@ -67,6 +67,8 @@ const ROLLEN = [
 ];
 
 let rechte: Recht[];
+/** Was in ChurchTools bewusst entzogen ist. */
+let entzogen: Recht[];
 let aufrufe: string[];
 /** Optionen des Nachbaus: Aufrufnummer, die scheitern soll; Methode, die ChurchTools „übernimmt“, ohne etwas zu tun. */
 let scheitereBei: number | null;
@@ -120,6 +122,7 @@ beforeEach(() => {
   wertFehler = null;
   rechteBeimWertSchreiben = null;
   rechte = [];
+  entzogen = [];
   aufrufe = [];
   hierarchie = [];
   kategorien = [{ ...BAUDIENST_KAT }];
@@ -162,9 +165,11 @@ beforeEach(() => {
       return Promise.resolve((wikiSeiten.get(Number(wikiSeitenPfad[1])) ?? []) as never);
     const rolle = Number(/group_role\/(\d+)$/.exec(pfad)?.[1]);
     return Promise.resolve(
-      rechte
-        .filter((x) => x.rolle === rolle)
-        .map((x) => ({ authId: x.authId, dataId: x.dataId, type: 'grant' })) as never,
+      [rechte, entzogen].flatMap((liste, i) =>
+        liste
+          .filter((x) => x.rolle === rolle)
+          .map((x) => ({ authId: x.authId, dataId: x.dataId, type: i === 0 ? 'grant' : 'revoke' })),
+      ) as never,
     );
   });
   vi.mocked(ctAnfrage).mockImplementation((pfad: string, init) => {
@@ -295,6 +300,19 @@ describe('rechteSetzen', () => {
     await expect(rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }])).rejects.toThrow(
       NichtUebernommen,
     );
+  });
+
+  it('in ChurchTools entzogen: bleibt so, das Übrige samt Leitung steht – und zuletzt sagt es, bei welcher Rolle', async () => {
+    entzogen = [r(3290, N.modulSehen)];
+    await expect(
+      rechteSetzen(GRUPPE, KAT, [{ rolle: 3290, stufe: 'leitung' }]),
+    ).rejects.toMatchObject({
+      name: 'Entzogen',
+      message: expect.stringMatching(/steht ein Recht von „Leiter“ als entzogen/),
+    });
+    expect(rechte).not.toContainEqual(r(3290, N.modulSehen));
+    expect(rechte.length).toBeGreaterThan(0);
+    expect(leitungAusWerten(werte)).toEqual([3290]);
   });
 
   it('übernimmt ChurchTools ein DELETE nicht: NichtUebernommen', async () => {
@@ -602,6 +620,22 @@ describe('Untergruppen (W3b-4a): einrichten, nachziehen, nichts entziehen', () =
     expect(sortiert(rechte)).toEqual(
       sortiert([...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']), ...sollUG()]),
     );
+  });
+
+  it('in ChurchTools entzogen, bei Untergruppe und Website: alle Schritte laufen, die Leitung steht, beide Rollen werden genannt', async () => {
+    kategorien = [BAUDIENST_KAT, JUGEND_DA];
+    entzogen = [r(3323, N.modulSehen), r(3290, N.kategorieSehen, 117)];
+    const e = await untergruppeRechteSetzen(GRUPPE, KAT, UG, WAHL_UG).catch((x: unknown) => x);
+    expect(e).toMatchObject({ name: 'Entzogen' });
+    expect((e as Error).message).toMatch(/2 Rechte von „Leiter \(Website – Jugend\)“ und „Leiter“/);
+    const ohneEntzug = [
+      ...sollOber(117, [3290, 'leitung'], [3287, 'redakteur']),
+      ...sollUG(),
+    ].filter(
+      (x) => !entzogen.some((y) => JSON.stringify(sortiert([x])) === JSON.stringify(sortiert([y]))),
+    );
+    expect(sortiert(rechte)).toEqual(sortiert(ohneEntzug));
+    expect(leitungAusWerten(werte, JUGEND)).not.toBeNull();
   });
 
   it('Rechte der Untergruppe scheitern: NICHT als „eingerichtet“ gemeldet, die Website-Rollen werden nicht angefasst', async () => {

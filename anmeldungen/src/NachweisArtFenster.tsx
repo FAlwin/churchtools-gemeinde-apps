@@ -221,6 +221,11 @@ export function NachweisArtFenster({
         cancelLabel={null}
         knoepfe={<FensterKnopf onClick={() => onFertig(`${titel}.`)}>Fertig</FensterKnopf>}
       >
+        {ergebnis.entzogen.map((text) => (
+          <p key={text} role="status">
+            {text}
+          </p>
+        ))}
         <p className={f.hinweis}>In ChurchTools nachgelesen:</p>
         {b ? (
           <ul className={n.schritte} aria-label="Nachgelesen">

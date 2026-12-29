@@ -167,7 +167,8 @@ class Stopp extends Error {
 
 const fehlerAus = (e: unknown): { text: string; nochmal: boolean } => {
   if (e instanceof Stopp) return { text: e.message, nochmal: e.nochmal };
-  if (e instanceof GruppenartFehler) return { text: e.message, nochmal: e.art !== 'anders' };
+  if (e instanceof GruppenartFehler)
+    return { text: e.message, nochmal: e.art !== 'anders' && e.art !== 'entzogen' };
   return fehlerMeldung(e);
 };
 

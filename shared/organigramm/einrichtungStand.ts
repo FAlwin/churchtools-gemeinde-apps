@@ -14,7 +14,13 @@
  */
 import { ctId } from '../ct/ctId';
 import type { Gelesen } from '../ct/einrichtung';
-import { fehlendeRechte, rechteAus, rechtSchluessel, type RechtRoh } from '../ct/gruppenart';
+import {
+  fehlendeRechte,
+  rechteAus,
+  rechtSchluessel,
+  type Recht,
+  type RechtRoh,
+} from '../ct/gruppenart';
 import {
   alleRegeln,
   aufraeumRoutine,
@@ -212,13 +218,16 @@ const rechtName = (r: { authId: number; dataId: number | null }): string => {
 
 /**
  * **Welche Rechte der Leiter-Rolle fehlen** – gegen `LEITER_RECHTE`. Eine Stelle für die Zeile „Rechte der Leitung“ und
- * für den Plan „Das legt die Erweiterung an“ (O9-5c-2); geerbte Rechte zählen als vorhanden.
+ * für den Plan „Das legt die Erweiterung an“ (O9-5c-2). Rechte nur für Untergruppen zählen nicht: Sie wirken in der
+ * Wechsel-Gruppe selbst nicht.
  */
 export const fehlendeLeiterRechte = (rows: readonly RechtRoh[]): (typeof LEITER_RECHTE)[number][] =>
   fehlendeRechte(rows, LEITER_RECHTE);
 
 /** Gruppeninfos sehen: ohne dieses Recht ist die Gruppe für die Leitung unsichtbar (gemessen O9-0). */
 const GRUPPENINFOS = 10102;
+
+const wirktHier = (r: Recht): boolean => !r.untergruppen && !r.entzogen;
 
 function rechteZeile(d: EinrichtungDaten): StandZeile {
   const titel = 'Rechte der Leitung am Typ';
@@ -228,8 +237,8 @@ function rechteZeile(d: EinrichtungDaten): StandZeile {
     const ist = rechteAus(leiter.wert);
     const soll = new Set(LEITER_RECHTE.map(rechtSchluessel));
     const fehlt = fehlendeLeiterRechte(leiter.wert);
-    // Geerbte zählen als vorhanden (sie wirken), werden aber nicht als „zusätzlich“ gemeldet – das ließe sich hier nicht abstellen.
-    const zusaetzlich = ist.filter((r) => !r.geerbt && !soll.has(rechtSchluessel(r)));
+    // „Zusätzlich“ ist nur, was in der Wechsel-Gruppe wirkt – Rechte für Untergruppen tun es nicht, Entzogenes erst recht nicht.
+    const zusaetzlich = ist.filter(wirktHier).filter((r) => !soll.has(rechtSchluessel(r)));
     if (fehlt.length > 0)
       probleme.push(
         `fehlt: ${fehlt.map(rechtName).join(', ')}${
@@ -242,7 +251,7 @@ function rechteZeile(d: EinrichtungDaten): StandZeile {
       probleme.push(`zusätzlich bei der Leitung: ${zusaetzlich.map(rechtName).join(', ')}`);
   }
   if (teilnehmer.ok) {
-    const extra = rechteAus(teilnehmer.wert).filter((r) => !r.geerbt);
+    const extra = rechteAus(teilnehmer.wert).filter(wirktHier);
     if (extra.length > 0)
       probleme.push(`zusätzlich bei den Teilnehmern: ${extra.map(rechtName).join(', ')}`);
   }

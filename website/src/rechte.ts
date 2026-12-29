@@ -21,8 +21,10 @@
 import {
   datenRechteNummernAus,
   gruppenRollenAus,
+  entzogenMeldung,
   rechteAusrichten,
   rechteDerRollen,
+  type Recht,
   rollenLesen,
   type GruppenRolle,
 } from '@shared/ct/rollenRechte';
@@ -63,7 +65,7 @@ import {
 } from '@shared/ct/modulDaten';
 import type { RohHierarchie } from '@shared/organigramm/gruppen';
 import { LeitungNichtFestgehalten, WebsiteNichtNachgezogen } from './leitungFehler';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import { modulId, modulPort } from '@ui/ct/modulPort';
 import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 
@@ -280,7 +282,8 @@ export async function ladeWerDarfWas(gruppe: number, kat: Kategorien): Promise<W
 
 /**
  * Die Rechte dieser Rollen ausrichten und nachlesen – der eine Weg für die Website und jede Untergruppe. Wirft
- * `NichtUebernommen` (mit `was`), wenn ChurchTools nach dem Setzen etwas anderes hat.
+ * `NichtUebernommen` (mit `was`), wenn ChurchTools nach dem Setzen etwas anderes hat. Liefert, was dort bewusst entzogen ist und
+ * darum so blieb: Das ist ein Dauerzustand – der Aufrufer macht alles Übrige fertig und wirft erst **zuletzt** `Entzogen`.
  */
 async function ausrichten(
   rollen: readonly RollenStufe[],
@@ -288,7 +291,7 @@ async function ausrichten(
   nummern: WebsiteNummern,
   was: string,
   unter?: UntergruppenKategorie,
-): Promise<void> {
+): Promise<Recht[]> {
   const a = await rechteAusrichten(modulPort, {
     rollen: rollen.map((r) => r.rolle),
     soll: sollRechte(rollen, kat, nummern, unter),
@@ -297,12 +300,17 @@ async function ausrichten(
     verweigert: NUR_ADMIN,
   });
   if (a.fehlt.length > 0 || a.nochDa.length > 0) throw new NichtUebernommen(was);
+  return a.entzogen;
 }
 
 /** Nur Rollen, die die Wahl nennt UND die zu dieser Gruppe gehören – alles andere bleibt unberührt. */
-async function eigeneWahl(gruppe: number, wahl: readonly RollenStufe[]): Promise<RollenStufe[]> {
-  const eigene = new Set(gruppenRollenAus(await rollenLesen(modulPort, gruppe)).map((r) => r.id));
-  return wahl.filter((w) => eigene.has(w.rolle));
+async function eigeneWahl(
+  gruppe: number,
+  wahl: readonly RollenStufe[],
+): Promise<{ rollen: RollenStufe[]; namen: { id: number; name: string }[] }> {
+  const namen = gruppenRollenAus(await rollenLesen(modulPort, gruppe));
+  const eigene = new Set(namen.map((r) => r.id));
+  return { rollen: wahl.filter((w) => eigene.has(w.rolle)), namen };
 }
 
 const leitungsRollen = (wahl: readonly RollenStufe[]): number[] =>
@@ -319,14 +327,15 @@ export async function rechteSetzen(
   wahl: readonly RollenStufe[],
 ): Promise<void> {
   const nummern = await nummernLesen();
-  const rollen = await eigeneWahl(gruppe, wahl);
+  const { rollen, namen } = await eigeneWahl(gruppe, wahl);
   // Erst die Bildablage (Kategorie, Seite, Wert – alles nachgelesen), dann die Rechte daran.
   const mitBildern = await bildablageDa(gruppe, kat);
   // Ebenso die Status-Kategorie des Bau-Dienstes (W5-4a) – ihr Lesen gehört zum Soll jeder Rolle.
   const mitBaudienst = await baudienstDa(gruppe, mitBildern);
   const voll = mitUntergruppen(mitBaudienst, await untergruppenLesen(gruppe));
-  await ausrichten(rollen, voll, nummern, 'die Rechte der Rollen');
+  const entzogen = await ausrichten(rollen, voll, nummern, 'die Rechte der Rollen');
   await leitungFesthalten(kat.entwuerfe, leitungsRollen(rollen), null);
+  if (entzogen.length > 0) throw new Entzogen(entzogenMeldung(entzogen, namen));
 }
 
 /**
@@ -371,24 +380,36 @@ export async function untergruppeRechteSetzen(
     mitBaudienst,
     vorher.map((u) => (u.gruppe === unter.id ? { gruppe: u.gruppe, kategorie } : u)),
   );
-  const rollen = await eigeneWahl(unter.id, wahl);
-  await ausrichten(rollen, voll, nummern, `die Rechte der Rollen von „${unter.name}“`, eigene);
+  const { rollen, namen } = await eigeneWahl(unter.id, wahl);
+  const alleNamen = namen.map((r) => ({ ...r, name: `${r.name} (${unter.name})` }));
+  const entzogen = await ausrichten(
+    rollen,
+    voll,
+    nummern,
+    `die Rechte der Rollen von „${unter.name}“`,
+    eigene,
+  );
 
   // Die Website-Rollen mit ihren heutigen Stufen nachziehen – sonst lesen sie die neue Kategorie nicht.
   try {
-    const oberRollen = gruppenRollenAus(await rollenLesen(modulPort, website)).map((r) => r.id);
+    const ober = gruppenRollenAus(await rollenLesen(modulPort, website));
+    const oberRollen = ober.map((r) => r.id);
+    alleNamen.push(...ober);
     const oberIst = await rechteDerRollen(modulPort, oberRollen);
-    await ausrichten(
-      stufenZumNachziehen(oberRollen, oberIst, voll, nummern),
-      voll,
-      nummern,
-      'die Rechte der Website-Rollen',
+    entzogen.push(
+      ...(await ausrichten(
+        stufenZumNachziehen(oberRollen, oberIst, voll, nummern),
+        voll,
+        nummern,
+        'die Rechte der Website-Rollen',
+      )),
     );
   } catch (e) {
     if (e instanceof ApiError && e.status === 401) throw e;
     throw new WebsiteNichtNachgezogen(unter.name);
   }
   await leitungFesthalten(kat.entwuerfe, leitungsRollen(rollen), unter.id);
+  if (entzogen.length > 0) throw new Entzogen(entzogenMeldung(entzogen, alleNamen));
 }
 
 /**

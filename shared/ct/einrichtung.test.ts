@@ -3,6 +3,7 @@ import {
   einrichtungAusfuehren,
   einrichtungPruefen,
   gesamtStand,
+  istBehebbar,
   punktZeilen,
   weitereTraeger,
   type Punkt,
@@ -311,6 +312,43 @@ describe('Rechte, die am Gruppentyp stehen', () => {
       ['/permissions/group_role/71', 2025],
     ]);
     expect(await staende(punkte)).toEqual(['ok', 'ok']);
+  });
+
+  it('am Gruppentyp nur für die Untergruppen: fehlt im Team und wird gesetzt', async () => {
+    await amTyp(3);
+    ct.rechte.get(TYP_ROLLE)![2].isInherited = true;
+    const [, b] = await pruefen(punkte);
+    expect(b.stand).toEqual({
+      art: 'fehlt',
+      rechte: [{ recht: 'datenSehen', kategorie: 'daten' }],
+    });
+    await los(punkte);
+    expect(ct.aufrufe.map((a) => a.pfad)).toEqual(['/permissions/group_role/71']);
+    expect(await staende(punkte)).toEqual(['ok', 'ok']);
+  });
+
+  it('an der Gruppenrolle entzogen: gemeldet, auch wenn der Typ es gibt – der Lauf setzt den Rest und lässt es stehen', async () => {
+    await amTyp(1);
+    ct.rechteAn.set('group_role:71', [{ authId: 2020, dataId: null, type: 'revoke' }]);
+    const entzogen = [{ recht: 'modulSehen', kategorie: null }];
+    let [, b] = await pruefen(punkte);
+    expect(b.stand).toMatchObject({ art: 'fehlt', entzogen });
+    expect(b.stand.art === 'fehlt' && b.stand.rechte).toHaveLength(2);
+    expect(istBehebbar(b)).toBe(true);
+    await los(punkte);
+    expect(ct.rechteAn.get('group_role:71')).toContainEqual({
+      authId: 2020,
+      dataId: null,
+      type: 'revoke',
+    });
+    [, b] = await pruefen(punkte, ['status:3']);
+    // Jetzt ist nur noch Entzogenes offen: zählt, lässt sich aber nicht beheben.
+    expect(b.stand).toEqual({ art: 'fehlt', rechte: [], entzogen });
+    expect(istBehebbar(b)).toBe(false);
+    expect(gesamtStand([b])).toEqual({ art: 'offen', zahl: 1 });
+    ct.aufrufe = [];
+    await los(punkte);
+    expect(ct.aufrufe).toEqual([]);
   });
 
   it.each([

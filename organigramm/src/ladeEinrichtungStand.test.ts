@@ -87,7 +87,7 @@ function gutAntworten(): Record<string, unknown> {
       authId: r.authId,
       dataId: r.dataId,
       isInherited: false,
-      type: 'group',
+      type: 'grant',
     })),
     '/permissions/group_type_role/45': [],
     '/groups/11/members/routines': [routineVon(U1, 11)],

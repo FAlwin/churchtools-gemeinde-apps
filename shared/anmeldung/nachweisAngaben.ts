@@ -29,6 +29,7 @@
 import {
   GruppenartFehler,
   listeHolen,
+  jedesZiel,
   rechteErgaenzenAn,
   type CtPort,
   type SollRecht,
@@ -364,7 +365,7 @@ export async function nachweisAngabenSichern(
   const n = await datenRechteLesen(ct);
   const bekannt = await kategorienLesen(modul, modulId);
   const ergebnis: { gruppe: number; kategorie: number; rolle: number }[] = [];
-  for (const a of arten) {
+  await jedesZiel(arten, async (a) => {
     const k = nachweisAngabenKategorie(a.gruppe, a.name);
     const kategorie =
       kategorieAusListe(bekannt, k.kuerzel) ??
@@ -377,6 +378,6 @@ export async function nachweisAngabenSichern(
       `der Vertrauenspersonen von „Nachweis: ${a.name.trim()}“`,
     );
     ergebnis.push({ gruppe: a.gruppe, kategorie, rolle });
-  }
+  });
   return ergebnis;
 }

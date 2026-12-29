@@ -67,6 +67,7 @@ const alles: NachweisErgebnis = {
   gruppeId: 99,
   vorlageId: 17,
   erledigt: [...NACHWEIS_SCHRITTE],
+  entzogen: [],
   fehler: null,
   befund: {
     gruppeId: 99,

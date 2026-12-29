@@ -75,12 +75,13 @@ describe('istDatenRechtAn', () => {
 });
 
 describe('rechteAus / rechtRumpf / darfVerwalten / rollenIdsAus', () => {
-  it('Zeilen zu Rechten: Daten je Zeile, ohne Daten = null, Entzüge und Unlesbares fallen weg', () => {
+  it('Zeilen zu Rechten: Daten je Zeile, ohne Daten = null, Entzüge, Rechte für Untergruppen und Unlesbares fallen weg', () => {
     expect(
       rechteAus(5, [
         { authId: 1, dataId: 2 },
         { authId: 3 },
-        { authId: 4, type: 'deny' },
+        { authId: 4, type: 'revoke' },
+        { authId: 5, isInherited: true, type: 'grant' },
         { authId: 'x' },
       ]),
     ).toEqual([r(5, 1, 2), r(5, 3, null)]);
@@ -253,6 +254,61 @@ describe('rechteAusrichten (Ablauf)', () => {
     });
     expect(a.plan.entziehen).toEqual([r(2, N.datenAnlegen, 104)]);
     expect(ct.rechte).toEqual([r(1, N.modulSehen)]);
+  });
+});
+
+describe('rechteAusrichten und ein Entzug', () => {
+  /** Ein ChurchTools mit rohen Zeilen an Rolle 1 – so, wie die Antwort aussieht. */
+  const mitZeilen = (zeilen: Record<string, unknown>[]) => {
+    const geschrieben: unknown[] = [];
+    return {
+      geschrieben,
+      port: {
+        daten: <T>(): Promise<T> => Promise.resolve(zeilen as T),
+        schreibe: (_p: string, a: { method: string; json?: unknown }): Promise<void> => {
+          const j = a.json as { authId: number; dataId?: number[] };
+          geschrieben.push([a.method, j.authId, j.dataId?.[0] ?? null]);
+          if (a.method === 'PUT')
+            zeilen.push({ authId: j.authId, dataId: j.dataId?.[0] ?? null, type: 'grant' });
+          else {
+            const i = zeilen.findIndex((z) => z.authId === j.authId && z.type === 'grant');
+            zeilen.splice(i, 1);
+          }
+          return Promise.resolve();
+        },
+      },
+    };
+  };
+  const SOLL = [r(1, N.modulSehen), r(1, N.datenSehen, 104)];
+
+  it('Entzogenes wird nicht gesetzt, auch nicht zum Nachschieben, und steht im Ergebnis', async () => {
+    const ct = mitZeilen([
+      { authId: N.modulSehen, dataId: null, type: 'revoke' },
+      { authId: N.datenAnlegen, dataId: 107, type: 'grant' },
+    ]);
+    const a = await rechteAusrichten(ct.port, ARGS(SOLL));
+    expect(ct.geschrieben).toEqual([
+      ['PUT', N.datenSehen, 104],
+      ['DELETE', N.datenAnlegen, 107],
+      ['PUT', N.datenSehen, 104],
+    ]);
+    expect(a).toMatchObject({ fehlt: [], nochDa: [], entzogen: [SOLL[0]] });
+  });
+
+  it('bleibt nur „Modul sehen“ zum Nachschieben und ist es entzogen: lieber gar nichts', () => {
+    const ist = [r(7, N.datenSehen, 104)];
+    const p = rechteVergleichen([], ist, verwaltet, N.modulSehen, [r(7, N.modulSehen)]);
+    expect(p.nachschieben).toBeNull();
+  });
+
+  it('ein Recht nur für die Untergruppen: zählt nicht als gesetzt und wird nicht entzogen', async () => {
+    const ct = mitZeilen([
+      { authId: N.datenSehen, dataId: 104, isInherited: true, type: 'grant' },
+      { authId: N.datenAnlegen, dataId: 107, isInherited: true, type: 'grant' },
+    ]);
+    const a = await rechteAusrichten(ct.port, ARGS([SOLL[1]]));
+    expect(ct.geschrieben).toEqual([['PUT', N.datenSehen, 104]]);
+    expect(a).toMatchObject({ fehlt: [], nochDa: [], entzogen: [] });
   });
 });
 

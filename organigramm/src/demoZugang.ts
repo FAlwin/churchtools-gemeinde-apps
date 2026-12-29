@@ -54,7 +54,7 @@ export function zugangDemo(
     an.set(`group_role/${LEITER_TECHNIK}`, volle(alles));
     demo.rechte.set(16, [
       ...(demo.rechte.get(16) ?? []),
-      ...volle(alles).map((r) => ({ ...r, isInherited: false, type: 'group' })),
+      ...volle(alles).map((r) => ({ ...r, isInherited: false, type: 'grant' })),
     ]);
   }
 

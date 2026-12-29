@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
+import { Entzogen } from '@ui/ct/fehler';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
 import { useLaden } from '@ui/ct/useLaden';
 import type { GruppenRolle } from '@shared/ct/rollenRechte';
@@ -68,6 +69,8 @@ export function GruppeEinrichten({
   const wahl = eigene ?? (geladen.art === 'fertig' ? wahlAus(geladen.daten) : null);
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
+  /** Gespeichert, aber einzelne Rechte sind in ChurchTools bewusst entzogen. */
+  const [entzogen, setEntzogen] = useState<string | null>(null);
 
   const stufeSetzen = (rolle: number, stufe: Stufe) => {
     if (wahl)
@@ -82,7 +85,8 @@ export function GruppeEinrichten({
     setLaeuft(true);
     setFehler(null);
     gruppeEinrichten(modul, gruppe, wahl).then(onFertig, (e: unknown) => {
-      setFehler(fehlerMeldung(e));
+      if (e instanceof Entzogen) setEntzogen(e.message);
+      else setFehler(fehlerMeldung(e));
       setLaeuft(false);
     });
   };
@@ -93,6 +97,18 @@ export function GruppeEinrichten({
   const gespeichert = laden.art === 'fertig' ? laden.gespeichert : gruppe.eingerichtet;
   const unvollstaendig = laden.art === 'fertig' && !laden.gespeichert && gruppe.eingerichtet;
   const titel = `${gespeichert ? 'Gruppe' : 'Gruppe einrichten'}: ${gruppe.name}`;
+  if (entzogen !== null)
+    return (
+      <Sheet
+        title={`Gruppe: ${gruppe.name}`}
+        onClose={onFertig}
+        cancelLabel={null}
+        knoepfe={<FensterKnopf onClick={onFertig}>Fertig</FensterKnopf>}
+      >
+        <p className={styles.unter}>Die Gruppe ist eingerichtet.</p>
+        <p role="status">{entzogen}</p>
+      </Sheet>
+    );
   return (
     <Sheet
       title={titel}

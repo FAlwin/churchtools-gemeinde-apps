@@ -71,6 +71,7 @@ const alles: NachweisErgebnis = {
   gruppeId: 99,
   vorlageId: null,
   erledigt: [...NACHWEIS_SCHRITTE],
+  entzogen: [],
   fehler: null,
   befund: {
     gruppeId: 99,
@@ -110,6 +111,16 @@ describe('Seite „Nachweise“', () => {
     expect(await screen.findByText('Führungszeugnis')).toBeTruthy();
     expect(screen.getByText('3 Jahre ab Ausstellung · ohne Antrag')).toBeTruthy();
     expect(screen.getByText('Vertrauenspersonen: Anna Leitung, Ben Leitung')).toBeTruthy();
+  });
+
+  it('was in ChurchTools entzogen ist, steht auf der Seite', async () => {
+    arten.nachweiseSeiteLaden.mockResolvedValue({
+      grundlage: grundlage(true),
+      arten: [FZ],
+      entzogen: ['In ChurchTools steht „X“ als entzogen.'],
+    });
+    oeffnen();
+    expect(await screen.findByText('In ChurchTools steht „X“ als entzogen.')).toBeTruthy();
   });
 
   it('mit „Berechtigungen verwalten“: „Neue Nachweis-Art“ und „Nachweis-Art bearbeiten“ im ⋯-Menü', async () => {
@@ -499,6 +510,7 @@ describe('Fenster „Nachweis-Art“', () => {
         gruppeId: 99,
         vorlageId: null,
         erledigt: ['grundlage', 'gruppe', 'einstellungen', 'angaben', 'leitung'],
+        entzogen: [],
         fehler: new NichtUebernommen('den Ablauf'),
         befund: null,
       })
@@ -519,6 +531,18 @@ describe('Fenster „Nachweis-Art“', () => {
     await waitFor(() => expect(arten.nachweisArtSichern).toHaveBeenCalledTimes(2));
     expect(arten.nachweisArtSichern.mock.calls[1][0]).toMatchObject({ gruppeId: 99 });
     expect(await screen.findByText('Nachweis-Art angelegt')).toBeTruthy();
+  });
+
+  it('gespeichert, aber in ChurchTools ist etwas entzogen: steht über der Zusammenfassung', async () => {
+    arten.nachweisArtSichern.mockResolvedValue({ ...alles, entzogen: ['X steht als entzogen.'] });
+    const fenster = await neueArt();
+    await within(fenster).findByText('Anna Leitung');
+    fireEvent.change(within(fenster).getByPlaceholderText('Führungszeugnis'), {
+      target: { value: 'JuLeiCa' },
+    });
+    fireEvent.click(within(fenster).getByRole('button', { name: 'Speichern' }));
+    expect(await screen.findByText('X steht als entzogen.')).toBeTruthy();
+    expect(screen.getByText('Nachweis-Art angelegt')).toBeTruthy();
   });
 
   it('Eingabefehler (z. B. „gibt es schon“) bleibt im Fenster, ohne „fertig“ zu melden', async () => {

@@ -31,13 +31,7 @@ import { gemeindeZeitzone, heuteImKalender, tagAusIso } from '@shared/ct/zeit';
 import {
   aufsNaechsteMal,
   ablehnen,
-  einfuegeStelle,
-  imProtokoll,
   istVorschlag,
-  offeneFuer,
-  schonImDokument,
-  vorschlagBloecke,
-  zumEinfuegen,
   type Vorschlag,
 } from '@shared/protokolle/vorschlaege';
 import { AufgabenKontext, type AufgabenKontextWert } from './aufgabenKontext';
@@ -50,6 +44,7 @@ import {
 import { aufgabenAusRoh, derArt, mitarbeitRoh } from './mitarbeitWerte';
 import { termineAbgleichen } from './terminStandSchreiben';
 import { vorschlagSchreiben } from './vorschlaegeSchreiben';
+import { useProtokollVorschlaege } from './useProtokollVorschlaege';
 import { VorschlaegeKasten } from './Vorschlaege';
 import { VorschlagAblehnen } from './VorschlagFenster';
 import vorschlagStil from './Vorschlaege.module.scss';
@@ -225,13 +220,35 @@ export function ProtokollSchreiben({
   }, []);
   // Änderungen an To-Dos nacheinander – zwei schnelle Klicks dürfen sich nicht gegenseitig überschreiben.
   const kette = useRef<Promise<unknown>>(Promise.resolve());
-  // Vorschläge der Gruppe (S5-4) – frisch gelesen beim Öffnen, mit den To-Dos in einem Lesen.
-  const [vorschlaege, setVorschlaege] = useState<readonly Vorschlag[]>([]);
-  const [vorschlagHinweis, setVorschlagHinweis] = useState<string | null>(null);
-  const [vorschlagFehler, setVorschlagFehler] = useState<string | null>(null);
-  const [ablehnenFuer, setAblehnenFuer] = useState<Vorschlag | null>(null);
-  // Je Öffnen wird einmal eingefügt, was hinein soll – nicht bei jedem Neuzeichnen.
-  const eingefuegt = useRef(false);
+  // Vorschläge der Gruppe (S5-4): wer schreibt (mit vollem Namen).
+  const ichV = useMemo(
+    () => ({ person: schreiber.person, name: vollerName }),
+    [schreiber.person, vollerName],
+  );
+  const {
+    vorschlaegeNeu,
+    vorschlaegeGelesen,
+    vorschlagNeu,
+    insProtokoll,
+    vorschlagTun,
+    offeneVorschlaege,
+    vorschlagHinweis,
+    vorschlagFehler,
+    ablehnenFuer,
+    setAblehnenFuer,
+  } = useProtokollVorschlaege({
+    bereit: laden.art === 'bereit',
+    lage: z?.lage,
+    sitzung,
+    kommend,
+    direkt,
+    mOrt,
+    protokoll: sitzungId,
+    ichV,
+    editor,
+    steuerung,
+    onVorschlag,
+  });
 
   // To-Dos und Termin-Stände vor dem Schreiben abgleichen (S4-2) – beim Speichern und beim Freigeben (S6-1) derselbe Weg.
   // Ein entfernter Termin-Baustein bekommt den Vermerk „gelöscht“, ein zurückgeholter verliert ihn (`termineAbgleichen`).
@@ -270,12 +287,12 @@ export function ProtokollSchreiben({
 
   const oeffnen = useCallback(() => {
     setLaden({ art: 'laedt' });
-    eingefuegt.current = false;
+    vorschlaegeNeu();
     Promise.all([protokollLesen(ort), mOrt ? mitarbeitRoh(mOrt) : Promise.resolve([])]).then(
       ([{ kopf, dokument }, roh]) => {
         // Ohne To-Do-Vorschläge (W9b) – ein Vorschlag steht in keinem Protokoll und ist kein To-Do.
         setTodos(aufgabenAusRoh(roh).aufgaben.map((w) => w.x));
-        setVorschlaege(derArt(roh, istVorschlag).map((w) => w.x));
+        vorschlaegeGelesen(derArt(roh, istVorschlag).map((w) => w.x));
         if (!kopf || !dokument) {
           setLaden({
             art: 'lesen',
@@ -326,7 +343,7 @@ export function ProtokollSchreiben({
       },
       (e: unknown) => setLaden({ art: 'fehler', fehler: fehlerMeldung(e) }),
     );
-  }, [ort, schreiber, mOrt, setTodos, abgleich]);
+  }, [ort, schreiber, mOrt, setTodos, abgleich, vorschlaegeNeu, vorschlaegeGelesen]);
 
   useEffect(oeffnen, [oeffnen]);
 
@@ -537,93 +554,7 @@ export function ProtokollSchreiben({
     return id;
   }, [gruppeId, sitzung.beginn, sitzung.ende, zeitzone, ort]);
 
-  // Vorschläge (S5-4): wer schreibt (mit vollem Namen), heute, und ein Vorschlag nach dem Schreiben in beide Listen.
-  const ichV = useMemo(
-    () => ({ person: schreiber.person, name: vollerName }),
-    [schreiber.person, vollerName],
-  );
-  const vorschlagNeu = useCallback(
-    (v: Vorschlag) => {
-      setVorschlaege((l) => l.map((x) => (x.id === v.id ? v : x)));
-      onVorschlag?.(v);
-    },
-    [onVorschlag],
-  );
-
-  /**
-   * **Vorschläge ins Protokoll** (S5-4): Punkte vor „Verschiedenes“ einfügen (was schon drinsteht – Block-ID
-   * `vorschlag-…` – nicht noch einmal), **sofort speichern** und erst danach „im Protokoll“ vermerken. Scheitert das
-   * Speichern, bleibt der Vorschlag, wie er war: Beim nächsten Öffnen wird er erkannt und nur noch vermerkt. Liefert, wie
-   * viele neu hineinkamen und ob vor „Verschiedenes“.
-   */
-  const insProtokoll = useCallback(
-    async (liste: readonly Vorschlag[]): Promise<{ neu: number; vorVerschiedenes: boolean }> => {
-      const g = editor.current;
-      const st = steuerung.current;
-      if (!g || !st || !mOrt || !liste.length) return { neu: 0, vorVerschiedenes: false };
-      const neu = liste.filter((v) => !schonImDokument(g.dokument(), v));
-      const vorVerschiedenes = einfuegeStelle(g.dokument()) !== null;
-      for (const v of neu) g.einfuegen(vorschlagBloecke(v), einfuegeStelle(g.dokument()));
-      if (neu.length) {
-        st.geaendert();
-        if (!(await st.jetzt()))
-          // 409: `fehlerMeldung` zeigt diesen Text statt „ChurchTools antwortet gerade nicht“.
-          throw new ApiError(
-            409,
-            'Das Protokoll ist noch nicht gespeichert – der Vorschlag steht schon drin und wird beim nächsten Öffnen vermerkt.',
-          );
-      }
-      for (const v of liste)
-        vorschlagNeu(
-          await vorschlagSchreiben(mOrt, v.id, (x) =>
-            imProtokoll(x, ort.sitzung, ichV, new Date().toISOString()),
-          ),
-        );
-      return { neu: neu.length, vorVerschiedenes };
-    },
-    [mOrt, ort.sitzung, ichV, vorschlagNeu],
-  );
-
-  // Beim Öffnen: angenommene Vorschläge dieser Sitzung – und bei „Direkt eintragen“ auch die offenen – einfügen. Nur,
-  // wenn dieses Fenster schreiben darf (niemand sonst schreibt); einmal je Öffnen.
-  const lageJetzt = z?.lage;
-  useEffect(() => {
-    if (laden.art !== 'bereit' || (lageJetzt !== 'frei' && lageJetzt !== 'schreibe')) return;
-    if (eingefuegt.current) return;
-    eingefuegt.current = true;
-    const zone = gemeindeZeitzone();
-    const liste = zumEinfuegen(
-      vorschlaege,
-      sitzung,
-      direkt,
-      kommend,
-      heuteImKalender(new Date(), zone),
-      zone,
-    );
-    if (!liste.length) return;
-    insProtokoll(liste).then(
-      (r) => {
-        if (r.neu)
-          setVorschlagHinweis(
-            `${r.neu === 1 ? 'Ein Vorschlag wurde' : `${r.neu} Vorschläge wurden`} als Punkt ${r.vorVerschiedenes ? 'vor „Verschiedenes“' : 'am Ende'} eingefügt.`,
-          );
-      },
-      (e: unknown) => setVorschlagFehler(`Vorschläge: ${fehlerMeldung(e).text}`),
-    );
-  }, [laden.art, lageJetzt, vorschlaege, sitzung, direkt, kommend, insProtokoll]);
-
-  const vorschlagTun = (f: () => Promise<unknown>) => async () => {
-    setVorschlagFehler(null);
-    try {
-      await f();
-    } catch (e) {
-      setVorschlagFehler(fehlerMeldung(e).text);
-    }
-  };
   const zone = gemeindeZeitzone();
-  const offeneVorschlaege = direkt
-    ? []
-    : offeneFuer(vorschlaege, sitzung, kommend, heuteImKalender(new Date(), zone), zone);
 
   // Freigeben (S6-1): Hinweise im Fenster – die Anwesenheit kommt frisch aus ChurchTools nach. Ob ein Beitrag in der
   // Gruppe geht (S6-2), ebenso; bis beides da ist, wartet „Freigeben“.

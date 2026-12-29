@@ -2043,10 +2043,11 @@ den Schlüssel auf diesem Rechner.
    grün „gefunden“ mit Rechnername und Port; sonst der gelbe Hinweis und Felder für Rechner und Port.
    Das Adressfeld ist leer und zeigt blass `https://eure-gemeinde.church.tools`.
 3. Als Adresse `https://gemeinde.example.org` eintragen, irgendein **ausgedachtes** Passwort, **Anmelden und starten** → rote Meldung
-   „Diese Adresse nimmt die Brücke nicht an …“, das Passwortfeld ist leer. **Hier nie eine echte `….church.tools`-Adresse nehmen** –
-   die nimmt die Brücke an und meldet sich dort an.
-4. Als Adresse die Test-Instanz `https://test-ecg-donrath.church.tools` eintragen, **falsches Passwort** → „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“.
-5. Richtiges Passwort → kurz „Wird eingerichtet …“, dann Etikett „läuft“ und die Zeilen ChurchTools (angemeldet, Person …),
+   „Diese Adresse nimmt die Brücke nicht an …“, keine Rückfrage, die Felder bleiben ausgefüllt.
+4. Als Adresse die Test-Instanz `https://test-ecg-donrath.church.tools` eintragen, **falsches Passwort**, **Anmelden und starten** →
+   Fenster **„Ist das eure Gemeinde?“** mit dem Namen der Gemeinde und der Adresse. **Zurück** (oder Escape): Alle Felder stehen noch
+   da, im Protokoll keine Anmeldung. Noch einmal, dann **Ja, anmelden** → „Benutzername oder Passwort stimmt nicht … Noch 4 Versuche“.
+5. Richtiges Passwort, in der Rückfrage **Ja, anmelden** → kurz „Wird eingerichtet …“, dann Etikett „läuft“ und die Zeilen ChurchTools (angemeldet, Person …),
    ProPresenter, Termin bzw. Abgleich. Im Protokoll „Angemeldet als Person …“ und „Eingerichtet – Einstellungen und Schlüssel
    abgelegt“. Im Ordner liegen `einstellungen.json` und `token`.
 6. Im Terminal (zsh) nach dem Passwort suchen, ohne dass es im Befehlsverlauf landet – Passwort tippen (unsichtbar), Enter,
@@ -2062,8 +2063,8 @@ den Schlüssel auf diesem Rechner.
 
 - **Priorität:** hoch
 - **Betrifft:** `bruecke/src/einrichten.ts`, `bruecke/src/start.ts`, `bruecke/src/seite/*`, `bruecke/src/einstellungen.ts`, `bruecke/src/ppSuchen.ts`, `shared/ct/anmeldung.ts`
-- **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
-- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben; 29.12.2026 A17-6f: jede `….church.tools`-Adresse, Schritte 2–4 geändert, noch nicht durchgespielt
+- **Automatisiert:** ja – `bruecke/src/einrichten.test.ts` (Reihenfolge, fremde Adresse ohne Aufruf, Rückfrage: Bestätigung nur für die geprüfte Adresse, einmal und 5 Minuten, Zwei-Faktor mit halber Sitzung 5 Min, Bremse, Schlüssel/Person/Ablegen scheitert ohne halbe Einrichtung, Passwort/Benutzername/Schlüssel in keiner Zeile und Datei), `bruecke/src/einstellungen.test.ts`, `bruecke/src/seite/server.test.ts` (Host, Origin, nur 127.0.0.1), `bruecke/src/seite/inhalt.test.ts` (die Seite schickt das Passwort erst nach dem Ja), `bruecke/src/ppSuchen.test.ts`; von Hand bleiben das echte ChurchTools (`/api/login`, Anmelde-Schlüssel), Zwei-Faktor (kein Testkonto damit) und der Browser
+- **Historie:** 15.12.2026, Bauplan Dienstplaner A17-5, Entwurf `dienstplaner-planung/entwurf/a17-5-einrichtung.html`; Entscheidungen Alwin: Code-Feld für Zwei-Faktor, nur Test-Instanz bis A17-6; 16.12.2026 in der Test-Instanz durchgespielt (Mac), dabei falsche Protokollzeile „Verbindung weg“ beim Abmelden behoben; 29.12.2026 A17-6f: jede `….church.tools`-Adresse, Schritte 2–4 geändert; 30.12.2026 Rückfrage „Ist das eure Gemeinde?“ (Schritte 3–5), noch nicht durchgespielt
 
 </details>
 
@@ -2357,7 +2358,7 @@ in **unter 10 Minuten** (Konto und Rechte getrennt gestoppt).
    ProPresenter-Brücke … läuft und startet bei jeder Anmeldung von selbst.“ und die Seite öffnet sich unter
    `http://127.0.0.1:47817`.
    **Windows:** die PowerShell-Zeile; kein Administrator, **kein schwarzes Fenster**, das offen bleibt.
-4. Auf der Seite anmelden (Benutzername und Passwort des Kontos; Zwei-Faktor, wenn eingeschaltet): Etikett **„läuft“**, ChurchTools
+4. Auf der Seite anmelden (Benutzername und Passwort des Kontos, Rückfrage „Ist das eure Gemeinde?“ mit Ja; Zwei-Faktor, wenn eingeschaltet): Etikett **„läuft“**, ChurchTools
    „angemeldet“, ProPresenter „verbunden“, Termin und Abgleich.
 5. **Neustart des Rechners** (oder Abmelden und Anmelden): Die Brücke ist von selbst wieder da, ohne dass jemand etwas tut; Einstellungen
    und Anmeldung bleiben.

@@ -2607,3 +2607,30 @@ jeweils **Einstellungen › Einrichtung**. Die Gruppe „Fürbitte“ gehört do
 - **Historie:** 28.12.2026
 
 </details>
+
+---
+
+### TF-ABLAUF-88 · Dienstplaner: Verfügbarkeit als CSV herunterladen
+
+**Vorbereitung:** Demo `?demo` (oder Test-Instanz) als Planer von Musik und Technik; Excel oder Numbers.
+
+**Das muss passieren:** Die Datei öffnet in Excel mit richtigen Spalten und Umlauten, und sie sagt dasselbe wie die Ansicht
+„Personen“.
+
+1. **Planen** → **⋯** → **Als CSV exportieren …**: Bei zwei Dienstgruppen ist keine vorgewählt, „Herunterladen“ ist grau.
+2. **Musik** wählen, „Eine Spalte je Termin“ lassen, **Herunterladen**. In Excel öffnen: eine Zeile je Person, je Termin eine
+   Spalte mit Datum, Uhrzeit und Name; Werte „Ja“, „Vielleicht“, „Kann nicht“ oder leer; Umlaute stimmen; keine Notizen.
+3. Stichprobe gegen **Personen**: grün = Ja, gelb = Vielleicht, rot schraffiert = Kann nicht, weiß = leer.
+4. Noch einmal mit „Eine Zeile je Person und Termin“: Spalten Name, Datum, Uhrzeit, Termin, Antwort.
+5. **Technik** (fragt „Nur abwesend“): Das Fenster sagt es, in der Datei steht nur „Kann nicht“ oder nichts.
+6. Wer keine Dienstgruppe planen darf, sieht den Eintrag nicht. Ohne Netz: Meldung mit „Erneut versuchen“, keine Datei.
+7. Am iPhone und iPad: Die Datei landet in „Dateien“ → Downloads.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/csv.ts`, `shared/dienstplan/verfuegbarkeitCsv.ts`, `dienstplaner/src/CsvExportFenster.tsx`, `dienstplaner/src/useCsvExport.tsx`
+- **Automatisiert:** teilweise – `csv.test.ts`, `verfuegbarkeitCsv.test.ts`, `Planen.csv.test.tsx`; Excel und Gerät nur von Hand
+- **Historie:** Scheibe Z3 (29.12.2026)
+
+</details>

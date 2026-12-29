@@ -31,6 +31,8 @@ const url = (id: number) => `https://ct.test/?q=public/filedownload&id=${id}`;
 interface Optionen {
   ccli?: string | null;
   key?: string | null;
+  /** `keyOfArrangement`, falls er von `key` abweichen soll. */
+  alias?: string | null;
   /** Dateien, die schon im Arrangement liegen (Name, ID). */
   dateien?: [string, number][];
   /** ChurchTools antwortet 201, legt aber nichts an – der „lügende Erfolg“ (11.08.2026). */
@@ -104,7 +106,7 @@ function ct(o: Optionen = {}) {
         id: 70,
         name: 'Standard',
         key: o.key === undefined ? 'D' : o.key,
-        keyOfArrangement: o.key === undefined ? 'D' : o.key,
+        keyOfArrangement: o.alias !== undefined ? o.alias : o.key === undefined ? 'D' : o.key,
         bpm: null,
         beat: null,
         files: [...dateien].map(([id, d]) => ({ name: d.name, fileUrl: url(id) })),
@@ -678,5 +680,29 @@ describe('akkordblattAusSongSelect (#1223)', () => {
     const c = ct({ importLuegt: true });
     await expect(akkordblattAusSongSelect(c.s, auftrag)).rejects.toMatchObject({ status: 502 });
     expect(c.aufrufe).toEqual([`POST ${IMPORT_PFAD}`]);
+  });
+});
+
+describe('Tonart am Arrangement: `key` vor `keyOfArrangement`', () => {
+  it('Akkordblatt-Import und Text-Blatt nehmen `key`', async () => {
+    const c = ct({ key: 'D', alias: 'G' });
+    await notenblattAusSongSelect(c.s, c.p, 7, 70, 4328979);
+    expect(c.geschrieben[0].json).toEqual({ type: 'chordPro', key: 'D' });
+
+    const d = ct({ dateien: [], key: 'D', alias: 'G' });
+    await liedtextNotenblattAusSongSelect(d.s, 7, 70, 4328979);
+    expect(d.hochgeladen[0]).toContain('{key: D}');
+  });
+
+  it('ein leeres `key` fällt auf den Alias', async () => {
+    const c = ct({ key: ' ', alias: 'G' });
+    await notenblattAusSongSelect(c.s, c.p, 7, 70, 4328979);
+    expect(c.geschrieben[0].json).toEqual({ type: 'chordPro', key: 'G' });
+  });
+
+  it('beide leer → der Vorschlag von CCLI', async () => {
+    const c = ct({ key: '', alias: '' });
+    await notenblattAusSongSelect(c.s, c.p, 7, 70, 4328979);
+    expect(c.geschrieben[0].json).toEqual({ type: 'chordPro', key: 'E' });
   });
 });

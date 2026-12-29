@@ -7,8 +7,8 @@
  *   75–87 Tsd. Zeichen. Deshalb: ein **Kopf-Wert** (Titel, Status, Termin, Sperre, Verweis auf die Teile) und
  *   **Teil-Werte** mit dem gepackten Dokument (deflate + Base64url, `shared/ct/packen.ts`).
  * - Beim Lesen gehört ein Teil nur dann zum Dokument, wenn sein `stand` zum Kopf passt – so liegt bei einem
- *   abgebrochenen Speichern immer noch ein vollständiger Stand vor (Reihenfolge des Schreibens: neue Teile →
- *   nachlesen → Kopf umstellen → nachlesen → alte Teile löschen; gebaut in S4-1, `protokolle/src/schreiben.ts`).
+ *   abgebrochenen Speichern immer noch ein vollständiger Stand vor (Reihenfolge des Schreibens:
+ *   `shared/ct/teileSpeichern.ts`).
  * - **Meine Gruppen** kommen aus den sichtbaren Kategorien: Teilnehmer versteckter Gruppen sehen ihre eigene
  *   Gruppe in ChurchTools nicht (S0, 403), die Kategorie aber schon.
  */

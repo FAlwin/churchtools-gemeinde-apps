@@ -5,6 +5,7 @@
  * Logo und CSS bleiben, wie sie in der Arbeitskopie gerade sind (der Reiter „Aussehen“ schreibt dieselbe Einheit).
  * Was hier herauskommt, besteht `einstellungenSchema`; ob es das tut, sagt `einstellungenMeldung` in Worten.
  */
+import { sichererLink } from '../ct/sichereAdresse';
 import { einstellungenSchema, type Einstellungen, type Link, type Seite } from './modell';
 import type { Richtung } from './bearbeiten';
 
@@ -101,13 +102,24 @@ export function fusszeileAendern(
   return { ...f, fusszeile: f.fusszeile.map((l, n) => (n === i ? { ...l, ...neu } : l)) };
 }
 
+/** Die Kontaktadresse nimmt neu nur `https:` – ein schon gespeichertes `http:` bleibt und sperrt nichts. */
+function kontaktMeldung(e: Einstellungen, gespeichert: Einstellungen | null): string | null {
+  const a = e.kontaktAdresse;
+  if (!a || a === gespeichert?.kontaktAdresse || sichererLink(a, { nurHttps: true })) return null;
+  return 'Die Adresse für das Kontaktformular muss mit https:// beginnen.';
+}
+
 /**
  * Warum lassen sich diese Einstellungen nicht speichern – in Worten für Menschen? `null`: Sie bestehen das Schema.
  * Die erste Meldung gilt (wer sie behebt, sieht die nächste). Bei den Feldern dieses Fensters steht dabei, **wo** es hakt.
+ * `gespeichert` ist der Stand aus dem Speicher (`null`: noch keiner).
  */
-export function einstellungenMeldung(e: Einstellungen): string | null {
+export function einstellungenMeldung(
+  e: Einstellungen,
+  gespeichert: Einstellungen | null = null,
+): string | null {
   const r = einstellungenSchema.safeParse(e);
-  if (r.success) return null;
+  if (r.success) return kontaktMeldung(e, gespeichert);
   const i = r.error.issues[0];
   const [feld, n, ...weiter] = i.path;
   const stelle = typeof n === 'number' ? `Fußzeile, Link ${n + 1}: ` : '';

@@ -66,7 +66,7 @@ interface ChartOverlaysProps {
    * „Größen und Farben“ (OS4): Stil oder Vorgabe ändern – das Blatt macht vorher die Notizen des offenen Lieds fest,
    * führt `aendern()` aus und liest danach die Einstellungen neu.
    */
-  onStilAendern: (aendern: () => void) => void;
+  onStilAendern: (aendern: () => void, fuerAlle?: boolean) => void;
   /** Scroll-Modus: kein Spalten-Schalter im Aussehen-Menü (die Rolle hat keine Spalten). */
   ohneSpalten?: boolean;
   /** Scroll-Modus (OS5): ein Kürzel im Lied-Menü springt zu diesem Teil der Rolle. Beim Blättern nicht gesetzt. */
@@ -221,6 +221,7 @@ export function ChartOverlays({
         soundingKey={curKey}
         // Seit OS5 −/+: Der Bund wirkt sofort, das Fenster bleibt offen.
         onPick={(c) => onSetting({ capo: c })}
+        onAlleAendern={(aendern) => onStilAendern(aendern, true)}
         onClose={schliessen}
         zurueck={zumMenue}
       />

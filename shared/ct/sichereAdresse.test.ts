@@ -26,6 +26,16 @@ describe('sichererLink', () => {
     expect(sichererLink('mailto:a@b.de', { mailto: true })).toBe('mailto:a@b.de');
   });
 
+  it('tel nur, wenn ausdrücklich erlaubt', () => {
+    expect(sichererLink('tel:+492246123')).toBeNull();
+    expect(sichererLink('tel:+492246123', { tel: true })).toBe('tel:+492246123');
+  });
+
+  it('nurHttps lehnt http ab', () => {
+    expect(sichererLink('http://example.org', { nurHttps: true })).toBeNull();
+    expect(sichererLink('HTTPS://example.org', { nurHttps: true })).toBe('HTTPS://example.org');
+  });
+
   it('kein Text, leer oder keine Adresse → null', () => {
     for (const a of [null, undefined, 7, '', 'www.example.org', '/relativ'])
       expect(sichererLink(a)).toBeNull();

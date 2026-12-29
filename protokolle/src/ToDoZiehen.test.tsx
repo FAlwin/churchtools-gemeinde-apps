@@ -51,4 +51,43 @@ describe('ZiehKarte', () => {
       ]),
     );
   });
+
+  const karte = (darf: boolean, manuell: boolean) => {
+    const { container } = render(
+      <ToDoZiehBereich
+        zwischen={false}
+        manuell={manuell}
+        spalten={new Map([['liste', ['11:c']]])}
+        onAblegen={vi.fn()}
+        onUmordnen={vi.fn()}
+        bild={() => null}
+      >
+        <ZiehSpalte schluessel="liste" nimmtAn karten={['11:c']}>
+          <ul>
+            <ZiehKarte schluessel="11:c" spalte="liste" darf={darf}>
+              <button type="button">Farbe besorgen</button>
+            </ZiehKarte>
+          </ul>
+        </ZiehSpalte>
+      </ToDoZiehBereich>,
+    );
+    return container.querySelector('li')!;
+  };
+
+  it('liegt die Karte still, gilt sie nicht als deaktiviert – ihre Knöpfe sind es ja nicht (29.12.2026)', () => {
+    for (const [darf, manuell] of [
+      [false, true],
+      [true, false],
+    ] as const) {
+      const li = karte(darf, manuell);
+      expect(li.hasAttribute('aria-disabled')).toBe(false);
+      expect(li.hasAttribute('aria-roledescription')).toBe(false);
+      expect(li.getAttribute('role')).toBe('listitem');
+      cleanup();
+    }
+  });
+
+  it('lässt sie sich ziehen, sagt sie das weiterhin an', () => {
+    expect(karte(true, true).getAttribute('aria-roledescription')).toBe('sortable');
+  });
 });

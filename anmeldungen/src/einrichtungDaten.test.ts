@@ -280,6 +280,28 @@ describe('Teams (ER-6b)', () => {
     expect(bleibtFuerMenschen(team[0])).toBe(true);
   });
 
+  it('lässt sich die Ebene lesen, aber nicht setzen: Vorgaben, Gruppentyp und „Anlegen“ kommen trotzdem', async () => {
+    await demo('ebenenlesen');
+    const s = await ladeStand();
+    const auswahl = { ...s.auswahl, ...MIT_TEAM };
+    const punkte = allePunkte(s, auswahl, s.vorgaben);
+    const fertig: string[] = [];
+    await einrichten({
+      auswahl,
+      punkte,
+      abgewaehlt: [],
+      bekannt: punkte.map((p) => p.id),
+      merken: true,
+      vollstaendig: true,
+      onFertig: (id) => fertig.push(id),
+    });
+    expect(schreibend).toContain('alt updateDeepNo');
+    expect(punkte.map((p) => p.id).filter((id) => !fertig.includes(id))).toEqual(['team:ebene:9']);
+    expect(fertig).toEqual(expect.arrayContaining(['vorgaben', 'gruppenart', 'team:anlegen:91']));
+    expect((await auswahlLesen()).auswahl?.fertig).toBe(true);
+    expect((await befund('team:ebene:9')).stand.art).toBe('fehlt');
+  });
+
   it('dieselbe Rolle auch bei „Wer arbeitet mit …“: zwei Punkte, keiner verdrängt den anderen', async () => {
     await demo('einrichten');
     await lauf({ ...MIT_TEAM, gruppen: [{ id: 9, rollen: [91] }] });

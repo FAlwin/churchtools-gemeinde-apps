@@ -804,7 +804,7 @@ export function demoStarten(fall: string): void {
   // ER-6a, die Grundeinrichtung: `einrichten` = ganz neu (keine Ablage, kein Gruppentyp), `rechtfehlt` = ebenso, aber ohne
   // „Kategorien erstellen“, `fehlt` = ebenso ohne beide Rechte, `stoerung` = das erste Recht scheitert einmal,
   // `adresse` = eingerichtet, nur die Adresse des Formulars fehlt, `unlesbar` = wer Zugriff hat, ist nicht lesbar.
-  const neu = ['einrichten', 'rechtfehlt', 'fehlt', 'stoerung'].includes(fall);
+  const neu = ['einrichten', 'rechtfehlt', 'fehlt', 'stoerung', 'ebenenlesen'].includes(fall);
   if (neu) {
     DATEN.werte = [];
     DATEN.kategorien = DATEN.kategorien.filter((k) => ![50, 54, 55].includes(k.id));
@@ -882,8 +882,12 @@ export function demoStarten(fall: string): void {
     number,
     { authId: number; dataId: number | null; isInherited?: boolean }[]
   >([DEMO_RUHEND]);
-  // `?demo=ohneebenen`: Die alte Schnittstelle der Rechteverwaltung gibt es nicht mehr.
-  const ebenen = demoEbenen(Object.keys(TEAMS), fall === 'ohneebenen');
+  // `?demo=ohneebenen`: Die alte Schnittstelle der Rechteverwaltung gibt es nicht mehr. `?demo=ebenenlesen`: ganz neu, und sie
+  // lässt sich nur noch lesen.
+  const ebenen = demoEbenen(
+    Object.keys(TEAMS),
+    fall === 'ohneebenen' ? 'weg' : fall === 'ebenenlesen' ? 'nurLesen' : null,
+  );
   // Bescheinigungen (N1c): Vorlagen, Dateien und Rollen IN den Gruppen (andere Nummern als die der Art).
   const vorlagen = new Map<
     number,

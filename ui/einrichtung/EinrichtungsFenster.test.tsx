@@ -403,6 +403,32 @@ describe('EinrichtungsFenster: ChurchTools macht Pause', () => {
     expect(ausfuehren.mock.calls[0][3]).toBe(true);
   });
 
+  it('`unklarVonHand` blieb im Lauf liegen: nicht als eingerichtet mitgezählt, sondern „Das bleibt für dich“', async () => {
+    const eigen: Punkt = {
+      art: 'eigen',
+      id: 'e',
+      titel: 'Schalter',
+      zeilen: ['Von Hand umlegen'],
+      unklarVonHand: true,
+      stimmt: () => Promise.resolve(false),
+      tun: () => Promise.resolve(),
+    };
+    zeigen({
+      pruefen: async () => [
+        { punkt: PUNKTE[1], stand: FEHLT },
+        { punkt: eigen, stand: { art: 'fehlt', rechte: [] } },
+      ],
+      ausfuehren: vi.fn(async (_p, _a, fertig: (id: string) => void) => fertig('r')),
+    });
+    await weiter(0);
+    klick('2 Punkte einrichten');
+    await weiter(0);
+    expect(screen.getByText(/^1 Punkt ist eingerichtet/)).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Das bleibt für dich' }).textContent).toContain(
+      'Von Hand umlegen',
+    );
+  });
+
   it('Prüfen: Fortschritt, Pause, Anhalten und Weiter', async () => {
     const lesen = vi
       .fn()

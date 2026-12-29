@@ -46,11 +46,17 @@ export const DEMO_RUHEND: [
 ] = [92, [{ authId: 10135, dataId: null, isInherited: true }]];
 
 /** Die alte Schnittstelle der Rechteverwaltung: „Wie viele Ebenen von Untergruppen?“ je Gruppe. */
-export function demoEbenen(gruppen: readonly string[], abgeschaltet: boolean) {
+export function demoEbenen(
+  gruppen: readonly string[],
+  /** `weg`: Die alte Schnittstelle gibt es nicht mehr. `nurLesen`: Setzen lehnt sie ab. */
+  stoerung: 'weg' | 'nurLesen' | null,
+) {
   const ebene = new Map(gruppen.map((g) => [g, '0']));
   return (felder: URLSearchParams): Record<string, unknown> => {
-    if (abgeschaltet) return { status: 'fail', message: 'Unknown function' };
-    if (felder.get('func') === 'updateDeepNo') {
+    const setzt = felder.get('func') === 'updateDeepNo';
+    if (stoerung === 'weg' || (stoerung === 'nurLesen' && setzt))
+      return { status: 'fail', message: 'Unknown function' };
+    if (setzt) {
       ebene.set(felder.get('domain_id') ?? '', felder.get('deep_no') ?? '');
       return { status: 'success', data: null };
     }

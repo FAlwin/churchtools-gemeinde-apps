@@ -464,7 +464,7 @@ Einrichtung setzt. Welche Rolle was bekommt, wählst du im Schritt „Welche Tea
 - **„Eine Ebene von Untergruppen“:** Damit die Rechte in den Veranstaltungen wirken, stellt die App das beim Team ein, falls dort
   noch „keine“ steht. Eine höhere Einstellung bleibt. Stehen beim Team schon andere Rechte für Untergruppen, wirken sie dann auch –
   die Vorschau nennt sie vorher.
-- Kann die App diese Einstellung nicht lesen (ChurchTools bietet dafür keinen offiziellen Weg), steht sie unter „Das bleibt für
+- Kann die App diese Einstellung nicht lesen oder setzen (ChurchTools bietet dafür keinen offiziellen Weg), steht sie unter „Das bleibt für
   dich“, alles andere läuft weiter. Von Hand geht es mit Schritt 3 unten.
 - Was der Gruppentyp des Teams schon gibt, zählt mit. **Entzogenes** überschreibt die App nie, und sie nimmt nichts weg, auch nicht,
   wenn du ein Team wieder abwählst.

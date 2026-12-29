@@ -113,11 +113,16 @@ describe('der Punkt „Eine Ebene“', () => {
     expect(await pruefen()).toEqual({ art: 'nichtPruefbar' });
   });
 
-  it('ChurchTools sagt Ja, aber die Zahl bleibt 0: „nicht übernommen“', async () => {
+  it('ChurchTools sagt Ja, aber die Zahl bleibt 0: nie als erledigt gemeldet', async () => {
     const taub = punkt({ ...port, aufEins: () => Promise.resolve() });
-    await expect(
-      einrichtungAusfuehren(ct.port, ct.modulPort, 13, [taub], { verweigert: 'nein' }),
-    ).rejects.toMatchObject({ art: 'nichtUebernommen' });
+    const fertig: string[] = [];
+    const onFertig = (id: string) => fertig.push(id);
+    const lauf = (p: ReturnType<typeof punkt>) =>
+      einrichtungAusfuehren(ct.port, ct.modulPort, 13, [p], { verweigert: 'nein', onFertig });
+    await lauf(taub);
+    expect(fertig).toEqual([]);
+    await lauf(punkt());
+    expect(fertig).toEqual(['e']);
   });
 
   it('gibt der Gruppentyp schon alles, ist er nicht nötig', async () => {

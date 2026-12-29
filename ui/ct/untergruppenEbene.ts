@@ -30,7 +30,7 @@ async function alt(func: string, felder: Record<string, string>): Promise<unknow
   } catch (e) {
     if (e instanceof ChurchToolsBremst) throw e;
     if (e instanceof AltFehler && e.art !== 'abgelehnt') throw new AntwortUnlesbar(e.message);
-    if (e instanceof AltFehler || (e instanceof ApiError && e.status === 502))
+    if (e instanceof AltFehler || (e instanceof ApiError && (e.status === 502 || e.status === 403)))
       throw new GruppenartFehler('unlesbar', satz(e.message), WAS);
     throw e;
   }

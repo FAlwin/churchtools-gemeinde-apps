@@ -63,6 +63,7 @@ describe('Ebenen der Untergruppen über die alte Schnittstelle', () => {
   it.each([
     ['abgelehnt', () => new Response('{"status":"fail","message":"nein"}')],
     ['keine JSON-Antwort', () => new Response('<html>')],
+    ['Zugriff verboten', () => new Response('{"message":"Forbidden"}', { status: 403 })],
     ['Weg gibt es nicht mehr', () => new Response('', { status: 404 })],
   ])('%s: „unlesbar“, und die Einrichtung wartet nicht darauf', async (_, a) => {
     antwort = a;

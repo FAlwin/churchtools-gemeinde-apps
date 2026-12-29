@@ -210,6 +210,12 @@ export function EinrichtungsFenster({
     }
   };
 
+  /** Was im Lauf liegen blieb, weil ChurchTools es auf diesem Weg nicht annimmt – als „fehlt“ für Menschen. */
+  const liegenGeblieben = (auftrag: Auftrag): Befund[] =>
+    auftrag.punkte
+      .filter((p) => p.art === 'eigen' && p.unklarVonHand === true && !fertigIds.has(p.id))
+      .map((punkt) => ({ punkt, stand: { art: 'fehlt', rechte: [] } }));
+
   const waehlen = (ids: readonly string[], neu: boolean) =>
     setWahl((w) => ({ ...w, ...Object.fromEntries(ids.map((id) => [id, neu])) }));
 
@@ -432,6 +438,7 @@ export function EinrichtungsFenster({
         </FensterKnopf>
       );
   } else if (phase.auftrag.unklar.length > 0) {
+    const liegen = liegenGeblieben(phase.auftrag);
     // Nie „startklar“, solange etwas ungeprüft liegen blieb.
     inhalt = (
       <>
@@ -456,11 +463,15 @@ export function EinrichtungsFenster({
             <VonHand befunde={phase.auftrag.vonHand} ablagen={ablagen} />
           </>
         )}
+        <VonHand befunde={liegen} ablagen={ablagen} />
       </>
     );
     knoepfe = <FensterKnopf onClick={vorschauBetreten}>Erneut prüfen</FensterKnopf>;
   } else {
-    const { punkte: getan, abgewaehlt, vonHand: bleibt } = phase.auftrag;
+    const liegen = liegenGeblieben(phase.auftrag);
+    const getan = phase.auftrag.punkte.filter((p) => !liegen.some((b) => b.punkt === p));
+    const { abgewaehlt } = phase.auftrag;
+    const bleibt = [...phase.auftrag.vonHand, ...liegen];
     const jetzt = nachLauf(phase.auftrag.befunde, new Set(getan.map((p) => p.id)), abgewaehlt);
     inhalt = kacheln ? (
       <>

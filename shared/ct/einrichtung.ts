@@ -136,8 +136,8 @@ export interface EigenerPunkt extends PunktBasis {
    */
   vonHand?: true;
   /**
-   * Lässt sich der Punkt nicht prüfen, bleibt er für Menschen („Das bleibt für dich“), statt die Einrichtung offen zu halten – für
-   * Wege, die ChurchTools jederzeit abschalten kann.
+   * Lässt sich der Punkt nicht prüfen oder nimmt ChurchTools ihn nicht an, bleibt er für Menschen („Das bleibt für dich“), statt die
+   * Einrichtung offen zu halten – für Wege, die ChurchTools jederzeit abschalten kann.
    */
   unklarVonHand?: true;
   /** Wohin man dafür in ChurchTools muss. */
@@ -630,7 +630,7 @@ async function punktEinrichten(
 
 /**
  * **Die gewählten Punkte einrichten** – nacheinander, jeder nachgelesen. Bricht beim ersten Fehler ab und wirft ihn; nichts wird
- * zurückgenommen. Erneut aufrufen ist gefahrlos: Was schon stimmt, wird nicht noch einmal geschrieben.
+ * zurückgenommen. Nur ein Punkt `unklarVonHand` bleibt dann liegen (ohne `onFertig`). Erneut aufrufen ist gefahrlos: Was schon stimmt, wird nicht noch einmal geschrieben.
  *
  * `nachAblagen` läuft, sobald alle Ablagen da sind, und vor den Rechten: Dort merkt sich die App die Auswahl, damit nach einem
  * Abbruch „Weiter einrichten“ geht.
@@ -683,7 +683,13 @@ export async function einrichtungAusfuehren(
   const kategorien = await lauf.lesen(() => kategorienLesen(p, modul));
   for (const punkt of folge) {
     if (punkt.art === 'ablage') continue;
-    await versuchen(() => punktEinrichten(ct, lage, kategorien, punkt));
+    try {
+      await versuchen(() => punktEinrichten(ct, lage, kategorien, punkt));
+    } catch (e) {
+      // ChurchTools nimmt es auf diesem Weg nicht an: Das bleibt für Menschen, der Rest läuft weiter. Störungen halten an.
+      if (punkt.art === 'eigen' && punkt.unklarVonHand && e instanceof GruppenartFehler) continue;
+      throw e;
+    }
     a.onFertig?.(punkt.id);
   }
 }

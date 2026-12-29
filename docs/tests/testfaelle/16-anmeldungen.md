@@ -763,7 +763,8 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 
 **Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen (**nie die Live-Instanz**), dein Konto mit „Berechtigungen
 verwalten“, ein Team mit den Rollen Leiter und Mitarbeiter, das in ChurchTools noch **keine** Rechte für Untergruppen hat, dazu je ein
-Konto als Leiter und als Mitarbeiter in diesem Team.
+Konto als Leiter und als Mitarbeiter in diesem Team. Beide Konten sehen die Erweiterung schon (bei „Wer arbeitet mit den Anmeldungen?“
+gewählt).
 
 **Das muss passieren:** Allein über die Oberfläche darf das Team danach Veranstaltungen anlegen, einrichten und Anmeldungen bearbeiten.
 Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
@@ -780,8 +781,10 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 7. **Ändern …** ohne Änderung bis zur Vorschau: nichts zu tun.
 8. In ChurchTools beim Team einer dritten Rolle ein Recht für Untergruppen geben und die Ebenen auf „Keine“ stellen. **Beheben …**: Die
    Vorschau nennt dieses Recht bei „Rechte in den Untergruppen einschalten“. Noch nicht einrichten.
-9. Die Ebenen in ChurchTools auf **zwei** stellen, neu prüfen: „in Ordnung“, und nach **Beheben …** steht dort immer noch zwei.
-10. In ChurchTools dem Leiter ein Recht aus der Tabelle **entziehen** (rot): Die Prüfliste nennt es als entzogen, **Beheben …** lässt es stehen.
+9. Die Ebenen in ChurchTools auf **zwei** stellen, neu prüfen: „in Ordnung“. **Ändern …** ohne Änderung bis zur Vorschau: nichts zu tun,
+   in ChurchTools steht immer noch zwei.
+10. In ChurchTools dem Leiter ein Recht aus der Tabelle **entziehen** (rot), neu prüfen: Die Prüfliste nennt es als entzogen. Ist sonst
+    nichts offen, gibt es kein „Beheben …“; in ChurchTools bleibt es entzogen.
 
 <details><summary>Technisches</summary>
 

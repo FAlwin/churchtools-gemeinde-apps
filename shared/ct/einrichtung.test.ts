@@ -12,6 +12,7 @@ import {
   type Punkt,
   type RechtePunkt,
 } from './einrichtung';
+import { GruppenartFehler } from './gruppenart';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from './gruppenart.testutil';
 
 /** Der Kern gegen das nachgebaute ChurchTools (Modul 13 „anmeldungen“, Rechte 2020–2028). */
@@ -557,6 +558,25 @@ describe('Folgen und was für Menschen bleibt', () => {
   it('Folgen nicht lesbar: Der Punkt ist „nicht prüfbar“ und wird nicht angeboten', async () => {
     const folgen = () => Promise.reject(new Error('503'));
     expect(await staende([eigen({ folgen })])).toEqual(['nichtPruefbar']);
+  });
+  it('`unklarVonHand` scheitert im Lauf: Der Rest läuft weiter – bei einer Störung aber nicht', async () => {
+    const lauf = async (fehler: Error | null, unklarVonHand?: true) => {
+      const fertig: string[] = [];
+      const tun = () => (fehler ? Promise.reject(fehler) : Promise.resolve());
+      const danach = eigen({ id: 'danach', stimmt: () => Promise.resolve(true) });
+      const e: unknown = await los([eigen({ unklarVonHand, tun }), danach], {
+        onFertig: (id) => fertig.push(id),
+      }).catch((x: unknown) => x);
+      return { fertig, gescheitert: e instanceof Error };
+    };
+    const absage = new GruppenartFehler('unlesbar', 'nein', '');
+    const weiter = { fertig: ['danach'], gescheitert: false };
+    const halt = { fertig: [], gescheitert: true };
+    expect(await lauf(absage, true)).toEqual(weiter);
+    // „Ja“ gesagt, aber nichts geändert.
+    expect(await lauf(null, true)).toEqual(weiter);
+    expect(await lauf(new Error('503'), true)).toEqual(halt);
+    expect(await lauf(absage)).toEqual(halt);
   });
   it('`unklarVonHand`: nur unprüfbar bleibt es für Menschen, sonst macht es die App', () => {
     const p = eigen({ unklarVonHand: true });

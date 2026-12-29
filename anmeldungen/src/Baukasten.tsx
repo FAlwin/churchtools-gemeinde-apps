@@ -17,18 +17,14 @@ import {
   type OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
 import {
-  BEREICH_FEST,
   EMPFOHLEN,
   bereichVon,
   beantworteteIds,
   darf as darfDorthin,
-  einordnen,
   hakenSperre,
   kastenAnwenden,
   kastenSperre,
-  naechsteId,
   neueFeldKennung,
-  standardStelle,
   type Bereich,
   type Lage,
 } from '@shared/anmeldung/baukasten';
@@ -36,14 +32,20 @@ import {
   bedingungenNachziehen,
   feldName,
   regelGruppen,
-  regelSetzen,
-  verschiebenSperre,
   type AntwortBedingung,
   type Bedingung,
   type RegelGruppe,
   type RegelZiel,
   weggefallenText,
 } from '@shared/anmeldung/bedingungen';
+import {
+  darfVerlegen,
+  freiSortierbar,
+  naechsteIn,
+  regelAnwenden,
+  verlegen,
+  verlegenSperre,
+} from '@shared/anmeldung/sortieren';
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
 import { kastenVon, type Kasten } from '@shared/anmeldung/teilnehmende';
@@ -83,7 +85,14 @@ import {
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
 import { hinweisUnter, useHinweise } from './useHinweise';
-import { kastenPfeilZiel, lueckeNach, lueckeVor, pfeil } from './baukastenReihe';
+import {
+  einfuegeStelle,
+  kastenPfeilZiel,
+  lueckeNach,
+  lueckeVor,
+  pfeil,
+  ziehSperre,
+} from './baukastenReihe';
 import { KASTEN_TEXT } from './anzeige';
 import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { FeldWerkzeug } from './FeldWerkzeug';
@@ -186,6 +195,10 @@ export function Baukasten({
   // Refs für die Zeitgeber: Sie feuern später und brauchen den Stand von dann, nicht den beim Anlegen.
   const formularRef = useRef(formular);
   formularRef.current = formular;
+  const werRef = useRef(wer);
+  werRef.current = wer;
+  /** Alle Felder frei mischbar (G2)? Nur ohne „Weitere Personen“/„Kinder anmelden“. */
+  const frei = freiSortierbar(wer);
   /**
    * Zwischenstand setzen – und gleich lesbar machen (F1c): Wird erst ein Feld gesichert und im selben Klick verschoben
    * oder entfernt, liest der zweite Schritt sonst den Stand vom letzten Zeichnen, ohne den ersten. Dann fehlte in der
@@ -212,7 +225,7 @@ export function Baukasten({
     typAendern,
     verwerfen,
     bedingungenAuffrischen,
-  } = useFeldEntwurf({ id, tun, auftraege, formularRef, setLokalF, ctFelder: e.ctFelder });
+  } = useFeldEntwurf({ id, tun, auftraege, formularRef, werRef, setLokalF, ctFelder: e.ctFelder });
   const { designWartet, designSichern, gestalten } = useDesignEntwurf({ id, tun, setLokalG });
   const bildDatei = useRef<HTMLInputElement>(null);
   /** Ein neu eingefügtes Feld nach dem Zeichnen ins Bild holen (beim Antippen liegt es oft außer Sicht). */
@@ -268,7 +281,7 @@ export function Baukasten({
   ).stand;
   const beantwortet = beantwortetStand.art === 'fertig' ? beantwortetStand.daten : undefined;
   /** Die Lage für `darf`: der Stand von jetzt (nicht der vom letzten Zeichnen) und die beantworteten Fragen. */
-  const lageJetzt = (): Lage => ({ wer, formular: formularRef.current, beantwortet });
+  const lageJetzt = () => ({ wer, formular: formularRef.current, beantwortet }) satisfies Lage;
 
   // Neuer gespeicherter Stand: den Zwischenstand verwerfen – aber nur, wenn nichts mehr läuft oder wartet.
   useEffect(() => {
@@ -387,20 +400,23 @@ export function Baukasten({
   function einfuegen(b: NeuerBaustein, wohin?: { bereich: Bereich; vorId: string | null }) {
     feldSichern();
     const fo = formularRef.current;
-    const da = aktiv ? bereichVon(fo, aktiv) : null;
     // Die Kennung erst jetzt vergeben: Zwei Bausteine kurz nacheinander dürfen sich nicht in die Quere kommen.
     const feld = b.feld.art === 'eigen' ? { ...b.feld, id: neueFeldKennung(fo) } : b.feld;
-    // Ohne Ziel (Antippen): in den Bereich, in den das Feld gehört (`BEREICH_FEST`), sonst dorthin, wo das gewählte
-    // Feld steht – gleich darunter, steht dort nichts Passendes, an die Standardstelle.
-    const bereich = wohin?.bereich ?? BEREICH_FEST[feld.id] ?? da ?? b.bereich;
-    const vorId = wohin
-      ? wohin.vorId
-      : aktiv && da === bereich
-        ? naechsteId(fo, aktiv)
-        : standardStelle(fo, bereich, feld.id);
-    // Verboten ist hier nichts: Beim Ziehen sperrt `darf` schon die Lücke, beim Antippen kommt der Baustein in seinen
-    // Bereich (`BEREICH_FEST`) – und `einordnen` lässt ein verbotenes Ziel ohnehin unverändert.
-    const neu = einordnen(ersetzeFeld(fo, feld), feld.id, bereich, vorId, feld);
+    const { bereich, vorId } = einfuegeStelle({ wer, formular: fo }, feld, b.bereich, aktiv, wohin);
+    // Verboten ist hier nichts: Beim Ziehen sperrt `ziehSperre` schon die Lücke, beim Antippen kommt der Baustein in
+    // seinen Bereich – und `verlegen` lässt ein verbotenes Ziel ohnehin unverändert.
+    const neu = verlegen(
+      { wer, formular: ersetzeFeld(fo, feld) },
+      feld.id,
+      { bereich, vorId },
+      feld,
+    );
+    // Eine ausgeblendete Frage kommt zurück – vor die Frage, von der sie abhängt?
+    const gesperrt = verlegenSperre({ wer, formular: fo }, neu);
+    if (gesperrt) {
+      setSperre(gesperrt);
+      return;
+    }
     // Die Grenze je Teil (`FELDER_MAX`) – ausgeblendete Felder zählen mit, sie stehen weiter in den Einstellungen.
     if (neu[bereich].length > FELDER_MAX) {
       setSperre(
@@ -421,20 +437,21 @@ export function Baukasten({
     );
   }
 
-  function verschieben(feldId: string, bereich: Bereich, vorId: string | null) {
+  /** Ohne `vorId` wechselt nur der Bereich (Adresse), die Stelle bleibt – das gibt es frei sortiert (G2). */
+  function verschieben(feldId: string, bereich: Bereich, vorId: string | null | undefined) {
     if (vorId === feldId) return;
     feldSichern();
     const fo = formularRef.current;
     const feld = [...fo.anmeldung, ...fo.person].find((x) => x.id === feldId);
-    const verbot = feld ? darfDorthin(lageJetzt(), feld, { bereich, vorId }) : null;
+    const verbot = feld ? darfVerlegen(lageJetzt(), feld, { bereich, vorId }) : null;
     if (verbot) {
       setSperre(`Nicht hier: ${verbot}`);
       return;
     }
-    const neu = einordnen(fo, feldId, bereich, vorId);
+    const neu = verlegen({ wer, formular: fo }, feldId, { bereich, vorId });
     if (JSON.stringify(neu) === JSON.stringify(fo)) return;
     // Stünde eine Quelle danach hinter ihrer Bedingung, bleibt alles, wie es ist (Alwin, 12.11.2026).
-    const gesperrt = verschiebenSperre(fo, neu);
+    const gesperrt = verlegenSperre({ wer, formular: fo }, neu);
     setSperre(gesperrt);
     if (gesperrt) return;
     setLokalF(neu);
@@ -491,9 +508,13 @@ export function Baukasten({
     // Die Stelle unter oder über dem Kasten erbt eine Kopie nicht – sie folgt dem Platz, an dem die Kopie eingefügt wird
     // (`einordnen`); sonst spränge der Kasten. „Nur für die erste Person“ gilt für die Kopie wie für das Original.
     delete kopie.unterKasten;
+    delete kopie.rang;
     einfuegen(
       { name: kopie.frage || 'Trennlinie', feld: kopie, bereich: bereichVon(fo, f.id) ?? 'person' },
-      { bereich: bereichVon(fo, f.id) ?? 'person', vorId: naechsteId(fo, f.id) },
+      {
+        bereich: bereichVon(fo, f.id) ?? 'person',
+        vorId: naechsteIn({ wer, formular: fo }, f.id),
+      },
     );
   }
 
@@ -514,7 +535,7 @@ export function Baukasten({
     bed: Bedingung | AntwortBedingung | null,
   ) {
     setRegelOffen(null);
-    setLokalF(regelSetzen(formularRef.current, alt, ziele, bed));
+    setLokalF(regelAnwenden({ wer, formular: formularRef.current }, alt, ziele, bed));
     void tun(bed ? 'Regel gespeichert.' : 'Regel entfernt.', () =>
       regelSpeichern(id, alt, ziele, bed),
     );
@@ -530,10 +551,11 @@ export function Baukasten({
   const { ziehtFeld, ziel, grund, buehneRef, ueberBuehne, loslassen, ziehenBeginnen, ziehenEnde } =
     useZiehen({
       formularRef,
+      frei,
       einfuegen,
       verschieben,
       kastenAblegen: kastenAendern,
-      pruefen: (was, z) => darfDorthin(lageJetzt(), was, z),
+      pruefen: (was, z) => ziehSperre(lageJetzt(), was, z),
     });
   /** Wird gerade der Kasten gezogen (nicht ein Feld)? Dann gilt die Lücke „vor diesem Feld“, nicht „Ende der oberen Fragen“. */
   const ziehtKasten = ziehtFeld === KASTEN_ID;
@@ -601,7 +623,7 @@ export function Baukasten({
     const fest = istFest(f);
     const istAktiv = aktiv === f.id && (fest || entwurf?.feld.id === f.id);
     const aufbau = { wer, formular };
-    const hierLuecke = !!ziel && ziel.bereich === bereich;
+    const hierLuecke = !!ziel && (frei || ziel.bereich === bereich);
     const lueckeDavor = hierLuecke && lueckeVor(aufbau, ziel, f.id, ziehtKasten);
     const lueckeDanach = hierLuecke && lueckeNach(aufbau, ziel, ziehtKasten) === f.id;
     const entfernt = info && info.feldId === f.id ? info : null;
@@ -665,6 +687,7 @@ export function Baukasten({
             schrittNr={schritt?.nr}
             entwurf={entwurf}
             formular={anzeigeFormular}
+            lage={lageJetzt()}
             onAendern={aendern}
             onSofortSichern={feldSichern}
             speicherFehler={feldFehler[f.id]}
@@ -675,7 +698,9 @@ export function Baukasten({
             onTyp={typAendern}
             bereich={bereich}
             // F4: Die Adresse lässt sich zwischen „einmal je Anmeldung“ und „je Person“ umsetzen (Entwurf f4-adresse-v1).
-            onBereich={f.typ === 'adresse' ? (b) => verschieben(f.id, b, null) : undefined}
+            onBereich={
+              f.typ === 'adresse' ? (b) => verschieben(f.id, b, frei ? undefined : null) : undefined
+            }
           />
         ) : (
           <>
@@ -773,7 +798,10 @@ export function Baukasten({
       baustein.feld = { ...baustein.feld };
       delete baustein.feld.nurErste;
     }
-    einfuegen(baustein, bereich ? { bereich, vorId: naechsteId(fo, 'birth') } : undefined);
+    einfuegen(
+      baustein,
+      bereich ? { bereich, vorId: naechsteIn({ wer, formular: fo }, 'birth') } : undefined,
+    );
   }
   const geburtsHinweis = geburtsdatumHinweis(formular, wozuGeburtsdatum(e.preis), wer);
   const hinweisZeile = (h: GeburtsHinweis | null) =>
@@ -1021,6 +1049,7 @@ export function Baukasten({
       {!zeigeVorschau && blick === 'bedingungen' ? (
         <RegelListe
           formular={formular}
+          lage={lageJetzt()}
           darf={darf}
           onBearbeiten={(gruppe) => setRegelOffen({ gruppe })}
         />
@@ -1089,6 +1118,7 @@ export function Baukasten({
       {regelOffen && (
         <RegelFenster
           formular={formular}
+          lage={lageJetzt()}
           gruppe={regelOffen.gruppe}
           onSpeichern={regelSichern}
           onClose={() => setRegelOffen(null)}

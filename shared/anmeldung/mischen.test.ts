@@ -150,14 +150,14 @@ describe('folge – ein Feld ohne Stelle', () => {
 });
 
 describe('mischVerschieben', () => {
-  it('vor ein Feld, ans Ende – unbekannt oder an sich selbst: dieselbe Angabe zurück', () => {
+  it('vor ein Feld, ans Ende (auch, wenn es das Ziel nicht mehr gibt) – ohne Bewegung dieselbe Angabe zurück', () => {
     const fo = voll();
     const f = mischVerschieben(fo, 'birth', 'mail');
     expect(zuSehen(f).slice(0, 3)).toEqual(['name', 'birth', 'mail']);
     expect(zuSehen(mischVerschieben(f, 'birth', null)).at(-1)).toBe('birth');
     expect(mischVerschieben(fo, 'birth', 'birth')).toBe(fo);
     expect(mischVerschieben(fo, 'gibtsnicht', 'mail')).toBe(fo);
-    expect(mischVerschieben(fo, 'birth', 'gibtsnicht')).toBe(fo);
+    expect(zuSehen(mischVerschieben(f, 'birth', 'gibtsnicht')).at(-1)).toBe('birth');
   });
 });
 

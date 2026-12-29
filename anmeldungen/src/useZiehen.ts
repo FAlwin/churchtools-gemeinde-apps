@@ -35,7 +35,7 @@ export interface Platz {
  * ist; unter dem letzten Feld ist es „wirklich ganz unten“ (`vorId: null`). Zwischen den oberen Fragen der Anmeldung und
  * den Personen ist es das Ende der oberen Fragen – `vorId: kasten` (die Stelle des Kastens, `kastenStelle`; A2-3a: Seit
  * Fragen auch unter dem Kasten stehen, hieße `null` dort „ganz unten, unter dem Kasten“). Ob dort etwas hin darf, sagt `pruefen`
- * (`darf` im Baukasten, dieselbe Regel wie beim Ablegen in `einordnen`): Gibt es einen Grund, öffnet sich keine
+ * (`ziehSperre` im Baukasten, dieselbe Regel wie beim Ablegen): Gibt es einen Grund, öffnet sich keine
  * Lücke, und der Grund wird gezeigt („Nicht hier: …“). Reine Funktion – ohne Platz weder Stelle noch Grund.
  */
 export function zielAus(
@@ -89,6 +89,7 @@ function scrollEltern(el: HTMLElement | null): HTMLElement {
  */
 export function useZiehen({
   formularRef,
+  frei,
   einfuegen,
   verschieben,
   kastenAblegen,
@@ -96,11 +97,13 @@ export function useZiehen({
 }: {
   /** Der Stand von jetzt – das Ziehen endet später als das Zeichnen, in dem es begann. */
   formularRef: { readonly current: Formular };
+  /** Frei sortiert (G2): eine durchgehende Liste – keine Grenze zwischen den Bereichen. */
+  frei: boolean;
   einfuegen: (b: NeuerBaustein, wohin: { bereich: Bereich; vorId: string | null }) => void;
   verschieben: (feldId: string, bereich: Bereich, vorId: string | null) => void;
   /** Der Kasten wird vor das Anmeldungsfeld `vorId` gelegt (`null` = hinter alle) – neu aus der Leiste oder verschoben. */
   kastenAblegen: (kasten: 'weitere' | 'kinder', vorId: string | null) => void;
-  /** Darf der Baustein dorthin? `null` = ja, sonst der Grund (`darf` aus `baukasten.ts`, mit den beantworteten Fragen). */
+  /** Darf der Baustein dorthin? `null` = ja, sonst der Grund (`ziehSperre`, mit den beantworteten Fragen). */
   pruefen: (was: Feld | 'kasten', ziel: Ziel) => string | null;
 }) {
   /** Das Feld, das gerade gezogen wird – es wird blass, damit man sieht, was man bewegt. */
@@ -143,7 +146,9 @@ export function useZiehen({
         const r = el.getBoundingClientRect();
         return {
           id: el.dataset.feld ?? KASTEN_ID,
-          bereich: (el.dataset.bereich ?? 'anmeldung') as Bereich,
+          bereich: (frei && g?.art !== 'kasten'
+            ? 'anmeldung'
+            : (el.dataset.bereich ?? 'anmeldung')) as Bereich,
           oben: r.top - oben,
           unten: r.bottom - oben,
         };

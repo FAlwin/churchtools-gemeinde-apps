@@ -5,7 +5,7 @@ import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
 import { ANREDEN } from '@shared/anmeldung/anrede';
-import type { Bereich } from '@shared/anmeldung/baukasten';
+import type { Bereich, Lage } from '@shared/anmeldung/baukasten';
 import {
   BAUSTEINE,
   nurText,
@@ -20,11 +20,11 @@ import {
   kurznameVorschlag,
   bedingungSatz,
   kurzname,
-  moeglicheQuellen,
   type AntwortBedingung,
   type Bedingung,
 } from '@shared/anmeldung/bedingungen';
 import { FREI_STANDARD } from '@shared/anmeldung/freieAntwort';
+import { quellenFuer } from '@shared/anmeldung/sortieren';
 import { BedingungChips, BedingungFenster, BedingungZeichen } from './Bedingungen';
 import { HinweisEingabe } from './HinweisEingabe';
 import {
@@ -101,6 +101,7 @@ function Muster({ f }: { f: Feld }) {
 export function FeldBearbeiten({
   entwurf: d,
   formular,
+  lage,
   onAendern,
   onSofortSichern,
   speicherFehler,
@@ -116,6 +117,8 @@ export function FeldBearbeiten({
   entwurf: FeldEntwurf;
   /** Das Formular, wie es gerade im Baukasten steht (mit diesem Entwurf) – für Bedingungen und Kurzname (F1c). */
   formular: Formular;
+  /** Wer sich anmeldet und was schon beantwortet ist – davon hängt ab, worauf eine Bedingung schauen darf (G2). */
+  lage: Omit<Lage, 'formular'>;
   onAendern: (d: FeldEntwurf) => void;
   /** Gleich speichern – nach „Speichern“ im Fenster einer Bedingung (sonst erst nach der Pause). */
   onSofortSichern: () => void;
@@ -152,7 +155,7 @@ export function FeldBearbeiten({
   // ── Bedingungen (F1c): Fenster an der Frage und an jeder Antwort ──
   /** Offenes Fenster: `{}` = an der Frage, `{ antwort }` = an dieser Antwort. */
   const [fenster, setFenster] = useState<{ antwort?: string } | null>(null);
-  const kannBedingung = moeglicheQuellen(formular, f).length > 0;
+  const kannBedingung = quellenFuer({ ...lage, formular }, [f]).length > 0;
   /** Der Schlüssel der Bedingung einer Antwort: ihr Name beim letzten Speichern (Umbenennen zieht dann mit). */
   const schluessel = (a: AntwortEntwurf) => a.von ?? a.text;
   function bedingungSetzen(antwort: string | undefined, b: Bedingung | AntwortBedingung | null) {
@@ -507,6 +510,7 @@ export function FeldBearbeiten({
       {fenster && (
         <BedingungFenster
           formular={formular}
+          lage={lage}
           ziel={f}
           antwort={fenster.antwort}
           onSpeichern={(b) => bedingungSetzen(fenster.antwort, b)}

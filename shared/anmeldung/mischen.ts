@@ -1,4 +1,5 @@
-import type { Feld as FeldOhneRang, Formular } from './formular';
+import type { Feld, Formular } from './formular';
+import type { Regel } from './bedingungen';
 import { kastenMarkenKnapp, nieUebersprungen, reihe } from './reihe';
 
 /**
@@ -12,9 +13,6 @@ import { kastenMarkenKnapp, nieUebersprungen, reihe } from './reihe';
  *
  * Wie `reihe.ts` ohne Abhängigkeiten zur Laufzeit außer `reihe.ts` selbst: `bedingungen.ts` braucht `folge`.
  */
-
-// Vorläufig hier: Der Typ wandert mit dem Schema nach `formular.ts`, sobald G1 und G3 dort durch sind.
-type Feld = FeldOhneRang & { rang?: number };
 
 const alle = (fo: Formular): Feld[] => {
   const r = reihe(fo);
@@ -111,13 +109,23 @@ export function mitFolge(fo: Formular, ids: readonly string[]): Formular {
   return { anmeldung: block.anmeldung.map(setzen), person: block.person.map(setzen) };
 }
 
-/** **Ein Feld verschieben**: vor `vorId`, bei `null` ganz ans Ende. Unbekanntes Feld oder Ziel: unverändert zurück. */
+/** Die Kennungen mit `id` vor `vorId` – bei `null` oder unbekanntem `vorId` am Ende. */
+export function davorSetzen(ids: readonly string[], id: string, vorId: string | null): string[] {
+  const i = vorId === null ? -1 : ids.indexOf(vorId);
+  return i < 0 ? [...ids, id] : [...ids.slice(0, i), id, ...ids.slice(i)];
+}
+
+/** **Ein Feld verschieben**: vor `vorId`, bei `null` ganz ans Ende, ebenso, wenn es `vorId` nicht mehr gibt. */
 export function mischVerschieben(fo: Formular, feldId: string, vorId: string | null): Formular {
   const ids = folge(fo).map((f) => f.id);
   if (feldId === vorId || !ids.includes(feldId)) return fo;
   const rest = ids.filter((id) => id !== feldId);
-  const i = vorId === null ? rest.length : rest.indexOf(vorId);
-  return i < 0 ? fo : mitFolge(fo, [...rest.slice(0, i), feldId, ...rest.slice(i)]);
+  return mitFolge(fo, davorSetzen(rest, feldId, vorId));
+}
+
+/** **Alle Regeln an einem Feld** – die der Frage und die ihrer einzelnen Antworten. */
+export function regelnVon(f: Feld): Regel[] {
+  return [f.bed, ...Object.values(f.antwortBed ?? {})].flatMap((b) => b?.regeln ?? []);
 }
 
 /** Steht die Quelle vor der Frage, die von ihr abhängt – über beide Listen hinweg? */
@@ -138,8 +146,7 @@ export function neuVorQuelle(alt: Formular, neu: Formular): { ziel: Feld; quelle
     const f = folge(fo);
     const stelle = new Map(f.map((x, i) => [x.id, i]));
     return f.flatMap((ziel, i) =>
-      [ziel.bed, ...Object.values(ziel.antwortBed ?? {})]
-        .flatMap((b) => b?.regeln ?? [])
+      regelnVon(ziel)
         .filter((r) => (stelle.get(r.feld) ?? -1) > i)
         .map((r) => ({ ziel, quelle: f[stelle.get(r.feld)!] })),
     );

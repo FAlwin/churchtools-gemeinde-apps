@@ -1,12 +1,16 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  bleibtFuerMenschen,
   einrichtungAusfuehren,
   einrichtungPruefen,
   gesamtStand,
   istBehebbar,
   punktZeilen,
   weitereTraeger,
+  type EigenerPunkt,
+  type FremdesRecht,
   type Punkt,
+  type RechtePunkt,
 } from './einrichtung';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from './gruppenart.testutil';
 
@@ -386,6 +390,153 @@ describe('Rechte, die am Gruppentyp stehen', () => {
     expect(typ()).toHaveLength(2);
     await pruefen([rolle]);
     expect(typ()).toHaveLength(4);
+  });
+});
+
+describe('Rechte für Untergruppen, über den Gruppentyp', () => {
+  const unten: FremdesRecht = {
+    modul: 'churchdb',
+    schluessel: '+add person',
+    text: 'Gruppenmitglieder hinzufügen',
+    dataId: null,
+    gruppenrecht: true,
+    untergruppen: true,
+  };
+  const rolle: RechtePunkt = {
+    art: 'rechte',
+    id: 'r',
+    titel: 'Rolle',
+    ziel: { art: 'group_role', id: 71 },
+    gruppe: 7,
+    rechte: [unten],
+  };
+  beforeEach(() => {
+    ct.gruppenrechte = {
+      modules: [{ key: 'churchdb', permissions: [{ authId: 10107, key: '+add person' }] }],
+    };
+    ct.gruppenRollen.set(7, [{ id: 71, groupTypeRoleId: 16 }]);
+    ct.rollen = [{ id: 16, groupTypeId: 2, isLeader: true }];
+    ct.rechte.set(16, [{ authId: 10107, dataId: null, isInherited: true }]);
+  });
+  const typ = (permissionDepth?: number) => {
+    ct.typen = [{ id: 2, name: 'Dienst', sortKey: 1, permissionDepth }];
+  };
+
+  it.each([
+    [1, 'ok'],
+    [999, 'ok'],
+    [0, 'fehlt'],
+    [undefined, 'nichtPruefbar'],
+  ])('reicht der Typ %s Ebenen weit: %s', async (tiefe, stand) => {
+    typ(tiefe);
+    expect(await staende([rolle])).toEqual([stand]);
+  });
+
+  it('steht es am Typ nur für das Team, fehlt es; gesetzt wird an der Gruppenrolle für Untergruppen', async () => {
+    typ(1);
+    ct.rechte.set(16, [{ authId: 10107, dataId: null }]);
+    expect(await staende([rolle])).toEqual(['fehlt']);
+    await los([rolle]);
+    expect(ct.aufrufe).toEqual([
+      {
+        methode: 'PUT',
+        pfad: '/permissions/group_role/71',
+        json: { authId: 10107, isInherited: true },
+      },
+    ]);
+    expect(await staende([rolle])).toEqual(['ok']);
+  });
+
+  it('`untenVomTyp` sagt einem eigenen Punkt, ob der Typ schon alles gibt', async () => {
+    const eigen: Punkt = {
+      art: 'eigen',
+      id: 'e',
+      titel: 'E',
+      zeilen: [],
+      stimmt: (b) => b.untenVomTyp(rolle),
+      tun: () => Promise.resolve(),
+    };
+    typ(1);
+    expect(await staende([eigen])).toEqual(['ok']);
+    typ(0);
+    expect(await staende([eigen])).toEqual(['fehlt']);
+  });
+});
+
+describe('Auswahl, die es erst im Lauf gibt', () => {
+  let typId: number | null;
+  const recht: FremdesRecht = {
+    modul: 'anmeldungen',
+    schluessel: 'edit custom category',
+    text: 'Für den neuen Typ',
+    dataId: null,
+    auswahl: { lesen: () => Promise.resolve(typId), fehlt: 'Den Typ gibt es nicht.' },
+  };
+  const spaet: Punkt = { ...rechtePunkt, id: 'spaet', rechte: [recht], zuletzt: true };
+  const typAnlegen: Punkt = {
+    art: 'eigen',
+    id: 'typ',
+    titel: 'Typ',
+    zeilen: [],
+    stimmt: () => Promise.resolve(typId !== null),
+    tun: () => {
+      typId = 5;
+      return Promise.resolve();
+    },
+  };
+  beforeEach(() => {
+    typId = null;
+  });
+
+  it('fehlt sie, fehlt das Recht (auch bei versteckten Ablagen); im Lauf kommt der Punkt zuletzt', async () => {
+    versteckeEine();
+    expect((await pruefen([spaet]))[0].stand).toEqual({ art: 'fehlt', rechte: [recht] });
+    const fertig: string[] = [];
+    await los([spaet, typAnlegen], { onFertig: (id) => fertig.push(id) });
+    expect(fertig).toEqual(['typ', 'spaet']);
+    expect(ct.rechteAn.get('status:3')).toEqual([{ authId: 2023, dataId: 5 }]);
+    expect(await staende([spaet, typAnlegen])).toEqual(['ok', 'ok']);
+  });
+
+  it('gibt es sie im Lauf immer noch nicht: klarer Fehler, nie ein Recht ohne Auswahl', async () => {
+    await expect(los([spaet])).rejects.toThrow('Den Typ gibt es nicht.');
+    expect(ct.aufrufe).toEqual([]);
+  });
+});
+
+describe('Folgen und was für Menschen bleibt', () => {
+  const eigen = (a: Partial<EigenerPunkt>): Punkt => ({
+    art: 'eigen',
+    id: 'e',
+    titel: 'E',
+    zeilen: [],
+    stimmt: () => Promise.resolve(false),
+    tun: () => Promise.resolve(),
+    ...a,
+  });
+  it('Folgen stehen am Befund, auch wenn der Punkt weggelassen war – nicht, wenn alles stimmt', async () => {
+    const folgen = vi.fn(() => Promise.resolve(['Weckt etwas']));
+    expect((await pruefen([eigen({ folgen })]))[0].stand).toMatchObject({
+      art: 'fehlt',
+      folgen: ['Weckt etwas'],
+    });
+    expect((await pruefen([eigen({ folgen })], ['e']))[0].stand).toEqual({
+      art: 'weggelassen',
+      folgen: ['Weckt etwas'],
+    });
+    folgen.mockClear();
+    await pruefen([eigen({ folgen, stimmt: () => Promise.resolve(true) })]);
+    expect(folgen).not.toHaveBeenCalled();
+  });
+  it('Folgen nicht lesbar: Der Punkt ist „nicht prüfbar“ und wird nicht angeboten', async () => {
+    const folgen = () => Promise.reject(new Error('503'));
+    expect(await staende([eigen({ folgen })])).toEqual(['nichtPruefbar']);
+  });
+  it('`unklarVonHand`: nur unprüfbar bleibt es für Menschen, sonst macht es die App', () => {
+    const p = eigen({ unklarVonHand: true });
+    expect(bleibtFuerMenschen({ punkt: p, stand: { art: 'nichtPruefbar' } })).toBe(true);
+    expect(bleibtFuerMenschen({ punkt: p, stand: { art: 'fehlt', rechte: [] } })).toBe(false);
+    expect(bleibtFuerMenschen({ punkt: eigen({}), stand: { art: 'nichtPruefbar' } })).toBe(false);
   });
 });
 

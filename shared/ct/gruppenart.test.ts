@@ -234,6 +234,54 @@ describe('rechteLage an echten Zeilen (Test-Instanz, 28.12.2026)', () => {
   });
 });
 
+describe('Rechte für die Untergruppen (ER-6b)', () => {
+  const unten = (authId: number, dataId: number | null = null, stufe?: true) => ({
+    authId,
+    dataId,
+    stufe,
+    untergruppen: true,
+    name: `${authId}`,
+  });
+
+  it('nur Zeilen für Untergruppen zählen – was im Team selbst steht, wirkt dort nicht', () => {
+    expect(rechteLage(TEAM_MITARBEITER, [unten(10107), unten(10102, 3, true)]).fehlt).toEqual([]);
+    // Der Mitarbeiter vom Typ „Dienst“ sieht Gruppeninfos nur im Team.
+    expect(rechteLage(TYP_MITARBEITER, [unten(10102, 1, true)]).fehlt).toHaveLength(1);
+    expect(rechteLage(TEAM_MITARBEITER, [unten(10102, 4, true)]).fehlt).toHaveLength(1);
+  });
+
+  it('ein Entzug zählt nur auf seiner Seite', () => {
+    const zeilen = [{ authId: 10107, dataId: null, isInherited: true, type: 'revoke' }];
+    const team = { ...unten(10107), untergruppen: undefined };
+    expect(rechteLage(zeilen, [unten(10107)]).entzogen).toHaveLength(1);
+    expect(rechteLage(zeilen, [team])).toEqual({ fehlt: [team], entzogen: [] });
+  });
+
+  it('geschrieben mit `isInherited`, getrennt vom selben Recht im Team; ein Entzug bleibt stehen', async () => {
+    const ct = new FalschesCt();
+    ct.rechteAn.set('group_role:5', [
+      { authId: 7, dataId: null, isInherited: true, type: 'revoke' },
+      { authId: 8, dataId: null },
+    ]);
+    const soll = [
+      { authId: 9, dataId: 3, name: 'a' },
+      unten(9, 3),
+      unten(9, 4),
+      unten(8),
+      unten(7),
+    ];
+    await expect(
+      rechteErgaenzenAn(ct.port, { art: 'group_role', id: 5 }, soll, 'x'),
+    ).rejects.toMatchObject({ art: 'entzogen' });
+    expect(ct.aufrufe.map((x) => x.json)).toEqual([
+      { authId: 9, dataId: [3] },
+      { authId: 9, dataId: [3, 4], isInherited: true },
+      { authId: 8, isInherited: true },
+    ]);
+    expect(ct.rechteAn.get('group_role:5')![0].type).toBe('revoke');
+  });
+});
+
 describe('rechteErgaenzenAn und ein Entzug', () => {
   const soll = [
     { authId: 1, dataId: 3, name: 'a' },

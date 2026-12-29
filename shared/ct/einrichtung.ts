@@ -65,15 +65,31 @@ export interface FremdesRecht {
   text: string;
   /** Wofür es gilt (z. B. die Dienstgruppe). Pflicht bei Rechten mit Auswahl: ohne entstünde eine leere Zeile. */
   dataId: number | null;
+  /**
+   * Statt `dataId`, wenn es die Auswahl vielleicht noch nicht gibt (ein Gruppentyp, den derselbe Lauf anlegt): wird bei jedem
+   * Nachsehen frisch gelesen. `null`: gibt es nicht – dann fehlt das Recht, und gesetzt wird nichts.
+   */
+  auswahl?: { lesen(): Promise<number | null>; fehlt: string };
   /** Steht nur in den Definitionen der Gruppenrechte (`scope=internal`) und geht nur an Rollen, nie an Personen. */
   gruppenrecht?: true;
   /** `dataId` ist eine Stufe: Eine höhere zählt als vorhanden und wird nicht angefasst. */
   stufe?: true;
+  /** Gilt in den Untergruppen der Gruppe, nicht in ihr selbst (nur an Rollen). */
+  untergruppen?: true;
 }
 
 export type JedesRecht = RechtSoll | FremdesRecht;
 
 const istFremd = (r: JedesRecht): r is FremdesRecht => 'modul' in r;
+
+/** Womit ein Punkt der App selbst nachsehen kann – mit demselben Stand, den der Kern gerade liest. */
+export interface Blick {
+  ct: Pick<CtPort, 'holen'>;
+  /** Die Rechte eines Punkts mit den Nummern dieser Instanz (ohne das, was es noch nicht gibt). */
+  nummern(p: RechtePunkt): Promise<SollRecht[]>;
+  /** Kommt alles, was der Punkt für Untergruppen will, schon vom Gruppentyp? */
+  untenVomTyp(p: RechtePunkt): Promise<boolean>;
+}
 
 interface PunktBasis {
   /** Bleibt gleich, solange der Punkt dasselbe meint – darunter merkt sich die App bewusst Weggelassenes. */
@@ -81,6 +97,13 @@ interface PunktBasis {
   titel: string;
   /** Kurz, was danach geht („darf die App nutzen“) – steht in der Vorschau statt „Rechte kommen dazu“. */
   zweck?: string;
+  /** Kommt in der Durchführung nach allem anderen dran, auch nach Eigenem. */
+  zuletzt?: true;
+  /**
+   * Was das Einrichten **außerdem** auslöst – steht in der Vorschau offen an der Zeile. Gelesen nur, wenn etwas fehlt; lässt es
+   * sich nicht lesen (wirft), ist der ganze Punkt „nicht prüfbar“ und bleibt liegen.
+   */
+  folgen?(b: Blick, fehlt: readonly JedesRecht[]): Promise<readonly string[]>;
 }
 
 /** Eine Ablage (Kategorie im Speicher der Erweiterung), die es geben muss. */
@@ -112,9 +135,14 @@ export interface EigenerPunkt extends PunktBasis {
    * mit, wird beim Durchführen aber nie angefasst; „Beheben …“ gibt es dafür nicht.
    */
   vonHand?: true;
+  /**
+   * Lässt sich der Punkt nicht prüfen, bleibt er für Menschen („Das bleibt für dich“), statt die Einrichtung offen zu halten – für
+   * Wege, die ChurchTools jederzeit abschalten kann.
+   */
+  unklarVonHand?: true;
   /** Wohin man dafür in ChurchTools muss. */
   link?: { text: string; adresse: string };
-  stimmt(): Promise<boolean>;
+  stimmt(b: Blick): Promise<boolean>;
   tun(): Promise<void>;
 }
 
@@ -227,25 +255,35 @@ async function sollMitNummern(
   p: RechtePunkt,
   lage: Pick<ModulLage, 'nummern' | 'fremdeNummer'>,
   kategorien: readonly KategorieEintrag[],
-): Promise<{ soll: (SollRecht & { quelle: JedesRecht })[]; ohneAblage: JedesRecht[] }> {
+): Promise<{
+  soll: (SollRecht & { quelle: JedesRecht })[];
+  ohneAblage: JedesRecht[];
+  /** Rechte, deren Auswahl es in ChurchTools noch nicht gibt. */
+  ohneAuswahl: FremdesRecht[];
+}> {
   const soll: (SollRecht & { quelle: JedesRecht })[] = [];
   const ohneAblage: JedesRecht[] = [];
+  const ohneAuswahl: FremdesRecht[] = [];
   for (const r of p.rechte) {
     if (istFremd(r)) {
-      soll.push({
-        authId: await lage.fremdeNummer(r),
-        dataId: r.dataId,
-        name: r.text,
-        stufe: r.stufe,
-        quelle: r,
-      });
+      const dataId = r.auswahl ? await r.auswahl.lesen() : r.dataId;
+      if (r.auswahl && dataId === null) ohneAuswahl.push(r);
+      else
+        soll.push({
+          authId: await lage.fremdeNummer(r),
+          dataId,
+          name: r.text,
+          stufe: r.stufe,
+          untergruppen: r.untergruppen,
+          quelle: r,
+        });
       continue;
     }
     const dataId = r.kategorie === null ? null : kategorieAusListe(kategorien, r.kategorie);
     if (r.kategorie !== null && dataId === null) ohneAblage.push(r);
     else soll.push({ authId: lage.nummern[r.recht], dataId, name: RECHT_TEXT[r.recht], quelle: r });
   }
-  return { soll, ohneAblage };
+  return { soll, ohneAblage, ohneAuswahl };
 }
 
 // ── Prüfen ─────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -254,13 +292,18 @@ export type PunktStand =
   | { art: 'ok' }
   /**
    * `rechte`: welche genau fehlen (nur bei Rechte-Punkten). `entzogen`: welche in ChurchTools bewusst entzogen sind – die
-   * fehlen auch, aber die App setzt sie nicht.
+   * fehlen auch, aber die App setzt sie nicht. `folgen`: was das Einrichten außerdem auslöst.
    */
-  | { art: 'fehlt'; rechte: readonly JedesRecht[]; entzogen?: readonly JedesRecht[] }
+  | {
+      art: 'fehlt';
+      rechte: readonly JedesRecht[];
+      entzogen?: readonly JedesRecht[];
+      folgen?: readonly string[];
+    }
   /** `versteckt`: Es gibt Ablagen der Erweiterung, die man nicht sehen darf – erneut prüfen hilft da nicht. */
   | { art: 'nichtPruefbar'; versteckt?: true }
   /** Fehlt, wurde aber bewusst abgewählt – zählt nicht als offen. */
-  | { art: 'weggelassen' };
+  | { art: 'weggelassen'; folgen?: readonly string[] };
 
 export interface Befund {
   punkt: Punkt;
@@ -283,6 +326,12 @@ export const istBehebbar = (b: Befund): boolean =>
   !istVonHand(b.punkt) &&
   (b.stand.rechte.length > 0 || entzogenBei(b).length === 0);
 
+/** Was die App nicht (oder gerade nicht) selbst tun kann und darum einem Menschen sagt, ohne deswegen offen zu bleiben. */
+export const bleibtFuerMenschen = (b: Befund): boolean =>
+  b.stand.art !== 'ok' &&
+  b.punkt.art === 'eigen' &&
+  (b.punkt.vonHand === true || (b.punkt.unklarVonHand === true && b.stand.art === 'nichtPruefbar'));
+
 /** Die Rolle des Gruppentyps, die zu einer Rolle in einer Gruppe gehört. Wirft, wenn sie sich nicht finden lässt. */
 async function typRolleLesen(ct: Pick<CtPort, 'holen'>, p: RechtePunkt): Promise<number> {
   const rollen =
@@ -299,6 +348,50 @@ async function typRolleLesen(ct: Pick<CtPort, 'holen'>, p: RechtePunkt): Promise
   return id;
 }
 
+/** Wie viele Ebenen von Untergruppen der Gruppentyp einer Typ-Rolle mit seinen Rechten erreicht. Wirft, wenn es sich nicht lesen lässt. */
+async function typTiefeLesen(
+  ct: Pick<CtPort, 'holen'>,
+  typRolle: number,
+  was: string,
+): Promise<number> {
+  const rollen = await listeHolen<{ id?: unknown; groupTypeId?: unknown }>(ct, '/group/roles', was);
+  const typ = ctId(rollen.find((r) => ctId(r.id) === typRolle)?.groupTypeId);
+  const typen = await listeHolen<{ id?: unknown; permissionDepth?: unknown }>(
+    ct,
+    '/group/grouptypes',
+    was,
+  );
+  const tiefe = typ === null ? null : ctId(typen.find((t) => ctId(t.id) === typ)?.permissionDepth);
+  if (tiefe === null)
+    throw new GruppenartFehler(
+      'unlesbar',
+      `${was}: Wie weit die Rechte des Gruppentyps reichen, ließ sich nicht lesen.`,
+      was,
+    );
+  return tiefe;
+}
+
+/**
+ * Was auch der Gruppentyp nicht gibt. Seine Rechte für Untergruppen zählen nur, wenn er sie wenigstens eine Ebene weit weitergibt –
+ * sonst stehen sie da und wirken nicht (gemessen 29.12.2026).
+ */
+async function fehltAmTyp<S extends SollRecht>(
+  ct: Pick<CtPort, 'holen'>,
+  p: RechtePunkt,
+  soll: readonly S[],
+): Promise<S[]> {
+  const typRolle = await typRolleLesen(ct, p);
+  const zeilen = await listeHolen<RechtRoh>(
+    ct,
+    `/permissions/group_type_role/${typRolle}`,
+    p.titel,
+  );
+  const fehlt = fehlendeRechte(zeilen, soll);
+  const nurUnten = soll.filter((s) => s.untergruppen && !fehlt.includes(s));
+  if (nurUnten.length === 0 || (await typTiefeLesen(ct, typRolle, p.titel)) >= 1) return fehlt;
+  return soll.filter((s) => fehlt.includes(s) || nurUnten.includes(s));
+}
+
 /**
  * **Was am Ziel eines Punkts wirklich fehlt** – die eine Rechnung für Prüfen und Durchführen. Bei einer Rolle in einer Gruppe
  * zählt auch, was an derselben Rolle des Gruppentyps steht. Gelesen wird die nur, wenn an der Gruppenrolle etwas fehlt; jeder
@@ -309,29 +402,56 @@ async function offeneRechte<S extends SollRecht>(
   p: RechtePunkt,
   soll: readonly S[],
 ): Promise<{ fehlt: S[]; entzogen: S[] }> {
-  const an = (art: RechtZiel['art'], id: number) =>
-    listeHolen<RechtRoh>(ct, `/permissions/${art}/${id}`, p.titel);
-  const lage = rechteLage(await an(p.ziel.art, p.ziel.id), soll);
+  const lage = rechteLage(
+    await listeHolen<RechtRoh>(ct, `/permissions/${p.ziel.art}/${p.ziel.id}`, p.titel),
+    soll,
+  );
   if (lage.fehlt.length === 0 || p.ziel.art !== 'group_role') return lage;
-  const typ = await an('group_type_role', await typRolleLesen(ct, p));
-  return { ...lage, fehlt: fehlendeRechte(typ, lage.fehlt) };
+  return { ...lage, fehlt: await fehltAmTyp(ct, p, lage.fehlt) };
 }
+
+const blickAuf = (
+  ct: Pick<CtPort, 'holen'>,
+  lage: Pick<ModulLage, 'nummern' | 'fremdeNummer' | 'kategorien'>,
+): Blick => {
+  const nummern = async (p: RechtePunkt) => (await sollMitNummern(p, lage, lage.kategorien)).soll;
+  return {
+    ct,
+    nummern,
+    untenVomTyp: async (p) => {
+      const unten = (await nummern(p)).filter((s) => s.untergruppen);
+      return unten.length === 0 || (await fehltAmTyp(ct, p, unten)).length === 0;
+    },
+  };
+};
 
 async function punktPruefen(
   ct: Pick<CtPort, 'holen'>,
   lage: ModulLage,
   p: Punkt,
 ): Promise<PunktStand> {
-  if (p.art === 'eigen') return (await p.stimmt()) ? { art: 'ok' } : { art: 'fehlt', rechte: [] };
+  const stand = await standLesen(ct, lage, p);
+  if (!p.folgen || stand.art !== 'fehlt' || !istBehebbar({ punkt: p, stand })) return stand;
+  const folgen = await p.folgen(blickAuf(ct, lage), stand.rechte);
+  return folgen.length ? { ...stand, folgen } : stand;
+}
+
+async function standLesen(
+  ct: Pick<CtPort, 'holen'>,
+  lage: ModulLage,
+  p: Punkt,
+): Promise<PunktStand> {
+  if (p.art === 'eigen')
+    return (await p.stimmt(blickAuf(ct, lage))) ? { art: 'ok' } : { art: 'fehlt', rechte: [] };
   if (p.art === 'ablage') {
     if (kategorieAusListe(lage.kategorien, p.kategorie.kuerzel) !== null) return { art: 'ok' };
     return lage.versteckte
       ? { art: 'nichtPruefbar', versteckt: true }
       : { art: 'fehlt', rechte: [] };
   }
-  const { soll, ohneAblage } = await sollMitNummern(p, lage, lage.kategorien);
+  const { soll, ohneAblage, ohneAuswahl } = await sollMitNummern(p, lage, lage.kategorien);
   const offen = await offeneRechte(ct, p, soll);
-  const fehlen = offen.fehlt.map((r) => r.quelle);
+  const fehlen = [...offen.fehlt.map((r) => r.quelle), ...ohneAuswahl];
   const entzogen = offen.entzogen.map((r) => r.quelle);
   // Was nachweislich fehlt, wird gemeldet – auch wenn eine andere Ablage nicht zu sehen ist.
   if (fehlen.length + entzogen.length === 0 && ohneAblage.length > 0 && lage.versteckte)
@@ -370,8 +490,8 @@ export async function einrichtungPruefen(
       if (e instanceof Angehalten) throw e;
       stand = { art: 'nichtPruefbar' };
     }
-    if (istBehebbar({ punkt, stand }) && weggelassen.includes(punkt.id))
-      stand = { art: 'weggelassen' };
+    if (stand.art === 'fehlt' && istBehebbar({ punkt, stand }) && weggelassen.includes(punkt.id))
+      stand = stand.folgen ? { art: 'weggelassen', folgen: stand.folgen } : { art: 'weggelassen' };
     befunde.push({ punkt, stand });
   }
   return befunde;
@@ -424,10 +544,10 @@ export async function weitereTraeger(
 
 // ── Durchführen ────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Die Reihenfolge der Durchführung: erst Ablagen, dann Rechte, dann Eigenes – sonst die der App. */
+/** Die Reihenfolge der Durchführung: erst Ablagen, dann Rechte, dann Eigenes, dann `zuletzt` – sonst die der App. */
 export function inReihenfolge(punkte: readonly Punkt[]): Punkt[] {
-  const rang = { ablage: 0, rechte: 1, eigen: 2 } as const;
-  return [...punkte].sort((a, b) => rang[a.art] - rang[b.art]);
+  const rang = (p: Punkt) => (p.zuletzt ? 3 : { ablage: 0, rechte: 1, eigen: 2 }[p.art]);
+  return [...punkte].sort((a, b) => rang(a) - rang(b));
 }
 
 /**
@@ -459,26 +579,40 @@ async function ablageAnlegen(
 
 /** Einen Punkt mit Rechten oder etwas Eigenem einrichten: erst nachsehen, dann ergänzen, dann nachlesen. */
 async function punktEinrichten(
-  ct: CtPort,
+  ct: ReturnType<typeof laufPort>,
   lage: ModulLage,
   kategorien: readonly KategorieEintrag[],
   punkt: RechtePunkt | EigenerPunkt,
 ): Promise<void> {
   if (punkt.art === 'rechte') {
-    const { soll, ohneAblage } = await sollMitNummern(punkt, lage, kategorien);
+    const { soll, ohneAblage, ohneAuswahl } = await sollMitNummern(punkt, lage, kategorien);
     if (ohneAblage.length > 0)
       throw new GruppenartFehler(
         'anders',
         `${punkt.titel}: Die Ablage dazu ist in ChurchTools nicht zu finden. Es wurden keine Rechte gesetzt.`,
         '',
       );
+    if (ohneAuswahl.length > 0)
+      throw new GruppenartFehler(
+        'anders',
+        `${punkt.titel}: ${ohneAuswahl[0].auswahl?.fehlt ?? ''} Es wurden keine Rechte gesetzt.`,
+        '',
+      );
     // Was schon am Gruppentyp steht, wird nicht noch einmal gesetzt – sonst täte der Lauf mehr, als die Vorschau zeigt.
     // Entzogenes bleibt, wie es ist: Die Vorschau hat es gesagt, der Lauf geht weiter.
     const { fehlt } = await offeneRechte(ct, punkt, soll);
     if (fehlt.length > 0) await rechteErgaenzenAn(ct, punkt.ziel, fehlt, `(${punkt.titel})`);
-  } else if (!(await punkt.stimmt())) {
-    await punkt.tun();
-    if (!(await punkt.stimmt()))
+    return;
+  }
+  const blick = blickAuf(ct, { ...lage, kategorien: [...kategorien] });
+  if (!(await punkt.stimmt(blick))) {
+    try {
+      await punkt.tun();
+    } finally {
+      // Die App schreibt an diesem Anschluss vorbei – das Gemerkte gilt danach nicht mehr.
+      ct.vergiss();
+    }
+    if (!(await punkt.stimmt(blick)))
       throw new GruppenartFehler(
         'nichtUebernommen',
         `ChurchTools hat „${punkt.titel}“ nicht übernommen. Bitte noch einmal versuchen.`,

@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
 import {
+  bleibtFuerMenschen,
   entzogenBei,
   entzogenSatz,
   inReihenfolge,
@@ -164,13 +165,15 @@ export function EinrichtungsFenster({
   const geprueft = ergebnis?.angehalten ? null : ergebnis;
   const befunde = geprueft?.befunde ?? [];
   // Was die App nur prüfen kann: ohne Häkchen, nicht mitgezählt – sonst käme man nie bei „fertig“ an.
-  const vonHand = befunde.filter((b) => istVonHand(b.punkt) && b.stand.art !== 'ok');
-  const machbar = befunde.filter((b) => !istVonHand(b.punkt));
+  const vonHand = befunde.filter(bleibtFuerMenschen);
+  const machbar = befunde.filter((b) => !istVonHand(b.punkt) && !bleibtFuerMenschen(b));
   const zeigen = machbar.filter((b) => istBehebbar(b) || b.stand.art === 'weggelassen');
   const entzogen = machbar.filter((b) => entzogenBei(b).length > 0);
   const unklar = machbar.filter((b) => b.stand.art === 'nichtPruefbar');
   /** Nichts zu tun, aber auch nicht alles geprüft – dann ist „Fertig“ falsch, nur „Erneut prüfen“ führt weiter. */
   const nurUnklar = zeigen.length === 0 && unklar.length > 0;
+  /** Vielleicht nur ein Aussetzer – dann lohnt ein zweiter Blick. */
+  const nochmal = unklar.length > 0 || vonHand.some((b) => !istVonHand(b.punkt));
   const versteckt = unklar.some((b) => b.stand.art === 'nichtPruefbar' && b.stand.versteckt);
   const an = (b: Befund) =>
     b.punkt.art === 'ablage' || (wahl[b.punkt.id] ?? b.stand.art !== 'weggelassen');
@@ -313,7 +316,7 @@ export function EinrichtungsFenster({
               </p>
             ))}
             <Entzogen befunde={entzogen} ablagen={ablagen} />
-            {unklar.length > 0 && !nurUnklar && (
+            {nochmal && !nurUnklar && (
               <TextKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</TextKnopf>
             )}
             {zeigen.length === 0 && !nurUnklar && (
@@ -561,7 +564,11 @@ function VonHand({
   return (
     <section aria-label="Das bleibt für dich">
       <h4 className={styles.unterkopf}>Das bleibt für dich</h4>
-      <p className={styles.leise}>Das kann die App nur prüfen, nicht ändern.</p>
+      <p className={styles.leise}>
+        {befunde.every((b) => istVonHand(b.punkt))
+          ? 'Das kann die App nur prüfen, nicht ändern.'
+          : 'Das kann die App gerade nicht selbst einrichten.'}
+      </p>
       <ul className={styles.liste}>
         {befunde.map((b) => (
           <li key={b.punkt.id}>

@@ -9,6 +9,7 @@
 import type { Sharer } from '../services/teamNotes';
 import { beschreibeEbene } from '../utils/annotationLevelLabel';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
+import { Spinner } from '@ui/bedienung/Spinner';
 import { Icon } from '@ui/icons/icons';
 import { WerkzeugFenster, type FensterAnker } from './WerkzeugFenster';
 import styles from '../pages/ChordChart.module.scss';
@@ -36,6 +37,13 @@ interface SharersSheetProps {
   songTitle: string;
   /** Nur die Personen, die zum AKTIVEN Lied etwas teilen. */
   sharers: Sharer[];
+  /** Stand der Liste: `laedt` = noch nie geladen, `fehler` = das letzte Laden scheiterte. */
+  stand: 'laedt' | 'da' | 'fehler';
+  onErneut: () => void;
+  /** Angetippte Person, deren Notizen gerade geladen werden. */
+  laedtPerson: number | null;
+  /** Person, deren Notizen nicht geladen werden konnten. */
+  personFehler: { id: number; name: string } | null;
   /** Gewählte Person → Stufe 2; `null` → Stufe 1. */
   pickerPerson: { id: number; name: string } | null;
   levels: LevelChoice[];
@@ -61,6 +69,10 @@ interface SharersSheetProps {
 export function SharersSheet({
   songTitle,
   sharers,
+  stand,
+  onErneut,
+  laedtPerson,
+  personFehler,
   pickerPerson,
   levels,
   versionName,
@@ -85,19 +97,46 @@ export function SharersSheet({
             Wähle eine Person, um ihre geteilten Anmerkungen zu „{songTitle}" anzusehen –
             schreibgeschützt, in ihrer Ansicht. Übernehmen ist danach möglich.
           </p>
-          {sharers.length === 0 ? (
-            <p className={styles.pickHint}>Zurzeit teilt niemand Anmerkungen zu diesem Lied.</p>
-          ) : (
-            sharers.map((p) => (
-              <button key={p.id} className={styles.pickRow} onClick={() => onPickPerson(p)}>
-                <span className={styles.pickIni} aria-hidden="true">
-                  {initialen(p.name)}
-                </span>
-                <span className={styles.pickName}>{p.name}</span>
-                <Icon name="chev-right" size={16} className={styles.pickChev} />
-              </button>
-            ))
+          {stand === 'fehler' && (
+            <p className={styles.pickHint} role="alert">
+              Die Notizen konnten nicht geladen werden.
+              <br />
+              <TextKnopf onClick={onErneut}>Erneut versuchen</TextKnopf>
+            </p>
           )}
+          {personFehler && (
+            <p className={styles.pickHint} role="alert">
+              Die Notizen von {personFehler.name} konnten nicht geladen werden.
+              <br />
+              <TextKnopf onClick={() => onPickPerson(personFehler)}>Erneut versuchen</TextKnopf>
+            </p>
+          )}
+          {sharers.length === 0 && stand === 'laedt' && (
+            <p className={`${styles.pickHint} ${styles.pickLaden}`} role="status">
+              <Spinner /> Wird geladen …
+            </p>
+          )}
+          {sharers.length === 0 && stand === 'da' && (
+            <p className={styles.pickHint}>Zurzeit teilt niemand Anmerkungen zu diesem Lied.</p>
+          )}
+          {sharers.map((p) => (
+            <button
+              key={p.id}
+              className={styles.pickRow}
+              onClick={() => onPickPerson(p)}
+              aria-busy={laedtPerson === p.id}
+            >
+              <span className={styles.pickIni} aria-hidden="true">
+                {initialen(p.name)}
+              </span>
+              <span className={styles.pickName}>{p.name}</span>
+              {laedtPerson === p.id ? (
+                <Spinner />
+              ) : (
+                <Icon name="chev-right" size={16} className={styles.pickChev} />
+              )}
+            </button>
+          ))}
         </>
       ) : (
         <>

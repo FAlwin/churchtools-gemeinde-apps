@@ -93,7 +93,7 @@ export function verlegen(
 export function zuordnen(fo: Formular, feldId: string, bereich: Bereich): Formular {
   const da = bereichVon(fo, feldId);
   if (!da || da === bereich) return fo;
-  const { nurErste: _e, ...feld } = fo[da].find((f) => f.id === feldId)!;
+  const { nurErste: _e, unterKasten: _u, ...feld } = fo[da].find((f) => f.id === feldId)!;
   return mitFolge(
     { ...fo, [da]: fo[da].filter((f) => f.id !== feldId), [bereich]: [...fo[bereich], feld] },
     folge(fo).map((f) => f.id),

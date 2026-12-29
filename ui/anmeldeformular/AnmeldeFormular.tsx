@@ -8,7 +8,13 @@ import {
   type ReactNode,
 } from 'react';
 import { type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
-import { ersteFuelltAus, gefragt, mehrerePersonen, reihe } from '@shared/anmeldung/teilnehmende';
+import {
+  ersteFuelltAus,
+  gefragt,
+  kastenVon,
+  mehrerePersonen,
+  reihe,
+} from '@shared/anmeldung/teilnehmende';
 import { folge } from '@shared/anmeldung/mischen';
 import { aufteilen } from './abschnitte';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
@@ -463,10 +469,12 @@ export function AnmeldeFormular({
     <>
       {alleWarten && platzBanner}
       {platzHinweise(0)}
-      {fehler.includes('personen') && personenFehlt}
     </>
   );
-  const ersteIch = [...kopf, ...vorher, ...schluss].find((f) => ich.has(f));
+  const alleHier = [...kopf, ...vorher, ...schluss];
+  const ersteIch = alleHier.find((f) => ich.has(f));
+  const letzteIch = alleHier.filter((f) => ich.has(f)).at(-1);
+  const ichFehlt = ichHinweise && fehler.includes('personen') && personenFehlt;
   const angabenTitel = (
     <>
       <h2>
@@ -488,15 +496,22 @@ export function AnmeldeFormular({
   );
   // Steht der Preis ganz oben (G2), beginnt „Deine Angaben“ mit dem ersten Stück danach, das nach der Person fragt.
   const istAngabe = (f: Feld) => ich.has(f) || f.id === 'name' || f.id === 'mail';
-  const ersteAngabe = kopf.length ? undefined : [...vorher, ...schluss].find(istAngabe);
+  const ersteAngabe =
+    fuellt && kastenVon(e.wer) === null && !kopf.length ? alleHier.find(istAngabe) : undefined;
   /** Fragen am Stück, jede an ihrer Stelle – der Rahmen (`section`) kommt vom Aufrufer. */
   const stueck = (felder: Feld[]) => (
     <>
-      {ersteAngabe && felder.includes(ersteAngabe) && angabenTitel}
+      {ersteAngabe && felder.includes(ersteAngabe) && (
+        <>
+          {angabenTitel}
+          {!ersteIch && ichHinweise}
+        </>
+      )}
       {felder.map((f) => (
         <Fragment key={f.id}>
           {f === ersteIch && ichHinweise}
           {ich.has(f) ? personFeld(antworten.personen[0] ?? {}, 0, f) : anmeldungFeld(f)}
+          {f === letzteIch && ichFehlt}
         </Fragment>
       ))}
     </>
@@ -679,6 +694,7 @@ export function AnmeldeFormular({
               {angabenTitel}
               {stueck(kopf)}
               {!ersteIch && ichHinweise}
+              {!ersteIch && ichFehlt}
             </section>
           )}
           {schritt.mitPersonen &&

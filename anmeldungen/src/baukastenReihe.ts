@@ -139,6 +139,8 @@ function blockGrund(e: Aufbau, f: Feld, um: -1 | 1): string | null {
  */
 export function ziehSperre(lage: Lage & Aufbau, was: Feld | 'kasten', z: Ziel): string | null {
   if (was === 'kasten') return darf(lage, was, z);
+  // Frei sortiert geht jede Stelle; den Bereich bringt der Baustein selbst mit (`einfuegeStelle`).
+  if (freiSortierbar(lage.wer)) return null;
   const verbot = darfVerlegen(lage, was, z);
   const raus = z.bereich === 'anmeldung' && BEREICH_FEST[was.id] === 'person';
   if (!verbot || !raus || !bereichVon(lage.formular, was.id)) return verbot;

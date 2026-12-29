@@ -181,6 +181,20 @@ describe('Vorbereiten geführt (A4): alle alten Karten und Knöpfe sind erreichb
     expect(karte('Formular').textContent).toMatch(/Teilnehmende/);
   });
 
+  it('festes Zahlungsziel: steht auf der Karte; passt der Anmeldeschluss nicht mehr (auch aus ChurchTools), steht der Grund dabei', () => {
+    const e = kostet('DE02120300000000202051');
+    e.bezahlung = { ...e.bezahlung, fristTage: 0, fristAm: '2026-11-10' };
+    const a = (bis: string | null) => ({ ab: AB, bis, maxPlaetze: 20, warteliste: true });
+    zeigen({ e, a: a('2026-11-10T22:59:00Z') });
+    wechsle('Preis');
+    expect(karte('Bezahlung').textContent).toMatch(/bis .*10\.11\.2026/);
+    expect(karte('Bezahlung').textContent).not.toMatch(/Anmeldeschluss/);
+    cleanup();
+    zeigen({ e, a: a('2026-11-20T22:59:00Z') });
+    wechsle('Preis');
+    expect(karte('Bezahlung').textContent).toMatch(/liegt vor dem Anmeldeschluss/);
+  });
+
   it('Schritt 3: Preise (Grundpreis), Bezahlung und „Probe rechnen“ – dieses eingeklappt', () => {
     const { onOeffnen } = zeigen();
     wechsle('Preis & Bezahlen');

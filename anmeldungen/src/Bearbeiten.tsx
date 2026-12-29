@@ -7,17 +7,8 @@ import { Segment } from '@ui/bedienung/Segment';
 import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { mailGueltig, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import {
-  NACHNAME,
-  ZWECK_MAX,
-  ibanGueltig,
-  ibanNormal,
-  ibanText,
-  pruefeBezahlung,
-  verwendungszweck,
-  type Bezahlung,
-} from '@shared/anmeldung/bezahlung';
-import { zahlartenFuer } from '@shared/anmeldung/zahlung';
+import type { Bezahlung } from '@shared/anmeldung/bezahlung';
+import { fristAmProblem } from '@shared/anmeldung/zahlungsziel';
 import {
   anmeldeLink,
   mitGewaehltemTermin,
@@ -31,17 +22,16 @@ import {
   kalenderListe,
   legeTerminAn,
   speichereAnmeldung,
-  speichereBezahlung,
   termineIn,
   type AnmeldeEinstellungen,
 } from './einrichten';
+import { schlussPruefen } from './bezahlungSpeichern';
 import { VERLAUF_BLEIBT, datumText, schlussVorLoeschenText } from './anzeige';
 import { ablaeufeEinrichten, type AblaufStand } from './ablaeufe';
 import { anmeldeschlussAm, letzterAnmeldetag } from '@shared/anmeldung/ablaeufe';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { useSpeichern } from './useSpeichern';
 import f from './Formular.module.scss';
-import s from './Startseite.module.scss';
 import { plusTage } from '@shared/ct/datum';
 
 /**
@@ -370,6 +360,7 @@ export function AnmeldungFenster({
   kontakt,
   zeitzone,
   loeschDatum: geloeschtAm,
+  bezahlung,
   onClose,
   onGespeichert,
 }: {
@@ -384,6 +375,8 @@ export function AnmeldungFenster({
    * späterer Anmeldeschluss lässt sich nicht speichern.
    */
   loeschDatum: string | null;
+  /** Ein festes Zahlungsziel verlangt einen Anmeldeschluss, der nicht danach liegt (`zahlungsziel.ts`). */
+  bezahlung: Bezahlung;
   onClose: () => void;
   onGespeichert: () => void;
 }) {
@@ -392,6 +385,7 @@ export function AnmeldungFenster({
   const [bis, setBis] = useState(tagVon(anmeldung.bis));
   const spaetestens = geloeschtAm ? letzterAnmeldetag(geloeschtAm) : null;
   const bisPasst = spaetestens === null || (!!bis && bis <= spaetestens);
+  const zielProblem = fristAmProblem(bezahlung, bis || null);
   const [max, setMax] = useState(anmeldung.maxPlaetze === null ? '' : String(anmeldung.maxPlaetze));
   const [warteliste, setWarteliste] = useState(anmeldung.warteliste);
   const [zeigen, setZeigen] = useState(plaetze.zeigen);
@@ -405,6 +399,7 @@ export function AnmeldungFenster({
     (maxZahl === null || (Number.isInteger(maxZahl) && maxZahl > 0)) &&
     (!ab || !bis || ab <= bis) &&
     bisPasst &&
+    !zielProblem &&
     Number.isInteger(Number(knapp)) &&
     Number(knapp) > 0 &&
     mailOk;
@@ -419,6 +414,7 @@ export function AnmeldungFenster({
           disabled={!gueltig || arbeitet}
           onClick={() =>
             speichern(async () => {
+              await schlussPruefen(id, bis ? anmeldeschlussAm(bis, zeitzone) : null);
               await speichereAnmeldung(id, {
                 maxPlaetze: maxZahl,
                 warteliste,
@@ -463,6 +459,9 @@ export function AnmeldungFenster({
           Am {datumText(geloeschtAm)} entfernt ChurchTools alle Anmeldungen (Datenschutz).{' '}
           {schlussVorLoeschenText(geloeschtAm)}
         </p>
+      )}
+      {zielProblem && (
+        <p className={f.fehler}>{zielProblem} Das Zahlungsziel änderst du bei „Bezahlung“.</p>
       )}
       {!ab && <p className={f.hinweis}>Ohne Beginn nimmt ChurchTools keine Anmeldungen an.</p>}
       <label className={f.feld}>
@@ -528,172 +527,6 @@ export function AnmeldungFenster({
       ) : (
         <p className={f.fehler}>Bitte eine gültige E-Mail-Adresse eintragen.</p>
       )}
-      <Fehler text={fehler} />
-    </Sheet>
-  );
-}
-
-// ── Bezahlung ───────────────────────────────────────────────────────────────────────────────────
-
-/**
- * **Bezahlung** (A4): Konto, Zahlungsfrist, Verwendungszweck. Die IBAN wird beim Tippen geprüft
- * (`ibanGueltig`); gespeichert wird nur, was `pruefeBezahlung` durchlässt.
- */
-export function BezahlungFenster({
-  id,
-  bezahlung,
-  kostet,
-  zahlarten,
-  onClose,
-  onGespeichert,
-}: {
-  id: number;
-  bezahlung: Bezahlung;
-  /** Kann die Anmeldung etwas kosten (`kannEtwasKosten`)? */
-  kostet: boolean;
-  /** Die Zahlarten der Gemeinde (A7-2) – hier nur an- und abwählen. */
-  zahlarten: string[];
-  onClose: () => void;
-  onGespeichert: () => void;
-}) {
-  const [inhaber, setInhaber] = useState(bezahlung.kontoinhaber);
-  const [iban, setIban] = useState(ibanText(bezahlung.iban));
-  const [bic, setBic] = useState(bezahlung.bic);
-  const [frist, setFrist] = useState(String(bezahlung.fristTage));
-  const [zweck, setZweck] = useState(bezahlung.zweck);
-  const [ohne, setOhne] = useState(bezahlung.ohneZahlarten ?? []);
-  const { arbeitet, fehler, speichern } = useSpeichern(onGespeichert);
-
-  const neu: Bezahlung = {
-    kontoinhaber: inhaber.trim(),
-    iban: ibanNormal(iban),
-    bic: ibanNormal(bic),
-    fristTage: frist === '' ? -1 : Number(frist),
-    zweck: zweck.trim(),
-    // Nur, was es bei der Gemeinde (noch) gibt – eine entfernte Zahlart der Gemeinde fällt hier mit weg.
-    ohneZahlarten: ohne.filter((z) => zahlarten.includes(z)),
-  };
-  const gewaehlt = zahlartenFuer(zahlarten, neu.ohneZahlarten ?? []);
-  const probleme = [
-    ...pruefeBezahlung(neu),
-    ...(zahlarten.length > 0 && gewaehlt.length === 0
-      ? ['Bitte mindestens eine Zahlart wählen.']
-      : []),
-  ];
-
-  return (
-    <Sheet
-      title="Bezahlung"
-      onClose={onClose}
-      beschaeftigt={arbeitet}
-      knoepfe={
-        <FensterKnopf
-          disabled={probleme.length > 0 || arbeitet}
-          onClick={() => speichern(() => speichereBezahlung(id, neu))}
-        >
-          {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
-        </FensterKnopf>
-      }
-    >
-      <p className={f.hinweis}>
-        Die Bankverbindung steht im Anmeldeformular und in der Bestätigung – sie ist öffentlich
-        lesbar. Bitte nur das Konto der Gemeinde eintragen.
-      </p>
-      {kostet && !neu.iban && (
-        <p className={f.fehler}>Es gibt Preise, aber noch keine Bankverbindung.</p>
-      )}
-      <label className={f.feld}>
-        <span>Kontoinhaber</span>
-        <input
-          className={f.eingabe}
-          value={inhaber}
-          maxLength={70}
-          autoComplete="off"
-          placeholder="z. B. Evangeliumschristen-Gemeinde e.V."
-          onChange={(e) => setInhaber(e.target.value)}
-        />
-      </label>
-      <label className={f.feld}>
-        <span>IBAN</span>
-        <input
-          className={f.eingabe}
-          value={iban}
-          maxLength={42}
-          autoComplete="off"
-          spellCheck={false}
-          placeholder="DE00 0000 0000 0000 0000 00"
-          aria-label="IBAN"
-          onChange={(e) => setIban(e.target.value)}
-        />
-        {neu.iban &&
-          (ibanGueltig(neu.iban) ? (
-            <small className={f.gut}>IBAN stimmt (Prüfziffer passt).</small>
-          ) : (
-            <small className={f.fehler}>
-              Die IBAN stimmt nicht. Bitte Ziffer für Ziffer prüfen.
-            </small>
-          ))}
-      </label>
-      <label className={f.feld}>
-        <span>BIC (freiwillig)</span>
-        <input
-          className={f.eingabe}
-          value={bic}
-          maxLength={11}
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(e) => setBic(e.target.value)}
-        />
-      </label>
-      <label className={f.feld}>
-        <span>Zahlungsfrist in Tagen nach der Anmeldung (0 = keine)</span>
-        <input
-          className={f.eingabe}
-          inputMode="numeric"
-          value={frist}
-          onChange={(e) => setFrist(e.target.value.replace(/\D/g, ''))}
-        />
-      </label>
-      <label className={f.feld}>
-        <span>Verwendungszweck</span>
-        <input
-          className={f.eingabe}
-          value={zweck}
-          maxLength={ZWECK_MAX}
-          aria-label="Verwendungszweck"
-          onChange={(e) => setZweck(e.target.value)}
-        />
-        <small className={f.hinweis}>
-          {NACHNAME} wird durch den Nachnamen ersetzt, z. B. „{verwendungszweck(zweck, 'Müller')}“.
-        </small>
-      </label>
-      <div className={f.feld}>
-        <span>Zahlarten bei dieser Veranstaltung</span>
-        <div className={s.chips}>
-          {zahlarten.map((z) => (
-            <button
-              key={z}
-              type="button"
-              className={s.filterChip}
-              aria-pressed={!ohne.includes(z)}
-              onClick={() => setOhne(ohne.includes(z) ? ohne.filter((x) => x !== z) : [...ohne, z])}
-            >
-              {ohne.includes(z) ? z : `✓ ${z}`}
-            </button>
-          ))}
-        </div>
-        <small className={f.hinweis}>
-          Die Liste legt die Gemeinde fest („Einstellungen“). Beim Abhaken von „bezahlt“ stehen nur
-          die gewählten zur Wahl.
-        </small>
-      </div>
-      {probleme
-        .filter((p) => !p.startsWith('Die IBAN'))
-        .map((p) => (
-          <p key={p} className={f.fehler}>
-            {p}
-          </p>
-        ))}
       <Fehler text={fehler} />
     </Sheet>
   );

@@ -44,7 +44,6 @@ import {
   legeVeranstaltungAn,
   speichereAnmeldung,
   plaetzeUebernehmen,
-  speichereBezahlung,
   standardMailAn,
   STATUS,
   archivListe,
@@ -57,6 +56,7 @@ import {
   verschieben,
   wiederherstellen,
 } from './einrichten';
+import { speichereBezahlung } from './bezahlungSpeichern';
 import {
   feldEntfernen,
   feldSpeichern,
@@ -1303,7 +1303,15 @@ describe('Verwalten (A4-Nachtrag)', () => {
       artId: 5,
       vorlage: 'freizeit',
     });
+    await aendereEinstellungen(quelle, (e) => ({
+      ...e,
+      bezahlung: { ...e.bezahlung, fristTage: 0, fristAm: '2026-05-01' },
+    }));
     const kopie = await kopiereVeranstaltung(quelle, 'Freizeit 2027');
+    // Ein festes Zahlungsziel gehört zur Quelle: Die Kopie hat wieder die übliche Frist.
+    expect(einstellungenLesen(gruppen.get(kopie)!.note)!.bezahlung).not.toHaveProperty('fristAm');
+    expect(einstellungenLesen(gruppen.get(kopie)!.note)!.bezahlung.fristTage).toBe(14);
+    expect(einstellungenLesen(gruppen.get(quelle)!.note)!.bezahlung.fristAm).toBe('2026-05-01');
     expect(einstellungenLesen(gruppen.get(kopie)!.note)!.bezahlung.zweck).toBe(
       'Freizeit 2027 [Nachname]',
     );

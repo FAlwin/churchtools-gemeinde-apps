@@ -38,6 +38,9 @@ describe('csvLesen', () => {
     expect(r.trennzeichen).toBe(';');
     expect(r.zeilen[0].felder).toEqual(['Anna', 'Ja']);
   });
+  it('ein Semikolon in einer Überschrift der Komma-Datei täuscht nicht', () => {
+    expect(lesen('Name,Lob; Preis\nAnna,Ja').trennzeichen).toBe(',');
+  });
   it('fehlende Felder am Ende sind leer, zusätzliche leere stören nicht', () => {
     expect(lesen('Name;A;B\nAnna\nBen;1;2;;').zeilen.map((z) => z.felder)).toEqual([
       ['Anna', '', ''],

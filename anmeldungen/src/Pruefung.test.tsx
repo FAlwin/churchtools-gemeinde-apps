@@ -52,7 +52,7 @@ describe('Abschnitt „Anmelden“', () => {
     screen.findByRole('region', { name: 'Wer darf sich mit eigenem Zugang anmelden?' });
   /** Mit installierter Erweiterung steht die Altersgruppe immer im Abschnitt – sie allein sähe nach „alles fertig“ aus. */
   const inOrdnung = (id: string): Befund => ({
-    punkt: { ...offen.punkt, id, titel: id } as Befund['punkt'],
+    punkt: { ...offen.punkt, id, titel: id },
     stand: { art: 'ok' },
   });
   const mit = (a: { ohneAnmelden?: boolean; anmeldenNiemand?: boolean; befunde?: Befund[] }) => {

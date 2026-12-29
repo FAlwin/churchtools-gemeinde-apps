@@ -6,5 +6,5 @@
 
 ### Doku (Organigramm)
 
-- Version `organigramm-v1.1.0`: Stand-Zeile und Abschnitt „Von v1.0.0 auf v1.1.0“ in `docs/betrieb/ORGANIGRAMM.md`; dort steht
+- Version `organigramm-v1.1.0`: Stand in `CLAUDE.md`, Stand-Zeile und Abschnitt „Von v1.0.0 auf v1.1.0“ in `docs/betrieb/ORGANIGRAMM.md`; dort steht
   „ab v1.1.0“ statt der internen Bezeichnung „ER-5b“.

@@ -73,7 +73,7 @@ describe('Schritte von „Vorbereiten“ (A4): erledigt', () => {
       [kostenlos({ termin: null }), AB],
       [kostenlos({ termin: null }), null],
     ] as const) {
-      const roh = schritteBisZurFreigabe(e, { ab }, ZONE);
+      const roh = schritteBisZurFreigabe(e, { ab, bis: null }, ZONE);
       const soll =
         roh.find((x) => x.id === 'termin')!.fertig && roh.find((x) => x.id === 'anmeldung')!.fertig;
       expect(fertig(stand({ e, a: { ab, bis: null, maxPlaetze: null } })).wann).toBe(soll);

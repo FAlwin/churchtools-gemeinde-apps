@@ -846,6 +846,34 @@ vorhandene Veranstaltung ändert sich erst, wenn man sie speichert.
 
 </details>
 
+### TF-ANM-27 · Festes Zahlungsziel
+
+**Das brauchst du:** Eine freigegebene Veranstaltung mit Preis, Bankverbindung und Warteliste in der Test-Instanz und das neu
+hochgeladene Formular.
+
+**Das muss passieren:** Ein festes Datum steht überall, wo bisher die Tage standen, und passt immer zum Anmeldeschluss.
+
+1. Karte **Bezahlung → Bearbeiten → Festes Datum**, ohne dass ein Anmeldeschluss eingetragen ist: Es steht da, dass zuerst ein
+   Anmeldeschluss nötig ist; **Speichern** ist gesperrt.
+2. Bei „Anmeldung“ einen Anmeldeschluss eintragen, dann ein Zahlungsziel davor wählen: gesperrt mit Grund. Am selben Tag: Es lässt
+   sich speichern, die Karte zeigt „bis …“.
+3. Den Anmeldeschluss hinter das Zahlungsziel verschieben oder leeren: gesperrt mit Grund.
+4. Den Anmeldeschluss in ChurchTools selbst hinter das Zahlungsziel verschieben, die Veranstaltung neu öffnen: Der Grund steht an
+   der Karte „Bezahlung“. Danach zurückstellen.
+5. Sich über das Formular anmelden: Die Bestätigung nennt das Datum und den Satz „Ist dieser Tag schon vorbei, überweise bitte
+   gleich.“ „Deine Anmeldung“ nennt dasselbe Datum.
+6. Bei einer Rundmail die Vorlage „Zahlungserinnerung“ wählen: Das Datum steht im Text (nicht abschicken).
+7. Die Veranstaltung kopieren: Die Kopie hat wieder „14 Tage nach der Anmeldung“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/zahlungsziel.ts`, `shared/anmeldung/bezahlungSchema.ts`, `anmeldungen/src/bezahlungSpeichern.ts`, `anmeldungen/src/BezahlungFenster.tsx`, `ui/anmeldeformular/DeineAnmeldung.tsx`
+- **Automatisiert:** ja für die Regeln – `zahlungsziel.test.ts`, `bezahlungSpeichern.test.ts`, `BezahlungFenster.test.tsx`, `ablaeufe.test.ts`, `bewegung.test.ts`, `rundmail.test.ts`, `abmelden.test.tsx`
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
 ### TF-ANM-31 · Baukasten: warum sich eine Frage nicht weiter verschieben lässt
 
 **Das brauchst du:** Eine Veranstaltung mit „Weitere Personen“ und eine mit „Kinder anmelden“, jeweils mit „Bemerkungen“ und
@@ -868,7 +896,7 @@ vorhandene Veranstaltung ändert sich erst, wenn man sie speichert.
 
 - **Priorität:** normal
 - **Betrifft:** `anmeldungen/src/baukastenReihe.ts`, `anmeldungen/src/Baukasten.tsx`, `anmeldungen/src/FeldWerkzeug.tsx`, `anmeldungen/src/hinweise.ts`
-- **Automatisiert:** ja für die Regeln – `baukastenReihe.test.ts`, `Baukasten.test.tsx`; im Browser mit der Demo durchgeklickt („Weitere Personen“, Rechner und 375 px)
+- **Automatisiert:** ja für die Regeln – `baukastenReihe.test.ts`, `Baukasten.test.tsx`; im Browser mit der Demo durchgeklickt („Weitere Personen“ am Rechner und in 375 px, „Kinder anmelden“ in 375 px)
 - **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
 
 </details>

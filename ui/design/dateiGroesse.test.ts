@@ -63,7 +63,6 @@ const OBERGRENZEN: Record<string, number> = {
   'dienstplaner/src/useEinteilen.tsx': 900,
   'shared/ct/schreibKern.ts': 900,
   'ui/anmeldeformular/AnmeldeFormular.tsx': 900,
-  'anmeldungen/src/Bearbeiten.tsx': 850,
   'shared/anmeldung/tabelle.ts': 850,
   'shared/website/freigabe.ts': 850,
   'protokolle/src/Sitzungen.tsx': 850,

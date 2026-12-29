@@ -9,6 +9,7 @@
  */
 import { tagPunkt } from '../ct/datum';
 import { bankZeilen } from './bezahlung';
+import { fristAn } from './zahlungsziel';
 import { grussZeilen } from './bewegung';
 import type { OeffentlicheEinstellungen } from './formular';
 import type { ListenAnmeldung } from './liste';
@@ -118,13 +119,14 @@ export type RundmailVorlage = 'leer' | 'zahlung' | 'vorab';
 
 /**
  * **Die Vorlagen** (Alwin, 22.10.2026: leer, Zahlungserinnerung, Infos vorab) – Betreff und Text, frei änderbar. Die
- * Zahlungserinnerung nimmt Bankdaten und Verwendungszweck aus der Karte „Bezahlung“, „Infos vorab“ Datum und Ort aus
+ * Zahlungserinnerung nimmt Bankdaten, Verwendungszweck und ein festes Zahlungsziel aus der Karte „Bezahlung“, „Infos vorab“ Datum und Ort aus
  * dem Termin.
  */
 export function rundmailVorlage(
   art: RundmailVorlage,
   e: OeffentlicheEinstellungen,
   veranstaltung: string,
+  heute: string,
 ): { betreff: string; text: string } {
   if (art === 'leer') return { betreff: '', text: '' };
   const gruss = grussZeilen(e, veranstaltung);
@@ -132,7 +134,10 @@ export function rundmailVorlage(
   if (art === 'zahlung') {
     const b = e.bezahlung;
     const bank = b.iban
-      ? [du ? 'Bitte überweise ihn an:' : 'Bitte überweist ihn an:', ...bankZeilen(b, '[Nachname]')]
+      ? [
+          `Bitte ${du ? 'überweise' : 'überweist'} ihn${fristAn(b, heute)} an:`,
+          ...bankZeilen(b, '[Nachname]'),
+        ]
       : [du ? 'Wie du bezahlst, sagen wir dir noch.' : 'Wie ihr bezahlt, sagen wir euch noch.'];
     return {
       betreff: `${veranstaltung}: Bitte noch überweisen`,

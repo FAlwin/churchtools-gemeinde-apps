@@ -49,7 +49,7 @@ export function SchrittLeiste({
       {darf && (
         <div className={e.naechst}>
           <span>
-            <b>Nächster Schritt:</b> {n.satz}
+            <b>Nächster Schritt:</b> {jetzt.satz ?? n.satz}
           </span>
           <FensterKnopf onClick={() => onSchritt(jetzt.id)}>{n.knopf}</FensterKnopf>
         </div>

@@ -742,7 +742,7 @@ wird entzogen, ein zweiter Durchlauf ändert nichts.
 2. Mit dem ersten Konto öffnen: „Erst einrichten“ → **Einrichten**. Unter der Auswahl steht, wer die Anmeldungen schon heute sieht
    (z. B. wer das Paket hochgeladen hat). Nur wenn dort niemand steht, geht es ohne Auswahl nicht weiter.
 3. Einen Status und eine Rolle in einer Gruppe wählen, **Weiter**; bei den Teams nichts wählen (dafür TF-ANM-24), **Weiter**; Status, Standort, Bereich für neue Personen wählen, **Weiter**; bei „Wer darf sich mit eigenem Zugang anmelden?“ alles abwählen
-   (dafür TF-ANM-26), **Weiter**.
+   (dafür TF-ANM-29), **Weiter**.
 4. **Vorschau:** Drei Ablagen, jede Rolle, die Angaben für neue Personen und – wenn es ihn noch nicht gibt – der Gruppentyp
    stehen da; „Mehr“ klappt die einzelnen Rechte auf. Bis hier ist in ChurchTools nichts geändert. Speichern: jede Zeile bekommt ihren Haken.
 5. **Weiter zur Adresse** → Formular-Adresse eintragen und speichern. Die Startseite mit den Veranstaltungen erscheint.
@@ -817,7 +817,7 @@ Nichts wird ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf änder
 
 </details>
 
-### TF-ANM-26 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
+### TF-ANM-29 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
 
 **Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen und der Erweiterung „Anmelden“ (**nie die Live-Instanz**), dein Konto mit
 „Berechtigungen verwalten“, ein Konto mit einem Status, der „Anmelden“ noch **nicht** sieht, und eine offene Veranstaltung. Die

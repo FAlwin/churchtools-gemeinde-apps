@@ -24,6 +24,7 @@ function satz(b: Befund, ablagen: readonly KategorieAngabe[]): string {
   if (b.stand.art === 'ok') return 'in Ordnung';
   if (b.stand.art === 'nichtPruefbar') return 'nicht prüfbar';
   if (b.stand.art === 'weggelassen') return 'weggelassen';
+  if (b.punkt.art === 'eigen' && b.punkt.offenText) return b.punkt.offenText;
   if (istVonHand(b.punkt)) return 'fehlt, das trägst du von Hand ein';
   if (entzogenBei(b).length > 0) {
     const fehlt = b.stand.rechte.map((r) => rechtText(r, ablagen)).join(', ');

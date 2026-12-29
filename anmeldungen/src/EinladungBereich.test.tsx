@@ -1,58 +1,47 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { EinladungBereich } from './EinladungBereich';
 import { einladungEinrichten, einladungLesen } from './einladung';
 
-/** Der Bereich „Einladung zu ChurchTools“ im Fenster „Einstellungen der Gemeinde“ (L4) – Lesen/Einrichten ersetzt. */
+/** Der Bereich „Einladung zu ChurchTools“ im Fenster „Einstellungen der Gemeinde“ (L4) – Lesen ersetzt. */
 vi.mock('./einladung', () => ({ einladungLesen: vi.fn(), einladungEinrichten: vi.fn() }));
 const lesen = vi.mocked(einladungLesen);
-const einrichten = vi.mocked(einladungEinrichten);
-afterEach(cleanup);
-
-const knopf = () => screen.queryByRole('button', { name: 'Einrichten' });
+const knopf = () => screen.queryByRole('button', { name: 'Einrichten …' });
 
 describe('Bereich „Einladung zu ChurchTools“', () => {
-  it('nicht eingerichtet: Knopf „Einrichten“; danach frisch gelesen → „Eingerichtet“ mit Gruppe, kein Knopf', async () => {
-    lesen
-      .mockResolvedValueOnce({ art: 'fehlt' })
-      .mockResolvedValueOnce({ art: 'eingerichtet', id: 77, name: 'Zugang zu ChurchTools' });
-    einrichten.mockResolvedValue({ id: 77, name: 'Zugang zu ChurchTools' });
-    render(<EinladungBereich bereit />);
+  it('nicht eingerichtet: „Einrichten …“ führt in die Einrichtung und schreibt selbst nichts', async () => {
+    lesen.mockResolvedValue({ art: 'fehlt' });
+    const onEinrichten = vi.fn();
+    render(<EinladungBereich onEinrichten={onEinrichten} />);
     expect(await screen.findByText('Noch nicht eingerichtet.')).toBeTruthy();
     fireEvent.click(knopf()!);
-    expect(
-      await screen.findByText(/Eingerichtet: Gruppe „Zugang zu ChurchTools“ \(Nr\. 77\)/),
-    ).toBeTruthy();
-    expect(einrichten).toHaveBeenCalledTimes(1);
+    expect(onEinrichten).toHaveBeenCalledTimes(1);
+    expect(einladungEinrichten).not.toHaveBeenCalled();
+  });
+
+  it('ohne „Berechtigungen verwalten“: kein Knopf, sondern an wen man sich wendet', async () => {
+    lesen.mockResolvedValue({ art: 'unvollstaendig', id: 7, name: 'Zugang', was: ['den Ablauf'] });
+    render(<EinladungBereich />);
+    const text = (await screen.findByText(/nicht vollständig eingerichtet/)).textContent;
+    expect(text).toContain('Es fehlt: den Ablauf.');
+    expect(text).toContain('Berechtigungen verwalten darf');
     expect(knopf()).toBeNull();
   });
 
-  it('vorübergehender Fehler beim Lesen: Meldung und „Noch einmal versuchen“ – kein „Einrichten“', async () => {
+  it('eingerichtet: Gruppe genannt, kein Knopf; ein entzogenes Recht wird gesagt', async () => {
+    lesen.mockResolvedValue({ art: 'eingerichtet', id: 77, name: 'Zugang', rechtEntzogen: true });
+    render(<EinladungBereich onEinrichten={vi.fn()} />);
+    const text = (await screen.findByText(/Eingerichtet: Gruppe „Zugang“ \(Nr\. 77\)/)).textContent;
+    expect(text).toContain('in ChurchTools entzogen');
+    expect(knopf()).toBeNull();
+  });
+
+  it('vorübergehender Fehler beim Lesen: Meldung und „Noch einmal versuchen“ – kein „Einrichten …“', async () => {
     lesen.mockRejectedValue(new ApiError(503, 'ChurchTools antwortet nicht.'));
-    render(<EinladungBereich bereit />);
+    render(<EinladungBereich onEinrichten={vi.fn()} />);
     expect(await screen.findByRole('button', { name: 'Noch einmal versuchen' })).toBeTruthy();
     expect(knopf()).toBeNull();
-  });
-
-  it('Einrichten scheitert: Fehler steht da, der Bereich zeigt den neuen Stand', async () => {
-    lesen.mockResolvedValue({ art: 'fehlt' });
-    einrichten.mockRejectedValue(new ApiError(409, 'Zwei Gruppen „Zugang zu ChurchTools“.'));
-    render(<EinladungBereich bereit />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Einrichten' }));
-    expect(await screen.findByText(/Zwei Gruppen/)).toBeTruthy();
-    expect(lesen).toHaveBeenCalledTimes(2);
-  });
-
-  it('Einstellungen noch nicht gespeichert: Knopf gesperrt, mit Hinweis', async () => {
-    lesen.mockResolvedValue({ art: 'fehlt' });
-    render(<EinladungBereich bereit={false} />);
-    expect(
-      (await screen.findByRole<HTMLButtonElement>('button', { name: 'Einrichten' })).disabled,
-    ).toBe(true);
-    expect(
-      screen.getByText('Erst die Einstellungen oben speichern, dann einrichten.'),
-    ).toBeTruthy();
   });
 });

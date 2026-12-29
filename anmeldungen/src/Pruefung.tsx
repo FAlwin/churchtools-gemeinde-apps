@@ -7,7 +7,8 @@ import {
   abschnittVon,
   type Abschnitt,
 } from '@shared/anmeldung/einrichtungSoll';
-import { FRAGE_NEUE_PERSONEN, FRAGE_TEAMS, FRAGE_ZUGRIFF } from './Assistent';
+import { NIEMAND_ANMELDEN, OHNE_ANMELDEN } from '@shared/anmeldung/anmeldenSoll';
+import { FRAGE_ANMELDEN, FRAGE_NEUE_PERSONEN, FRAGE_TEAMS, FRAGE_ZUGRIFF } from './Assistent';
 import { ladePruefung } from './einrichtungDaten';
 import f from './Formular.module.scss';
 
@@ -42,6 +43,12 @@ const ABSCHNITTE: {
     frage: FRAGE_NEUE_PERSONEN,
   },
   {
+    id: 'anmelden',
+    titel: 'Wer darf sich mit eigenem Zugang anmelden?',
+    text: 'Die Seite „Anmelden“ für alle mit Zugang zu ChurchTools und die Einladung dorthin.',
+    frage: FRAGE_ANMELDEN,
+  },
+  {
     id: 'gruppenart',
     titel: 'Gruppentyp',
     text: 'Daran erkennt die Erweiterung Veranstaltungen mit Anmeldung.',
@@ -61,17 +68,21 @@ export function Pruefung({ onAssistent }: { onAssistent: (schritt: number | null
     fehlerText: (text) => `Nicht prüfbar: ${text}`,
   });
   if (!daten) return statt;
-  const { befunde, ohneAuswahl, vorgabenOffen, neu: nieFertig } = daten;
+  const { befunde, ohneAuswahl, vorgabenOffen, ohneAnmelden, anmeldenNiemand } = daten;
   const abschnitte: PruefAbschnitt[] = ABSCHNITTE.map(({ frage, ...a }) => ({
     ...a,
     befunde: befunde.filter((b) => abschnittVon(b.punkt) === a.id),
     onAendern: frage === undefined ? undefined : () => onAssistent(frage),
+    // Nicht installiert oder für niemanden ausgewählt ist kein Mangel – aber gesagt gehört es: Die Altersgruppe allein sähe
+    // sonst nach „alles fertig“ aus.
+    ...(a.id === 'anmelden' && ohneAnmelden && { text: OHNE_ANMELDEN, leer: null }),
+    ...(a.id === 'anmelden' && anmeldenNiemand && { text: `${a.text} ${NIEMAND_ANMELDEN}` }),
   }));
   // „Beheben …“ geht gleich zur Vorschau – außer es fehlt eine Antwort: Wurde nie (fertig) eingerichtet, wer Zugriff bekommt;
   // fehlt eine Angabe für neue Personen, diese.
   const vorgabenFragen =
     vorgabenOffen && befunde.some((b) => b.punkt.id === VORGABEN_PUNKT && b.stand.art === 'fehlt');
-  const beheben = nieFertig ? FRAGE_ZUGRIFF : vorgabenFragen ? FRAGE_NEUE_PERSONEN : null;
+  const beheben = daten.neu ? FRAGE_ZUGRIFF : vorgabenFragen ? FRAGE_NEUE_PERSONEN : null;
   return (
     <Pruefliste
       abschnitte={abschnitte}

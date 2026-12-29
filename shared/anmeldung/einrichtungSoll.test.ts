@@ -76,6 +76,7 @@ const AUSWAHL: Auswahl = {
   status: [0, 3],
   gruppen: [{ id: 7, rollen: [71] }],
   teams: [{ id: 9, einrichten: [91], bearbeiten: [92], kalender: [2] }],
+  einladung: false,
   weggelassen: ['status:0'],
   fertig: true,
 };
@@ -83,12 +84,24 @@ const AUSWAHL: Auswahl = {
 describe('Auswahl', () => {
   it('Speicherform hin und zurück; Status 0 bleibt eine gültige Nummer', () => {
     expect(auswahlAus(JSON.parse(JSON.stringify(AUSWAHL)))).toEqual(AUSWAHL);
+    // Gespeichert vor ER-6c: ohne „Anmelden“ und Einladung – nie gefragt, nichts gewählt.
+    const { einladung: _, ...alt } = AUSWAHL;
+    expect(auswahlAus(JSON.parse(JSON.stringify(alt)))).toEqual(AUSWAHL);
+    const mit = { ...AUSWAHL, anmelden: [], einladung: true };
+    expect(auswahlAus(JSON.parse(JSON.stringify(mit)))).toEqual(mit);
   });
   it('Unsinn: nur das Lesbare; eine Gruppe ohne Rolle zählt nicht', () => {
     expect(auswahlAus(null)).toBeNull();
     expect(
       auswahlAus({ status: [null, 3, -1], gruppen: [{ id: 7, rollen: [] }, null, { id: 0 }] }),
-    ).toEqual({ status: [3], gruppen: [], teams: [], weggelassen: [], fertig: false });
+    ).toEqual({
+      status: [3],
+      gruppen: [],
+      teams: [],
+      einladung: false,
+      weggelassen: [],
+      fertig: false,
+    });
   });
   it('Vorschlag = wer die Erweiterung heute sieht; sonst niemand, auch nicht „alle Mitglieder“', () => {
     const gruppen = gruppenAusSummary({
@@ -152,7 +165,14 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
         { authId: 99, dataId: 5 },
       ]);
   });
-  const leer: Auswahl = { status: [], gruppen: [], teams: [], weggelassen: [], fertig: false };
+  const leer: Auswahl = {
+    status: [],
+    gruppen: [],
+    teams: [],
+    einladung: false,
+    weggelassen: [],
+    fertig: false,
+  };
   const punkte = (a: Auswahl = leer) =>
     punkteAus(a, TRAEGER, (z) => `${z.art} ${z.id}`, [{ id: 9, rollen: [91] }]);
   const los = (a?: Auswahl) =>

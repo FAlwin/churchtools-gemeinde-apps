@@ -900,3 +900,33 @@ hochgeladene Formular.
 - **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
 
 </details>
+
+### TF-ANM-32 · Baukasten: Felder frei mischen, wenn sich eine Person anmeldet
+
+**Das brauchst du:** Eine Veranstaltung ohne „Weitere Personen“ und ohne „Kinder anmelden“, noch ohne Anmeldungen, mit
+„Geburtsdatum“, „Allergien“, „Telefon“, „Bemerkungen“ und einem Preis mit Auswahl. Das neue Formular liegt auf dem Webspace. Einmal
+am Rechner, einmal am Handy.
+
+**Das muss passieren:** Jedes Feld lässt sich an jede Stelle setzen, und Gäste sehen genau diese Reihenfolge.
+
+1. Im Baukasten „Bemerkungen“ zwischen „Geburtsdatum“ und „Allergien“ ziehen (am Handy: antippen und mit den Pfeilen). Oben steht
+   „Verschoben.“, das Feld bleibt dort.
+2. Den Preis ganz nach oben setzen: Direkt darunter beginnt „Deine Angaben“.
+3. Aus der Leiste „Adresse“ zwischen zwei Felder ziehen: Sie landet genau dort.
+4. „Vorschau“ öffnen und das öffentliche Formular neu laden: Die Reihenfolge ist überall dieselbe. Eine Test-Anmeldung abschicken:
+   Alle Antworten stehen in der Liste.
+5. Einer eigenen Frage eine Bedingung geben („Nur zeigen, wenn …“): Zur Wahl stehen alle Fragen darüber, auch „Geburtsdatum“ und
+   „Allergien“. Danach die Frage über die gewählte ziehen: Das geht nicht, oben steht der Grund.
+6. „Weitere Personen“ in das Formular setzen: Die Fragen je Person stehen wieder zusammen, nichts fehlt. „Rückgängig“ bringt die
+   gemischte Reihenfolge zurück.
+7. Eine ältere Veranstaltung öffnen, an der nichts gemischt wurde: Das Formular sieht aus wie vorher.
+8. Bei „Weitere Personen“ eine Frage je Person über den Kontakt ziehen: Die Meldung nennt den Grund und den Ausweg.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/mischen.ts`, `shared/anmeldung/sortieren.ts`, `ui/anmeldeformular/abschnitte.ts`, `ui/anmeldeformular/AnmeldeFormular.tsx`, `anmeldungen/src/Baukasten.tsx`, `anmeldungen/src/formularFelder.ts`
+- **Automatisiert:** ja für die Regeln, das Speichern und die Reihenfolge im Formular (`mischen.test.ts`, `sortieren.test.ts`, `einrichten.test.ts`, `reihenfolge.test.tsx`, `Baukasten.test.tsx`); nicht das echte Ziehen am Rechner und das Abschicken an ChurchTools
+- **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>

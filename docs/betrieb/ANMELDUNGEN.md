@@ -664,10 +664,17 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
     eine Antwort beim Entfernen nur **ausgeblendet**; die Antworten bleiben, und unter „Ausgeblendet“ lässt
     sich das Feld zurückholen. Überschrift, Hinweistext und Trennlinie sind nur Text, ohne Spalte.
   - Ziehen geht mit der Maus (es öffnet sich eine Lücke, wo der Baustein landet); auf dem Handy Bausteine
-    antippen und mit den Pfeilen verschieben. Alles lässt sich verschieben, auch der Datenschutz; der Preis
-    bleibt unter den Personen. **Bei „Weitere Personen“ und „Kinder anmelden“ bleiben die Fragen je Person zusammen**, weil sie
+    antippen und mit den Pfeilen verschieben. **Meldet sich genau eine Person an** (weder „Weitere Personen“
+    noch „Kinder anmelden“ im Formular), lassen sich alle Felder beliebig mischen, auch Preis und Datenschutz: zum Beispiel
+    „Bemerkungen“ zwischen „Geburtsdatum“ und „Allergien“. Gäste sehen genau diese Reihenfolge. Nur eine Regel bleibt: Eine
+    Frage, von der eine Bedingung abhängt, steht vor der Frage mit der Bedingung. **Setzt du später „Weitere Personen“ oder
+    „Kinder anmelden“ ein, ordnen sich die Fragen wieder in Blöcke**; die gemischte Reihenfolge wird nicht gemerkt. **Bei „Weitere Personen“ und „Kinder anmelden“ bleiben die Fragen je Person zusammen**, weil sie
     für jede Person wiederholt werden. An dieser Grenze ist der Pfeil grau: Antippen nennt oben den Grund und, wenn es ihn
-    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen.
+    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen. Der Preis steht dann unter den Personen.
+  - **Reihenfolge beim Aktualisieren** (nur bei gemischten Feldern wichtig): zuerst das Formular auf dem Webspace und „Anmelden“
+    aktualisieren, dann „Anmeldungen“. Ein älteres Formular zeigt die Fragen in Blöcken, es geht nichts verloren. Ist
+    „Anmeldungen“ noch in einem alten Tab offen und wird dort gespeichert, fällt die gemischte Reihenfolge weg: Tab vorher neu
+    laden. Im Login („Anmelden“) und bei „Von Hand“ stehen die Fragen weiterhin in Blöcken.
   - **Fragetyp ändern** (unten im gewählten Feld) geht nur, solange niemand geantwortet hat: ChurchTools kann
     den Typ einer Spalte nicht ändern, die Erweiterung legt dafür eine neue an.
   - **Design:** Eine Vorlage (Klassisch, Foto, Einladung, Bunt, Zweigeteilt, Groß und deutlich) ist nur der

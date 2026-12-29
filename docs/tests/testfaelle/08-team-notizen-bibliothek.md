@@ -80,6 +80,31 @@ Mal-Leiste geht kein Strich und kein Text verloren.
 
 </details>
 
+### TF-TEAM-04 · „Notizen von …“ zeigt Laden und Fehler
+
+**Das brauchst du:** Zwei Konten wie bei TF-TEAM-01 und ein Gerät, dessen Netz du abschalten kannst.
+
+**Das muss passieren:** Die App behauptet nie „niemand teilt“, solange sie noch lädt oder das Laden gescheitert ist.
+Fehler stehen als Satz im Fenster, mit „Erneut versuchen“. Eine schon gezeigte Personen-Liste bleibt stehen.
+
+1. Lied öffnen, **ohne Netz**, und „Notizen von …“ öffnen, ohne dass die Liste vorher geladen war: „Die Notizen konnten
+   nicht geladen werden.“
+2. Netz wieder an, **Erneut versuchen**: kurz „Wird geladen …“, dann die Personen.
+3. Netz aus, die Person antippen: Kringel an der Zeile, dann „Die Notizen von … konnten nicht geladen werden.“ Die Liste
+   bleibt.
+4. Netz an, **Erneut versuchen**: Ihre Ebenen erscheinen.
+5. Zurück zu den Personen, eine Person antippen und das Fenster **sofort schließen**: Danach springt nichts um.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/components/SharersSheet.tsx`, `client/src/services/teamNotes.ts`
+- **Automatisiert:** ja – `client/src/hooks/useTeamNotesImport.test.ts`, `client/src/components/SharersSheet.test.tsx`,
+  `client/src/services/teamNotes.spiegel.test.ts`
+- **Historie:** –
+
+</details>
+
 ### TF-LIB-01 · Lieder suchen und filtern
 
 **Das muss passieren:** Die Suche findet auch bei einem Wortteil. Der Filter macht die Liste kürzer.

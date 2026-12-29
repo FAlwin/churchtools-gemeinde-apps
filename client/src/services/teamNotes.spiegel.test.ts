@@ -64,4 +64,12 @@ describe('Spiegel der fremden Ebene mit Strich-Lage', () => {
     clearViewMirror();
     expect(localStorage.getItem('worship_doclage_' + S0)).toBe('{}');
   });
+
+  it('eine überholte Anfrage lässt den Spiegel, wie er ist', async () => {
+    daten.seiten = { [S0]: { strokes: BILD, texts: [] } };
+    await loadViewMirror(1, [7]);
+    daten.seiten = {};
+    await loadViewMirror(2, [7], () => Promise.resolve(false));
+    expect(localStorage.getItem(VIEW_NS + S0)).toBe(BILD);
+  });
 });

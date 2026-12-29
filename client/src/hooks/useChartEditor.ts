@@ -9,6 +9,7 @@ import {
   transposeChordpro,
 } from '@shared/lieder/transpose';
 import { parseMetadata } from '@shared/lieder/chordpro';
+import { vorTextFestmachen } from '../utils/festmachenVor';
 import { einstellungenMitnehmen, versionText } from '../utils/songVersions';
 import { versionAendernUndMitnehmen } from '../services/versionUmbenannt';
 
@@ -162,7 +163,7 @@ export function useChartEditor({
       einstellungenMitnehmen(song.id, versionKey, v.key, gleicherText ? 'gleicherText' : 'neu');
       selectVersion(song.id, v.key);
     } else {
-      if (text !== versionText(song, versionKey)) vorUeberschreiben?.();
+      if (vorTextFestmachen(versionText(song, versionKey), text)) vorUeberschreiben?.();
       // Geändert wird die gezeigte – der Kern schaltet deshalb auf ihren (womöglich neuen) Schlüssel.
       v = await versionAendernUndMitnehmen(
         song.id,

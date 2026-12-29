@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { aendertSich, festmachenVorStil } from './festmachenVor';
+import { aendertSich, festmachenVorStil, vorTextFestmachen } from './festmachenVor';
 
 /** Welche Lieder vor einer Änderung festgemacht werden – und wann gar keines. */
 const HEFT = [{ id: 1 }, { id: 2 }, { id: 1 }, { id: 3 }];
@@ -34,5 +34,24 @@ describe('aendertSich', () => {
     expect(aendertSich(alt, { fontSize: 22 })).toBe(true);
     expect(aendertSich(alt, { fontSize: 20, secShift: {} })).toBe(true);
     expect(aendertSich(undefined, { fontSize: 20 })).toBe(true);
+  });
+});
+
+describe('vorTextFestmachen', () => {
+  const alt = '{comment: Vers}\n[C]a\n{comment: Chorus}\n[F]b';
+
+  it('gleiche Teile, anderer Text oder Ablauf: ja', () => {
+    expect(vorTextFestmachen(alt, alt.replace('[C]a', '[C]a und mehr'))).toBe(true);
+    expect(vorTextFestmachen(alt, `{flow: Chorus, Vers}\n${alt}`)).toBe(true);
+  });
+
+  it('unveränderter Text: nein', () => {
+    expect(vorTextFestmachen(alt, alt)).toBe(false);
+  });
+
+  it('Teil eingefügt, entfernt oder umgestellt: nein – der Anker zeigte auf einen anderen Teil', () => {
+    expect(vorTextFestmachen(alt, `{comment: Intro}\n[C]x\n${alt}`)).toBe(false);
+    expect(vorTextFestmachen(alt, '{comment: Vers}\n[C]a')).toBe(false);
+    expect(vorTextFestmachen(alt, '{comment: Chorus}\n[F]b\n{comment: Vers}\n[C]a')).toBe(false);
   });
 });

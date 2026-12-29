@@ -18,6 +18,7 @@ import { useNotenblatt } from '@ui/lied/useNotenblatt';
 import { useLiedinfoQuelle } from '@ui/lied/useLiedinfoQuelle';
 import { parseMetadata } from '@shared/lieder/chordpro';
 import { istTonart } from '@shared/lieder/transpose';
+import { vorTextFestmachen } from '../utils/festmachenVor';
 
 interface OriginalNotenblattProps {
   songId: number;
@@ -96,7 +97,7 @@ export function OriginalNotenblatt({
       saving={notenblatt.laeuft}
       error={notenblatt.fehler}
       onSave={(inhalt) => {
-        if (inhalt !== text) vorSpeichern?.();
+        if (vorTextFestmachen(text, inhalt)) vorSpeichern?.();
         void notenblatt.speichern(inhalt).then((ok) => {
           if (!ok) return;
           const vorher = parseMetadata(text).key?.trim();

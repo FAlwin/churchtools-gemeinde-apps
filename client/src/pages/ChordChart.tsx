@@ -711,6 +711,10 @@ export function ChordChart({
   const originalTonart = () => {
     if (isOriginal) updateSetting(song.id, { key: null });
   };
+  /** Vor dem Speichern des Original-Notenblatts festmachen – nur, wenn das Blatt das Original zeigt. */
+  const vorOriginalSpeichern = () => {
+    if (isOriginal) festmachenRef.current?.(song.id);
+  };
   // Tastatur-Navigation aussetzen, solange Editor oder Zeichenmodus offen sind.
   navBlockedRef.current = showEditor || drawMode;
   // Liedinfo für den Editor (L4) – erst laden, wenn er offen ist.
@@ -1249,7 +1253,7 @@ export function ChordChart({
             songName={song.title}
             onSaved={showToast}
             onTonart={originalTonart}
-            vorNotenblattSpeichern={() => festmachenRef.current?.(song.id)}
+            vorNotenblattSpeichern={vorOriginalSpeichern}
             onDeleted={(meldung) => {
               showToast(meldung);
               onBack();
@@ -1270,7 +1274,7 @@ export function ChordChart({
             ccli={song.ccli}
             onSaved={showToast}
             onTonart={originalTonart}
-            vorSpeichern={() => festmachenRef.current?.(song.id)}
+            vorSpeichern={vorOriginalSpeichern}
             onClose={() => setOverlay(null)}
           />
         )}

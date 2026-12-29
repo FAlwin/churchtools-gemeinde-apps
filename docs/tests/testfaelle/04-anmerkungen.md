@@ -641,7 +641,8 @@ App-Version angelegt). Mindestens eines der Lieder hat einen eigenen Ablauf, fü
 3. Lied mit eigenem Ablauf: Lied-Menü › Ablauf (**Mehr ›**) › **Wie gesungen**, dann **Vorgabe**: Anmerkungen bleiben an
    ihrem Teil.
 4. Eine eigene Version wählen (mit Anmerkungen), Lied-Menü › **Ablauf ändern …**, Reihenfolge ändern, speichern: Die
-   Anmerkungen bleiben an ihrem Teil.
+   Anmerkungen bleiben an ihrem Teil. (Wird im Text ein Teil eingefügt, entfernt oder umgestellt, bleiben sie an ihrer
+   Stelle auf der Seite.)
 5. Dasselbe wie 1 und 2 im **Scrollen**.
 
 <details><summary>Technisches</summary>

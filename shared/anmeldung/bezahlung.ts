@@ -20,6 +20,8 @@ export interface Bezahlung {
   bic: string;
   /** Zahlungsfrist in Tagen nach der Anmeldung; 0 = keine Frist. */
   fristTage: number;
+  /** Festes Zahlungsziel (`YYYY-MM-DD`) statt der Tage – dann steht `fristTage` auf 0 (`zahlungsziel.ts`). */
+  fristAm?: string;
   /** Mit Platzhalter `[Nachname]`, der beim Versand ersetzt wird. */
   zweck: string;
   /**
@@ -104,6 +106,9 @@ export function zweckMitNeuemNamen(zweck: string, altName: string, neuName: stri
   return zweck.split(alt).join(neuName.trim()).slice(0, ZWECK_MAX);
 }
 
+/** Festes Zahlungsziel gewählt, aber noch kein Datum – das Fenster zeigt es direkt am Feld. */
+export const DATUM_FEHLT = 'Bitte ein Datum für das Zahlungsziel wählen.';
+
 /** **Was an der Bezahlung nicht stimmt** – leer, wenn alles passt. Eine fehlende IBAN ist erlaubt (kostenlos). */
 export function pruefeBezahlung(b: Bezahlung): string[] {
   const fehler: string[] = [];
@@ -115,6 +120,7 @@ export function pruefeBezahlung(b: Bezahlung): string[] {
     fehler.push('Die BIC hat 8 oder 11 Zeichen (oder bleibt leer).');
   if (!Number.isInteger(b.fristTage) || b.fristTage < 0 || b.fristTage > 365)
     fehler.push('Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.');
+  if (b.fristAm !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(b.fristAm)) fehler.push(DATUM_FEHLT);
   if (b.zweck.length > ZWECK_MAX)
     fehler.push(`Der Verwendungszweck hat höchstens ${ZWECK_MAX} Zeichen.`);
   return fehler;

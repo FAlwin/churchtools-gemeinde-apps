@@ -25,6 +25,7 @@ import { kannEtwasKosten } from './preis';
 import { absatzMitAntworten, alleAngaben, mailBausteine, mailText } from './mailAntworten';
 import { abmeldePraefix, type AnmeldeOrt } from './oeffentlich';
 import { mitCtPlatzhaltern } from './rundmail';
+import { ueberweisenAbsatz } from './zahlungsziel';
 import { terminZeile } from './termin';
 import { datumText, plusTage } from '../ct/datum';
 import { utcAus } from '../ct/zeit';
@@ -444,8 +445,7 @@ export function ablaufMails(
       .slice(0, BETREFF_MAX);
   const betreff = (art: MailArt) => betreffAus((eigen[art] ?? OHNE_EIGENEN_TEXT).betreff, art);
 
-  const b = e.bezahlung;
-  const bank = bankZeilen(b, '§nachname§');
+  const bank = bankZeilen(e.bezahlung, '§nachname§');
   const zahlen = kannEtwasKosten(e.preis)
     ? wenn(
         feld('betrag'),
@@ -454,7 +454,7 @@ export function ablaufMails(
         html(`<p>Betrag: [${feld('betrag')}]</p>`) +
           (bank.length
             ? html(
-                `<p>Bitte überweise ihn${b.fristTage > 0 ? ` innerhalb von ${b.fristTage} Tagen` : ''} an:<br>§bank§</p>`,
+                ueberweisenAbsatz(e.bezahlung),
                 { bank: bank.join('\n') },
                 // `[Nachname]` im Verwendungszweck = Nachname der Person, an die die Mail geht.
               ).replace(/§nachname§/g, '{{person.lastName}}')

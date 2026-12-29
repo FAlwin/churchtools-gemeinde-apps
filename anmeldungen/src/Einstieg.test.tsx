@@ -24,14 +24,14 @@ describe('Schritte bis zur Freigabe', () => {
   });
 
   it('ohne Termin und Beginn: der Termin ist dran; das Formular gilt als fertig, Freigeben nie', () => {
-    const s = schritteBisZurFreigabe(ohneTermin(), { ab: null }, ZONE);
+    const s = schritteBisZurFreigabe(ohneTermin(), { ab: null, bis: null }, ZONE);
     expect(s.map((x) => [x.id, x.fertig])).toContainEqual(['formular', true]);
     expect(s.at(-1)).toMatchObject({ id: 'freigeben', fertig: false });
     expect(naechsterSchritt(s).id).toBe('termin');
   });
 
   it('Termin und Beginn da, kostet nichts → als Nächstes „Freigeben“; Bezahlung kommt nicht vor', () => {
-    const s = schritteBisZurFreigabe(mitTermin(), { ab: '2026-10-01T22:00:00Z' }, ZONE);
+    const s = schritteBisZurFreigabe(mitTermin(), { ab: '2026-10-01T22:00:00Z', bis: null }, ZONE);
     expect(s.map((x) => x.id)).not.toContain('bezahlung');
     expect(s.find((x) => x.id === 'anmeldung')?.text).toMatch(/ab .*02\.10\.2026/);
     expect(naechsterSchritt(s).id).toBe('freigeben');
@@ -41,12 +41,27 @@ describe('Schritte bis zur Freigabe', () => {
     const x = mitTermin();
     x.preis = { ...x.preis, grundpreis: { ...x.preis.grundpreis, betragCent: 1000 } };
     x.bezahlung = { ...x.bezahlung, iban: '' };
-    const s = schritteBisZurFreigabe(x, { ab: '2026-10-01T22:00:00Z' }, ZONE);
+    const s = schritteBisZurFreigabe(x, { ab: '2026-10-01T22:00:00Z', bis: null }, ZONE);
     expect(naechsterSchritt(s)).toMatchObject({ id: 'bezahlung', text: 'Bankverbindung fehlt' });
   });
 
+  it('Bankverbindung da, aber das Zahlungsziel passt nicht: Das Band nennt diesen Grund, nicht die Bankverbindung', () => {
+    const x = mitTermin();
+    x.preis = { ...x.preis, grundpreis: { ...x.preis.grundpreis, betragCent: 1000 } };
+    x.bezahlung = {
+      ...x.bezahlung,
+      iban: 'DE89370400440532013000',
+      fristTage: 0,
+      fristAm: '2026-11-01',
+    };
+    const s = schritteBisZurFreigabe(x, { ab: '2026-10-01T22:00:00Z', bis: null }, ZONE);
+    render(<SchrittLeiste schritte={s} darf onSchritt={() => {}} />);
+    expect(screen.getByText(/Das Zahlungsziel passt nicht zum Anmeldeschluss/)).toBeTruthy();
+    expect(screen.queryByText(/Trag die Bankverbindung ein/)).toBeNull();
+  });
+
   it('Leiste: der nächste Schritt mit Satz und Knopf; ohne Recht nur die Leiste', () => {
-    const s: Schritt[] = schritteBisZurFreigabe(ohneTermin(), { ab: null }, ZONE);
+    const s: Schritt[] = schritteBisZurFreigabe(ohneTermin(), { ab: null, bis: null }, ZONE);
     const onSchritt = vi.fn();
     render(<SchrittLeiste schritte={s} darf onSchritt={onSchritt} />);
     expect(screen.getByText(/Wähl einen Termin/)).toBeTruthy();

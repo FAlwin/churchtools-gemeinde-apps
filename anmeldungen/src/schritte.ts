@@ -6,6 +6,7 @@
 import { nurText, type Feld, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { kannEtwasKosten, wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
+import { fristAmProblem, schlussTag } from '@shared/anmeldung/zahlungsziel';
 import { datumText } from '@shared/ct/datum';
 import { tagAusIso } from '@shared/ct/zeit';
 import type { AnmeldeEinstellungen } from './einrichten';
@@ -19,6 +20,8 @@ export interface Schritt {
   /** Was dazu eingestellt ist – oder was fehlt. */
   text: string;
   fertig: boolean;
+  /** Eigener Satz im Band statt des üblichen aus `NAECHSTER`. */
+  satz?: string;
 }
 
 /** Fragen, die jemand beantworten kann: an, und nicht nur Text (Überschrift, Hinweis, Trenner). */
@@ -28,13 +31,13 @@ const fragen = (felder: Feld[]) =>
 /**
  * **Die Schritte bis zur Freigabe.** Fertig heißt: Ohne das nimmt die Anmeldung nichts an oder schickt Falsches –
  * kein Termin (kein Datum im Formular, kein Löschdatum), kein Anmeldebeginn (ChurchTools nimmt sonst keine Anmeldung
- * an, A0), keine Bankverbindung, obwohl etwas kostet. Das Formular hat immer seine festen Felder und ist fertig, außer
+ * an, A0), keine Bankverbindung, obwohl etwas kostet, oder ein festes Zahlungsziel, das nicht zum Anmeldeschluss passt. Das Formular hat immer seine festen Felder und ist fertig, außer
  * das Geburtsdatum fehlt, wo es gebraucht wird – dieselbe Regel wie der Hinweis im Baukasten (`geburtsdatumHinweis`).
  * „Bezahlung“ kommt nur vor, wenn etwas kosten kann. Freigeben ist nie „fertig“ – es ist der letzte Schritt.
  */
 export function schritteBisZurFreigabe(
   e: OeffentlicheEinstellungen,
-  a: Pick<AnmeldeEinstellungen, 'ab'>,
+  a: Pick<AnmeldeEinstellungen, 'ab' | 'bis'>,
   zeitzone: string,
 ): Schritt[] {
   const proAnmeldung = fragen(e.formular.anmeldung);
@@ -64,12 +67,16 @@ export function schritteBisZurFreigabe(
       fertig: !geburtFehlt,
     },
   ];
+  const zielPasst = fristAmProblem(e.bezahlung, schlussTag(a.bis, zeitzone)) === null;
   if (kannEtwasKosten(e.preis))
     schritte.push({
       id: 'bezahlung',
       titel: 'Bezahlung',
-      text: e.bezahlung.iban ? 'Bankverbindung da' : 'Bankverbindung fehlt',
-      fertig: !!e.bezahlung.iban,
+      text: `Bankverbindung ${e.bezahlung.iban ? 'da' : 'fehlt'}${zielPasst ? '' : ' · Zahlungsziel passt nicht'}`,
+      fertig: !!e.bezahlung.iban && zielPasst,
+      ...(e.bezahlung.iban && !zielPasst
+        ? { satz: 'Das Zahlungsziel passt nicht zum Anmeldeschluss – bitte anpassen.' }
+        : {}),
     });
   schritte.push({
     id: 'freigeben',

@@ -1,13 +1,24 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { ApiError } from '@ui/ct/fehler';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
+import { textAus, type Block } from '@shared/protokolle/dokument';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
+import {
+  istVertagbar,
+  punktInhalt,
+  punktVertagen,
+  punktZurueckholen,
+  vertagId,
+  vertagtBloecke,
+  vertagtePunkte,
+} from '@shared/protokolle/vertagen';
 import {
   einfuegeStelle,
   imProtokoll,
   offeneFuer,
   schonImDokument,
+  vertagtVon,
   vorschlagBloecke,
   zumEinfuegen,
   type Vorschlag,
@@ -15,8 +26,19 @@ import {
 } from '@shared/protokolle/vorschlaege';
 import type { MitarbeitOrt } from './aufgabenSchreiben';
 import type { EditorGriff } from './DokumentEditor';
+import { protokollLesen } from './schreiben';
 import type { Lage, SchreibSteuerung } from './schreibSteuerung';
-import { vorschlagSchreiben } from './vorschlaegeSchreiben';
+import { vertagtSchreiben, vorschlagSchreiben } from './vorschlaegeSchreiben';
+
+/** Was beim Einfügen geschah. */
+interface Eingefuegt {
+  neu: number;
+  vorVerschiedenes: boolean;
+  /** So viele vertagte Punkte kamen ohne Notizen – die gibt es nicht mehr. */
+  ohneNotizen: number;
+  /** Titel, deren Notizen sich nicht lesen ließen; sie sind noch nicht im Protokoll. */
+  fehlt: string[];
+}
 
 /**
  * **Vorschläge beim Schreiben eines Protokolls** (S5-4) – Liste, Einfügen ins Protokoll und was dabei gemeldet wird.
@@ -29,6 +51,9 @@ export function useProtokollVorschlaege({
   kommend,
   direkt,
   mOrt,
+  modul,
+  kategorie,
+  gruppe,
   protokoll,
   ichV,
   editor,
@@ -42,6 +67,10 @@ export function useProtokollVorschlaege({
   kommend: readonly Sitzung[];
   direkt: boolean;
   mOrt: MitarbeitOrt | null;
+  modul: number;
+  /** Kategorie „Protokolle“ der Gruppe – dort stehen die früheren Protokolle. */
+  kategorie: number;
+  gruppe: number;
   /** Kopf-ID dieses Protokolls. */
   protokoll: string;
   ichV: Vorschlagend;
@@ -66,47 +95,132 @@ export function useProtokollVorschlaege({
     [],
   );
 
-  // Ein Vorschlag nach dem Schreiben in beide Listen.
+  // Ein Vorschlag nach dem Schreiben in beide Listen (ein neuer – ein vertagter Punkt – kommt dazu).
   const vorschlagNeu = useCallback(
     (v: Vorschlag) => {
-      setVorschlaege((l) => l.map((x) => (x.id === v.id ? v : x)));
+      setVorschlaege((l) =>
+        l.some((x) => x.id === v.id) ? l.map((x) => (x.id === v.id ? v : x)) : [...l, v],
+      );
       onVorschlag?.(v);
     },
     [onVorschlag],
   );
 
+  // Nach dem Lesen der Quelle darf nur noch eingefügt werden, wenn dieses Fenster noch da ist.
+  const da = useRef(true);
+  useEffect(() => {
+    da.current = true;
+    return () => {
+      da.current = false;
+    };
+  }, []);
+  // Ein Einfügen nach dem anderen – sonst sähe das zweite den noch ungespeicherten Block und vermerkte ihn zu früh.
+  const reihe = useRef<Promise<unknown>>(Promise.resolve());
+
+  const einfuegen = useCallback(
+    async (liste: readonly Vorschlag[]): Promise<Eingefuegt> => {
+      const nichts: Eingefuegt = { neu: 0, vorVerschiedenes: false, ohneNotizen: 0, fehlt: [] };
+      const g = editor.current;
+      const st = steuerung.current;
+      if (!g || !st || !mOrt || !liste.length) return nichts;
+
+      // Vertagte Punkte bringen ihre Notizen mit: jede Quelle einmal frisch lesen.
+      const gelesen = new Map<string, ReturnType<typeof protokollLesen>>();
+      const quellen = new Map<string, Block[] | null>();
+      const fehlt: Vorschlag[] = [];
+      for (const v of liste) {
+        const x = vertagtVon(v);
+        if (!x || schonImDokument(g.dokument(), v)) continue;
+        let lesen = gelesen.get(x.sitzung);
+        if (!lesen) {
+          lesen = protokollLesen({ modul, kategorie, sitzung: x.sitzung });
+          gelesen.set(x.sitzung, lesen);
+        }
+        try {
+          const q = await lesen;
+          // Kopf da, Text unvollständig: nicht „gibt es nicht mehr“ – später noch einmal.
+          if (q.kopf && !q.dokument) fehlt.push(v);
+          else quellen.set(v.id, q.kopf ? punktInhalt(q.dokument!, x.punkt) : null);
+        } catch {
+          fehlt.push(v);
+        }
+      }
+
+      // Erst jetzt prüfen, ob noch geschrieben werden darf – bis zum letzten Einfügen ohne Pause.
+      const lageNun = st.zustand.lage;
+      if (
+        !da.current ||
+        editor.current !== g ||
+        steuerung.current !== st ||
+        (lageNun !== 'frei' && lageNun !== 'schreibe')
+      ) {
+        eingefuegt.current = false;
+        return nichts;
+      }
+      const rein = liste.filter((v) => !fehlt.includes(v));
+      let neu = 0;
+      let ohneNotizen = 0;
+      const vorVerschiedenes = einfuegeStelle(g.dokument()) !== null;
+      for (const v of rein) {
+        if (schonImDokument(g.dokument(), v)) continue;
+        const vertagt = !!vertagtVon(v);
+        if (vertagt && !quellen.has(v.id)) continue;
+        const quelle = quellen.get(v.id) ?? null;
+        g.einfuegen(
+          vertagt ? vertagtBloecke(v, quelle) : vorschlagBloecke(v),
+          einfuegeStelle(g.dokument()),
+        );
+        neu++;
+        if (vertagt && !quelle) ohneNotizen++;
+      }
+      if (neu) st.geaendert();
+      // Auch ohne Neues: Steht der Punkt schon drin, aber noch nicht gespeichert, wird erst gespeichert.
+      if (!(await st.jetzt()))
+        // 409: `fehlerMeldung` zeigt diesen Text statt „ChurchTools antwortet gerade nicht“.
+        throw new ApiError(
+          409,
+          'Das Protokoll ist noch nicht gespeichert – der Vorschlag steht schon drin und wird beim nächsten Öffnen vermerkt.',
+        );
+      for (const v of rein)
+        if (schonImDokument(g.dokument(), v))
+          vorschlagNeu(
+            await vorschlagSchreiben(mOrt, v.id, (x) =>
+              imProtokoll(x, protokoll, ichV, new Date().toISOString()),
+            ),
+          );
+      return { neu, vorVerschiedenes, ohneNotizen, fehlt: fehlt.map((v) => v.titel) };
+    },
+    [mOrt, modul, kategorie, protokoll, ichV, vorschlagNeu, editor, steuerung],
+  );
+
   /**
    * **Vorschläge ins Protokoll** (S5-4): Punkte vor „Verschiedenes“ einfügen (was schon drinsteht – Block-ID
    * `vorschlag-…` – nicht noch einmal), **sofort speichern** und erst danach „im Protokoll“ vermerken. Scheitert das
-   * Speichern, bleibt der Vorschlag, wie er war: Beim nächsten Öffnen wird er erkannt und nur noch vermerkt. Liefert, wie
-   * viele neu hineinkamen und ob vor „Verschiedenes“.
+   * Speichern, bleibt der Vorschlag, wie er war: Beim nächsten Öffnen wird er erkannt und nur noch vermerkt. Ein vertagter
+   * Punkt kommt mit seinen Notizen; lassen die sich nicht lesen, bleibt er draußen und wird später noch einmal versucht.
    */
   const insProtokoll = useCallback(
-    async (liste: readonly Vorschlag[]): Promise<{ neu: number; vorVerschiedenes: boolean }> => {
-      const g = editor.current;
-      const st = steuerung.current;
-      if (!g || !st || !mOrt || !liste.length) return { neu: 0, vorVerschiedenes: false };
-      const neu = liste.filter((v) => !schonImDokument(g.dokument(), v));
-      const vorVerschiedenes = einfuegeStelle(g.dokument()) !== null;
-      for (const v of neu) g.einfuegen(vorschlagBloecke(v), einfuegeStelle(g.dokument()));
-      if (neu.length) {
-        st.geaendert();
-        if (!(await st.jetzt()))
-          // 409: `fehlerMeldung` zeigt diesen Text statt „ChurchTools antwortet gerade nicht“.
-          throw new ApiError(
-            409,
-            'Das Protokoll ist noch nicht gespeichert – der Vorschlag steht schon drin und wird beim nächsten Öffnen vermerkt.',
+    (liste: readonly Vorschlag[]): Promise<Eingefuegt> => {
+      const lauf = reihe.current.then(
+        () => einfuegen(liste),
+        () => einfuegen(liste),
+      );
+      reihe.current = lauf;
+      return lauf.then((r) => {
+        if (r.ohneNotizen)
+          setVorschlagHinweis(
+            r.ohneNotizen === 1
+              ? 'Die Notizen gibt es nicht mehr.'
+              : `Zu ${r.ohneNotizen} Punkten gibt es die Notizen nicht mehr.`,
           );
-      }
-      for (const v of liste)
-        vorschlagNeu(
-          await vorschlagSchreiben(mOrt, v.id, (x) =>
-            imProtokoll(x, protokoll, ichV, new Date().toISOString()),
-          ),
-        );
-      return { neu: neu.length, vorVerschiedenes };
+        if (r.fehlt.length)
+          setVorschlagFehler(
+            `Die Notizen zu ${r.fehlt.map((t) => `„${t}“`).join(', ')} konnten nicht gelesen werden – der Punkt ist noch nicht im Protokoll. Beim nächsten Öffnen wird es noch einmal versucht.`,
+          );
+        return r;
+      });
     },
-    [mOrt, protokoll, ichV, vorschlagNeu, editor, steuerung],
+    [einfuegen],
   );
 
   // Beim Öffnen: angenommene Vorschläge dieser Sitzung – und bei „Direkt eintragen“ auch die offenen – einfügen. Nur,
@@ -129,7 +243,7 @@ export function useProtokollVorschlaege({
       (r) => {
         if (r.neu)
           setVorschlagHinweis(
-            `${r.neu === 1 ? 'Ein Vorschlag wurde' : `${r.neu} Vorschläge wurden`} als Punkt ${r.vorVerschiedenes ? 'vor „Verschiedenes“' : 'am Ende'} eingefügt.`,
+            `${r.neu === 1 ? 'Ein Vorschlag wurde' : `${r.neu} Vorschläge wurden`} als Punkt ${r.vorVerschiedenes ? 'vor „Verschiedenes“' : 'am Ende'} eingefügt.${r.ohneNotizen ? ' Die Notizen dazu gibt es nicht mehr.' : ''}`,
           );
       },
       (e: unknown) => setVorschlagFehler(`Vorschläge: ${fehlerMeldung(e).text}`),
@@ -149,7 +263,64 @@ export function useProtokollVorschlaege({
     ? []
     : offeneFuer(vorschlaege, sitzung, kommend, heuteImKalender(new Date(), zone), zone);
 
+  /** Die Punkte dieses Protokolls, die vertagt sind: Block-ID der Überschrift → Vorschlag. */
+  const vertagt = useMemo(() => vertagtePunkte(vorschlaege, protokoll), [vorschlaege, protokoll]);
+
+  // Vorher muss gespeichert sein, was getippt ist. Ist nichts offen, entsteht dadurch weder Sperre noch Speichern.
+  const gesichert = async () => {
+    const st = steuerung.current;
+    if (st && !(await st.jetzt()))
+      throw new ApiError(
+        409,
+        'Das Protokoll ist noch nicht gespeichert – bitte gleich noch einmal versuchen.',
+      );
+  };
+
+  /** **Punkte aufs nächste Mal** (Block-IDs der Überschriften); was nicht vertagbar ist, bleibt außen vor. */
+  const vertage = (blockIds: readonly string[]) =>
+    vorschlagTun(async () => {
+      const g = editor.current;
+      if (!g || !mOrt) return;
+      await gesichert();
+      const dokument = g.dokument();
+      for (const punkt of blockIds) {
+        if (!istVertagbar(dokument, punkt)) continue;
+        const titel = textAus(punktInhalt(dokument, punkt)![0].content);
+        const am = new Date().toISOString();
+        vorschlagNeu(
+          await vertagtSchreiben(mOrt, vertagId(protokoll, punkt), (bisher) =>
+            punktVertagen(bisher, {
+              gruppe,
+              sitzung: protokoll,
+              beginn: sitzung.beginn,
+              punkt,
+              titel,
+              vorschlaege,
+              ich: ichV,
+              am,
+            }),
+          ),
+        );
+      }
+    })();
+
+  /** **Zurückholen** – nur, solange der Punkt noch offen ist. */
+  const holeZurueck = (blockId: string) =>
+    vorschlagTun(async () => {
+      const v = vertagt.get(blockId);
+      if (!v || !mOrt) return;
+      await gesichert();
+      vorschlagNeu(
+        await vorschlagSchreiben(mOrt, v.id, (x) =>
+          punktZurueckholen(x, ichV, new Date().toISOString()),
+        ),
+      );
+    })();
+
   return {
+    vertagt,
+    vertage,
+    holeZurueck,
     vorschlaege,
     vorschlaegeNeu,
     vorschlaegeGelesen,

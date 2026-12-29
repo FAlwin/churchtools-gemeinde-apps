@@ -92,8 +92,11 @@ export function GroessenFarbenFenster({
   sections: ChordProSection[];
   /** Eine Einstellung des Lieds ändern (Schrift, Nur Text) – das Blatt macht dabei die Notizen fest. */
   onSetting: (patch: Partial<SongSettings>) => void;
-  /** Stil oder Vorgabe ändern: Notizen festmachen, `aendern()` ausführen, Einstellungen neu lesen. */
-  onStilAendern: (aendern: () => void) => void;
+  /**
+   * Stil oder Vorgabe ändern: Notizen festmachen (`fuerAlle`: in jedem Lied des offenen Hefts), `aendern()` ausführen,
+   * Einstellungen neu lesen.
+   */
+  onStilAendern: (aendern: () => void, fuerAlle?: boolean) => void;
   onClose: () => void;
   /** „‹“ – zurück zum Menü „Aussehen“. */
   zurueck?: () => void;
@@ -103,7 +106,7 @@ export function GroessenFarbenFenster({
   const eigene = useEigeneFarben();
   const [gilt, setGilt] = useState<Gilt>('lied');
   const [offen, setOffen] = useState<TextArt | null>(null);
-  /** In „Alle Lieder“ wurde etwas geändert, das den Umbruch verschiebt – festgemacht wird nur im offenen Lied (OSN). */
+  /** In „Alle Lieder“ wurde etwas geändert, das den Umbruch verschiebt – festgemacht wird nur, was offen ist (OSN). */
   const [umbruchFuerAlle, setUmbruchFuerAlle] = useState(false);
   const songId = song.id;
   const versionKey = set.versionKey;
@@ -125,11 +128,17 @@ export function GroessenFarbenFenster({
 
   /** Den Stil des gewählten Bereichs ändern. `satz`: verschiebt den Umbruch (Größe, Auge). */
   const stilAendern = (neu: (alt: StilWerte) => StilWerte, satz: boolean) => {
+    const alt = gilt === 'lied' ? lied : konto;
+    // Derselbe Wert noch einmal (Farbe, Größe am Anschlag): nichts festmachen, nichts schreiben.
+    if (JSON.stringify(neu(alt)) === JSON.stringify(alt)) return;
     if (satz && gilt === 'alle') setUmbruchFuerAlle(true);
-    onStilAendern(() => {
-      if (gilt === 'lied') setStilLied(songId, versionKey, neu(lied));
-      else setStilKonto(neu(konto));
-    });
+    onStilAendern(
+      () => {
+        if (gilt === 'lied') setStilLied(songId, versionKey, neu(lied));
+        else setStilKonto(neu(konto));
+      },
+      satz && gilt === 'alle',
+    );
   };
 
   const farbeWaehlen = (art: TextArt, kennung: string) =>
@@ -151,7 +160,7 @@ export function GroessenFarbenFenster({
       if (gilt === 'lied') onSetting({ lyricsOnly: !an });
       else {
         setUmbruchFuerAlle(true);
-        onStilAendern(() => setLiedStart(an ? 'akkorde' : 'text'));
+        onStilAendern(() => setLiedStart(an ? 'akkorde' : 'text'), true);
       }
       return;
     }
@@ -277,7 +286,8 @@ export function GroessenFarbenFenster({
         <p className={styles.warn} role="status">
           <Icon name="warnung" size={16} />
           <span>
-            In anderen Liedern können ältere Anmerkungen danach neben ihrer Stelle liegen.
+            In Liedern außerhalb dieses Ablaufs können ältere Anmerkungen danach neben ihrer Stelle
+            liegen.
           </span>
         </p>
       )}
@@ -290,7 +300,7 @@ export function GroessenFarbenFenster({
             onClick={() => {
               if (verschiebtUmbruch(lied) || liedEigen.schrift || liedEigen.nurText)
                 setUmbruchFuerAlle(true);
-              onStilAendern(() => fuerAlleUebernehmen(songId, versionKey));
+              onStilAendern(() => fuerAlleUebernehmen(songId, versionKey), true);
               setGilt('alle');
             }}
           >
@@ -313,7 +323,7 @@ export function GroessenFarbenFenster({
             onStilAendern(() => {
               setStilKonto({});
               setLiedStart('akkorde');
-            });
+            }, true);
           }}
         >
           Alle Lieder auf Vorgabe zurücksetzen

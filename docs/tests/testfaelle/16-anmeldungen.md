@@ -960,7 +960,7 @@ mit zwei Vertrauenspersonen. Beendet wird in ChurchTools in der Gruppe (Enddatum
 
 <details><summary>Technisches</summary>
 
-- **Priorität:** mittel
+- **Priorität:** normal
 - **Betrifft:** `shared/ct/gruppen.ts`, `shared/anmeldung/liste.ts`, `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/zugangStatus.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisPersonen.ts`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/ablaeufe.ts`
 - **Automatisiert:** ja – je Stelle ein Test in `gruppen.test.ts`, `liste.test.ts`, `nachweisEintragen.test.ts`, `zugang.test.ts`, `einrichten.test.ts`, `nachweisArten.test.ts`, `nachweisPersonen.test.ts`, `einladung.test.ts`, `ablaeufe.test.ts`. Von Hand bleibt, was ChurchTools am Tag nach dem Beenden liefert
 - **Historie:** neu am 30.12.2026

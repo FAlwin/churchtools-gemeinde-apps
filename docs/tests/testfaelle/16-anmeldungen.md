@@ -920,7 +920,8 @@ verwalten“, ein Konto als Vertrauensperson einer Art ohne dieses Recht. Dazu e
 **Das muss passieren:** Beim Öffnen ändert die Erweiterung an Rechten und Ablagen nichts mehr. Was fehlt, nennt die Prüfliste, und erst
 „Beheben …“ ergänzt es nach der Vorschau. Vorhandene Angaben und Rechte bleiben unberührt.
 
-1. **Einstellungen → Einrichtung:** Der Abschnitt „Nachweise“ steht da und ist in Ordnung.
+1. **Einstellungen → Einrichtung:** Der Abschnitt „Nachweise“ steht da. Ist irgendwo noch etwas offen, zuerst mit **Beheben …** ergänzen,
+   bis nichts mehr zu beheben ist.
 2. In ChurchTools der Rolle „Leiter“ des Gruppentyps „Nachweis“ das Recht „Gruppenmitglieder entfernen“ nehmen. Die Anmeldungen und die Seite
    „Nachweise“ öffnen: In ChurchTools fehlt das Recht weiterhin. Auf der Seite steht der Hinweis mit **Zur Einrichtung**.
 3. Darauf tippen: Die Prüfliste öffnet sich und nennt genau dieses Recht bei „Vertrauenspersonen aller Nachweise“.

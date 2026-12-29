@@ -2634,3 +2634,33 @@ jeweils **Einstellungen › Einrichtung**. Die Gruppe „Fürbitte“ gehört do
 - **Historie:** Scheibe Z3 (29.12.2026)
 
 </details>
+
+### TF-ABLAUF-90 · Einrichtung: „Wer darf noch mehr?“
+
+**Vorbereitung:** Nur in der **Test-Instanz**, mit dem Admin-Konto aus TF-ABLAUF-84 und fertiger Einrichtung. Ohne Test-Instanz in der Demo:
+`?demo=einrichtenmehr`.
+
+**Das muss passieren:** Zusätzliche Rechte gibt es nur auf ausdrücklichen Wunsch. Wer nie danach gefragt hat, sieht nirgends „fehlt“.
+
+1. **Einstellungen › Einrichtung** einer bestehenden Gemeinde: Unten steht der Kasten **„Wer darf noch mehr?“** mit „Festlegen …“. In der
+   Prüfliste ist dadurch nichts Neues offen.
+2. **„Festlegen …“:** Drei Häkchen, alle aus, jedes mit einem Satz, was es bewirkt. „Weiter“ ohne Häkchen und „Fertig“: Danach steht dort
+   „Niemand bekommt zusätzliche Rechte.“ In ChurchTools hat sich kein Recht geändert.
+3. **„Ändern …“**, „Abläufe schreiben“ anhaken: Rollen und Kalender klappen auf, nichts ist gewählt, „Weiter“ ist grau. Zur Wahl stehen nur
+   Rollen aus „Wer plant?“. Eine Rolle und einen Kalender wählen, dazu „Auch Ablaufvorlagen ändern“.
+4. **Vorschau:** Unter „Einzeln ansehen und wählen“ stehen „Abläufe: …“ und „Ablaufvorlagen: …“, unter „Mehr“ der gewählte Kalender. Einrichten.
+5. In ChurchTools: Die zwei Rechte stehen an der Rolle dieser Gruppe, nur für den gewählten Kalender. Eine Person mit dieser Rolle kann im
+   Dienstplaner den Ablauf eines Termins in diesem Kalender ändern, in einem anderen nicht.
+6. Dasselbe mit „Infos und Dateien an Terminen ändern“ und „Abwesenheiten aller sehen und pflegen“.
+7. Alle Häkchen wieder wegnehmen, „Fertig“: Die Rechte in ChurchTools bleiben. Das sagt auch der Satz in der Frage.
+8. Demo `?demo=einrichtenmehr`: „Technik“ braucht etwas: „Das Recht, Ablaufvorlagen zu ändern, fehlt“. „Beheben …“ ergänzt genau das.
+9. Darunter führen „Erinnerungen per Mail einrichten“ und „Bildschirm für die Bühne …“ in den richtigen Bereich der Einstellungen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/dienstplan/einrichtungMehr.ts`, `shared/dienstplan/einrichtungKacheln.ts`, `dienstplaner/src/MehrFrage.tsx`, `dienstplaner/src/EinrichtungsAssistent.tsx`, `dienstplaner/src/Einrichtung.tsx`, `dienstplaner/src/einrichtungDaten.ts`
+- **Automatisiert:** teilweise – `shared/dienstplan/einrichtungMehr.test.ts`, `dienstplaner/src/einrichtungDaten.test.ts`, `dienstplaner/src/EinrichtungsAssistent.test.tsx`, `dienstplaner/src/Einrichtung.test.tsx`; von Hand bleibt der Lauf gegen das echte ChurchTools
+- **Historie:** 30.12.2026 (ER-4a)
+
+</details>

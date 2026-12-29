@@ -204,7 +204,22 @@ offene Punkte; „Beheben …“ ergänzt sie. Stehen die Rechte schon am Gruppe
 **Wozu „Gruppeninfos sehen“?** Ohne dieses Gruppenrecht nennt ChurchTools der Person die eigene Gruppe nicht. Ja und Vielleicht unter
 „Verfügbarkeit“ bleiben dann gesperrt, auch wenn alles andere stimmt (gemessen 28.12.2026). Eine höhere Stufe zählt mit und bleibt, wie sie ist.
 
-Alles Weitere (Abläufe, Erinnerungen, ProPresenter, Bühne; Schritte 7 bis 9 und 12 bis 16) richtest du noch von Hand ein.
+**Wer darf noch mehr?** (freiwillig, eigener Kasten unter der Prüfliste, erst nach den drei Fragen): Einzelne Rollen aus „Wer plant?“
+können zusätzliche Rechte bekommen. Nichts ist vorausgewählt, und Kalender wählst du einzeln, nie „Alle“. Was du hier nicht wählst, prüft die
+App auch nicht: Von Hand vergebene Rechte gelten weiter, stehen dort aber nicht. Nimmst du etwas aus der Auswahl, bleibt das Recht in
+ChurchTools bestehen; wegnehmen kannst du es nur dort.
+
+**Das setzt der Assistent auf Wunsch** (an der Rolle der Gruppe; auch diese Tabelle vergleicht ein Test mit dem Code):
+
+| Recht (Schlüssel)                                   | Gilt für              | Häkchen                               | Bedenke                                                                     |
+| --------------------------------------------------- | --------------------- | ------------------------------------- | --------------------------------------------------------------------------- |
+| Ablauf bearbeiten (`edit agenda`)                   | je gewähltem Kalender | Abläufe schreiben                     | gilt für alle Termine im Kalender, auch in ChurchTools selbst               |
+| Ablaufvorlagen bearbeiten (`edit agenda templates`) | je gewähltem Kalender | Auch Ablaufvorlagen ändern            | Vorlagen nutzt die ganze Gemeinde                                           |
+| Events bearbeiten (`edit events`)                   | je gewähltem Kalender | Infos und Dateien an Terminen ändern  | gilt auch in ChurchTools selbst und umfasst dort mehr als Infos und Dateien |
+| Abwesenheiten aller verwalten (`manage absent`)     | ganze Gemeinde        | Abwesenheiten aller sehen und pflegen | sieht und ändert die Abwesenheiten der ganzen Gemeinde, nicht nur des Teams |
+
+Alles Weitere (Erinnerungen, ProPresenter, Bühne; Schritte 12 bis 16) richtest du noch von Hand ein. Zu den Erinnerungen und zum
+Bildschirm für die Bühne führt je ein Knopf unter der Prüfliste.
 
 ### Rechte einrichten – was, warum, wie (Schritt für Schritt)
 

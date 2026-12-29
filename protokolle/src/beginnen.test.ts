@@ -171,3 +171,50 @@ describe('protokollBeginnen', () => {
     expect(koepfe()[0].status).toBe('entwurf');
   });
 });
+
+/** #1318: die volle Folge der Aufrufe samt Lesen – damit ein Umbau nichts dazwischen einschiebt oder weglässt. */
+describe('Aufruffolge', () => {
+  // Ohne den CSRF-Abruf des Anschlusses – hier zählen die Aufrufe an den Speicher.
+  const folge = () => ct.aufrufe.filter((a) => !a.includes('csrf')).map((a) => a.split(' ')[0]);
+  const ohneToDos = (sitzung: Parameters<typeof protokollBeginnen>[0]['sitzung']) =>
+    protokollBeginnen({
+      modul: MODUL,
+      kategorie: KAT,
+      mitarbeit: null,
+      gruppe: 194,
+      sitzung,
+      dokument: DOK,
+      von: { person: 1, name: 'Alwin' },
+      neueId: () => 'neu',
+    });
+
+  it('neu: lesen, Teile, lesen, Kopf anlegen, lesen', async () => {
+    await ohneToDos(SITZUNG);
+    expect(folge()).toEqual(['GET', 'POST', 'GET', 'POST', 'GET']);
+  });
+
+  it('geplant: der Kopf wird geändert; liegengebliebene Teile werden nicht wiederverwendet', async () => {
+    kopfAblegen({ sitzung: 'geplant-1', status: 'geplant', treffen: 15 });
+    const geplant = koepfe()[0];
+    for (const value of teileBauen(DOK, 'geplant-1').werte)
+      werteVon(ct, KAT).push({ id: ct.naechste++, value });
+    await ohneToDos({ ...SITZUNG, kopf: geplant });
+    expect(folge()).toEqual(['GET', 'POST', 'GET', 'PUT', 'GET']);
+  });
+
+  it('beginnt jemand anderes das geplante, während ich Teile schreibe: „schon“, Kopf unberührt', async () => {
+    kopfAblegen({ sitzung: 'geplant-1', status: 'geplant', treffen: 15 });
+    const geplant = koepfe()[0];
+    ct.schluckeWert = () => {
+      werteVon(ct, KAT)[0].value = JSON.stringify({ ...geplant, status: 'entwurf' });
+      ct.schluckeWert = null;
+      return false;
+    };
+    expect(await ohneToDos({ ...SITZUNG, kopf: geplant })).toEqual({
+      art: 'schon',
+      sitzung: 'geplant-1',
+    });
+    expect(folge()).toEqual(['GET', 'POST', 'GET']);
+    expect(koepfe()[0].stand).toBe('x');
+  });
+});

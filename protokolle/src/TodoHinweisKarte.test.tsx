@@ -33,6 +33,12 @@ describe('Karte „Hinweis auf fällige To-Dos“ (Verwaltung)', () => {
     ]);
   });
 
+  it('nennt den Standard im Wortlaut der Auswahl (vorher „3 tage vorher“)', async () => {
+    render(<TodoHinweisKarte modul={24} onHinweis={vi.fn()} />);
+    await feld();
+    expect(screen.getByText(/Standard: „Überfällige und 3 Tage vorher“\./)).toBeTruthy();
+  });
+
   it('Wahl schreibt den Wert (Zahl als Zahl, „aus“ als Text), meldet ihn nach oben und sagt „gespeichert“', async () => {
     const onHinweis = vi.fn();
     const onVorlauf = vi.fn();

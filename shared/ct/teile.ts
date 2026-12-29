@@ -8,8 +8,7 @@
  * Aufbau: Der Inhalt (als Text) wird gepackt (deflate + Base64url, `packen.ts`), in Stücke von `TEIL_ZEICHEN` geschnitten
  * und je Stück in eine Hülle gelegt. Der **Stand** ist die Prüfsumme des Klartexts; der Kopf trägt ihn, jeder Teil auch –
  * so gehört beim Lesen nur dazu, was zum Kopf passt (ein abgebrochenes Speichern lässt immer einen vollständigen Stand
- * zurück). **Die Reihenfolge beim Schreiben ist Sache des Aufrufers:** neue Teile → nachlesen → Kopf umstellen → nachlesen
- * → alte Teile löschen.
+ * zurück). In welcher Reihenfolge geschrieben wird, steht in `teileSpeichern.ts`.
  */
 import { MAX_ZEICHEN } from './modulDaten';
 import { textEntpacken, textPacken } from './packen';

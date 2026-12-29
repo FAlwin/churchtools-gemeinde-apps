@@ -113,9 +113,12 @@ describe('Deine Anmeldung (A6-4)', () => {
     const bank = screen.getByRole('region', { name: 'Bezahlung' });
     expect(bank.textContent).toMatch(/DE89 3704 0044 0532 0130 00/);
     expect(bank.textContent).toMatch(/Gemeinde e\.V\./);
-    expect(screen.getByRole('link', { name: 'kinder@gemeinde.test' }).getAttribute('href')).toBe(
+    // Zweimal: bei „Etwas ändern?“ und in der Fußzeile.
+    const kontakte = screen.getAllByRole('link', { name: 'kinder@gemeinde.test' });
+    expect(kontakte.map((a) => a.getAttribute('href'))).toEqual([
       'mailto:kinder@gemeinde.test',
-    );
+      'mailto:kinder@gemeinde.test',
+    ]);
     expect(
       screen
         .getByRole('link', { name: 'Noch jemanden anmelden (neue Anmeldung)' })

@@ -6,6 +6,12 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import type { EinrichtungsLage } from '@shared/anmeldung/einrichtungSoll';
 import { WEG_ZUR_EINRICHTUNG } from '@shared/anmeldung/einstellungenKategorie';
 import { formularAdresseAus } from '@shared/anmeldung/oeffentlich';
+import {
+  gleicheLinks,
+  linksGueltig,
+  linksSauber,
+  type RechtsLinks,
+} from '@shared/anmeldung/rechtsLinks';
 import { ZAHLART_MAX, zahlartenSauber } from '@shared/anmeldung/zahlung';
 import {
   vorgabenVollstaendig,
@@ -23,6 +29,7 @@ import {
 import { fehlerMeldung } from './zustand';
 import { EinladungBereich } from './EinladungBereich';
 import { Pruefung } from './Pruefung';
+import { RechtsLinkFelder } from './RechtsLinkFelder';
 import { VorgabenFelder } from './VorgabenFelder';
 import f from './Formular.module.scss';
 
@@ -33,6 +40,7 @@ import f from './Formular.module.scss';
  * - welchen Status, Standort und Bereich neue Personen bekommen („einmal je Gemeinde“; ohne nimmt ChurchTools keine
  *   Anmeldung an – gemessen);
  * - die **Zahlarten** (A7-2) – jede Veranstaltung kann einzelne abwählen;
+ * - **Impressum und Datenschutzerklärung** – die Links für die Fußzeile aller Anmeldungen (`rechtsLinks.ts`);
  * - die **Einladung zu ChurchTools** (Paket L, L4) – eigener Bereich mit „Einrichten“ (`EinladungBereich`);
  * - die **Einrichtung** (ER-6a) – die Prüfliste, nur mit „Berechtigungen verwalten“. Gibt es die Ablage „Einstellungen“
  *   noch nicht (oder sieht man sie nicht), steht nur sie da: Speichern könnte dann niemand.
@@ -103,6 +111,7 @@ function Einstellungen({
           vorschlag: !gespeichert.neuePersonen,
           adresse: gespeichert.formularAdresse ?? '',
           zahlarten: gespeichert.zahlarten,
+          links: gespeichert.links ?? {},
         };
       }),
     [],
@@ -115,10 +124,12 @@ function Einstellungen({
     wahl?: Partial<NeuePersonVorgaben>;
     adresse?: string;
     zahlarten?: string[];
+    links?: RechtsLinks;
   }>({});
   const wahl = eigen.wahl ?? g?.wahl ?? {};
   const adresse = eigen.adresse ?? g?.adresse ?? '';
   const zahlarten = eigen.zahlarten ?? g?.zahlarten ?? [];
+  const links = eigen.links ?? g?.links ?? {};
   const setWahl = (w: Partial<NeuePersonVorgaben>) => setEigen((e) => ({ ...e, wahl: w }));
   const setAdresse = (a: string) => setEigen((e) => ({ ...e, adresse: a }));
   const setZahlarten = (z: string[]) => setEigen((e) => ({ ...e, zahlarten: z }));
@@ -130,6 +141,7 @@ function Einstellungen({
   const fehler = eigenerFehler ?? (geladen.art === 'fehler' ? geladen.fehler.text : null);
 
   const gueltig = formularAdresseAus(adresse);
+  const bereit = zahlarten.length > 0 && linksGueltig(links);
 
   async function pruefen() {
     if (!gueltig) return;
@@ -144,7 +156,7 @@ function Einstellungen({
   };
 
   async function speichern() {
-    if (!vorgabenVollstaendig(wahl) || !gueltig || zahlarten.length === 0) return;
+    if (!g || !vorgabenVollstaendig(wahl) || !gueltig || !bereit) return;
     setArbeitet(true);
     setFehler(null);
     try {
@@ -152,8 +164,13 @@ function Einstellungen({
         neuePersonen: wahl,
         formularAdresse: gueltig,
         zahlarten,
+        links: linksSauber(links),
       });
-      onGespeichert('Einstellungen der Gemeinde gespeichert.');
+      onGespeichert(
+        gleicheLinks(linksSauber(links), g.links)
+          ? 'Einstellungen der Gemeinde gespeichert.'
+          : 'Gespeichert. Schon vorhandene Veranstaltungen zeigen die neuen Links, sobald du sie einmal speicherst.',
+      );
     } catch (e) {
       setFehler(fehlerMeldung(e).text);
       setArbeitet(false);
@@ -167,7 +184,7 @@ function Einstellungen({
       beschaeftigt={arbeitet}
       knoepfe={
         <FensterKnopf
-          disabled={arbeitet || !vorgabenVollstaendig(wahl) || !gueltig || zahlarten.length === 0}
+          disabled={arbeitet || !vorgabenVollstaendig(wahl) || !gueltig || !bereit}
           onClick={() => void speichern()}
         >
           {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
@@ -267,6 +284,20 @@ function Einstellungen({
             (Karte „Bezahlung“). Entfernen ändert nichts an schon gespeicherten Zahlungen.
           </small>
         </div>
+      )}
+      {daten && (
+        <>
+          <RechtsLinkFelder
+            wert={links}
+            onWert={(l) => setEigen((alt) => ({ ...alt, links: l }))}
+          />
+          <p className={f.hinweis}>
+            Beide Links stehen unten auf jedem Anmeldeformular, neue Veranstaltungen bekommen sie
+            von selbst. In schon vorhandenen gelten sie erst, wenn du dort im Schritt „Mails &amp;
+            Datenschutz“ bei „Links in der Fußzeile“ auf „Bearbeiten“ gehst und speicherst. Dort
+            kann eine Veranstaltung auch eigene Links bekommen.
+          </p>
+        </>
       )}
       {daten && <EinladungBereich bereit={!vorschlag && !!g?.adresse} />}
       {fehler && (

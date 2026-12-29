@@ -119,9 +119,45 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
         neuePersonen: { statusId: 2, campusId: 0, departmentId: 1 },
         formularAdresse: 'https://anmeldung.beispiel.de/',
         zahlarten: ['Überweisung', 'Bar', 'PayPal'],
+        links: {},
       }),
     );
-    expect(gespeichert).toHaveBeenCalled();
+    expect(gespeichert).toHaveBeenCalledWith('Einstellungen der Gemeinde gespeichert.');
+  });
+
+  it('Impressum und Datenschutzerklärung: kaputt sperrt, gut wird gespeichert – mit Hinweis auf vorhandene Veranstaltungen', async () => {
+    gm.gemeindeEinstellungen.mockResolvedValue({
+      neuePersonen: { statusId: 2, campusId: 0, departmentId: 1 },
+      formularAdresse: 'https://anmeldung.beispiel.de/',
+      zahlarten: ['Bar'],
+      links: { datenschutz: 'https://beispiel.de/datenschutz' },
+    });
+    gm.gemeindeVorgaben.mockResolvedValue({ statusId: 2, campusId: 0, departmentId: 1 });
+    const gespeichert = vi.fn();
+    render(
+      <GemeindeFenster
+        lage={LAGE}
+        onAssistent={() => {}}
+        onClose={() => {}}
+        onGespeichert={gespeichert}
+      />,
+    );
+    const feld = await screen.findByLabelText(/Impressum \(Link\)/);
+    fireEvent.change(feld, { target: { value: 'impressum' } });
+    expect(screen.getByRole('button', { name: 'Speichern' })).toHaveProperty('disabled', true);
+    fireEvent.change(feld, { target: { value: 'beispiel.de/impressum' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() =>
+      expect(gm.speichereGemeindeEinstellungen).toHaveBeenCalledWith(
+        expect.objectContaining({
+          links: {
+            impressum: 'https://beispiel.de/impressum',
+            datenschutz: 'https://beispiel.de/datenschutz',
+          },
+        }),
+      ),
+    );
+    expect(gespeichert).toHaveBeenCalledWith(expect.stringMatching(/Schon vorhandene/));
   });
 
   it('gespeicherte Adresse steht vorne drin', async () => {

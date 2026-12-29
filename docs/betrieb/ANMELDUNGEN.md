@@ -534,6 +534,16 @@ gespeicherte Wahl beim Freigeben bekommen – und damit sie die Startseite nicht
 brauchen sie in ChurchTools das Recht, diese Kategorie zu **sehen** (Kategorie sehen + Daten sehen, nur Lesen). Das setzt die
 geführte Einrichtung nach der Vorschau (Abschnitt „Geführt einrichten“).
 
+**Impressum und Datenschutzerklärung:** Beide Links tragt ihr einmal in den Einstellungen der Gemeinde ein. Sie stehen dann unten
+auf dem Anmeldeformular, auf „Deine Anmeldung“ und bei „Anmelden“. Eine Veranstaltung kann eigene Links haben, zum Beispiel ein
+Camp mit eigener Internetseite: **Vorbereiten → Mails & Datenschutz → „Links in der Fußzeile“ → Bearbeiten**. Bleibt dort ein
+Feld leer, gilt der Link der Gemeinde.
+
+- **Schon vorhandene Veranstaltungen** bekommen neue oder geänderte Links erst, wenn dort einmal gespeichert wird: dieselbe Karte
+  öffnen, **Bearbeiten**, **Speichern**. Die Karte sagt, wenn das noch fehlt. Eigene Links der Veranstaltung bleiben dabei stehen.
+- **Das Formular neu hochladen:** Ein älteres Formular läuft weiter, zeigt die Links aber nicht.
+- Die Erweiterung prüft nur, ob es eine Internet-Adresse ist, nicht, ob die Seite erreichbar ist.
+
 **Wer bei einer Anmeldung Mitglied wird** (Alwin, 14.10.2026, „Variante A“): genau die Personen unter „Wer
 nimmt teil?“. Name der Kontaktperson („Angemeldet von“), Telefon, Bemerkungen, Betrag, Aufschlüsselung, Auswahl
 und Extras stehen als Felder bei der **ersten** Person; alle bekommen die E-Mail-Adresse der Kontaktperson. Bei

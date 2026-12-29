@@ -658,7 +658,7 @@ export function VeranstaltungSeite({
           stand={daten}
           onOeffnen={setFenster}
           onFormular={() => onReiter('formular')}
-          onNachweiseGespeichert={gespeichert('Nachweise gespeichert.')}
+          gespeichert={gespeichert}
         />
       )}
 

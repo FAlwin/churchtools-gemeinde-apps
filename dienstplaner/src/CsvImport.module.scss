@@ -1,0 +1,164 @@
+@use '@ui/design/mixins' as m;
+
+// Fenster „Aus CSV einlesen“ (Z4, Entwurf A) – nur Tokens aus ui/design (hell und dunkel).
+.inhalt {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+  font-size: 14.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 19px;
+    line-height: 1.25;
+  }
+
+  h3 {
+    margin: 0;
+    font-size: 13px;
+    color: var(--text2);
+  }
+
+  select {
+    @include m.eingabefeld;
+    @include m.auswahlpfeil;
+    width: 100%;
+    min-height: 40px;
+    padding-left: 10px;
+    font-size: 16px;
+  }
+}
+
+.weg {
+  display: flex;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex: 1;
+    padding-top: 4px;
+    border-top: 4px solid var(--track-off);
+    color: var(--text2);
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .an {
+    border-color: var(--blue);
+    color: var(--text);
+  }
+}
+
+.leise {
+  color: var(--text2);
+  font-size: 13.5px;
+}
+
+.gruppen {
+  flex-wrap: wrap;
+}
+
+.form {
+  flex-direction: column;
+}
+
+.ablage {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 24px 16px;
+  border: 2px dashed var(--track-off);
+  border-radius: var(--r-card);
+  background: var(--surface2);
+  text-align: center;
+}
+
+.karte {
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface2);
+
+  > * + * {
+    border-top: 1px solid var(--hair);
+  }
+
+  &:empty {
+    display: none;
+  }
+}
+
+.zeile {
+  min-height: 52px;
+  padding: 8px 12px;
+}
+
+.titel {
+  flex: 1;
+  min-width: 0;
+
+  small {
+    display: block;
+    color: var(--text2);
+    font-size: 13px;
+  }
+}
+
+.details {
+  padding: 2px 12px 10px;
+  font-size: 14px;
+
+  p {
+    padding: 3px 0;
+  }
+}
+
+.frage {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+}
+
+.spalten {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+
+  > * + * {
+    border-top: 0;
+  }
+}
+
+.feld {
+  display: grid;
+  gap: 4px;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.mehrfach {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 16px;
+}
+
+.hinweis {
+  padding: 10px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--amber-soft);
+}
+
+.fehler {
+  padding: 10px 12px;
+  border: 1px solid var(--red);
+  border-radius: var(--r-ctrl);
+}

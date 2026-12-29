@@ -76,6 +76,7 @@ import { usePersonenAntworten } from './usePersonenAntworten';
 import { dienstFarben } from './personenFarben';
 import { listenStand } from './listenStand';
 import { useCsv } from './useCsv';
+import type { CsvImportAnschluss } from './csvImportAnschluss';
 import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { fehlerHinweis, useEinteilen, type WerKannZurueck } from './useEinteilen';
 import { VorgabeFach } from './VorgabeFach';
@@ -133,6 +134,8 @@ interface Props {
    * Ansicht keine Antworten (und sagt es).
    */
   ladeAntworten?: AntwortenLader;
+  /** „Aus CSV einlesen …“ (Z4) – ohne gibt es den Eintrag nicht. */
+  csvImport?: CsvImportAnschluss;
   /**
    * Die gesuchten Vertretungen für die Schilder „Vertretung gesucht“ an freien Plätzen (E5c-6) – derselbe Speicher wie
    * `ladeAntworten`, aber ein **eigener** Aufruf, damit die Schilder und die Ansicht „Personen“ einander nicht in die Quere
@@ -204,6 +207,7 @@ export function Planen({
   ladeVorlagen,
   ladePersonen,
   ladeAntworten,
+  csvImport,
   ladeMarkierungen,
   ladeZauberRegeln,
   erinnern,
@@ -451,6 +455,7 @@ export function Planen({
     ladePersonen,
     ladeAntworten,
     ladeAbfragen: abfragen?.lesen,
+    einlesen: csvImport,
   });
 
   // Die gezeigten Dienstgruppen, deren Personenliste man ändern darf – ohne sie gibt es „Liste bearbeiten“ nicht. Der Modus

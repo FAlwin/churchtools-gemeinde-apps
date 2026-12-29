@@ -23,6 +23,7 @@ import { Startseite } from './Startseite';
 import { Abwesenheiten } from './Abwesenheiten';
 import { NichtsZuPlanen } from './NichtsZuPlanen';
 import { Planen } from './Planen';
+import { ctCsvImport } from './csvImportAnschluss';
 import { katalogAus } from './planEntwuerfe';
 import { ladeTerminVorlagen } from './ladeBeiwerk';
 import { ladePersonen } from './ladePersonen';
@@ -282,6 +283,8 @@ function Dienstplaner() {
     [start, zeitzone],
   );
 
+  // Hochgezählt, wenn der CSV-Import etwas geschrieben haben könnte: „Planen“ lädt Personen und Antworten neu.
+  const [importStand, setImportStand] = useState(0);
   // Mitglieder und Abwesenheiten für die Ansicht „Personen“ – stabil, solange der Start gleich bleibt (die Ansicht lädt
   // nach Gruppen und Zeitraum, nicht bei jedem Zeichnen).
   const personenLaden = useCallback(
@@ -289,7 +292,8 @@ function Dienstplaner() {
       start
         ? ladePersonen(gruppen, { von, bis, abwesenheitenAller: start.rechte.abwesenheitenAller })
         : Promise.reject(new Error('kein Start')),
-    [start],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `importStand`: nach einem CSV-Import frisch laden
+    [start, importStand],
   );
 
   // Die Mitglieder einer Dienstgruppe für die Tabelle „Zauberstab“ in den Einstellungen (Z1-1): alle ChurchTools-Gruppen ihrer
@@ -327,7 +331,21 @@ function Dienstplaner() {
       const gruppen = planbareDienstgruppen(start).filter((g) => ids.includes(g.id));
       return ladeAntwortenMitArt(gruppen, heuteImKalender());
     },
-    [start],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `importStand`: nach einem CSV-Import frisch laden
+    [start, importStand],
+  );
+  // „Aus CSV einlesen“ (Z4). Hängt nicht am Zähler: Das Fenster zeigt danach noch das Ergebnis.
+  const csvImport = useMemo(
+    () =>
+      start
+        ? ctCsvImport({
+            gruppen: planbareDienstgruppen(start),
+            darfAbwesenheiten: start.rechte.abwesenheitenAller,
+            zeitzone,
+            onGeschrieben: () => setImportStand((n) => n + 1),
+          })
+        : undefined,
+    [start, zeitzone],
   );
 
   // Start, Termine und Planen zeigen dieselben Termine – geladen wird einmal, wenn einer davon offen ist.
@@ -567,6 +585,7 @@ function Dienstplaner() {
                   ladePersonen={personenLaden}
                   ladeAntworten={antwortenLaden}
                   ladeMarkierungen={antwortenLaden}
+                  csvImport={csvImport}
                   erinnern={ERINNERN}
                   abfragen={abfrageAnschluss}
                   onVorlagen={() => {

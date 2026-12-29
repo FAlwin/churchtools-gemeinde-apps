@@ -95,9 +95,9 @@ export function CsvImportPruefen({
               {f.nichtZuUnterscheiden && (
                 <span className={styles.leise}>
                   {f.optionen.length > 0
-                    ? 'In der Liste fehlt, was gleich heißt und sich nicht unterscheiden lässt.'
+                    ? 'Gleichnamige mit denselben Diensten fehlen in der Liste.'
                     : f.art === 'name'
-                      ? 'Gleichnamige mit denselben Diensten lassen sich hier nicht unterscheiden. Trag ihre Antworten von Hand ein.'
+                      ? 'Gleichnamige mit denselben Diensten lassen sich hier nicht unterscheiden. Sie müssen selbst antworten.'
                       : 'Termine mit gleichem Namen und gleicher Zeit lassen sich hier nicht unterscheiden.'}
                 </span>
               )}

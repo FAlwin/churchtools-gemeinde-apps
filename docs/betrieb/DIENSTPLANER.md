@@ -1136,7 +1136,7 @@ sieht nur, wer die Dienstgruppe planen darf.
   zu groß oder nicht UTF-8: Es wird nichts eingelesen. Erkennt das Fenster die Spalten nicht, wählt man sie selbst.
 - **Prüfen:** Neu, Ändert sich, Nicht übernehmbar (mit Grund), Schon so. Leere Felder ändern nichts. Unklare Namen und
   Termine sucht man aus oder lässt sie weg; Gleichnamige stehen mit ihren Diensten da. Haben sie dieselben Dienste, lassen sie
-  sich nicht unterscheiden und müssen von Hand eingetragen werden. Verglichen wird mit den Terminen, die in „Planen“ geladen sind:
+  sich nicht unterscheiden und müssen selbst antworten. Verglichen wird mit den Terminen, die in „Planen“ geladen sind:
   Für spätere dort zuerst einen weiteren Zeitraum wählen.
 - **Ja und Vielleicht** landen bei den Antworten der Person. Notiz, „nur bestimmte Dienste“, andere Antworten, Vertretungen
   und „Fertig“ bleiben. Hat die Person seit der Prüfung selbst geantwortet, bleibt ihre Antwort, und das Fenster meldet es.

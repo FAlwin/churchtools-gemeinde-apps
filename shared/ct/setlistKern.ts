@@ -35,6 +35,7 @@ import { mapEventToService } from './mapEvent';
 import { mapLimit } from './mapLimit';
 import {
   alsTempoZahl,
+  arrangementTonart,
   type CtAgenda,
   type CtAgendaSong,
   type CtArrangementFile,
@@ -88,7 +89,7 @@ export function arrangementOptionen(song: CtSong): SongArrangementOption[] {
   return (song.arrangements ?? []).map((a) => ({
     arrangementId: a.id,
     arrangementName: a.name,
-    key: a.keyOfArrangement ?? a.key ?? null,
+    key: arrangementTonart(a),
   }));
 }
 
@@ -250,9 +251,9 @@ export async function baueLied(
   const source = chordpro || versions[0]?.text || '';
   // Vom wirklich benutzten Arrangement, wie Dateien und Dokumente.
   const links = arrangementLinksAus(arr?.links);
-  const originalKey =
-    metaValue(source, 'key') ?? arr?.keyOfArrangement ?? arr?.key ?? agendaSong.key ?? 'C';
-  const targetKey = agendaSong.key ?? arr?.key ?? originalKey;
+  const tonart = arrangementTonart(arr);
+  const originalKey = metaValue(source, 'key') ?? tonart ?? agendaSong.key ?? 'C';
+  const targetKey = agendaSong.key ?? tonart ?? originalKey;
   const timeSig = metaValue(source, 'time') ?? arr?.beat ?? null;
 
   return {
@@ -308,7 +309,7 @@ export async function liedBibliothek(leser: CtLeser): Promise<SongLibraryEntry[]
         author: s.author ?? null,
         // Leer in ChurchTools kommt als `null` oder `""` – beides heißt „keine Nummer" (#378).
         ccli: s.ccli ? String(s.ccli) : null,
-        key: arr.keyOfArrangement ?? arr.key ?? null,
+        key: arrangementTonart(arr),
         arrangementId: arr.id,
       };
     })
@@ -336,7 +337,7 @@ export async function liedBlatt(
       arrangementId: arr.id,
       title: song.name,
       arrangement: arr.name,
-      key: arr.keyOfArrangement ?? arr.key ?? null,
+      key: arrangementTonart(arr),
       bpm: alsTempoZahl(arr.bpm),
     },
     song,

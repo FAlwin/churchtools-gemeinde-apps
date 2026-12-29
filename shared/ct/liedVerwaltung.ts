@@ -34,7 +34,13 @@ import {
   type CtSchreiber,
 } from './schreibKern';
 import { songWritePayload, type SongOverrides } from './songPayload';
-import { arrangementTempo, type CtArrangement, type CtSong, type CtSongListEntry } from './typen';
+import {
+  arrangementTempo,
+  arrangementTonart,
+  type CtArrangement,
+  type CtSong,
+  type CtSongListEntry,
+} from './typen';
 
 /** Was die Liedverwaltung zusätzlich zum Schreiben braucht. */
 export interface CtVerwalter extends CtSchreiber {
@@ -315,7 +321,7 @@ export function arrangementAnsicht(arr: CtArrangement): ArrangementAnsicht {
     id: arr.id,
     name: arr.name,
     isDefault: arr.isDefault === true,
-    key: arr.key ?? arr.keyOfArrangement ?? null,
+    key: arrangementTonart(arr),
     tempo: arrangementTempo(arr),
     beat: arr.beat ?? null,
     duration: typeof arr.duration === 'number' ? arr.duration : null,

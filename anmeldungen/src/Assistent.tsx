@@ -10,7 +10,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { EINRICHTUNG_KATEGORIEN, zieleAus, type Auswahl } from '@shared/anmeldung/einrichtungSoll';
 import { zielName, type GruppenWahl, type RollenJe } from '@shared/ct/einrichtungAuswahl';
 import { zielSchluessel } from '@shared/ct/gruppenart';
-import { teamGewaehlt } from '@shared/anmeldung/teamSoll';
+import { mitVorschlag, teamGewaehlt, type TeamZeile } from '@shared/anmeldung/teamSoll';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import {
   allePunkte,
@@ -19,7 +19,7 @@ import {
   pruefen,
   type EinrichtungsStand,
 } from './einrichtungDaten';
-import { TeamsFrage, mitVorschlag, type TeamZeile } from './TeamsFrage';
+import { TeamsFrage } from './TeamsFrage';
 import { VorgabenFelder } from './VorgabenFelder';
 import f from './Formular.module.scss';
 

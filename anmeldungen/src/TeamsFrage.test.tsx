@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { RollenJe } from '@shared/ct/einrichtungAuswahl';
-import { TeamsFrage, mitVorschlag, type TeamZeile } from './TeamsFrage';
+import { mitVorschlag, type TeamZeile } from '@shared/anmeldung/teamSoll';
+import { TeamsFrage } from './TeamsFrage';
 
 const GRUPPEN = [
   { id: 7, name: 'Technik' },

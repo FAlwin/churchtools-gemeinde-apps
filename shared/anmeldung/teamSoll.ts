@@ -121,6 +121,15 @@ export function teamVorschlag(id: number, rollen: readonly Eintrag[]): TeamWahl 
   return { id, einrichten: nach(RICHTET_EIN), bearbeiten: nach(BEARBEITET), kalender: [] };
 }
 
+/** Ein Team im Assistenten. `neu`: gerade dazugenommen – sobald seine Rollen da sind, gilt der Vorschlag. */
+export type TeamZeile = TeamWahl & { neu?: true };
+
+/** Neue Teams mit ihrem Vorschlag; wer schon etwas gewählt hat oder gespeichert ist, bleibt unberührt. */
+export const mitVorschlag = (
+  teams: readonly TeamZeile[],
+  rollen: Readonly<Record<number, Eintrag[]>>,
+): TeamZeile[] => teams.map((t) => (t.neu && rollen[t.id] ? teamVorschlag(t.id, rollen[t.id]) : t));
+
 // ── Die Punkte ─────────────────────────────────────────────────────────────────────────────────────────────────
 
 const PRAEFIX = 'team:';

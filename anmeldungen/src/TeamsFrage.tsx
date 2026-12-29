@@ -4,14 +4,7 @@ import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import styles from '@ui/einrichtung/Einrichtung.module.scss';
 import { WahlZeile } from '@ui/einrichtung/WahlZeile';
 import type { Eintrag, RollenJe } from '@shared/ct/einrichtungAuswahl';
-import { teamGewaehlt, teamVorschlag, type TeamWahl } from '@shared/anmeldung/teamSoll';
-
-/** Ein gezeigtes Team. `neu`: gerade dazugenommen – sobald seine Rollen da sind, gilt der Vorschlag. */
-export type TeamZeile = TeamWahl & { neu?: true };
-
-/** Neue Teams mit ihrem Vorschlag; wer schon etwas gewählt hat oder gespeichert ist, bleibt unberührt. */
-export const mitVorschlag = (teams: readonly TeamZeile[], rollen: RollenJe): TeamZeile[] =>
-  teams.map((t) => (t.neu && rollen[t.id] ? teamVorschlag(t.id, rollen[t.id]) : t));
+import { teamGewaehlt, type TeamZeile } from '@shared/anmeldung/teamSoll';
 
 const wechsel = (liste: readonly number[], id: number, an: boolean) =>
   an ? [...liste, id] : liste.filter((x) => x !== id);

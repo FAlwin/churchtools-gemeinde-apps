@@ -356,8 +356,8 @@ describe('Nach dem Start', () => {
       const meldung = await screen.findByRole('alert');
       expect(meldung.textContent).toMatch(/^Die Abfrage läuft\./);
       expect(meldung.textContent).toContain('„Chor“');
-    // Nie zum Wiederholen raten – der Beitrag könnte schon stehen.
-    expect(meldung.textContent).not.toMatch(/noch einmal/);
+      // Nie zum Wiederholen raten – der Beitrag könnte schon stehen.
+      expect(meldung.textContent).not.toMatch(/noch einmal/);
       expect(meldung.textContent).toMatch(satz);
       expect(await laeuft()).toBeTruthy();
       expect(speichern).toHaveBeenCalledTimes(1);

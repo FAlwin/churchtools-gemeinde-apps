@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import type { SetlistSong } from '@shared/types/index';
+import type { SetlistSong, SharedPage } from '@shared/types/index';
 import { levelPrefix, songPageKey } from '@shared/keys/index';
 import {
   VIEW_NS,
   getSharers,
   getSettingsOf,
-  loadViewMirror,
+  getAnnotationsOf,
+  schreibeViewMirror,
   clearViewMirror,
   type Sharer,
 } from '../services/teamNotes';
@@ -21,7 +22,12 @@ import { eigenesLayoutMoeglich } from '../utils/fremdesLayout';
 import { insBlattRoh, insBlattUmsetzen } from '../utils/insBlatt';
 import type { AnmerkungsZiel } from '../utils/anmerkungenUebernehmen';
 import { ANNO_DRAW_NS } from '@shared/keys/index';
-import { levelsUnderNamespace, levelKeyOf, OWN_DRAW_PREFIX } from '../utils/annotationKeys';
+import {
+  levelsUnderNamespace,
+  ebenenAus,
+  levelKeyOf,
+  OWN_DRAW_PREFIX,
+} from '../utils/annotationKeys';
 import { beschreibeEbene } from '../utils/annotationLevelLabel';
 
 interface UseTeamNotesImportParams {
@@ -71,8 +77,14 @@ export function useTeamNotesImport({
      */
     eigenesLayout: boolean;
   } | null>(null);
-  // Wähler-Zwischenschritt: Person angetippt → ihre Ebenen (Version + Darstellung) zur Auswahl.
-  const [pickerPerson, setPickerPerson] = useState<{ id: number; name: string } | null>(null);
+  // Wähler-Zwischenschritt: Person angetippt → ihre Ebenen (Version + Darstellung) zur Auswahl. Was dabei geladen
+  // wurde, bleibt hier (`daten`), bis eine Ebene gewählt ist – vorher ändert sich an der laufenden Ansicht nichts.
+  // Ohne `daten` (Ebene der angesehenen Person wechseln) gelten Spiegel und `viewRaw`.
+  const [pickerPerson, setPickerPerson] = useState<{
+    id: number;
+    name: string;
+    daten?: { seiten: Record<string, SharedPage>; einstellungen: Record<string, string> };
+  } | null>(null);
   const [viewSettings, setViewSettings] = useState<Record<number, SongSettings> | null>(null);
   // Roh-Einstellungen der angesehenen Person (alle worship_*-Schlüssel des Lieds) – für die
   // Ansichts-Übernahme auch dann, wenn eine ANDERE als ihre aktuelle Version importiert wird.
@@ -141,18 +153,12 @@ export function useTeamNotesImport({
     personUnterwegs.current = p.id;
     setLaedtPerson(p.id);
     try {
-      const einstellungen = getSettingsOf(p.id, [songId]);
-      const [settingsMap] = await Promise.all([
-        einstellungen,
-        // Der Spiegel wird erst geschrieben, wenn BEIDES da und die Anfrage nicht überholt ist.
-        loadViewMirror(p.id, [songId], async () => {
-          await einstellungen;
-          return aktuell();
-        }),
+      const [einstellungen, seiten] = await Promise.all([
+        getSettingsOf(p.id, [songId]),
+        getAnnotationsOf(p.id, [songId]),
       ]);
       if (!aktuell()) return;
-      setViewRaw(settingsMap);
-      setPickerPerson(p);
+      setPickerPerson({ ...p, daten: { einstellungen, seiten } });
     } catch {
       // Gescheitert (offline/Rechte): Die Auswahl bleibt bei den Personen und sagt es. 401 behandelt `apiFetch`.
       if (aktuell()) setPersonFehler(p);
@@ -175,6 +181,14 @@ export function useTeamNotesImport({
     const target = songs.find((x) => x.id === songId);
     if (!target) return;
     const meinArrangement = settings[songId]?.arrangementId ?? target.arrangementId;
+    // Jetzt erst ist gewählt: Ihre Notizen in den Spiegel, ihre Einstellungen übernehmen.
+    const { id, name, daten } = pickerPerson;
+    const raw = daten ? daten.einstellungen : viewRaw;
+    if (daten) {
+      schreibeViewMirror(daten.seiten);
+      setViewRaw(daten.einstellungen);
+      setPickerPerson({ id, name });
+    }
     const eigenesLayout = eigenesLayoutMoeglich(
       VIEW_NS + levelPrefix(songId, versionKey, lyr, arrangementId),
       arrangementId === meinArrangement,
@@ -183,9 +197,9 @@ export function useTeamNotesImport({
       [songId]: eigenesLayout
         ? // Eigene Ansicht über denselben Weg wie das Blatt (auch „Alle Lieder“), nur Version und Darstellung ihre.
           { ...loadSettings(target, versionKey), lyricsOnly: lyr, viewSource: 'chords' }
-        : settingsForLevel(target, viewRaw ?? {}, versionKey, lyr),
+        : settingsForLevel(target, raw ?? {}, versionKey, lyr),
     });
-    setViewing({ ...pickerPerson, songId, versionKey, lyr, arrangementId, eigenesLayout });
+    setViewing({ id, name, songId, versionKey, lyr, arrangementId, eigenesLayout });
     setViewMode('view');
     setDrawMode(false);
     setShowSharers(false);
@@ -220,6 +234,15 @@ export function useTeamNotesImport({
 
   /** Ebenen (Version + Darstellungsart) mit Anmerkungen im Ansichts-Spiegel, samt Seiten. */
   const mirrorGroups = () => levelsUnderNamespace(VIEW_NS);
+  /** Die Ebenen im Wähler: die der angetippten Person, sonst die der angesehenen. */
+  const pickerGroups = () =>
+    pickerPerson?.daten
+      ? ebenenAus(
+          Object.entries(pickerPerson.daten.seiten)
+            .filter(([, s]) => s.strokes || s.texts?.length)
+            .map(([key]) => key),
+        )
+      : mirrorGroups();
   const groupKeyOf = levelKeyOf;
 
   /**
@@ -461,6 +484,8 @@ export function useTeamNotesImport({
     setShowSharers(true);
   }
 
+  // Einträge ohne lesbare Ablage sind keine Personen zum Antippen, nur der Anlass für den Hinweis.
+  const unlesbareLieder = new Set(sharers.flatMap((p) => p.unlesbar ?? []));
   const sharersStand: 'laedt' | 'da' | 'fehler' = listeFehler
     ? 'fehler'
     : listeGeladen
@@ -471,7 +496,8 @@ export function useTeamNotesImport({
     viewing,
     pickerPerson,
     setPickerPerson,
-    sharers,
+    sharers: sharers.filter((p) => !p.unlesbar),
+    unlesbareLieder,
     sharersStand,
     laedtPerson,
     personFehler,
@@ -484,7 +510,7 @@ export function useTeamNotesImport({
     openPersonLevels,
     viewLevel,
     stopViewing,
-    mirrorGroups,
+    pickerGroups,
     groupKeyOf,
     importFrom,
     openSharers,

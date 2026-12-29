@@ -441,7 +441,11 @@ describe('Erst einrichten: ohne Adresse der Formular-Seite (A6-2)', () => {
     expect(await screen.findByRole('button', { name: 'Weiter einrichten' })).toBeTruthy();
   });
   it.each([
-    ['„Kategorien erstellen“ fehlt', { verwalten: true }, /kannst du dir in ChurchTools/],
+    [
+      '„Kategorien erstellen“ fehlt',
+      { verwalten: true },
+      /kannst du dir in der Rechteverwaltung von ChurchTools/,
+    ],
     ['„Berechtigungen verwalten“ fehlt', { darfAnlegen: true }, /Bitte jemanden/],
   ])('nur eines der zwei Rechte (%s): beide genannt, kein „Einrichten“', async (_, teil, satz) => {
     lage.mockResolvedValue({ ...NEU, ...teil });

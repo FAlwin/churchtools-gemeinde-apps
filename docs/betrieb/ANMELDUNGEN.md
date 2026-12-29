@@ -545,7 +545,7 @@ Infos auch per E-Mail zustellen“ schon angehakt.
 
 ### 5. Den Menüpunkt sehen
 
-Erweiterung **„Anmeldungen“ sehen** (`view`, Bereich „anmeldungen“ in den Berechtigungen) – für alle, die
+Erweiterung **„Anmeldungen“ sehen** (`view`, Bereich „anmeldungen“ in der Rechteverwaltung) – für alle, die
 mitarbeiten (z. B. über den Status oder global über die Gruppen). Am einfachsten über die geführte Einrichtung: Sie setzt dazu
 gleich die Rechte an den drei Ablagen (Tabelle oben).
 

@@ -496,7 +496,7 @@ Konto **ohne** Admin-Rechte, das „Anmeldungen“ sehen darf, aber kein Recht a
 sieht das fehlende Recht in der Prüfliste und setzt es nach der Vorschau.
 
 1. Als Nicht-Admin die Erweiterung öffnen: „Noch nicht bereit“ mit dem Satz, was es sein kann und wer es löst.
-2. Als Admin die Erweiterung öffnen, kurz warten und in ChurchTools (Administration → Berechtigungen) nachsehen: Die Rechte
+2. Als Admin die Erweiterung öffnen, kurz warten und in ChurchTools (Rechteverwaltung) nachsehen: Die Rechte
    des Kontos sind **unverändert**.
 3. Als Admin **Einstellungen → Einrichtung**: Unter „Wer arbeitet mit den Anmeldungen?“ steht das Konto (oder seine Rolle) mit
    „Es fehlt: …“ und den einzelnen Rechten.

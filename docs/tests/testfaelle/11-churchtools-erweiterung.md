@@ -160,7 +160,7 @@ dieses Recht bekommt der Musiker „Akkorde", aber keine Fehlermeldung.
    **Speichern**. Unter **Links verwalten** einen Link anlegen → **Speichern**.
 2. Seite neu laden: Der Link steht unter **Weitere Angebote**, die Standard-Ansicht zeigt „PDF zuerst".
 3. Als Musiker die Erweiterung öffnen, das Lied öffnen → es zeigt die **Akkorde** (Recht fehlt noch).
-4. Unter **Berechtigungen** der Gruppe des Musikers für die Musik App „view custom category" und „view
+4. In der **Rechteverwaltung** der Gruppe des Musikers für die Musik App „view custom category" und „view
    custom data" für „Einstellungen der Musik App" geben. Als Musiker neu laden, ein anderes Lied mit PDF
    öffnen → es zeigt das **PDF**.
 5. Den Link als Admin wieder löschen und die Standard-Ansicht zurückstellen.
@@ -418,7 +418,7 @@ ob alles stimmt. Ohne deinen Klick ändert sich in ChurchTools nichts, und es wi
 2. **Einrichtung → Einrichten …**: „Mitglied“ ist vorgeschlagen. **Weiter**, eine Gruppe wählen, eine Rolle anhaken,
    **Weiter**.
 3. Vorschau ansehen, **Mehr** öffnen. Fenster schließen → in ChurchTools ist nichts angelegt.
-4. Noch einmal bis zur Vorschau, dann einrichten → „Die Musik App ist startklar“. In ChurchTools unter Berechtigungen
+4. Noch einmal bis zur Vorschau, dann einrichten → „Die Musik App ist startklar“. In der Rechteverwaltung von ChurchTools
    nachsehen: Der Status und die Rolle haben genau die Rechte aus der Anleitung, nirgends „-- Alle --“.
 5. Läuft die App schon von Hand eingerichtet: kein rotes „offen“. **Einrichtung → Auswahl festlegen …** übernimmt die
    heutigen Gruppen; fehlt kein Recht, wird auch keines vergeben. Links und Standard-Ansicht sind danach unverändert.

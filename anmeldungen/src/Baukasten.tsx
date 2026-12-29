@@ -3,7 +3,6 @@ import { useLaden } from '@ui/ct/useLaden';
 import { Icon } from '@ui/icons/icons';
 import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
-import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { ReiterLeiste } from '@ui/bedienung/ReiterLeiste';
 import { Sheet } from '@ui/fenster/Sheet';
 import { AnmeldeFormular, type BaukastenHaken } from '@ui/anmeldeformular/AnmeldeFormular';
@@ -47,7 +46,7 @@ import {
 } from '@shared/anmeldung/bedingungen';
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
-import { kastenVon, reihe, type Kasten } from '@shared/anmeldung/teilnehmende';
+import { kastenVon, type Kasten } from '@shared/anmeldung/teilnehmende';
 import {
   antwortenZaehlen,
   feldEinordnen,
@@ -72,11 +71,19 @@ import { empfohlenBaustein, type NeuerBaustein } from './bausteinGruppen';
 import { geburtsdatumHinweis, type GeburtsHinweis } from './geburtsdatumHinweis';
 import { DesignTafel } from './DesignTafel';
 import { useFarbFavoriten } from './farbFavoriten';
-import { HERVOR_MS, darfEntfernen, ersetzeFeld, istFest, mitAntworten } from './baukastenEntwurf';
+import { KastenHuelle } from './KastenHuelle';
+import {
+  HERVOR_MS,
+  darfEntfernen,
+  ersetzeFeld,
+  inert,
+  istFest,
+  mitAntworten,
+} from './baukastenEntwurf';
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
 import { hinweisUnter, useHinweise } from './useHinweise';
-import { kastenPfeilZiel, lueckeNach, lueckeVor, pfeil, sichtbar } from './baukastenReihe';
+import { kastenPfeilZiel, lueckeNach, lueckeVor, pfeil } from './baukastenReihe';
 import { KASTEN_TEXT } from './anzeige';
 import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { FeldWerkzeug } from './FeldWerkzeug';
@@ -111,9 +118,6 @@ function hoeheAnpassen(el: HTMLTextAreaElement | null) {
 function mitMaus(): boolean {
   return typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches;
 }
-
-/** Setzt `inert`: Die Felder im Baukasten zeigen nur, wie es aussieht – Klicks gehen an die Hülle. */
-const inert = (el: HTMLElement | null) => el?.setAttribute('inert', '');
 
 /** **Ein Schritt im Baukasten** (F2c, Entwurf `f2-schritte-v1`): ein Balken „Schritt 2 · Name“ zwischen den Feldern. */
 function SchrittBalken({ nr, name, leer }: { nr: number; name: string; leer: boolean }) {
@@ -713,139 +717,31 @@ export function Baukasten({
     ];
   }
 
-  /**
-   * **Der Kasten „Weitere Personen“/„Kinder“ als eigenes Element** (A2-4): ziehbar, wählbar (dann seine Bearbeitung mit
-   * den Haken „Für jede weitere Person fragen“), ✕ beim Darüberfahren entfernt den Baustein. Bei „Weitere Personen“
-   * steckt eine Vorschau ohne `data-feld` darin (`inert`) – die echten Felder stehen oben bei „Deine Angaben“, jede
-   * Kennung nur einmal; bei „Kinder“ liegen die echten Felder mit ihren Hüllen im Kasten.
-   */
-  function kastenHuelle(art: 'weitere' | 'kinder', inhalt: ReactNode): ReactNode {
-    const name = KASTEN_TEXT[art][0];
-    const ziehbar = !kastenOffen && ziehenAn;
-    const { oben, unten } = reihe(formular);
-    const eigeneFragen = formular.person.filter(
-      (f) => sichtbar(f) && f.id !== 'pname' && f.typ !== 'schritt',
-    );
-    const bearbeitung = (
-      <div className={k.kastenBearbeiten} onClick={(ev) => ev.stopPropagation()}>
-        <b>{art === 'weitere' ? 'Für jede weitere Person fragen' : 'Für jedes Kind fragen'}</b>
-        <p className={k.kastenText}>
-          {art === 'weitere'
-            ? 'Die erste Person ist, wer das Formular ausfüllt. Für jede weitere kommen die angehakten Fragen noch einmal.'
-            : 'Ein Elternteil meldet seine Kinder an und nimmt selbst nicht teil. Jedes Kind bekommt die Fragen in diesem Kasten.'}
-        </p>
-        {art === 'weitere' && (
-          <ul className={k.kastenHaken}>
-            {eigeneFragen.map((f) => {
-              const sperre = hakenSperre(lageJetzt(), f);
-              return (
-                <li key={f.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!f.nurErste}
-                      disabled={!darf || !!sperre}
-                      onChange={() => hakenUmschalten(f.id)}
-                    />
-                    <span>{feldName(f).replace(/[„“]/g, '')}</span>
-                  </label>
-                  {sperre && <small className={k.kastenGrund}>{sperre}</small>}
-                </li>
-              );
-            })}
-            <li>
-              <label>
-                <input type="checkbox" checked disabled />
-                <span>Name</span>
-              </label>
-              <small className={k.kastenGrund}>Der Name wird immer gefragt.</small>
-            </li>
-          </ul>
-        )}
-        {art === 'weitere' && !eigeneFragen.length && (
-          <p className={k.kastenText}>
-            Ziehe oben im Formular erst Fragen wie Anrede oder Geburtsdatum hinein, dann kannst du
-            sie hier anhaken.
-          </p>
-        )}
-        <div className={k.kastenFuss}>
-          <span className={k.werkzeugUnten}>
-            <ZeilenKnopf
-              label={`${name} nach oben`}
-              disabled={!oben.some(sichtbar)}
-              onClick={() => kastenHochRunter(-1)}
-            >
-              <Icon name="chev-down" size={16} style={{ transform: 'rotate(180deg)' }} />
-            </ZeilenKnopf>
-            <ZeilenKnopf
-              label={`${name} nach unten`}
-              disabled={!unten.some(sichtbar)}
-              onClick={() => kastenHochRunter(1)}
-            >
-              <Icon name="chev-down" size={16} />
-            </ZeilenKnopf>
-          </span>
-          <TextKnopf kompakt onClick={kastenEntfernen}>
-            Entfernen
-          </TextKnopf>
-          <TextKnopf kompakt onClick={() => setKastenOffen(false)}>
-            Fertig
-          </TextKnopf>
-        </div>
-        {kastenGrund && <small className={k.kastenGrund}>{kastenGrund}</small>}
-      </div>
-    );
-    return (
-      <div
-        key="kasten"
-        className={`${k.kastenHuelle} ${kastenOffen ? k.aktiv : ''} ${ziehbar ? k.ziehbar : ''} ${ziehtKasten ? k.wirdGezogen : ''}`}
-        data-kasten={art}
-        // Nur wo er keine eigenen Felder trägt, ist der Kasten selbst ein Platz beim Ziehen eines Felds.
-        data-kasten-platz={art === 'weitere' ? '' : undefined}
-        draggable={ziehbar}
-        onClick={(ev) => {
-          ev.stopPropagation();
-          setSperre(null);
-          if (!darf) return;
-          waehlen(null);
-          setKastenOffen(true);
-        }}
-        onDragStart={(ev) => {
-          if (!ziehbar || ev.target !== ev.currentTarget) return;
-          ev.stopPropagation();
-          ev.dataTransfer.effectAllowed = 'move';
-          ev.dataTransfer.setData('text/plain', name);
-          ev.dataTransfer.setDragImage(ev.currentTarget, 24, 24);
-          ziehenBeginnen({ art: 'kasten', kasten: art });
-        }}
-        onDragEnd={ziehenEnde}
-      >
-        {art === 'weitere' ? (
-          <div ref={inert} className={k.inhalt}>
-            {inhalt}
-          </div>
-        ) : (
-          inhalt
-        )}
-        {kastenOffen && bearbeitung}
-        {/* ✕ beim Darüberfahren (am Handy: sobald der Kasten gewählt ist) – derselbe Weg wie „Entfernen“. */}
-        {darf && (
-          <button
-            type="button"
-            className={k.entfernen}
-            aria-label={`Baustein entfernen: ${name}`}
-            title="Entfernen"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              kastenEntfernen();
-            }}
-          >
-            <Icon name="x" size={14} stroke={2.2} />
-          </button>
-        )}
-      </div>
-    );
-  }
+  /** Der Kasten „Weitere Personen“/„Kinder“ als eigenes Element (`KastenHuelle`). */
+  const kastenHuelle = (art: 'weitere' | 'kinder', inhalt: ReactNode) => (
+    <KastenHuelle
+      art={art}
+      inhalt={inhalt}
+      lage={lageJetzt()}
+      darf={darf}
+      offen={kastenOffen}
+      grund={kastenGrund}
+      ziehenAn={ziehenAn}
+      wirdGezogen={ziehtKasten}
+      onWaehlen={() => {
+        setSperre(null);
+        if (!darf) return;
+        waehlen(null);
+        setKastenOffen(true);
+      }}
+      onFertig={() => setKastenOffen(false)}
+      onHaken={hakenUmschalten}
+      onHochRunter={kastenHochRunter}
+      onEntfernen={kastenEntfernen}
+      onZiehen={() => ziehenBeginnen({ art: 'kasten', kasten: art })}
+      onZiehenEnde={ziehenEnde}
+    />
+  );
 
   const ansicht = {
     basis: ctBasis(),

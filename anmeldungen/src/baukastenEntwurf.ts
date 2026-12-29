@@ -57,3 +57,6 @@ export const darfEntfernen = (f: Feld) => !istFest(f);
 
 /** Wie lange eine Frage nach einem Tipp auf „Schon im Formular“ hervorgehoben bleibt (A1). */
 export const HERVOR_MS = 1600;
+
+/** Setzt `inert`: Die Felder im Baukasten zeigen nur, wie es aussieht – Klicks gehen an die Hülle. */
+export const inert = (el: HTMLElement | null) => el?.setAttribute('inert', '');

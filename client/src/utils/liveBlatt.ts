@@ -5,6 +5,7 @@
  */
 import type { LivePunkt } from '@shared/ct/liveAgenda';
 import { blaetternZiel, hierherZiel, type BlattSicht } from '@shared/live/blaettern';
+import { seiteNachUmbau, type SeitenHerkunft } from './seiteNachUmbau';
 
 /** Wo das Blatt steht: linke Seite und gewählte (aktive) Seite. Hochkant sind beide gleich. */
 export interface BlattStelle {
@@ -24,6 +25,23 @@ export function stelleFuer(lage: BlattLage, id: number, scrollen: boolean): Blat
     return { links, aktiv: links + 1 };
   const p = punktJeSeite.indexOf(id);
   return p < 0 ? null : { links: Math.min(p, maxLinks), aktiv: p };
+}
+
+/**
+ * **Eine gemerkte Stelle nach einem Neuaufbau der Seiten** – dieselbe Regel wie beim Blatt selbst (`seiteNachUmbau`), die
+ * gewählte Seite bleibt in ihrer Hälfte. Steht das Lied nicht mehr an seinem Platz, bleibt die Stelle, wie sie war.
+ */
+export function stelleNachUmbau(
+  s: BlattStelle,
+  alt: readonly SeitenHerkunft[],
+  neu: readonly SeitenHerkunft[],
+  maxLinks: number,
+): BlattStelle {
+  const vorher = alt[s.aktiv];
+  const ziel = vorher ? seiteNachUmbau(vorher, neu) : -1;
+  if (ziel < 0) return s;
+  const links = Math.min(Math.max(0, ziel - (s.aktiv > s.links ? 1 : 0)), maxLinks);
+  return { links, aktiv: ziel };
 }
 
 export interface BlattLage extends BlattStelle {

@@ -24,7 +24,12 @@ const { useChartNavigation } = await import('./useChartNavigation');
 const { useLiveBlatt } = await import('./useLiveBlatt');
 
 const PUNKTE = [PUNKT.liedA, PUNKT.liedB, PUNKT.liedC];
-const OWNERS = [0, 1, 2].map((songIdx) => ({ songIdx }));
+const OWNERS = [0, 1, 2].map((songIdx) => ({ songIdx, localPage: 0 }));
+/** Die Seiten je Lied nach einem Neuaufbau, z. B. `[2, 1, 1]` = das erste Lied hat jetzt zwei. */
+const aufbau = (...seiten: number[]) =>
+  seiten.flatMap((n, songIdx) =>
+    Array.from({ length: n }, (_, localPage) => ({ songIdx, localPage })),
+  );
 
 let ct: LiveGegenstelle;
 /** Eigenes Objekt je Gerät: Jedes hat dann seine eigene Steuerung. */
@@ -36,10 +41,10 @@ function blatt(
   const dienst = o.dienst ?? geraet();
   const angaben = { eventId: TERMIN, punkte: PUNKTE, ablauf: 'x', dienst };
   return renderHook(
-    ({ gesperrt }) => {
+    ({ gesperrt, owners }) => {
       const vor = useRef<((r: 1 | -1) => boolean) | null>(null);
       const nav = useChartNavigation({
-        owners: OWNERS as never,
+        owners: owners as never,
         startIndex: o.start ?? 0,
         blockedRef: { current: false },
         vorDemBlaettern: vor,
@@ -47,7 +52,7 @@ function blatt(
       const sichtbar = new Set([nav.pageIdx, ...(landscape() ? [nav.pageIdx + 1] : [])]);
       const live = useLiveBlatt({
         live: angaben,
-        owners: OWNERS,
+        owners,
         ...nav,
         sichtbar,
         gewaehlt: nav.activeIdx,
@@ -57,7 +62,7 @@ function blatt(
       });
       return { nav, live };
     },
-    { initialProps: { gesperrt: o.gesperrt ?? false } },
+    { initialProps: { gesperrt: o.gesperrt ?? false, owners: OWNERS } },
   );
 }
 const ruhe = () => act(() => vi.advanceTimersByTimeAsync(20));
@@ -178,6 +183,67 @@ describe('useLiveBlatt', () => {
     expect(result.current.live.verbunden).toBe(true);
     expect(wo(result)).toEqual([2, 2]);
     expect(stellen()).toEqual([]);
+  });
+
+  it('kommt der erste Stand spät und wurden nur die Seiten neu aufgebaut: Es springt trotzdem zum laufenden Lied', async () => {
+    ct.schalte(4);
+    let frei = () => {};
+    const hook = blatt({
+      start: 1,
+      dienst: {
+        ...geraet(),
+        liveStand: async (e, a) => {
+          await new Promise<void>((r) => (frei = r));
+          return liveStand(e, a);
+        },
+      },
+    });
+    const { result } = hook;
+    await ruhe();
+    act(() => result.current.live.umschalten());
+    hook.rerender({ gesperrt: false, owners: aufbau(2, 1, 1) });
+    expect(wo(result)).toEqual([2, 2]); // dasselbe Lied, neue Nummer – niemand hat geblättert
+    frei();
+    await ruhe();
+    expect(wo(result)).toEqual([3, 3]);
+  });
+
+  it('nach einem Neuaufbau nimmt Zurückwischen Live noch mit und landet beim vorigen Lied', async () => {
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result); // B → C, Live geht mit
+    expect([ct.pos, ...wo(result)]).toEqual([4, 2, 2]);
+    hook.rerender({ gesperrt: false, owners: aufbau(2, 1, 1) });
+    expect(wo(result)).toEqual([3, 3]);
+    expect(result.current.live.zurueckNimmtMit).toBe(true);
+    act(() => result.current.nav.prev());
+    await ruhe();
+    expect([ct.pos, ...wo(result)]).toEqual([2, 2, 2]); // Lied B, nicht die alte Seitennummer
+  });
+
+  it('nach einem Neuaufbau: „Rückgängig“ geht auf die passende Seite des vorigen Lieds', async () => {
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result);
+    hook.rerender({ gesperrt: false, owners: aufbau(3, 1, 1) });
+    act(() => result.current.live.zurueck());
+    await ruhe();
+    expect([ct.pos, ...wo(result)]).toEqual([2, 3, 3]);
+  });
+
+  it('weitergeblättert und dann neu aufgebaut: Zurückwischen nimmt den alten Schritt nicht mit', async () => {
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result);
+    act(() => result.current.nav.goToSong(0));
+    hook.rerender({ gesperrt: false, owners: aufbau(2, 1, 1) });
+    expect(result.current.live.zurueckNimmtMit).toBe(false);
   });
 
   it('der Sprung beim Einschalten zählt nicht als Blättern (sonst zählte der Klick ein), Weiterblättern schon', async () => {

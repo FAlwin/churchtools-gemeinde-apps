@@ -10,6 +10,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { EINRICHTUNG_KATEGORIEN, zieleAus, type Auswahl } from '@shared/anmeldung/einrichtungSoll';
 import { zielName, type GruppenWahl, type RollenJe } from '@shared/ct/einrichtungAuswahl';
 import { zielSchluessel } from '@shared/ct/gruppenart';
+import { mitVorschlag, teamGewaehlt, type TeamZeile } from '@shared/anmeldung/teamSoll';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import {
   allePunkte,
@@ -18,12 +19,14 @@ import {
   pruefen,
   type EinrichtungsStand,
 } from './einrichtungDaten';
+import { TeamsFrage } from './TeamsFrage';
 import { VorgabenFelder } from './VorgabenFelder';
 import f from './Formular.module.scss';
 
 /** Die Fragen des Assistenten – die Prüfliste springt mit „Ändern …“ dorthin. */
 export const FRAGE_ZUGRIFF = 0;
-export const FRAGE_NEUE_PERSONEN = 1;
+export const FRAGE_TEAMS = 1;
+export const FRAGE_NEUE_PERSONEN = 2;
 
 export interface AssistentProps {
   /** Bei welcher Frage es losgeht; `null` = keine Fragen, nur die Vorschau („Beheben …“). */
@@ -68,11 +71,12 @@ function Fragen({
   const [status, setStatus] = useState(daten.auswahl.status);
   /** Alle gezeigten Gruppen – auch solche, bei denen (noch) keine Rolle gewählt ist. */
   const [gruppen, setGruppen] = useState<GruppenWahl[]>(daten.auswahl.gruppen);
+  const [teamZeilen, setTeamZeilen] = useState<TeamZeile[]>(daten.auswahl.teams);
   const [vorgaben, setVorgaben] = useState<Partial<NeuePersonVorgaben>>(daten.vorgaben);
 
   // Rollen einer dazugenommenen Gruppe werden einmal geholt und behalten.
   const geholt = useRef<RollenJe>({ ...daten.namen.rollen });
-  const gruppenIds = gruppen.map((g) => g.id).join(',');
+  const gruppenIds = [...gruppen, ...teamZeilen].map((g) => g.id).join(',');
   const rollenStand = useLaden(async () => {
     for (const id of gruppenIds.split(',').filter(Boolean).map(Number))
       geholt.current[id] ??= await ladeRollen(id);
@@ -80,10 +84,12 @@ function Fragen({
   }, [gruppenIds]);
   const rollen = rollenStand.stand.art === 'fertig' ? rollenStand.stand.daten : daten.namen.rollen;
 
+  const teams = mitVorschlag(teamZeilen, rollen);
   const auswahl: Auswahl = {
     ...daten.auswahl,
     status,
     gruppen: gruppen.filter((g) => g.rollen.length > 0),
+    teams: teams.filter(teamGewaehlt),
   };
   const punkte = allePunkte(daten, auswahl, vorgaben, rollen);
 
@@ -91,10 +97,20 @@ function Fragen({
   const gewaehlt = new Set(zieleAus(auswahl).map(zielSchluessel));
   const ausserdem = (daten.traeger ?? []).filter((z) => !gewaehlt.has(zielSchluessel(z)));
 
+  const rollenFehler = rollenStand.stand.art === 'fehler' && (
+    <CenterMessage icon="warnung" text={rollenStand.stand.fehler.text} onRetry={rollenStand.neu} />
+  );
+  const nichtsWeg = aendern && (
+    <p className={f.hinweis}>
+      Wenn du hier etwas abwählst, bleiben die Rechte in ChurchTools bestehen. Wegnehmen kannst du
+      sie nur dort.
+    </p>
+  );
+
   const fragen: AssistentSchritt[] = [
     {
       titel: 'Wer arbeitet mit den Anmeldungen?',
-      text: 'Sie sehen die Erweiterung im Menü und können Vorlagen und Ansichten speichern. Welche Veranstaltungen jemand bearbeiten darf, regeln weiter die Rechte im Team.',
+      text: 'Sie sehen die Erweiterung im Menü und können Vorlagen und Ansichten speichern. Welche Veranstaltungen jemand bearbeiten darf, kommt als Nächstes.',
       bereit: rollenStand.stand.art === 'fertig' && (gewaehlt.size > 0 || ausserdem.length > 0),
       inhalt: (
         <>
@@ -113,13 +129,7 @@ function Fragen({
             laedt={rollenStand.stand.art === 'laedt'}
             onWahl={setGruppen}
           >
-            {rollenStand.stand.art === 'fehler' && (
-              <CenterMessage
-                icon="warnung"
-                text={rollenStand.stand.fehler.text}
-                onRetry={rollenStand.neu}
-              />
-            )}
+            {rollenFehler}
           </RollenWahl>
           {ausserdem.length > 0 && (
             <p className={f.hinweis}>
@@ -130,12 +140,33 @@ function Fragen({
               .
             </p>
           )}
-          {aendern && (
+          {nichtsWeg}
+        </>
+      ),
+    },
+    {
+      titel: 'Welche Teams bieten Veranstaltungen an?',
+      text: 'Jede Veranstaltung gehört zu einem Team, also zu einer Gruppe in ChurchTools. Hier legst du fest, welche Rollen dort was dürfen. Du kannst das auch später machen.',
+      bereit: rollenStand.stand.art === 'fertig',
+      inhalt: (
+        <>
+          <TeamsFrage
+            gruppen={daten.namen.gruppen}
+            kalender={daten.kalender}
+            rollen={rollen}
+            laedt={rollenStand.stand.art === 'laedt'}
+            wahl={teams}
+            onWahl={setTeamZeilen}
+          >
+            {rollenFehler}
+          </TeamsFrage>
+          {teams.length > 0 && (
             <p className={f.hinweis}>
-              Wenn du hier etwas abwählst, bleiben die Rechte in ChurchTools bestehen. Wegnehmen
-              kannst du sie nur dort.
+              Die Erweiterung sehen diese Rollen nur, wenn sie auch bei „Wer arbeitet mit den
+              Anmeldungen?“ dabei sind.
             </p>
           )}
+          {nichtsWeg}
         </>
       ),
     },

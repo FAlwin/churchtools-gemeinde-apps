@@ -7,7 +7,11 @@ import { ladePruefung } from './einrichtungDaten';
 import { Pruefung } from './Pruefung';
 
 vi.mock('./einrichtungDaten', () => ({ ladePruefung: vi.fn() }));
-vi.mock('./Assistent', () => ({ FRAGE_ZUGRIFF: 0, FRAGE_NEUE_PERSONEN: 1 }));
+vi.mock('./Assistent', () => ({
+  FRAGE_ZUGRIFF: 0,
+  FRAGE_TEAMS: 1,
+  FRAGE_NEUE_PERSONEN: 2,
+}));
 
 const offen: Befund = {
   punkt: {
@@ -24,7 +28,7 @@ const offen: Befund = {
 describe('Prüfliste: wohin „Beheben …“ führt', () => {
   it.each([
     ['noch nie eingerichtet: erst fragen, wer Zugriff bekommt', true, false, 0],
-    ['eine Angabe für neue Personen fehlt: diese Frage', false, true, 1],
+    ['eine Angabe für neue Personen fehlt: diese Frage', false, true, 2],
     ['sonst gleich die Vorschau', false, false, null],
   ])('%s', async (_, neu, vorgabenOffen, ziel) => {
     vi.mocked(ladePruefung).mockResolvedValue({

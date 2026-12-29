@@ -23,6 +23,7 @@ export function VorschauZeile({
   const [offen, setOffen] = useState(false);
   const p = b.punkt;
   const rechte = b.stand.art === 'fehlt' ? b.stand.rechte : [];
+  const folgen = 'folgen' in b.stand ? (b.stand.folgen ?? []) : [];
   const zeilen =
     p.art === 'rechte' && rechte.length
       ? rechte.map((r) => rechtText(r, ablagen))
@@ -47,6 +48,11 @@ export function VorschauZeile({
             {tut}
             {zusatz && `, ${zusatz}`}
           </small>
+          {folgen.map((f) => (
+            <small key={f} className={styles.folge}>
+              {f}
+            </small>
+          ))}
         </WahlZeile>
         <TextKnopf
           onClick={() => setOffen(!offen)}

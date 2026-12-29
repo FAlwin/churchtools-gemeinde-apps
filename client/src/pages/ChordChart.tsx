@@ -80,6 +80,7 @@ import fehlerStil from '@ui/lied/NewSongSheet.module.scss';
 import { AnmerkungenUebernehmenFenster } from '../components/AnmerkungenUebernehmenFenster';
 import { useAnmerkungenUebernehmen } from '../hooks/useAnmerkungenUebernehmen';
 import { anmerkungsZielFuer } from '../utils/chartPageKeys';
+import { aendertSich, festmachenVorStil } from '../utils/festmachenVor';
 import { anzeigeName } from '../utils/annotationLevelLabel';
 import { versionText } from '../utils/songVersions';
 import { useArrangementDateien } from '../hooks/useArrangementDateien';
@@ -160,10 +161,11 @@ export function ChordChart({
   const festmachenRef = useRef<((songId: number) => void) | null>(null);
   const updateSetting = useCallback<typeof einstellungAendern>(
     (id, patch) => {
-      festmachenRef.current?.(id);
+      // Derselbe Wert noch einmal angetippt: Am Satz ändert sich nichts, also auch nichts festmachen.
+      if (aendertSich(settings[id], patch)) festmachenRef.current?.(id);
       einstellungAendern(id, patch);
     },
-    [einstellungAendern],
+    [einstellungAendern, settings],
   );
 
   /**
@@ -366,6 +368,7 @@ export function ChordChart({
     activeIdx,
     maxLeft,
     zug,
+    weiterRechts,
     atStart,
     atEnd,
     next,
@@ -697,6 +700,7 @@ export function ChordChart({
     onReload,
     selectVersion,
     uebernimmTonart: (id, key) => updateSetting(id, { key }),
+    vorUeberschreiben: () => festmachenRef.current?.(song.id),
   });
   /**
    * Das Original wurde im Editor in eine andere Tonart umgeschrieben (#1235): Das Blatt zeigt sie – sonst hielte eine
@@ -707,6 +711,10 @@ export function ChordChart({
    */
   const originalTonart = () => {
     if (isOriginal) updateSetting(song.id, { key: null });
+  };
+  /** Vor dem Speichern des Original-Notenblatts festmachen – nur, wenn das Blatt das Original zeigt. */
+  const vorOriginalSpeichern = () => {
+    if (isOriginal) festmachenRef.current?.(song.id);
   };
   // Tastatur-Navigation aussetzen, solange Editor oder Zeichenmodus offen sind.
   navBlockedRef.current = showEditor || drawMode;
@@ -774,6 +782,7 @@ export function ChordChart({
     pageIdx,
     activeIdx,
     maxLeft,
+    zug,
     zeigeStelle,
     sichtbar: visibleSongIdx,
     gewaehlt: activeSongIdx,
@@ -995,10 +1004,11 @@ export function ChordChart({
                 }
               : undefined
           }
-          onStilAendern={(aendern) => {
-            // „Größen und Farben“ (OS4): erst die Notizen des offenen Lieds festmachen (OSN), dann ändern und die
-            // Einstellungen neu lesen – Lieder ohne eigene Werte folgen „Alle Lieder“ sofort.
-            festmachenRef.current?.(song.id);
+          onStilAendern={(aendern, fuerAlle = false) => {
+            // Alles, was den Satz außerhalb der Lied-Einstellungen verschiebt (Größen und Farben, Akkord ohne Kapo,
+            // eigener Ablauf): erst die Notizen festmachen (OSN) – bei Werten für ALLE Lieder in jedem Lied des
+            // offenen Hefts –, dann ändern und die Einstellungen neu lesen.
+            festmachenVorStil(festmachenRef.current, songs, song.id, fuerAlle);
             aendern();
             reloadSettings();
           }}
@@ -1084,7 +1094,8 @@ export function ChordChart({
               onPageIndex={setPage}
               activePage={activeIdx}
               onActivePage={setActivePage}
-              onBlaettern={live.an ? (d) => (d === 1 ? next() : prev()) : undefined}
+              // Sonst hört das Wischen beim letzten Blatt still auf – dort wählt „Weiter“ noch das rechte Lied.
+              onBlaettern={live.an || weiterRechts ? (d) => (d === 1 ? next() : prev()) : undefined}
               drawMode={drawMode}
               drawColor={drawColor}
               setDrawColor={setDrawColor}
@@ -1181,7 +1192,7 @@ export function ChordChart({
             // Im Scroll-Modus tun die Pfeile dasselbe wie das Pedal (ein Schritt). Ob oben/unten
             // Schluss ist, weiß nur die Scroll-Fläche – am Rand tut ein Schritt einfach nichts.
             atStart={scrollModus ? false : atStart && !live.zurueckNimmtMit}
-            atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde}
+            atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde && !(weiterRechts && !live.an)}
             mitte={fussMitte}
             onPrev={scrollModus ? () => schrittRef.current?.(-1) : prev}
             onNext={scrollModus ? () => schrittRef.current?.(1) : next}
@@ -1245,6 +1256,7 @@ export function ChordChart({
             songName={song.title}
             onSaved={showToast}
             onTonart={originalTonart}
+            vorNotenblattSpeichern={vorOriginalSpeichern}
             onDeleted={(meldung) => {
               showToast(meldung);
               onBack();
@@ -1265,6 +1277,7 @@ export function ChordChart({
             ccli={song.ccli}
             onSaved={showToast}
             onTonart={originalTonart}
+            vorSpeichern={vorOriginalSpeichern}
             onClose={() => setOverlay(null)}
           />
         )}

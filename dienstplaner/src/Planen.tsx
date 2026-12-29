@@ -74,7 +74,8 @@ import type { AntwortenLader } from './ladeAntworten';
 import { schilder } from '@shared/dienstplan/vertretung';
 import { usePersonenAntworten } from './usePersonenAntworten';
 import { dienstFarben } from './personenFarben';
-import type { ListenStand } from './PlanTeilenFenster';
+import { listenStand } from './listenStand';
+import { useCsvExport } from './useCsvExport';
 import type { ZauberRegelnLader } from './ladeZauberRegeln';
 import { fehlerHinweis, useEinteilen, type WerKannZurueck } from './useEinteilen';
 import { VorgabeFach } from './VorgabeFach';
@@ -377,23 +378,6 @@ export function Planen({
     );
     return (id: number) => farben.get(id) ?? 0;
   };
-  /**
-   * Ob die Personenlisten für „Plan teilen“ da sind. Ohne Entwurfs-Anschluss gibt es keine (Nur-Lesende). Scheitert eine
-   * Schublade vorübergehend, wüsste das Blatt nichts von ihrer Pause – dann lieber „Erneut versuchen“.
-   */
-  const listenStand = (): ListenStand => {
-    if (!entwuerfe) return { art: 'da' };
-    if (ew.art === 'laedt') return { art: 'laedt' };
-    const text =
-      ew.art === 'fehler'
-        ? ew.text
-        : [...ew.daten.schubladen.values()].some((s) => s.fehler === 'voruebergehend')
-          ? 'Die Personenlisten konnten nicht geladen werden.'
-          : null;
-    return text === null
-      ? { art: 'da' }
-      : { art: 'fehler', fehler: { text, nochmal: true }, nochmal: ewNeu };
-  };
   // „Liste bearbeiten“ (PL-2): der Modus und das Speichern der Personenliste je Dienstgruppe.
   const liste = useListeBearbeiten({ entwuerfe, daten, setzeListe: ewSetzeListe });
   // Die offenen Fenster dazu: das Personen-Fenster (Tags und Pause bei diesem Dienst) und „Tags verwalten“.
@@ -459,6 +443,15 @@ export function Planen({
           .map((g) => plan.gruppen.find((x) => schluessel(x) === schluessel(g)) ?? g)
       : [];
   const erinnernGruppen: PlanGruppe[] = erinnern ? planbareGruppen : [];
+  const csv = useCsvExport({
+    plan,
+    spalten: teilenSpalten,
+    gruppen: planbareGruppen,
+    heute,
+    ladePersonen,
+    ladeAntworten,
+    ladeAbfragen: abfragen?.lesen,
+  });
 
   // Die gezeigten Dienstgruppen, deren Personenliste man ändern darf – ohne sie gibt es „Liste bearbeiten“ nicht. Der Modus
   // gehört zur Ansicht „Personen“: in einer anderen Ansicht ist er aus.
@@ -578,6 +571,7 @@ export function Planen({
         gesperrt: !plan || teilenSpalten.length === 0,
         onClick: () => setTeilenOffen(true),
       },
+      ...csv.eintraege,
     ],
     [
       {
@@ -717,7 +711,7 @@ export function Planen({
         <Suspense fallback={null}>
           <PlanTeilenFenster
             lader={ladePersonen}
-            listen={listenStand()}
+            listen={listenStand(!!entwuerfe, ew, ewNeu)}
             quelle={{
               plan,
               spalten: teilenSpalten,
@@ -980,6 +974,7 @@ export function Planen({
       <div ref={rahmen}>{inhalt}</div>
       {sendeLeiste}
       {fenster}
+      {csv.fenster}
       {erinnernOffen && plan && erinnern && ladePersonen && ladeAntworten && (
         <ErinnernFenster
           plan={plan}

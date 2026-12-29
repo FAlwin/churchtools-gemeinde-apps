@@ -107,6 +107,11 @@
   }
 }
 
+/* Was das Einrichten außerdem auslöst – nicht zu übersehen, aber kein Fehler. */
+.wahlText .folge {
+  color: var(--text);
+}
+
 .details {
   margin: 0 0 6px;
   padding-left: 40px;

@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useSyncExternalStore,
@@ -8,7 +9,14 @@ import {
 } from 'react';
 import type { LivePunkt } from '@shared/ct/liveAgenda';
 import { liveSchalten, liveStand, liveTermin } from '../services/liveMitschalten';
-import { liedZuLive, liveBand, stelleFuer, weiterSchritt } from '../utils/liveBlatt';
+import {
+  liedZuLive,
+  liveBand,
+  stelleFuer,
+  stelleNachUmbau,
+  weiterSchritt,
+} from '../utils/liveBlatt';
+import type { SeitenHerkunft } from '../utils/seiteNachUmbau';
 import { liveSteuerungFuer, type LiveDienst, type LiveZustand } from '../utils/liveSteuerung';
 import { useLatestRef } from './useLatestRef';
 
@@ -38,7 +46,9 @@ interface Args {
   /** `undefined`: kein Ablauf, oder in den Einstellungen aus. */
   live: LiveAngaben | undefined;
   /** Welches Lied auf welcher Seite steht. */
-  owners: readonly { songIdx: number }[];
+  owners: readonly SeitenHerkunft[];
+  /** Zählt das Blättern von Hand (`useChartNavigation`). */
+  zug: number;
   pageIdx: number;
   activeIdx: number;
   maxLeft: number;
@@ -63,6 +73,7 @@ export function useLiveBlatt({
   pageIdx,
   activeIdx,
   maxLeft,
+  zug,
   zeigeStelle,
   sichtbar,
   gewaehlt,
@@ -121,6 +132,16 @@ export function useLiveBlatt({
     if (s) zeigeStelle(s.links, s.aktiv);
   };
 
+  // Ein Neuaufbau der Seiten (Schriftgröße, Abgleich, Datei) ändert die Nummern, nicht die Stellen: „Rückgängig“ und das
+  // Zurückwischen merken sich Nummern und werden deshalb mitgezogen.
+  const vorigeOwners = useRef(owners);
+  useLayoutEffect(() => {
+    const alt = vorigeOwners.current;
+    if (alt === owners || owners.length === 0) return;
+    vorigeOwners.current = owners;
+    steuerung?.blattUmrechnen((s) => stelleNachUmbau(s, alt, owners, maxLeft));
+  }, [owners, maxLeft, steuerung]);
+
   // ── Blättern: der eine Weg für Wisch, Pfeil und Pedal ──
   const blaetternZaehlt = zustand.an && !scrollen && !gesperrt;
   const naechster = blaetternZaehlt && sicht && liste ? weiterSchritt(lage, liste, sicht) : null;
@@ -148,25 +169,26 @@ export function useLiveBlatt({
     : null;
 
   // ── Beim Einschalten springt das Blatt einmal zum laufenden Lied ──
-  const springen = useRef(false);
+  // Gemerkt wird der Zählerstand beim Einschalten: Wurde seitdem von Hand geblättert, springt nichts mehr – ein
+  // Neuaufbau der Seiten dagegen ändert nur Nummern.
+  const springen = useRef<number | null>(null);
+  const zugJetzt = useLatestRef(zug);
   const umschalten = useCallback(() => {
     if (!steuerung) return;
     const an = !steuerung.lesen().an;
-    springen.current = an;
+    springen.current = an ? zugJetzt.current : null;
     steuerung.schalteAn(an);
-  }, [steuerung]);
+  }, [steuerung, zugJetzt]);
   const springe = useLatestRef(() => {
     if (!sicht || !liste) return;
-    springen.current = false;
-    if (scrollen || sicht.art !== 'laeuft') return;
+    const seit = springen.current;
+    springen.current = null;
+    // Kommt der erste Stand spät und wurde schon geblättert, bleibt das Blatt, wo es ist – nie mitten im Lied weg.
+    if (seit !== zug || scrollen || sicht.art !== 'laeuft') return;
     zeige(liedZuLive(liste, sicht, mitBlatt), false);
   });
-  // Kommt der erste Stand spät und wurde schon geblättert, bleibt das Blatt, wo es ist – es springt nie mitten im Lied weg.
   useEffect(() => {
-    springen.current = false;
-  }, [pageIdx, activeIdx]);
-  useEffect(() => {
-    if (springen.current) springe.current();
+    if (springen.current !== null) springe.current();
   }, [zustand.stand, springe]);
 
   const band =

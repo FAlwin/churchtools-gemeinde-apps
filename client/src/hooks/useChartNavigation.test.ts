@@ -295,3 +295,67 @@ describe('useChartNavigation – ein Neuaufbau der Seiten hält das Lied (28.12.
     expect([h.result.current.pageIdx, h.result.current.activeIdx]).toEqual([1, 2]);
   });
 });
+
+describe('useChartNavigation – das letzte Lied im Querformat', () => {
+  beforeEach(() => {
+    landscape.mockReturnValue(true);
+  });
+  const stelle = (r: ReturnType<typeof starte>['result']) => [
+    r.current.pageIdx,
+    r.current.activeIdx,
+  ];
+
+  it('beim Erscheinen bleibt links gewählt; erst ein weiteres „Weiter“ wählt das rechte', () => {
+    const { result } = starte(owners([1, 1, 1]));
+    act(() => result.current.next());
+    expect(stelle(result)).toEqual([1, 1]);
+    expect(result.current.weiterRechts).toBe(true);
+    const zug = result.current.zug;
+    act(() => result.current.next());
+    expect(stelle(result)).toEqual([1, 2]);
+    expect(result.current.zug).toBe(zug + 1);
+    expect(result.current.weiterRechts).toBe(false);
+  });
+
+  it('ist rechts schon gewählt, passiert nichts – die Auswahl springt nicht zurück', () => {
+    const { result } = starte(owners([1, 1]));
+    act(() => result.current.next());
+    const zug = result.current.zug;
+    act(() => result.current.next());
+    expect(stelle(result)).toEqual([0, 1]);
+    expect(result.current.zug).toBe(zug);
+  });
+
+  it('dasselbe Lied links und rechts: nichts', () => {
+    const { result } = starte(owners([1, 2]));
+    act(() => result.current.next());
+    expect(result.current.weiterRechts).toBe(false);
+    const zug = result.current.zug;
+    act(() => result.current.next());
+    expect(stelle(result)).toEqual([1, 1]);
+    expect(result.current.zug).toBe(zug);
+  });
+
+  it('nur eine Seite: nichts', () => {
+    const { result } = starte(owners([1]));
+    expect(result.current.weiterRechts).toBe(false);
+  });
+
+  it('das Pedal wählt das rechte Lied, „Zurück“ blättert wie immer', () => {
+    const { result } = starte(owners([1, 1, 1]));
+    act(() => result.current.next());
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    });
+    expect(stelle(result)).toEqual([1, 2]);
+    act(() => result.current.prev());
+    expect(stelle(result)).toEqual([0, 0]);
+  });
+
+  it('im Hochformat gibt es das nicht', () => {
+    landscape.mockReturnValue(false);
+    const { result } = starte(owners([1, 1]));
+    act(() => result.current.next());
+    expect(result.current.weiterRechts).toBe(false);
+  });
+});

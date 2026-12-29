@@ -7,7 +7,7 @@ import {
   abschnittVon,
   type Abschnitt,
 } from '@shared/anmeldung/einrichtungSoll';
-import { FRAGE_NEUE_PERSONEN, FRAGE_ZUGRIFF } from './Assistent';
+import { FRAGE_NEUE_PERSONEN, FRAGE_TEAMS, FRAGE_ZUGRIFF } from './Assistent';
 import { ladePruefung } from './einrichtungDaten';
 import f from './Formular.module.scss';
 
@@ -28,6 +28,12 @@ const ABSCHNITTE: {
     titel: 'Wer arbeitet mit den Anmeldungen?',
     text: 'Eure Auswahl und alle, die „Anmeldungen sehen“ in ChurchTools schon haben.',
     frage: FRAGE_ZUGRIFF,
+  },
+  {
+    id: 'teams',
+    titel: 'Welche Teams bieten Veranstaltungen an?',
+    text: 'Geprüft werden die Teams, die ihr hier ausgewählt habt.',
+    frage: FRAGE_TEAMS,
   },
   {
     id: 'neuePersonen',

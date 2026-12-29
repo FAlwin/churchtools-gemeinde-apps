@@ -45,6 +45,7 @@ vi.mock('./nachweisArten', () => ({ nachweisEinstieg: vi.fn() }));
 vi.mock('./einrichtungDaten', () => ({ ladeLage: vi.fn() }));
 vi.mock('./Assistent', () => ({
   FRAGE_ZUGRIFF: 0,
+  FRAGE_TEAMS: 1,
   Assistent: ({ onSchliessen }: { onSchliessen: (gelaufen: boolean) => void }) => (
     <>
       <p>Assistent offen</p>

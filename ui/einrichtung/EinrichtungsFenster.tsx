@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import type { Befund, Punkt } from '@shared/ct/einrichtung';
 import {
+  bleibtFuerMenschen,
   entzogenBei,
   entzogenSatz,
   inReihenfolge,
@@ -164,13 +165,15 @@ export function EinrichtungsFenster({
   const geprueft = ergebnis?.angehalten ? null : ergebnis;
   const befunde = geprueft?.befunde ?? [];
   // Was die App nur prüfen kann: ohne Häkchen, nicht mitgezählt – sonst käme man nie bei „fertig“ an.
-  const vonHand = befunde.filter((b) => istVonHand(b.punkt) && b.stand.art !== 'ok');
-  const machbar = befunde.filter((b) => !istVonHand(b.punkt));
+  const vonHand = befunde.filter(bleibtFuerMenschen);
+  const machbar = befunde.filter((b) => !istVonHand(b.punkt) && !bleibtFuerMenschen(b));
   const zeigen = machbar.filter((b) => istBehebbar(b) || b.stand.art === 'weggelassen');
   const entzogen = machbar.filter((b) => entzogenBei(b).length > 0);
   const unklar = machbar.filter((b) => b.stand.art === 'nichtPruefbar');
   /** Nichts zu tun, aber auch nicht alles geprüft – dann ist „Fertig“ falsch, nur „Erneut prüfen“ führt weiter. */
   const nurUnklar = zeigen.length === 0 && unklar.length > 0;
+  /** Vielleicht nur ein Aussetzer – dann lohnt ein zweiter Blick. */
+  const nochmal = unklar.length > 0 || vonHand.some((b) => !istVonHand(b.punkt));
   const versteckt = unklar.some((b) => b.stand.art === 'nichtPruefbar' && b.stand.versteckt);
   const an = (b: Befund) =>
     b.punkt.art === 'ablage' || (wahl[b.punkt.id] ?? b.stand.art !== 'weggelassen');
@@ -206,6 +209,12 @@ export function EinrichtungsFenster({
       laeuft.current = false;
     }
   };
+
+  /** Was im Lauf liegen blieb, weil ChurchTools es auf diesem Weg nicht annimmt – als „fehlt“ für Menschen. */
+  const liegenGeblieben = (auftrag: Auftrag): Befund[] =>
+    auftrag.punkte
+      .filter((p) => p.art === 'eigen' && p.unklarVonHand === true && !fertigIds.has(p.id))
+      .map((punkt) => ({ punkt, stand: { art: 'fehlt', rechte: [] } }));
 
   const waehlen = (ids: readonly string[], neu: boolean) =>
     setWahl((w) => ({ ...w, ...Object.fromEntries(ids.map((id) => [id, neu])) }));
@@ -313,7 +322,7 @@ export function EinrichtungsFenster({
               </p>
             ))}
             <Entzogen befunde={entzogen} ablagen={ablagen} />
-            {unklar.length > 0 && !nurUnklar && (
+            {nochmal && !nurUnklar && (
               <TextKnopf onClick={() => setNr((n) => n + 1)}>Erneut prüfen</TextKnopf>
             )}
             {zeigen.length === 0 && !nurUnklar && (
@@ -429,6 +438,7 @@ export function EinrichtungsFenster({
         </FensterKnopf>
       );
   } else if (phase.auftrag.unklar.length > 0) {
+    const liegen = liegenGeblieben(phase.auftrag);
     // Nie „startklar“, solange etwas ungeprüft liegen blieb.
     inhalt = (
       <>
@@ -453,11 +463,15 @@ export function EinrichtungsFenster({
             <VonHand befunde={phase.auftrag.vonHand} ablagen={ablagen} />
           </>
         )}
+        <VonHand befunde={liegen} ablagen={ablagen} />
       </>
     );
     knoepfe = <FensterKnopf onClick={vorschauBetreten}>Erneut prüfen</FensterKnopf>;
   } else {
-    const { punkte: getan, abgewaehlt, vonHand: bleibt } = phase.auftrag;
+    const liegen = liegenGeblieben(phase.auftrag);
+    const getan = phase.auftrag.punkte.filter((p) => !liegen.some((b) => b.punkt === p));
+    const { abgewaehlt } = phase.auftrag;
+    const bleibt = [...phase.auftrag.vonHand, ...liegen];
     const jetzt = nachLauf(phase.auftrag.befunde, new Set(getan.map((p) => p.id)), abgewaehlt);
     inhalt = kacheln ? (
       <>
@@ -561,7 +575,11 @@ function VonHand({
   return (
     <section aria-label="Das bleibt für dich">
       <h4 className={styles.unterkopf}>Das bleibt für dich</h4>
-      <p className={styles.leise}>Das kann die App nur prüfen, nicht ändern.</p>
+      <p className={styles.leise}>
+        {befunde.every((b) => istVonHand(b.punkt))
+          ? 'Das kann die App nur prüfen, nicht ändern.'
+          : 'Das kann die App gerade nicht selbst einrichten.'}
+      </p>
       <ul className={styles.liste}>
         {befunde.map((b) => (
           <li key={b.punkt.id}>

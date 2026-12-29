@@ -8,13 +8,13 @@
  * - **vorher frisch lesen** und mit `schreibLage` prüfen – fremde Sperre, inzwischen anderer Stand oder freigegeben →
  *   nichts schreiben, sondern melden;
  * - **nachher nachlesen** – ein `201` ist kein Beleg (Lehre vom 11.08.2026); fehlt etwas, wird geworfen;
- * - Reihenfolge beim Speichern: neue Teile → nachlesen → Kopf umstellen → nachlesen → alte Teile löschen. Bricht es
- *   unterwegs ab, zeigt der Kopf weiter auf einen vollständigen Stand.
+ * - Das Dokument liegt in Teilen; die Reihenfolge beim Schreiben steht in `@shared/ct/teileSpeichern`.
  *
  * **Vorübergehend ist nicht ungültig:** Jeder Fehler beim Lesen oder Schreiben wird geworfen; der Editor behält seinen
- * Text und versucht es erneut. Nur das Aufräumen alter Teile darf scheitern – das nächste Speichern räumt sie mit weg.
+ * Text und versucht es erneut.
  */
-import { werteLesen, wertAendern, wertAnlegen, wertLoeschen } from '@shared/ct/modulDaten';
+import { werteLesen, wertAendern } from '@shared/ct/modulDaten';
+import { teileSpeichern } from '@shared/ct/teileSpeichern';
 import type { Block } from '@shared/protokolle/dokument';
 import {
   dokumentAusTeilen,
@@ -162,65 +162,57 @@ export async function speichern(
   const nein = abweisung(f, ich, basisStand, jetzt);
   if (nein) return nein;
   if (vorher) await vorher();
-  const { stand, f2 } = await teileSichern(ort, f, dokument);
-  const nein2 = abweisung(f2, ich, basisStand, jetzt);
-  if (nein2) return nein2;
-
-  // 3. Kopf umstellen und nachlesen.
-  await kopfSchreiben(ort, f2.kopf!.id, {
-    ...f2.kopf!.inhalt,
-    stand,
-    sperre: sperreVon(ich, jetzt),
+  const teile = teileAuftrag(ort, f, dokument);
+  const r = await teileSpeichern<Frisch, Abgewiesen>({
+    ...teile,
+    // Während der Teile kann jemand die Sperre übernommen haben – dann den Kopf nicht anfassen.
+    kopfUmstellen: async (f2) => {
+      const nein2 = abweisung(f2, ich, basisStand, jetzt);
+      if (nein2) return nein2;
+      await kopfSchreiben(ort, f2.kopf!.id, {
+        ...f2.kopf!.inhalt,
+        stand: teile.stand,
+        sperre: sperreVon(ich, jetzt),
+      });
+      return null;
+    },
+    kopfPruefen: (f3) => {
+      const ergebnis = sperrePruefen(f3, ich, jetzt);
+      if (ergebnis.art !== 'ok') return ergebnis;
+      if (ergebnis.kopf.stand !== teile.stand)
+        throw new NichtUebernommen('den neuen Stand des Protokolls');
+      return null;
+    },
   });
-  const f3 = await frisch(ort);
-  const ergebnis = sperrePruefen(f3, ich, jetzt);
-  if (ergebnis.art !== 'ok') return ergebnis;
-  if (ergebnis.kopf.stand !== stand) throw new NichtUebernommen('den neuen Stand des Protokolls');
-
-  await alteTeileWeg(ort, f3, stand);
-  return ergebnis;
+  if (r.art === 'abgewiesen') return r.abweisung;
+  return { art: 'ok', kopf: r.danach.kopf!.inhalt };
 }
 
 /**
- * Schritte 1 und 2 beim Speichern (auch Freigeben und Zurücknehmen): neue Teile anlegen – außer, sie liegen schon
- * vollständig da (unverändertes Dokument, oder derselbe Text wie bei einem früheren Speichern, dessen Aufräumen
- * scheiterte) – und nachlesen, ob sie vollständig sind. Liefert den neuen Stand und den frisch gelesenen Speicher.
+ * Was beim Speichern, Freigeben und Zurücknehmen gleich ist – der Ablauf selbst steht in `teileSpeichern`. `f` ist der
+ * vorher gelesene Stand; der Kopf (umstellen, prüfen) kommt vom Aufrufer.
  */
-async function teileSichern(
-  ort: ProtokollOrt,
-  f: Frisch,
-  dokument: readonly Block[],
-): Promise<{ stand: string; f2: Frisch }> {
+function teileAuftrag(ort: ProtokollOrt, f: Frisch, dokument: readonly Block[]) {
   const { stand, werte } = teileBauen(dokument, ort.sitzung);
   const ziel = { sitzung: ort.sitzung, stand };
-  if (
-    !dokumentAusTeilen(
-      ziel,
-      f.teile.map((t) => t.teil),
-    )
-  )
-    for (const w of werte) await wertAnlegen(modulPort, ort.modul, ort.kategorie, w, VERWEIGERT);
-  const f2 = await frisch(ort);
-  if (
-    !dokumentAusTeilen(
-      ziel,
-      f2.teile.map((t) => t.teil),
-    )
-  )
-    throw new NichtUebernommen('alle Teile des Protokolls');
-  return { stand, f2 };
-}
-
-/** Schritt 4: alte Teile weg – scheitert das, räumt das nächste Speichern sie mit auf (der Kopf zeigt schon auf die neuen). */
-async function alteTeileWeg(ort: ProtokollOrt, f3: Frisch, stand: string): Promise<void> {
-  for (const t of f3.teile)
-    if (t.teil.stand !== stand) {
-      try {
-        await wertLoeschen(modulPort, ort.modul, ort.kategorie, t.id, VERWEIGERT);
-      } catch (e) {
-        console.warn('Protokolle: alter Teil bleibt vorerst liegen', t.id, e);
-      }
-    }
+  return {
+    port: modulPort,
+    modul: ort.modul,
+    kategorie: ort.kategorie,
+    verweigert: VERWEIGERT,
+    stand,
+    werte,
+    zuerst: f,
+    frisch: () => frisch(ort),
+    vollstaendig: (g: Frisch) =>
+      dokumentAusTeilen(
+        ziel,
+        g.teile.map((t) => t.teil),
+      ) !== null,
+    teileFehlen: () => new NichtUebernommen('alle Teile des Protokolls'),
+    teile: (g: Frisch) => g.teile.map((t) => ({ id: t.id, stand: t.teil.stand })),
+    warnung: 'Protokolle: alter Teil bleibt vorerst liegen',
+  };
 }
 
 /**
@@ -242,19 +234,28 @@ export async function freigeben(
   const nein = abweisung(f, ich, basisStand, jetzt);
   if (nein) return nein;
   if (vorher) await vorher();
-  const { stand, f2 } = await teileSichern(ort, f, dokument);
-  const nein2 = abweisung(f2, ich, basisStand, jetzt);
-  if (nein2) return nein2;
-  await kopfSchreiben(ort, f2.kopf!.id, {
-    ...freigegebenerKopf(f2.kopf!.inhalt, wer, jetzt.toISOString()),
-    stand,
+  const teile = teileAuftrag(ort, f, dokument);
+  const r = await teileSpeichern<Frisch, Abgewiesen>({
+    ...teile,
+    kopfUmstellen: async (f2) => {
+      const nein2 = abweisung(f2, ich, basisStand, jetzt);
+      if (nein2) return nein2;
+      await kopfSchreiben(ort, f2.kopf!.id, {
+        ...freigegebenerKopf(f2.kopf!.inhalt, wer, jetzt.toISOString()),
+        stand: teile.stand,
+      });
+      return null;
+    },
+    kopfPruefen: (f3) => {
+      const k = f3.kopf?.inhalt;
+      if (!k) return { art: 'weg' };
+      if (k.status !== 'frei' || k.stand !== teile.stand)
+        throw new NichtUebernommen('die Freigabe');
+      return null;
+    },
   });
-  const f3 = await frisch(ort);
-  const k = f3.kopf?.inhalt;
-  if (!k) return { art: 'weg' };
-  if (k.status !== 'frei' || k.stand !== stand) throw new NichtUebernommen('die Freigabe');
-  await alteTeileWeg(ort, f3, stand);
-  return { art: 'ok', kopf: k };
+  if (r.art === 'abgewiesen') return r.abweisung;
+  return { art: 'ok', kopf: r.danach.kopf!.inhalt };
 }
 
 /**
@@ -274,19 +275,27 @@ export async function freigabeZuruecknehmen(
     f.teile.map((t) => t.teil),
   );
   if (!dokument) throw new ApiError(409, 'Das Protokoll ist gerade nicht vollständig lesbar.');
-  const { stand, f2 } = await teileSichern(ort, f, festePunkteLoesen(dokument));
-  if (!f2.kopf) return { art: 'weg' };
-  await kopfSchreiben(ort, f2.kopf.id, {
-    ...zurueckgenommenerKopf(f2.kopf.inhalt, wer, jetzt.toISOString()),
-    stand,
+  const teile = teileAuftrag(ort, f, festePunkteLoesen(dokument));
+  const r = await teileSpeichern<Frisch, { art: 'weg' }>({
+    ...teile,
+    kopfUmstellen: async (f2) => {
+      if (!f2.kopf) return { art: 'weg' };
+      await kopfSchreiben(ort, f2.kopf.id, {
+        ...zurueckgenommenerKopf(f2.kopf.inhalt, wer, jetzt.toISOString()),
+        stand: teile.stand,
+      });
+      return null;
+    },
+    kopfPruefen: (f3) => {
+      const k = f3.kopf?.inhalt;
+      if (!k) return { art: 'weg' };
+      if (k.status !== 'entwurf' || k.stand !== teile.stand)
+        throw new NichtUebernommen('das Zurücknehmen der Freigabe');
+      return null;
+    },
   });
-  const f3 = await frisch(ort);
-  const k = f3.kopf?.inhalt;
-  if (!k) return { art: 'weg' };
-  if (k.status !== 'entwurf' || k.stand !== stand)
-    throw new NichtUebernommen('das Zurücknehmen der Freigabe');
-  await alteTeileWeg(ort, f3, stand);
-  return { art: 'ok', kopf: k };
+  if (r.art === 'abgewiesen') return r.abweisung;
+  return { art: 'ok', kopf: r.danach.kopf!.inhalt };
 }
 
 /** **Sperre freigeben** (Editor schließen) – nur die eigene. `true`, wenn danach niemand mehr gesperrt ist. */

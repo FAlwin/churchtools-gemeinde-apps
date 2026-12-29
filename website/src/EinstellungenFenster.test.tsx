@@ -261,6 +261,16 @@ describe('Fenster „Einstellungen“ – Speichern', () => {
   });
 });
 
+describe('Kontaktadresse aus dem Bestand', () => {
+  it('ein gespeichertes http sperrt das Speichern anderer Änderungen nicht und bleibt stehen', async () => {
+    const kontaktAdresse = 'http://kontakt.example/senden';
+    await zeige(stand({ einstellungen: einstellungen({ name: 'ECG', kontaktAdresse }) }));
+    await tippe(feld('Name der Gemeinde'), 'ECG Neu');
+    await speichern();
+    expect(gespeichert().at(-1)).toMatchObject({ name: 'ECG Neu', kontaktAdresse });
+  });
+});
+
 describe('Jemand hat inzwischen geändert', () => {
   it('„Speichern“ schreibt NICHT darüber: der neue Stand ersetzt den Entwurf, ein Hinweis erklärt es', async () => {
     await zeige();

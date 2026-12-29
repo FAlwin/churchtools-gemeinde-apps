@@ -106,7 +106,7 @@ export function ReiterLeiste<T extends string>({
             key={r.id}
             type="button"
             aria-pressed={an}
-            className={`${styles.tab}${an ? ' ' + styles.on : ''}${aus ? ' ' + styles.off : ''}`}
+            className={`${styles.tab}${an ? ' ' + styles.on : ''}${aus ? ' ' + styles.off : ''}${r.zaehler ? ' ' + styles.mitZaehler : ''}`}
             aria-label={r.zaehler ? r.zaehlerName : kurzGezeigt ? r.label : undefined}
             onClick={() => (an ? onErneut?.() : onWechsel(r.id))}
             title={r.punkt ? r.punktName : undefined}

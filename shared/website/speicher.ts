@@ -10,10 +10,7 @@
  * - **Gelesen wird die ganze Kategorie mit EINEM Aufruf** (156 Werte in 81 ms, kein Blättern – gemessen W0) und daraus alles
  *   zusammengesetzt. Was nicht passt (fremd, beschädigt, Teile fehlen), landet in `probleme` – es wird **gemeldet, nie
  *   still verworfen und nie gelöscht**.
- * - **Schreiben** (die Lehre der Protokolle, `protokolle/src/schreiben.ts`): neue Teile → nachlesen → Kopf umstellen →
- *   nachlesen → alte Teile löschen. Bricht es unterwegs ab, zeigt der Kopf weiter auf einen vollständigen Stand; nur das
- *   Aufräumen darf scheitern (das nächste Speichern räumt mit auf). Ein `201` ist kein Beleg (Lehre vom 11.08.2026) – jeder
- *   Schritt wird nachgelesen.
+ * - **Schreiben:** Reihenfolge und Begründung stehen in `shared/ct/teileSpeichern.ts` (wie bei den Protokollen).
  * - **Vorübergehend ist nicht ungültig:** Jeder Fehler beim Lesen oder Schreiben wird geworfen; nichts wird deswegen
  *   gelöscht oder überschrieben. Der Aufrufer behält die Änderung und versucht es erneut.
  * - Der Speicher kennt keine Versionen: Zwei gleichzeitige Speicherungen derselben Einheit – die spätere gewinnt. Dagegen
@@ -28,6 +25,7 @@ import {
   type Wert,
 } from '../ct/modulDaten';
 import { teileBauen, textAusTeilen } from '../ct/teile';
+import { teileSpeichern } from '../ct/teileSpeichern';
 import type { Sperre } from '../ct/sperre';
 import { istSperrWert, sperreAusWerten, sperreWert } from './sperre';
 import { istStatusWert, statusAusWerten, statusWertIds, type SeitenStatus } from './status';
@@ -376,7 +374,7 @@ export function einheitText(
 
 /**
  * **Eine Einheit speichern** (Seite, Menü oder Einstellungen) – `text` ist der Text aus `modell.ts` (`seiteAlsText` …).
- * Reihenfolge und Begründung: Kopf dieser Datei. Wirft, wenn etwas nicht ankommt; **ein Fehler VOR dem Umstellen des Kopfes
+ * Reihenfolge und Begründung: `teileSpeichern`. Wirft, wenn etwas nicht ankommt; **ein Fehler VOR dem Umstellen des Kopfes
  * lässt den bisherigen Stand unberührt** (die neuen Teile liegen dann nur herum und werden vom nächsten Speichern genutzt
  * oder aufgeräumt).
  */
@@ -404,45 +402,41 @@ export async function einheitSpeichern(
     'Ein Website-Teil',
   );
 
-  // 1. Neue Teile – außer, sie liegen schon vollständig da (unveränderter Inhalt, oder ein früheres Speichern mit demselben
-  //    Text, dessen Kopf oder Aufräumen scheiterte).
-  const vorher = await werteLesen(p, modul, kategorie);
-  if (!vollstaendig(vorher, einheit, id, stand))
-    for (const w of neueTeile) await wertAnlegen(p, modul, kategorie, w, VERWEIGERT);
-
-  // 2. Nachlesen: Sind sie vollständig angekommen?
-  const f2 = await werteLesen(p, modul, kategorie);
-  if (!vollstaendig(f2, einheit, id, stand))
-    throw p.fehler(502, 'ChurchTools hat die Website nicht vollständig übernommen.');
-
-  // 3. Kopf umstellen – auf dem frisch gelesenen Stand.
-  const kopf: WebsiteKopf = {
-    art: 'website-kopf',
-    fassung: 1,
-    einheit,
-    id,
+  const frisch = () => werteLesen(p, modul, kategorie);
+  await teileSpeichern<Wert[], never>({
+    port: p,
+    modul,
+    kategorie,
+    verweigert: VERWEIGERT,
     stand,
-    zeit: jetzt.toISOString(),
-  };
-  const alt = dieEinheit(f2, einheit, id).koepfe[0];
-  if (alt) await wertAendern(p, modul, kategorie, alt.wert, JSON.stringify(kopf), VERWEIGERT);
-  else await wertAnlegen(p, modul, kategorie, JSON.stringify(kopf), VERWEIGERT);
-
-  // 4. Nachlesen: Zeigt der Kopf auf den neuen Stand?
-  const f3 = await werteLesen(p, modul, kategorie);
-  const jetztKopf = dieEinheit(f3, einheit, id).koepfe[0]?.kopf;
-  if (jetztKopf?.stand !== stand)
-    throw p.fehler(502, 'ChurchTools hat den neuen Stand der Website nicht übernommen.');
-
-  // 5. Alte Teile weg – scheitert das, räumt das nächste Speichern sie mit auf (der Kopf zeigt schon auf die neuen).
-  for (const t of dieEinheit(f3, einheit, id).teile) {
-    if (t.teil.stand === stand) continue;
-    try {
-      await wertLoeschen(p, modul, kategorie, t.wert, VERWEIGERT);
-    } catch (e) {
-      console.warn('Website: alter Teil bleibt vorerst liegen', t.wert, e);
-    }
-  }
+    werte: neueTeile,
+    zuerst: await frisch(),
+    frisch,
+    vollstaendig: (werte) => vollstaendig(werte, einheit, id, stand),
+    teileFehlen: () => p.fehler(502, 'ChurchTools hat die Website nicht vollständig übernommen.'),
+    kopfUmstellen: async (werte) => {
+      const kopf: WebsiteKopf = {
+        art: 'website-kopf',
+        fassung: 1,
+        einheit,
+        id,
+        stand,
+        zeit: jetzt.toISOString(),
+      };
+      const alt = dieEinheit(werte, einheit, id).koepfe[0];
+      if (alt) await wertAendern(p, modul, kategorie, alt.wert, JSON.stringify(kopf), VERWEIGERT);
+      else await wertAnlegen(p, modul, kategorie, JSON.stringify(kopf), VERWEIGERT);
+      return null;
+    },
+    kopfPruefen: (werte) => {
+      if (dieEinheit(werte, einheit, id).koepfe[0]?.kopf.stand !== stand)
+        throw p.fehler(502, 'ChurchTools hat den neuen Stand der Website nicht übernommen.');
+      return null;
+    },
+    teile: (werte) =>
+      dieEinheit(werte, einheit, id).teile.map((t) => ({ id: t.wert, stand: t.teil.stand })),
+    warnung: 'Website: alter Teil bleibt vorerst liegen',
+  });
 }
 
 /**

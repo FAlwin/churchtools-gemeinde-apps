@@ -18,6 +18,7 @@ import { useUpdateSiteConfig } from '../hooks/useSiteConfig';
 import { neueId } from '../utils/ids';
 import styles from './LinksManager.module.scss';
 import { speicherFehler } from '../utils/speicherFehler';
+import { sichererLink } from '@shared/ct/sichereAdresse';
 
 function newLink(): SiteLink {
   return { id: neueId('l'), label: '', url: '', showOnLogin: false };
@@ -112,7 +113,7 @@ export function LinksManager({ site, onClose }: { site: SiteConfig; onClose: () 
         setErr('Bitte für jeden Link einen Text und eine Adresse angeben.');
         return;
       }
-      if (!/^https?:\/\//i.test(l.url)) {
+      if (!sichererLink(l.url)) {
         setErr('Adressen müssen mit http:// oder https:// beginnen.');
         return;
       }

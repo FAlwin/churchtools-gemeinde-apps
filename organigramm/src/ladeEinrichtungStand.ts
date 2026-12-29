@@ -19,6 +19,7 @@
 import { ctDaten } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { mapLimit } from '@shared/ct/mapLimit';
+import { routinenPfad, type RoutineRoh } from '@shared/ct/routinen';
 import {
   rollenAus,
   type EinrichtungDaten,
@@ -27,7 +28,6 @@ import {
   type RechtRoh,
   type RegelRoh,
   type RolleRoh,
-  type RoutineRoh,
 } from '@shared/organigramm/einrichtungStand';
 import type { Einrichtung } from '@shared/organigramm/gruppenwechselEinrichtung';
 
@@ -113,7 +113,7 @@ export async function ladeEinrichtungStand(
 
   await mapLimit(wechsel, GLEICHZEITIG, async (id) => {
     rollen.set(id, await liste<RolleRoh>(holen, `/groups/${id}/roles`));
-    routinen.set(id, await liste<RoutineRoh>(holen, `/groups/${id}/members/routines`));
+    routinen.set(id, await liste<RoutineRoh>(holen, routinenPfad(id)));
     sichtbarkeit.set(id, await sichtbarkeitLesen(holen, id));
   });
   await mapLimit(alle, GLEICHZEITIG, async (id) => {

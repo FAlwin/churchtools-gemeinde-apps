@@ -1,4 +1,4 @@
-import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { SetlistSong } from '@shared/types/index';
 import { levelPrefix, songPageKey } from '@shared/keys/index';
 import {
@@ -78,12 +78,41 @@ export function useTeamNotesImport({
   // Ansichts-Übernahme auch dann, wenn eine ANDERE als ihre aktuelle Version importiert wird.
   const [viewRaw, setViewRaw] = useState<Record<string, string> | null>(null);
   const [sharers, setSharers] = useState<Sharer[]>([]);
-  const [showSharers, setShowSharers] = useState(false);
+  const [showSharers, setSharersOffen] = useState(false);
+  // Laden und Fehler der Personen-Liste: Eine schon geladene Liste bleibt beim Auffrischen und bei Fehlern stehen.
+  const [listeGeladen, setListeGeladen] = useState(false);
+  const [listeFehler, setListeFehler] = useState(false);
+  const listeAnfrage = useRef(0);
+  // Dasselbe für die angetippte Person. Die laufende Nummer macht überholte Antworten wirkungslos.
+  const [laedtPerson, setLaedtPerson] = useState<number | null>(null);
+  const [personFehler, setPersonFehler] = useState<{ id: number; name: string } | null>(null);
+  const personAnfrage = useRef(0);
+  const personUnterwegs = useRef<number | null>(null);
   // Modus beim Ansehen einer geteilten Ebene: nur ansehen, oder Vorschau auf Zusammenführen/Ersetzen.
   const [viewMode, setViewMode] = useState<'view' | 'merge' | 'replace'>('view');
 
-  // Beim Verlassen der Ansicht/Chart-Wechsel den flüchtigen Ansichts-Spiegel räumen.
-  useEffect(() => () => clearViewMirror(), []);
+  // Beim Verlassen der Ansicht/Chart-Wechsel den flüchtigen Ansichts-Spiegel räumen – eine noch laufende
+  // Anfrage darf ihn danach nicht wieder füllen.
+  useEffect(
+    () => () => {
+      personAnfrage.current++;
+      clearViewMirror();
+    },
+    [],
+  );
+
+  /** Eine laufende Anfrage zu einer Person ist überholt – samt Ladeanzeige und Fehlersatz. */
+  function personAbbrechen() {
+    personAnfrage.current++;
+    personUnterwegs.current = null;
+    setLaedtPerson(null);
+    setPersonFehler(null);
+  }
+
+  function setShowSharers(offen: boolean) {
+    if (!offen) personAbbrechen();
+    setSharersOffen(offen);
+  }
 
   // Während des Ansehens gelten NUR für das angesehene Lied die Einstellungen der angesehenen Person.
   //
@@ -105,15 +134,33 @@ export function useTeamNotesImport({
 
   /** Person antippen: ihre geteilten Daten fürs Lied laden, dann ihre Ebenen zur Auswahl zeigen. */
   async function openPersonLevels(p: { id: number; name: string }, songId: number) {
+    if (personUnterwegs.current === p.id) return; // Doppelt angetippt
+    personAbbrechen();
+    const nummer = personAnfrage.current;
+    const aktuell = () => nummer === personAnfrage.current;
+    personUnterwegs.current = p.id;
+    setLaedtPerson(p.id);
     try {
-      const [, settingsMap] = await Promise.all([
-        loadViewMirror(p.id, [songId]),
-        getSettingsOf(p.id, [songId]),
+      const einstellungen = getSettingsOf(p.id, [songId]);
+      const [settingsMap] = await Promise.all([
+        einstellungen,
+        // Der Spiegel wird erst geschrieben, wenn BEIDES da und die Anfrage nicht überholt ist.
+        loadViewMirror(p.id, [songId], async () => {
+          await einstellungen;
+          return aktuell();
+        }),
       ]);
+      if (!aktuell()) return;
       setViewRaw(settingsMap);
       setPickerPerson(p);
     } catch {
-      /* Laden gescheitert (offline/Rechte) → Auswahl bleibt bei den Personen */
+      // Gescheitert (offline/Rechte): Die Auswahl bleibt bei den Personen und sagt es. 401 behandelt `apiFetch`.
+      if (aktuell()) setPersonFehler(p);
+    } finally {
+      if (aktuell()) {
+        personUnterwegs.current = null;
+        setLaedtPerson(null);
+      }
     }
   }
 
@@ -161,6 +208,7 @@ export function useTeamNotesImport({
   }
 
   function stopViewing() {
+    personAbbrechen();
     clearViewMirror();
     setViewMode('view');
     setViewing(null);
@@ -371,15 +419,24 @@ export function useTeamNotesImport({
     return true;
   }
 
-  /** Liste der Teilenden (still) auffrischen – z. B. beim initialen Laden des Charts. */
+  /** Liste der Teilenden auffrischen – auch still beim initialen Laden des Charts. Nur die jüngste Antwort gilt. */
   function refreshSharers() {
+    const nummer = ++listeAnfrage.current;
+    setListeFehler(false);
     getSharers(songs.map((x) => x.id))
-      .then((list) => setSharers(list))
-      .catch(() => {});
+      .then((list) => {
+        if (nummer !== listeAnfrage.current) return;
+        setSharers(list);
+        setListeGeladen(true);
+      })
+      .catch(() => {
+        if (nummer === listeAnfrage.current) setListeFehler(true);
+      });
   }
 
   /** „Notizen von …" öffnen (Liste beim Öffnen auffrischen). */
   function openSharers() {
+    personAbbrechen();
     setPickerPerson(null);
     setShowSharers(true);
     refreshSharers();
@@ -399,15 +456,25 @@ export function useTeamNotesImport({
    */
   function openLevels() {
     if (!viewing) return;
+    personAbbrechen();
     setPickerPerson({ id: viewing.id, name: viewing.name });
     setShowSharers(true);
   }
+
+  const sharersStand: 'laedt' | 'da' | 'fehler' = listeFehler
+    ? 'fehler'
+    : listeGeladen
+      ? 'da'
+      : 'laedt';
 
   return {
     viewing,
     pickerPerson,
     setPickerPerson,
     sharers,
+    sharersStand,
+    laedtPerson,
+    personFehler,
     showSharers,
     setShowSharers,
     viewMode,

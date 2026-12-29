@@ -31,6 +31,10 @@ export const RECHTE_ANMELDEN: readonly FremdesRecht[] = [
 export const OHNE_ANMELDEN =
   'Für diese Seite braucht ihr die zweite Erweiterung „Anmelden“. In ChurchTools ist sie noch nicht installiert. Ohne sie melden sich alle über den Link zum Formular an.';
 
+/** „Anmelden“ ist da, aber für niemanden ausgewählt – ein Hinweis, kein Mangel. */
+export const NIEMAND_ANMELDEN =
+  'Bisher ist kein Status ausgewählt, der die Seite „Anmelden“ sieht.';
+
 export type AnmeldenLage =
   /** In ChurchTools nicht installiert. */
   | { art: 'fehlt' }
@@ -73,6 +77,12 @@ export function anmeldenVorschlag(lage: AnmeldenLage, status: readonly Stammdatu
 /** Aus dem gespeicherten Wert. `undefined`: nie gefragt – etwas anderes als „niemand“. */
 export const anmeldenAus = (roh: unknown): number[] | undefined =>
   Array.isArray(roh) ? nummernAus(roh) : undefined;
+
+/** Für niemanden ausgewählt? Ließ sich nicht lesen, wer die Seite sieht, bleibt das offen. */
+export const niemandFuerAnmelden = (
+  wahl: readonly number[] | undefined,
+  lage: AnmeldenLage,
+): boolean => lage.art === 'da' && (wahl ?? lage.status).length === 0;
 
 // ── Die Punkte ─────────────────────────────────────────────────────────────────────────────────────────────────
 

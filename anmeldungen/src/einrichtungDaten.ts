@@ -61,6 +61,7 @@ import {
 import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
 import {
   anmeldenPunkte,
+  niemandFuerAnmelden,
   speichernPunkt,
   type AnmeldenLage,
   type OffeneVeranstaltung,
@@ -510,6 +511,8 @@ export interface PruefStand {
   neu: boolean;
   /** Die Erweiterung „Anmelden“ gibt es in ChurchTools nicht – dann ist dort auch nichts offen. */
   ohneAnmelden: boolean;
+  /** „Anmelden“ ist da, aber kein Status ist dafür ausgewählt – kein Mangel, muss aber gesagt werden (E101). */
+  anmeldenNiemand: boolean;
 }
 
 /** Für die Prüfliste – liest nur, frisch. */
@@ -533,5 +536,6 @@ export async function ladePruefung(lauf: Lauf = OHNE_WARTEN): Promise<PruefStand
     ohneAuswahl: !s.gespeichert,
     vorgabenOffen: !vorgabenVollstaendig(s.vorgaben),
     ohneAnmelden: s.anmelden.art === 'fehlt',
+    anmeldenNiemand: niemandFuerAnmelden(s.auswahl.anmelden, s.anmelden),
   };
 }

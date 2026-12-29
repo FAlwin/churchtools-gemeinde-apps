@@ -134,6 +134,14 @@ function Einstellungen({
   const fehler = eigenerFehler ?? (geladen.art === 'fehler' ? geladen.fehler.text : null);
 
   const gueltig = formularAdresseAus(adresse);
+  const geaendert =
+    g !== null &&
+    (neueZahlart.trim() !== '' ||
+      JSON.stringify([adresse, wahl, zahlarten]) !==
+        JSON.stringify([g.adresse, g.wahl, g.zahlarten]));
+  /** Weg von diesem Fenster geht es nur ohne offene Eingaben – sie wären sonst still weg. */
+  const ohneVerlust = (weiter: () => void) => () =>
+    geaendert ? setFehler('Du hast hier etwas geändert. Speichere es zuerst.') : weiter();
 
   async function pruefen() {
     if (!gueltig) return;
@@ -272,14 +280,18 @@ function Einstellungen({
           </small>
         </div>
       )}
-      {daten && <EinladungBereich onEinrichten={onEinladung} />}
+      {daten && <EinladungBereich onEinrichten={onEinladung && ohneVerlust(onEinladung)} />}
       {fehler && (
         <p className={f.fehler} role="alert">
           {fehler}
         </p>
       )}
       {onEinrichtung && (
-        <KlickZeile className={f.zurEinrichtung} pfeil="weiter" onClick={onEinrichtung}>
+        <KlickZeile
+          className={f.zurEinrichtung}
+          pfeil="weiter"
+          onClick={ohneVerlust(onEinrichtung)}
+        >
           <span>
             Einrichtung
             <small>Ablagen, Rechte und Formular prüfen</small>

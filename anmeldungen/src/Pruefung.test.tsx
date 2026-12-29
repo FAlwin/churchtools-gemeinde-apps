@@ -38,6 +38,7 @@ describe('Prüfliste: wohin „Beheben …“ führt', () => {
       vorgabenOffen,
       neu,
       ohneAnmelden: false,
+      anmeldenNiemand: false,
     });
     const onAssistent = vi.fn();
     render(<Pruefung onAssistent={onAssistent} />);
@@ -49,24 +50,41 @@ describe('Prüfliste: wohin „Beheben …“ führt', () => {
 describe('Abschnitt „Anmelden“', () => {
   const abschnitt = () =>
     screen.findByRole('region', { name: 'Wer darf sich mit eigenem Zugang anmelden?' });
-  const mit = (ohneAnmelden: boolean) => {
+  /** Mit installierter Erweiterung steht die Altersgruppe immer im Abschnitt – sie allein sähe nach „alles fertig“ aus. */
+  const inOrdnung = (id: string): Befund => ({
+    punkt: { ...offen.punkt, id, titel: id } as Befund['punkt'],
+    stand: { art: 'ok' },
+  });
+  const mit = (a: { ohneAnmelden?: boolean; anmeldenNiemand?: boolean; befunde?: Befund[] }) => {
     vi.mocked(ladePruefung).mockResolvedValue({
       befunde: [],
       ohneAuswahl: false,
       vorgabenOffen: false,
       neu: false,
-      ohneAnmelden,
+      ohneAnmelden: false,
+      anmeldenNiemand: false,
+      ...a,
     });
     render(<Pruefung onAssistent={vi.fn()} />);
   };
-  it('nicht installiert: sagt, was gebraucht wird – kein „fehlt“, kein „nichts gewählt“', async () => {
-    mit(true);
+  it.each([
+    ['ohne Einladung', []],
+    ['mit eingerichteter Einladung', [inOrdnung('anmelden:einladung')]],
+  ])('nicht installiert, %s: sagt, was gebraucht wird – kein „fehlt“', async (_, befunde) => {
+    mit({ ohneAnmelden: true, befunde });
     const text = (await abschnitt()).textContent;
     expect(text).toContain('braucht ihr die zweite Erweiterung „Anmelden“');
     expect(text).not.toMatch(/nichts gewählt|fehlt/);
   });
-  it('installiert, niemand gewählt: „nichts gewählt“', async () => {
-    mit(false);
-    expect((await abschnitt()).textContent).toContain('nichts gewählt');
+  it('installiert, für niemanden ausgewählt: Das steht da, auch wenn sonst alles in Ordnung ist', async () => {
+    const befunde = [inOrdnung('anmelden:altersgruppe')];
+    mit({ anmeldenNiemand: true, befunde });
+    expect((await abschnitt()).textContent).toContain('Bisher ist kein Status ausgewählt');
+    // Ein Hinweis, kein Mangel.
+    expect(screen.queryByText(/offen/)).toBeNull();
+  });
+  it('sonst steht dieser Satz nicht da', async () => {
+    mit({ befunde: [inOrdnung('anmelden:status:3')] });
+    expect((await abschnitt()).textContent).not.toContain('kein Status');
   });
 });

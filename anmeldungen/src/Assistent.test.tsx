@@ -85,4 +85,24 @@ describe('Assistent: „Wer darf sich mit eigenem Zugang anmelden?“', () => {
     expect(screen.queryByRole('checkbox', { name: /Mitglied/ })).toBeNull();
     expect(an(EINLADUNG)).toBe(false);
   });
+
+  it('am Ende mit neuer Einladung: der Hinweis, offene Veranstaltungen einmal zu speichern', async () => {
+    await zeige('admin', { einladung: true });
+    await screen.findByText('Wer darf sich mit eigenem Zugang anmelden?');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await vorschau();
+    fireEvent.click(screen.getByRole('button', { name: /einrichten$/ }));
+    await screen.findByText('Die Grundeinrichtung ist fertig', {}, { timeout: 4000 });
+    expect(screen.getByText(/an jeder offenen Veranstaltung eine Kleinigkeit/)).toBeTruthy();
+  });
+
+  it('ohne Einladung kein solcher Hinweis', async () => {
+    await zeige('admin');
+    await screen.findByText('Wer darf sich mit eigenem Zugang anmelden?');
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    await vorschau();
+    fireEvent.click(screen.getByRole('button', { name: /einrichten$/ }));
+    await screen.findByText('Die Grundeinrichtung ist fertig', {}, { timeout: 4000 });
+    expect(screen.queryByText(/an jeder offenen Veranstaltung/)).toBeNull();
+  });
 });

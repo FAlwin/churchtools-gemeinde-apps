@@ -806,7 +806,8 @@ Einladung ist noch nicht eingerichtet (sonst Schritt 5 überspringen).
 **Das muss passieren:** Wer „Anmelden“ sieht und ob das Formular eine Einladung anbietet, lässt sich in der Einrichtung wählen. Nichts wird
 ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
 
-1. **Einstellungen → Einrichtung**, bei „Wer darf sich mit eigenem Zugang anmelden?“ auf **Ändern …**: Sieht noch niemand die Seite, sind
+1. **Einstellungen → Einrichtung:** Sieht noch kein Status die Seite, steht bei „Wer darf sich mit eigenem Zugang anmelden?“ der Satz
+   „Bisher ist kein Status ausgewählt …“ (zählt nicht als offen). Dort auf **Ändern …**: Sieht noch niemand die Seite, sind
    Mitglied, Freund und Interessent vorgewählt, sonst die, die sie heute sehen. Die Einladung ist nicht angehakt.
 2. Den Status des Kontos und die Einladung wählen, **Weiter**. **Vorschau:** Je Status eine Zeile; bei „Einladung zu ChurchTools“ steht offen,
    dass eine öffentliche Gruppe entsteht, du dort Leitung wirst und Leitungen einladen dürfen. In ChurchTools ist noch nichts geändert.

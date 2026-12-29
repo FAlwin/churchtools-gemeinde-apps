@@ -9,6 +9,7 @@ import {
   anmeldenPunkte,
   anmeldenVorschlag,
   istKinderGruppe,
+  niemandFuerAnmelden,
   nochZuSpeichern,
   speichernPunkt,
 } from './anmeldenSoll';
@@ -70,6 +71,18 @@ describe('Vorschlag', () => {
       anmeldenPunkte(wahl, { ...lage, status: [...lage.status] }, () => 'x').map((p) => p.id);
     expect(punkte()).toEqual(['anmelden:status:3']);
     expect(punkte([])).toEqual([]);
+  });
+});
+
+describe('Für niemanden ausgewählt', () => {
+  it('nicht lesbar oder nicht installiert ist etwas anderes; die Wahl geht vor', () => {
+    const da = (status: number[]) => ({ art: 'da' as const, status });
+    expect(niemandFuerAnmelden(undefined, da([]))).toBe(true);
+    expect(niemandFuerAnmelden([], da([3]))).toBe(true);
+    expect(niemandFuerAnmelden(undefined, da([3]))).toBe(false);
+    expect(niemandFuerAnmelden([3], da([]))).toBe(false);
+    expect(niemandFuerAnmelden(undefined, { art: 'unklar' })).toBe(false);
+    expect(niemandFuerAnmelden(undefined, { art: 'fehlt' })).toBe(false);
   });
 });
 

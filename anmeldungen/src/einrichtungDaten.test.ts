@@ -328,6 +328,10 @@ describe('„Anmelden“, Einladung und offene Veranstaltungen (ER-6c)', () => {
     await lauf(WAHL);
     expect((await ids()).filter((id) => id.startsWith('anmelden:status'))).toEqual([]);
     expect((await auswahlLesen()).auswahl?.anmelden).toBeUndefined();
+    // Kein Mangel, aber die Prüfliste muss es sagen können.
+    expect((await ladePruefung()).anmeldenNiemand).toBe(true);
+    await lauf({ ...WAHL, anmelden: [3] });
+    expect((await ladePruefung()).anmeldenNiemand).toBe(false);
   });
 
   it('ein Lauf: „Anmelden“ sehen und die Einladung mit Gruppe, Ablauf und Recht; der zweite schreibt nichts', async () => {
@@ -405,7 +409,7 @@ describe('„Anmelden“, Einladung und offene Veranstaltungen (ER-6c)', () => {
     );
     await lauf(MIT);
     const p = await ladePruefung();
-    expect(p.ohneAnmelden).toBe(false);
+    expect([p.ohneAnmelden, p.anmeldenNiemand]).toEqual([false, false]);
     const unklar = p.befunde.find((b) => b.punkt.id === 'anmelden:lage')!;
     expect(unklar.stand.art).toBe('nichtPruefbar');
     expect(bleibtFuerMenschen(unklar)).toBe(true);

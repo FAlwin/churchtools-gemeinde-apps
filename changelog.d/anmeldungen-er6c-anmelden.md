@@ -6,6 +6,7 @@
   was in ChurchTools entsteht. Dafür brauchst du wie bisher „Berechtigungen verwalten“.
 - **Prüfliste sagt mehr:** Sie nennt offene Veranstaltungen, die einmal gespeichert werden müssen, und prüft, ob es eine Altersgruppe für
   jüngere Kinder gibt.
+- **Keine Eingabe geht verloren:** Hast du unter „Einstellungen“ etwas geändert, sagt die App das, bevor du zur Einrichtung wechselst.
 
 ### Intern (Einrichtung)
 

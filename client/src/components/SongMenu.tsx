@@ -99,7 +99,7 @@ interface SongMenuProps {
    * Eine Einstellung ändern, die den Satz des Blatts verschiebt: erst Notizen und Striche festmachen, dann ändern
    * (OSN, wie „Größen und Farben“) – hier für „Eigene Einträge auch im Blatt“.
    */
-  onStilAendern: (aendern: () => void) => void;
+  onStilAendern: (aendern: () => void, fuerAlle?: boolean) => void;
   /** Stammdaten des Liedes ändern (#322, Schritt 11) – nur für Berechtigte. */
   onEditSong: () => void;
   /** Das ORIGINAL-Notenblatt des gezeigten Arrangements bearbeiten (#1231) – nur für Berechtigte. */
@@ -315,7 +315,12 @@ export function SongMenu({
             <Gruppe titel="Auf meinem Blatt">
               {/* Je Lied (Alwin, 18.12.2026, #1406): „Vorgabe“ folgt Einstellungen „Eigener Ablauf“, die drei Stufen
                   gelten nur für dieses Lied. */}
-              <Zeile an={ablaufEigene === null} onClick={() => setAblaufJeLied(song.id, null)}>
+              <Zeile
+                an={ablaufEigene === null}
+                onClick={() => {
+                  if (ablaufEigene !== null) onStilAendern(() => setAblaufJeLied(song.id, null));
+                }}
+              >
                 Vorgabe
                 <span className={styles.unterzeile}>
                   {ABLAUF_ANZEIGEN.find((a) => a.value === ablaufVorgabe)?.label} – aus
@@ -326,7 +331,10 @@ export function SongMenu({
                 <Zeile
                   key={a.value}
                   an={a.value === ablaufEigene}
-                  onClick={() => setAblaufJeLied(song.id, a.value)}
+                  onClick={() => {
+                    if (a.value !== ablaufEigene)
+                      onStilAendern(() => setAblaufJeLied(song.id, a.value));
+                  }}
                 >
                   {a.label}
                 </Zeile>
@@ -342,7 +350,7 @@ export function SongMenu({
                 <Zeile
                   schalter={eigeneImBlatt}
                   gesperrt={ablaufAnzeige !== 'gesungen'}
-                  onClick={() => onStilAendern(() => setEigeneImBlatt(!eigeneImBlatt))}
+                  onClick={() => onStilAendern(() => setEigeneImBlatt(!eigeneImBlatt), true)}
                 >
                   Eigene Einträge auch im Blatt
                   <span className={styles.unterzeile}>

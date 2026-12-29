@@ -59,7 +59,7 @@ function setup(
     onEditCurrent: vi.fn(),
     onOpenFiles: vi.fn(),
     onOpenAblauf: vi.fn(),
-    onStilAendern: vi.fn((aendern: () => void) => aendern()),
+    onStilAendern: vi.fn((aendern: () => void, _fuerAlle?: boolean) => aendern()),
     onEditSong: vi.fn(),
     onEditNotenblatt: vi.fn(),
     onNewVersion: vi.fn(),
@@ -267,6 +267,24 @@ describe('SongMenu – Seite „Ablauf“ (OS5: „Ablauf ändern“ nur hier)',
     ).toBeTruthy();
     expect(screen.getByText('Vorgabe').closest('button')?.querySelector('svg')).toBeNull();
     expect(screen.queryByText('Speichern')).toBeNull();
+  });
+
+  it('eigener Ablauf je Lied: erst festmachen, nur für dieses Lied; dieselbe Wahl noch einmal nicht', async () => {
+    const { ablaufJeLied } = await import('../utils/eigenerAblauf');
+    const h = setup({ song: MIT_FLOW() });
+    h.onStilAendern.mockImplementation((aendern: () => void) => {
+      expect(ablaufJeLied(7)).toBeNull();
+      aendern();
+    });
+    tippe('Mehr ›');
+    tippe(/^Vorgabe/);
+    expect(h.onStilAendern).not.toHaveBeenCalled();
+    tippe(/^Wie gesungen/);
+    expect(h.onStilAendern.mock.calls).toHaveLength(1);
+    expect(h.onStilAendern.mock.calls[0]).toHaveLength(1); // nicht „für alle“
+    expect(ablaufJeLied(7)).toBe('gesungen');
+    tippe(/^Wie gesungen/);
+    expect(h.onStilAendern).toHaveBeenCalledTimes(1);
   });
 
   it('„Vorgabe“ zeigt die Wahl aus Einstellungen und nimmt die eigene Wahl heraus (#1406)', async () => {
@@ -699,6 +717,7 @@ describe('SongMenu – eigene Einträge im Ablauf (24.12.2026)', () => {
     expect(schalter()!.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(schalter()!);
     expect(h.onStilAendern).toHaveBeenCalledTimes(1);
+    expect(h.onStilAendern.mock.calls[0]?.[1]).toBe(true); // gilt für alle Lieder
     expect(schalter()!.getAttribute('aria-pressed')).toBe('true');
     expect(h.onClose).not.toHaveBeenCalled();
   });

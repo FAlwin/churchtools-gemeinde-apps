@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { einrichtungAusfuehren, einrichtungPruefen, weggelassenNach } from '../ct/einrichtung';
+import {
+  einrichtungAusfuehren,
+  einrichtungPruefen,
+  weggelassenNach,
+  type Punkt,
+} from '../ct/einrichtung';
 import type { RechtZiel } from '../ct/gruppenart';
 import { ANMELDUNGEN_RECHTE, FalschesCt } from '../ct/gruppenart.testutil';
 import { DATEN_RECHT_SCHLUESSEL } from '../ct/rollenRechte';
@@ -70,6 +75,7 @@ describe('Soll gegen die Rechte-Tabelle der Anleitung', () => {
 const AUSWAHL: Auswahl = {
   status: [0, 3],
   gruppen: [{ id: 7, rollen: [71] }],
+  teams: [{ id: 9, einrichten: [91], bearbeiten: [92], kalender: [2] }],
   weggelassen: ['status:0'],
   fertig: true,
 };
@@ -82,7 +88,7 @@ describe('Auswahl', () => {
     expect(auswahlAus(null)).toBeNull();
     expect(
       auswahlAus({ status: [null, 3, -1], gruppen: [{ id: 7, rollen: [] }, null, { id: 0 }] }),
-    ).toEqual({ status: [3], gruppen: [], weggelassen: [], fertig: false });
+    ).toEqual({ status: [3], gruppen: [], teams: [], weggelassen: [], fertig: false });
   });
   it('Vorschlag = wer die Erweiterung heute sieht; sonst niemand, auch nicht „alle Mitglieder“', () => {
     const gruppen = gruppenAusSummary({
@@ -146,7 +152,7 @@ describe('Einrichten gegen das nachgebaute ChurchTools', () => {
         { authId: 99, dataId: 5 },
       ]);
   });
-  const leer: Auswahl = { status: [], gruppen: [], weggelassen: [], fertig: false };
+  const leer: Auswahl = { status: [], gruppen: [], teams: [], weggelassen: [], fertig: false };
   const punkte = (a: Auswahl = leer) =>
     punkteAus(a, TRAEGER, (z) => `${z.art} ${z.id}`, [{ id: 9, rollen: [91] }]);
   const los = (a?: Auswahl) =>
@@ -237,6 +243,19 @@ describe('Abschnitte und fremde Ablagen', () => {
   it('Ablagen und Rechte finden ihren Abschnitt', () => {
     const p = punkteAus({ ...AUSWAHL }, [], () => 'x', []);
     expect([...new Set(p.map(abschnittVon))]).toEqual(['ablagen', 'zugriff']);
+  });
+  it('was zu einem Team gehört, steht bei „Teams“ – auch Rechte und Eigenes', () => {
+    const rechte = punkteAus({ ...AUSWAHL }, [], () => 'x', []).find((p) => p.art === 'rechte')!;
+    const eigen: Punkt = {
+      art: 'eigen',
+      id: 'team:ebene:9',
+      titel: '',
+      zeilen: [],
+      stimmt: () => Promise.resolve(true),
+      tun: () => Promise.resolve(),
+    };
+    expect(abschnittVon({ ...rechte, id: 'team:anlegen:91' })).toBe('teams');
+    expect(abschnittVon(eigen)).toBe('teams');
   });
   it('die Ablagen der Nachweise sind fremd, die eigenen drei nicht', () => {
     expect(fremdeAblage(NACHWEIS_STAND_KATEGORIE.name)).toBe(true);

@@ -41,6 +41,8 @@ export interface SollRecht {
   dataId: number | null;
   /** `dataId` ist eine Stufe, und eine höhere schließt sie ein (`valueType: maximum` in den Definitionen, gelesen 28.12.2026). */
   stufe?: boolean;
+  /** Soll für die **Untergruppen** gelten, nicht in der Gruppe selbst – für ChurchTools ist das ein anderes Recht. */
+  untergruppen?: boolean;
 }
 
 /** Wie die Gruppenart angelegt wird (Rest des Körpers ist fest: keine Beiträge, kein Pflicht-Leiter …). */
@@ -266,24 +268,25 @@ export const rechtSchluessel = (r: { authId: number; dataId: number | null }): s
 export const ALLE_DATEN = -1;
 
 /**
- * **Was von `soll` am Ziel selbst nicht da ist** – `fehlt`: steht dort nicht und lässt sich ergänzen; `entzogen`: steht dort als
+ * **Was von `soll` am Ziel nicht da ist** – `fehlt`: steht dort nicht und lässt sich ergänzen; `entzogen`: steht dort als
  * entzogen. Das ist die eine Rechnung für alle Apps.
  *
- * - Zeilen nur für Untergruppen zählen nicht: Sie wirken am Ziel selbst nicht. Wie tief sie reichen (`permissionDepth`), ist
- *   dafür gleich.
+ * - „Im Team“ und „für die Untergruppen“ sind zweierlei: Verglichen werden nur Zeilen derselben Art, auch bei einem Entzug. Wie tief
+ *   Rechte für Untergruppen reichen, steht nicht hier.
  * - Es gilt die genaueste Zeile: erst genau diese Auswahl, dann „-- Alle --“.
  * - Bei Rechten mit Stufen (`stufe`) genügt jede höhere. Sonst zählt ein Entzug jeder Stufe – es ist dasselbe Recht.
  *
  * Ein Entzug gilt auch dann als Entzug, wenn der Gruppentyp das Recht gibt: ChurchTools rechnet es in dem Fall zwar weiter als
  * wirksam (gemessen 29.12.2026), beschreibt es aber als aufgehoben. Verlassen kann man sich darauf nicht.
  */
-export function rechteLage<S extends { authId: number; dataId: number | null; stufe?: boolean }>(
-  rows: readonly RechtRoh[],
-  soll: readonly S[],
-): { fehlt: S[]; entzogen: S[] } {
-  const ist = rechteAus(rows).filter((r) => !r.untergruppen);
+export function rechteLage<
+  S extends { authId: number; dataId: number | null; stufe?: boolean; untergruppen?: boolean },
+>(rows: readonly RechtRoh[], soll: readonly S[]): { fehlt: S[]; entzogen: S[] } {
+  const ist = rechteAus(rows);
   const lage = (s: S): 'da' | 'entzogen' | 'fehlt' => {
-    const gleich = ist.filter((r) => r.authId === s.authId);
+    const gleich = ist.filter(
+      (r) => r.authId === s.authId && r.untergruppen === (s.untergruppen === true),
+    );
     const genau =
       gleich.find((r) => r.dataId === s.dataId) ??
       (s.dataId === null ? undefined : gleich.find((r) => r.dataId === ALLE_DATEN));
@@ -300,7 +303,7 @@ export function rechteLage<S extends { authId: number; dataId: number | null; st
 
 /** Alles aus `soll`, was am Ziel nicht da ist – auch Entzogenes. Zum **Setzen** `rechteLage` nehmen: Entzogenes bleibt, wie es ist. */
 export function fehlendeRechte<
-  S extends { authId: number; dataId: number | null; stufe?: boolean },
+  S extends { authId: number; dataId: number | null; stufe?: boolean; untergruppen?: boolean },
 >(rows: readonly RechtRoh[], soll: readonly S[]): S[] {
   const { fehlt, entzogen } = rechteLage(rows, soll);
   return soll.filter((s) => fehlt.includes(s) || entzogen.includes(s));
@@ -321,20 +324,27 @@ export const zielSchluessel = (z: RechtZiel): string => `${z.art}:${z.id}`;
 /** Hier ist gemessen, dass ein Aufruf mit mehreren Nummern alle setzt und nichts ersetzt (23.12.2026, `messung-er2.md`). */
 const BUENDELN: readonly RechtZiel['art'][] = ['status', 'group_role'];
 
+interface RechtRumpf {
+  authId: number;
+  dataId?: number[];
+  /** Für die Untergruppen – steht nur dann im Aufruf. */
+  isInherited?: true;
+}
+
 /**
  * Die Schreibaufrufe für fehlende Rechte. Dasselbe Recht für mehrere Ablagen geht dort, wo es gemessen ist, in **einem** Aufruf
  * (`dataId` ist eine Liste, die ergänzt) – ChurchTools bremst bei zu vielen. Sonst je Ablage einer.
  */
-function rechteRuempfe(
-  ziel: RechtZiel,
-  fehlen: readonly SollRecht[],
-): { authId: number; dataId?: number[] }[] {
-  const ruempfe: { authId: number; dataId?: number[] }[] = [];
-  for (const { authId, dataId } of fehlen) {
-    const da = BUENDELN.includes(ziel.art) ? ruempfe.find((r) => r.authId === authId) : undefined;
-    if (dataId === null) ruempfe.push({ authId });
+function rechteRuempfe(ziel: RechtZiel, fehlen: readonly SollRecht[]): RechtRumpf[] {
+  const ruempfe: RechtRumpf[] = [];
+  for (const { authId, dataId, untergruppen } of fehlen) {
+    const unten = untergruppen ? { isInherited: true as const } : {};
+    const da = BUENDELN.includes(ziel.art)
+      ? ruempfe.find((r) => r.authId === authId && r.isInherited === unten.isInherited)
+      : undefined;
+    if (dataId === null) ruempfe.push({ authId, ...unten });
     else if (da?.dataId) da.dataId.push(dataId);
-    else ruempfe.push({ authId, dataId: [dataId] });
+    else ruempfe.push({ authId, dataId: [dataId], ...unten });
   }
   return ruempfe;
 }

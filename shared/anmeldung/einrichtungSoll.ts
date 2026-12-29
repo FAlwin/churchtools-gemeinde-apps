@@ -7,7 +7,7 @@
  * Gruppenart-Rollen (die Leitung der Nachweise) und einzelne Personen. Bis ER-6a bekamen sie alle die Rechte still beim
  * Öffnen; jetzt nennt die Prüfliste sie, und „Beheben …“ ergänzt nach der Vorschau.
  *
- * Nicht dabei: die Nachweise (`fremdeAblage`), die Rechte je Team und Kalender und die Einladung.
+ * Die Rechte je Team und Kalender stehen in `teamSoll.ts` (ER-6b). Nicht dabei: die Nachweise (`fremdeAblage`) und die Einladung.
  */
 import { ctId } from '../ct/ctId';
 import type { Punkt, RechtSoll } from '../ct/einrichtung';
@@ -17,6 +17,7 @@ import type { KategorieAngabe } from '../ct/modulDaten';
 import type { Dokumentart } from '../ct/versionierterWert';
 import { ANSICHTEN_KATEGORIE } from './ansichtenAblage';
 import { EINSTELLUNGEN_KATEGORIE } from './einstellungenKategorie';
+import { istTeamPunkt, teamsAus, type TeamWahl } from './teamSoll';
 import { VORLAGEN_KATEGORIE } from './vorlagenAblage';
 
 // Gemeinsam mit den anderen Einrichtungen (ER-5b).
@@ -63,6 +64,8 @@ export interface Auswahl {
   /** Status mit Zugriff. `0` ist eine gültige Nummer („Unbekannt“). */
   status: number[];
   gruppen: GruppenWahl[];
+  /** Teams, die Veranstaltungen anbieten (seit ER-6b; ältere Werte haben keine). */
+  teams: TeamWahl[];
   /** Punkte (`Punkt.id`), die in der Vorschau bewusst abgewählt wurden – sie zählen nicht als offen. */
   weggelassen: string[];
   /** `false`: angefangen, aber noch nicht zu Ende. */
@@ -85,6 +88,7 @@ export function auswahlAus(roh: unknown): Auswahl | null {
         return id !== null && id > 0 && rollen.length ? [{ id, rollen }] : [];
       },
     ),
+    teams: teamsAus(r.teams),
     weggelassen: Array.isArray(r.weggelassen)
       ? r.weggelassen.filter((x): x is string => typeof x === 'string')
       : [],
@@ -100,6 +104,7 @@ export function vorschlag(traeger: readonly RechtZiel[], gruppen: readonly Grupp
   return {
     status: traeger.filter((z) => z.art === 'status').map((z) => z.id),
     gruppen: gruppen.map((g) => ({ ...g })),
+    teams: [],
     weggelassen: [],
     fertig: false,
   };
@@ -153,10 +158,17 @@ export const VORGABEN_PUNKT = 'vorgaben';
 export const GRUPPENART_PUNKT = 'gruppenart';
 
 /** Die Abschnitte der Prüfliste. */
-export type Abschnitt = 'ablagen' | 'zugriff' | 'neuePersonen' | 'gruppenart' | 'formular';
+export type Abschnitt =
+  | 'ablagen'
+  | 'zugriff'
+  | 'teams'
+  | 'neuePersonen'
+  | 'gruppenart'
+  | 'formular';
 
 export function abschnittVon(p: Punkt): Abschnitt {
   if (p.art === 'ablage') return 'ablagen';
+  if (istTeamPunkt(p.id)) return 'teams';
   if (p.art === 'rechte' || p.id === TRAEGER_PUNKT) return 'zugriff';
   if (p.id === VORGABEN_PUNKT) return 'neuePersonen';
   return p.id === GRUPPENART_PUNKT ? 'gruppenart' : 'formular';

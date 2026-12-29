@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { _vergissModul } from '@ui/ct/modulPort';
 import { _bremseLoesen, _vergissCsrf, verbindungEinrichten } from '@ui/ct/verbindung';
-import type { Punkt } from '@shared/ct/einrichtung';
+import { bleibtFuerMenschen, type Punkt } from '@shared/ct/einrichtung';
 import type { Auswahl } from '@shared/anmeldung/einrichtungSoll';
 import {
   allePunkte,
@@ -35,6 +35,12 @@ async function demo(fall: string, stoere?: (pfad: string, methode: string) => Re
       .pathname;
     const m = init?.method ?? 'GET';
     if (m !== 'GET' && pfad.startsWith('/api/')) schreibend.push(`${m} ${pfad}`);
+    // Die alte Schnittstelle (Ebenen der Untergruppen) spielt die Demo auch.
+    if (pfad.endsWith('/index.php')) {
+      const func = (init?.body as URLSearchParams).get('func');
+      if (func !== 'getMasterData') schreibend.push(`alt ${func}`);
+      return innen(ziel, init);
+    }
     // Die Formular-Seite selbst (fremde Adresse) antwortet.
     if (!pfad.startsWith('/api/')) return Promise.resolve(new Response(''));
     const s = stoere?.(pfad, m);
@@ -98,7 +104,12 @@ describe('Grundeinrichtung gegen das nachgespielte ChurchTools', () => {
     await lauf(WAHL);
     expect(await offeneIds()).toEqual(['formular:adresse']);
     expect((await gemeindeWert())?.neuePersonen).toEqual(VORGABEN);
-    expect((await auswahlLesen()).auswahl).toEqual({ ...WAHL, weggelassen: [], fertig: true });
+    expect((await auswahlLesen()).auswahl).toEqual({
+      ...WAHL,
+      teams: [],
+      weggelassen: [],
+      fertig: true,
+    });
     expect(await ladeLage(() => Promise.resolve(true))).toMatchObject({
       alleAblagen: true,
       angefangen: false,
@@ -220,5 +231,81 @@ describe('Formular: nur prüfen', () => {
     expect((await stand(formularPunkte('https://anmeldung.beispiel.de/')))[2][1]).toBe(
       'nichtPruefbar',
     );
+  });
+});
+
+describe('Teams (ER-6b)', () => {
+  const TEAMS = [{ id: 9, einrichten: [91], bearbeiten: [92], kalender: [2] }];
+  const MIT_TEAM = { ...WAHL, teams: TEAMS };
+  const PUNKTE = [
+    'team:einrichten:91',
+    'team:bearbeiten:92',
+    'team:termine:91',
+    'team:ebene:9',
+    'team:anlegen:91',
+  ];
+  const befund = async (id: string) =>
+    (await ladePruefung()).befunde.find((b) => b.punkt.id === id)!;
+
+  it('neue Gemeinde ohne Gruppentyp: ein Lauf richtet alles ein, der zweite schreibt nichts', async () => {
+    await demo('einrichten');
+    const offen = (await lauf(MIT_TEAM)).map((p) => p.id);
+    expect(offen).toEqual(expect.arrayContaining([...PUNKTE, 'gruppenart']));
+    expect(await offeneIds()).toEqual(['formular:adresse']);
+    expect((await auswahlLesen()).auswahl).toMatchObject({ teams: TEAMS, fertig: true });
+    schreibend = [];
+    expect(await lauf()).toEqual([]);
+    expect(schreibend).toEqual([]);
+  });
+
+  it('die Vorschau sagt, welche ruhenden Rechte geweckt werden; danach steht dort nichts mehr', async () => {
+    await demo('einrichten');
+    const s = await ladeStand();
+    const b = await pruefen(allePunkte(s, { ...s.auswahl, teams: TEAMS }, s.vorgaben), []);
+    const stand = b.find((x) => x.punkt.id === 'team:ebene:9')!.stand;
+    expect('folgen' in stand && stand.folgen?.join()).toContain(
+      '„Mitarbeiter“: Routinen verwalten',
+    );
+    expect(schreibend).toEqual([]);
+    await lauf(MIT_TEAM);
+    expect((await befund('team:ebene:9')).stand).toEqual({ art: 'ok' });
+  });
+
+  it('gibt es die alte Schnittstelle nicht mehr, läuft alles andere durch und nur die Ebene bleibt für Menschen', async () => {
+    await demo('ohneebenen');
+    await lauf(MIT_TEAM);
+    const offen = (await ladePruefung()).befunde.filter((b) => b.stand.art !== 'ok');
+    const team = offen.filter((b) => b.punkt.id.startsWith('team:'));
+    expect(team.map((b) => [b.punkt.id, b.stand.art])).toEqual([['team:ebene:9', 'nichtPruefbar']]);
+    expect(bleibtFuerMenschen(team[0])).toBe(true);
+  });
+
+  it('lässt sich die Ebene lesen, aber nicht setzen: Vorgaben, Gruppentyp und „Anlegen“ kommen trotzdem', async () => {
+    await demo('ebenenlesen');
+    const s = await ladeStand();
+    const auswahl = { ...s.auswahl, ...MIT_TEAM };
+    const punkte = allePunkte(s, auswahl, s.vorgaben);
+    const fertig: string[] = [];
+    await einrichten({
+      auswahl,
+      punkte,
+      abgewaehlt: [],
+      bekannt: punkte.map((p) => p.id),
+      merken: true,
+      vollstaendig: true,
+      onFertig: (id) => fertig.push(id),
+    });
+    expect(schreibend).toContain('alt updateDeepNo');
+    expect(punkte.map((p) => p.id).filter((id) => !fertig.includes(id))).toEqual(['team:ebene:9']);
+    expect(fertig).toEqual(expect.arrayContaining(['vorgaben', 'gruppenart', 'team:anlegen:91']));
+    expect((await auswahlLesen()).auswahl?.fertig).toBe(true);
+    expect((await befund('team:ebene:9')).stand.art).toBe('fehlt');
+  });
+
+  it('dieselbe Rolle auch bei „Wer arbeitet mit …“: zwei Punkte, keiner verdrängt den anderen', async () => {
+    await demo('einrichten');
+    await lauf({ ...MIT_TEAM, gruppen: [{ id: 9, rollen: [91] }] });
+    expect((await befund('group_role:91')).stand).toEqual({ art: 'ok' });
+    expect((await befund('team:einrichten:91')).stand).toEqual({ art: 'ok' });
   });
 });

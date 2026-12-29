@@ -59,6 +59,7 @@ import {
   type EinrichtungsLage,
 } from '@shared/anmeldung/einrichtungSoll';
 import { EINSTELLUNGEN_KATEGORIE } from '@shared/anmeldung/einstellungenKategorie';
+import { teamRollen } from '@shared/anmeldung/teamSoll';
 import { istAnmeldungArt } from '@shared/anmeldung/uebersicht';
 import {
   stammName,
@@ -76,6 +77,7 @@ import {
   type SeitenPruefung,
 } from './gemeinde';
 import { gemerkt, gemerktVergessen } from './gemerkt';
+import { ladeKalender, punkteDerTeams, teamStandVergessen } from './teamDaten';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
 const ct = () =>
@@ -348,23 +350,26 @@ export interface EinrichtungsStand {
   /** `null`: ließ sich nicht lesen. */
   traeger: RechtZiel[] | null;
   namen: NamenQuelle;
+  /** `null`: Die Kalender darf man nicht sehen. */
+  kalender: Eintrag[] | null;
   stammdaten: Stammdaten;
   vorgaben: Partial<NeuePersonVorgaben>;
   formularAdresse: string | null;
 }
 
 export async function ladeStand(): Promise<EinrichtungsStand> {
-  const [stamm, gruppen, { auswahl }, traeger, wert] = await Promise.all([
+  const [stamm, gruppen, { auswahl }, traeger, wert, kalender] = await Promise.all([
     stammdaten(),
     ladeGruppen(),
     auswahlLesen(),
     traegerOderNull(ct()),
     gemeindeWert(),
+    ladeKalender(),
   ]);
   const ziele = traeger?.ziele ?? [];
   const wahl = auswahl ?? vorschlag(ziele, traeger?.gruppen ?? []);
   const [rollen, artRollen, personen, vorgaben] = await Promise.all([
-    ladeRollenJe([...wahl.gruppen, ...(traeger?.gruppen ?? [])].map((g) => g.id)),
+    ladeRollenJe([...wahl.gruppen, ...(traeger?.gruppen ?? []), ...wahl.teams].map((g) => g.id)),
     oderLeer(ladeArtRollen(ziele)),
     oderLeer(ladePersonen(ziele)),
     gemeindeVorgaben(stamm),
@@ -381,6 +386,7 @@ export async function ladeStand(): Promise<EinrichtungsStand> {
       personen,
       gruppeJeRolle: traeger?.gruppen ?? [],
     },
+    kalender,
     stammdaten: stamm,
     vorgaben,
     formularAdresse: wert?.formularAdresse ?? null,
@@ -403,6 +409,11 @@ export function allePunkte(
       s.namen.gruppeJeRolle,
     ),
     ...(s.traeger === null ? [ohneTraeger] : []),
+    ...punkteDerTeams(auswahl.teams, {
+      zielName: (z) => zielName(namen, z, teamRollen(auswahl.teams)),
+      gruppen: namen.gruppen,
+      kalender: s.kalender,
+    }),
     // Erst die Vorgaben: Darf jemand keine Gruppentypen anlegen, ist alles andere schon gespeichert.
     vorgabenPunkt(vorgaben, s.stammdaten),
     gruppenartPunkt(),
@@ -413,8 +424,9 @@ export const pruefen = async (
   punkte: readonly Punkt[],
   weggelassen: readonly string[],
   lauf: Lauf = OHNE_WARTEN,
-): Promise<Befund[]> =>
-  einrichtungPruefen(
+): Promise<Befund[]> => {
+  teamStandVergessen();
+  return einrichtungPruefen(
     ct(),
     modulPort,
     await lauf.lesen(() => modulId(WER)),
@@ -423,6 +435,7 @@ export const pruefen = async (
     fremdeAblage,
     lauf,
   );
+};
 
 /**
  * **Durchführen** – nur, was in der Vorschau gewählt ist. Die Auswahl wird vorher mit `fertig: false` gemerkt (sobald die
@@ -443,6 +456,7 @@ export async function einrichten(a: {
   lauf?: Lauf;
 }): Promise<void> {
   const lauf = a.lauf ?? OHNE_WARTEN;
+  teamStandVergessen();
   const weggelassen = weggelassenNach(
     a.auswahl.weggelassen,
     a.abgewaehlt,

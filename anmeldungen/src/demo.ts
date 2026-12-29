@@ -7,6 +7,7 @@
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
+import { DEMO_GRUPPENRECHTE, DEMO_KALENDERRECHTE, DEMO_RUHEND, demoEbenen } from './demoTeams';
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { ANSICHTEN_KATEGORIE } from '@shared/anmeldung/ansichtenAblage';
@@ -793,6 +794,7 @@ const rechtZeilen = (body: Record<string, unknown>) =>
   (Array.isArray(body.dataId) ? body.dataId.map(Number) : [null]).map((dataId) => ({
     authId: Number(body.authId),
     dataId,
+    ...(body.isInherited === true && { isInherited: true }),
   }));
 
 export function demoStarten(fall: string): void {
@@ -802,7 +804,7 @@ export function demoStarten(fall: string): void {
   // ER-6a, die Grundeinrichtung: `einrichten` = ganz neu (keine Ablage, kein Gruppentyp), `rechtfehlt` = ebenso, aber ohne
   // „Kategorien erstellen“, `fehlt` = ebenso ohne beide Rechte, `stoerung` = das erste Recht scheitert einmal,
   // `adresse` = eingerichtet, nur die Adresse des Formulars fehlt, `unlesbar` = wer Zugriff hat, ist nicht lesbar.
-  const neu = ['einrichten', 'rechtfehlt', 'fehlt', 'stoerung'].includes(fall);
+  const neu = ['einrichten', 'rechtfehlt', 'fehlt', 'stoerung', 'ebenenlesen'].includes(fall);
   if (neu) {
     DATEN.werte = [];
     DATEN.kategorien = DATEN.kategorien.filter((k) => ![50, 54, 55].includes(k.id));
@@ -876,7 +878,16 @@ export function demoStarten(fall: string): void {
   const weitereRechte = new Map<string, { authId: number; dataId: number | null }[]>();
   let gruppentypDa = !neu;
   let gestoert = false;
-  const gruppenRollenRechte = new Map<number, { authId: number; dataId: number | null }[]>();
+  const gruppenRollenRechte = new Map<
+    number,
+    { authId: number; dataId: number | null; isInherited?: boolean }[]
+  >([DEMO_RUHEND]);
+  // `?demo=ohneebenen`: Die alte Schnittstelle der Rechteverwaltung gibt es nicht mehr. `?demo=ebenenlesen`: ganz neu, und sie
+  // lässt sich nur noch lesen.
+  const ebenen = demoEbenen(
+    Object.keys(TEAMS),
+    fall === 'ohneebenen' ? 'weg' : fall === 'ebenenlesen' ? 'nurLesen' : null,
+  );
   // Bescheinigungen (N1c): Vorlagen, Dateien und Rollen IN den Gruppen (andere Nummern als die der Art).
   const vorlagen = new Map<
     number,
@@ -1122,7 +1133,7 @@ export function demoStarten(fall: string): void {
       }
       return antwort({
         data: [
-          { id: 2, name: 'Dienst' },
+          { id: 2, name: 'Dienst', permissionDepth: 1 },
           ...(gruppentypDa ? [{ id: 5, name: 'Anmeldung' }] : []),
           { id: NACHWEIS_TYP, name: 'Nachweis', sortKey: 100 },
         ],
@@ -1160,6 +1171,8 @@ export function demoStarten(fall: string): void {
     // ── Nachweise (N1b) ──
     // Rechte-Definitionen: das Modulrecht „Anmeldungen sehen“ und die Rechte des Datenspeichers (Nummern je Instanz anders –
     // hier die der Test-Instanz).
+    if (pfad === '/permissions/definitions' && url.searchParams.get('scope') === 'internal')
+      return antwort({ data: { modules: [DEMO_GRUPPENRECHTE] } });
     if (pfad === '/permissions/definitions')
       return antwort({
         data: {
@@ -1176,6 +1189,7 @@ export function demoStarten(fall: string): void {
                 { authId: 2028, key: 'delete custom data' },
               ],
             },
+            DEMO_KALENDERRECHTE,
             // N3c: das Kernrecht „Gruppen eines Gruppentyps sehen“ (Test-Instanz 1108).
             {
               key: 'churchgroup',
@@ -1229,7 +1243,7 @@ export function demoStarten(fall: string): void {
         weitereRechte.set(k, [...liste, ...rechtZeilen(body)]);
         return antwort({ data: {} });
       }
-      return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
+      return antwort({ data: liste.map((x) => ({ isInherited: false, ...x })) });
     }
     let r = /^\/permissions\/group_type_role\/(\d+)$/.exec(pfad);
     if (r && [LEITER_ROLLE, TEILNEHMER_ROLLE].includes(Number(r[1]))) {
@@ -1238,7 +1252,7 @@ export function demoStarten(fall: string): void {
         nachweisRechte.set(Number(r[1]), [...liste, ...rechtZeilen(body)]);
         return antwort({ data: {} });
       }
-      return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
+      return antwort({ data: liste.map((x) => ({ isInherited: false, ...x })) });
     }
     if (r) return antwort({ data: [] });
     // Rechte an Gruppenrollen (N5a: Daten-Rechte der Leitung an der Kategorie der Angaben) – merkt sich die Demo.
@@ -1249,7 +1263,7 @@ export function demoStarten(fall: string): void {
         gruppenRollenRechte.set(Number(r[1]), [...liste, ...rechtZeilen(body)]);
         return antwort({ data: {} });
       }
-      return antwort({ data: liste.map((x) => ({ ...x, isInherited: false })) });
+      return antwort({ data: liste.map((x) => ({ isInherited: false, ...x })) });
     }
     // ── Bescheinigungen (N1c) ──
     if (pfad === '/htmltemplates') {
@@ -1499,6 +1513,8 @@ export function demoStarten(fall: string): void {
           meta: { createdDate: new Date().toISOString() },
         })),
       });
+    if (url.searchParams.get('q') === 'churchauth/ajax')
+      return antwort(ebenen(init?.body as URLSearchParams));
     // N2c: Rundmail über die alte Schnittstelle – hier geht NICHTS raus; das Protokoll merkt sich nur die Adressen.
     if (
       m === 'POST' &&

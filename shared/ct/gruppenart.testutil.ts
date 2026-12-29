@@ -16,13 +16,17 @@ export interface RechtZeile {
 }
 
 /** Wie ChurchTools ein `PUT` übernimmt (gemessen 29.12.2026): Es ergänzt – und hebt einen Entzug derselben Auswahl auf. */
-function erteilen(liste: RechtZeile[], k: { authId: number; dataId?: number[] }): RechtZeile[] {
+function erteilen(
+  liste: RechtZeile[],
+  k: { authId: number; dataId?: number[]; isInherited?: boolean },
+): RechtZeile[] {
+  const unten = k.isInherited === true;
   const gleich = (r: RechtZeile, dataId: number | null) =>
-    r.authId === k.authId && r.dataId === dataId && !r.isInherited;
+    r.authId === k.authId && r.dataId === dataId && (r.isInherited === true) === unten;
   for (const dataId of k.dataId ?? [null]) {
     const da = liste.find((r) => gleich(r, dataId) && r.type === 'revoke');
     if (da) da.type = 'grant';
-    else liste.push({ authId: k.authId, dataId });
+    else liste.push({ authId: k.authId, dataId, ...(unten && { isInherited: true }) });
   }
   return liste;
 }
@@ -47,7 +51,7 @@ export interface Aufruf {
 }
 
 export class FalschesCt {
-  typen: { id: number; name: string; sortKey: number }[] = [];
+  typen: { id: number; name: string; sortKey: number; permissionDepth?: number }[] = [];
   rollen: { id: number; groupTypeId: number; isLeader: boolean; isDefault?: boolean }[] = [];
   /** Rechte der Gruppenart-Rollen (`group_type_role`). */
   rechte = new Map<number, RechtZeile[]>();

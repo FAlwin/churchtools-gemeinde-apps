@@ -147,7 +147,10 @@ export function NachweisSeite({
         eine Aufforderung, und die Vertrauenspersonen halten fest, wann sie es eingesehen haben.
       </p>
       {luecke && (
-        <div className={`${n.kasten} ${n.kastenBlau} ${n.loeschHinweis}`} role="status">
+        <div
+          className={`${n.kasten} ${n.kastenBlau} ${n.loeschHinweis} ${n.hinweisSeite}`}
+          role="status"
+        >
           <span>
             Für die Nachweise fehlt in ChurchTools ein Recht oder eine Ablage. In der Einrichtung
             siehst du, was, und kannst es ergänzen.

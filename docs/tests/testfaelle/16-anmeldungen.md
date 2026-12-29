@@ -216,8 +216,8 @@ von einer Vertrauensperson ausgetragen wurde, kommt für dieselbe Veranstaltung 
 5. Die Erweiterung in zwei Tabs gleichzeitig öffnen: höchstens einmal die Meldung, niemand doppelt.
 6. Als Leitung der Veranstaltung (keine Vertrauensperson) **Vorbereiten** öffnen: Die Karte **Nachweise** zeigt die Art mit
    ihrem Namen (nicht „Nachweis-Art Nr. …“), sobald einmal eine Vertrauensperson oder ein Admin die Erweiterung geöffnet hat.
-7. Fehlt einer Vertrauensperson das Recht, die Anmeldungen zu sehen (vor dem ersten Öffnen durch einen Admin): unten der
-   Hinweis „Dir fehlt noch ein Recht zum Eintragen …“, eingetragen wird nichts.
+7. Fehlt einer Vertrauensperson das Recht, die Anmeldungen zu sehen: unten der Hinweis „Niemand wurde neu eingetragen …“ mit
+   der Bitte, jemanden mit „Berechtigungen verwalten“ zu fragen. Eingetragen wird nichts.
 8. Eine angemeldete Person **ohne E-Mail-Adresse** in ChurchTools: Sie wird nicht eingetragen (keine Mail, nicht in der
    Nachweis-Gruppe). Bekommt sie in ChurchTools eine Adresse, wird sie beim nächsten Öffnen eingetragen.
 
@@ -909,5 +909,37 @@ ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
 - **Betrifft:** `shared/anmeldung/anmeldenSoll.ts`, `anmeldungen/src/anmeldenDaten.ts`, `anmeldungen/src/AnmeldenFrage.tsx`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/EinladungBereich.tsx`, `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`
 - **Automatisiert:** ja für die Regeln – `anmeldenSoll.test.ts` (Wächter gegen die Tabelle der Anleitung, Vorschlag, Altersgruppe, offene Veranstaltungen), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Lauf, nicht installiert, nicht lesbar), `einladung.test.ts` (entzogenes Recht), `Assistent.test.tsx`, `EinladungBereich.test.tsx`, `Pruefung.test.tsx`
 - **Historie:** neu mit ER-6c (29.12.2026); gemessen ist nur lesend, wo ChurchTools das Recht „Anmelden sehen“ und die Altersgruppen nennt, der Lauf über die Oberfläche noch nicht
+
+</details>
+
+### TF-ANM-34 · Einrichtung: Rechte und Ablagen der Nachweise
+
+**Das brauchst du:** Eine Instanz mit mindestens zwei fertigen Nachweis-Arten (**nie die Live-Instanz**), dein Konto mit „Berechtigungen
+verwalten“, ein Konto als Vertrauensperson einer Art ohne dieses Recht. Dazu eine Rolle, die die Anmeldungen noch nicht sieht.
+
+**Das muss passieren:** Beim Öffnen ändert die Erweiterung an Rechten und Ablagen nichts mehr. Was fehlt, nennt die Prüfliste, und erst
+„Beheben …“ ergänzt es nach der Vorschau. Vorhandene Angaben und Rechte bleiben unberührt.
+
+1. **Einstellungen → Einrichtung:** Der Abschnitt „Nachweise“ steht da und ist in Ordnung.
+2. In ChurchTools der Rolle „Leiter“ des Gruppentyps „Nachweis“ das Recht „Gruppenmitglieder entfernen“ nehmen. Die Anmeldungen und die Seite
+   „Nachweise“ öffnen: In ChurchTools fehlt das Recht weiterhin. Auf der Seite steht der Hinweis mit **Zur Einrichtung**.
+3. Darauf tippen: Die Prüfliste öffnet sich und nennt genau dieses Recht bei „Vertrauenspersonen aller Nachweise“.
+4. Als Vertrauensperson eine Person mit abgelaufenem Nachweis austragen: Die Meldung nennt das fehlende Recht und wen man fragt.
+5. **Beheben …** → Vorschau mit einer Zeile → einrichten. Danach ist alles in Ordnung, der Hinweis auf der Seite ist weg, und die
+   eingetragenen Personen und Angaben sind unverändert.
+6. In der Einrichtung bei „Wer arbeitet mit den Anmeldungen?“ die neue Rolle dazunehmen: Die Vorschau nennt für sie auch den „Nachweis-Stand“.
+   Nach dem Lauf sieht diese Rolle in ihren Veranstaltungen, ob ein Nachweis gültig ist, aber kein Ergebnis.
+7. In ChurchTools das Recht aus Schritt 2 **entziehen** (rot), neu prüfen: Die Prüfliste nennt es als entzogen, in ChurchTools bleibt es so.
+8. Eine neue Nachweis-Art anlegen: Danach ist sie in der Prüfliste ohne weiteren Schritt in Ordnung.
+9. Nur in einer Instanz ohne den Gruppentyp „Nachweis“: Der Abschnitt „Nachweise“ fehlt ganz.
+10. Mit einem Konto, das „Berechtigungen verwalten“ hat, aber die Ablagen der Nachweise nicht sieht: Dort steht „nicht prüfbar“, nichts wird
+    doppelt angelegt, und die übrige Einrichtung lässt sich abschließen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/nachweisSoll.ts`, `anmeldungen/src/nachweisDaten.ts`, `anmeldungen/src/einrichtungDaten.ts`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisEintragen.ts`, `anmeldungen/src/NachweisSeite.tsx`
+- **Automatisiert:** ja für die Regeln – `nachweisSoll.test.ts` (Wächter gegen die Tabelle der Anleitung, Umfang je Rolle, zweiter Lauf, Art ohne Ablage, entzogen, unsichtbare Ablage), `einrichtungDaten.test.ts` (Lücken und ganzer Lauf gegen das nachgespielte ChurchTools, beide Richtungen „unsichtbar“, Reihenfolge), `nachweisEinsicht.test.ts` und `nachweisEintragen.test.ts` (Öffnen richtet nichts ein, Hinweise), `NachweisSeite.test.tsx`, `Pruefung.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
+- **Historie:** neu mit ER-6d (30.12.2026); gemessen sind nur lesend die Schlüssel der Rechte
 
 </details>

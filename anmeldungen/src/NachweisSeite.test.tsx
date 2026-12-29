@@ -140,7 +140,7 @@ describe('Seite „Nachweise“', () => {
       });
       const { unmount } = render(<NachweisSeite onZurueck={vi.fn()} onGeaendert={vi.fn()} />);
       const satz = await screen.findByText(/für dich nicht sichtbar\. In ChurchTools fehlt/);
-      expect(satz.textContent!.includes('Bitte jemanden mit „Berechtigungen verwalten“')).toBe(
+      expect(satz.textContent.includes('Bitte jemanden mit „Berechtigungen verwalten“')).toBe(
         !darf,
       );
       unmount();

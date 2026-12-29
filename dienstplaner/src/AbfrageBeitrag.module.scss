@@ -1,0 +1,69 @@
+// „Als Beitrag veröffentlichen“ im Fenster „Abfrage starten“ (Z5) – nur Tokens aus ui/design.
+@use '@ui/design/mixins' as m;
+
+.block {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hair);
+}
+
+.haken {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--blue);
+  }
+}
+
+.gruppen {
+  margin: 4px 0 0 28px;
+
+  .haken {
+    font-weight: 400;
+  }
+}
+
+.satz {
+  margin: 8px 0 0;
+  color: var(--text2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.feldName {
+  display: block;
+  margin: 12px 0 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.feld {
+  @include m.eingabefeld;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+textarea.feld {
+  resize: vertical;
+}
+
+.fehler {
+  margin: 10px 0 0;
+  color: var(--red);
+  font-size: 13.5px;
+}

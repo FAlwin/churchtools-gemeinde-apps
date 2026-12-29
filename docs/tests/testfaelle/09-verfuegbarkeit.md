@@ -935,3 +935,29 @@ eine mit **Nur abwesend** (TF-VERF-22). In der „Nur abwesend“-Gruppe hat ein
 - **Historie:** Dienstplaner Z-K (14.12.2026), Messung `dienstplaner-planung/docs/messung-z0.md` Z0c
 
 </details>
+
+---
+
+### TF-VERF-29 · Abfrage beim Starten als Beitrag in der Gruppe veröffentlichen
+
+**Das brauchst du:** Den Dienstplaner in der **Test-Instanz** (Demo: `?demo&beitrag=…`), eine Dienstgruppe ohne laufende Abfrage und ein Konto, das sie planen darf und in deren ChurchTools-Gruppe Beiträge schreiben darf; ein zweites Konto ohne dieses Gruppenrecht. **Achtung:** Dieser Test veröffentlicht in der Test-Instanz wirklich einen Beitrag, und je nach Einstellung der Abfrage gehen Mails raus. Den Beitrag danach in ChurchTools selbst löschen.
+
+**Das muss passieren:** Der Beitrag erscheint nur, wenn man den Haken setzt, und genau einmal – nach der Abfrage.
+
+1. „⋯ → Abfrage …“ öffnen: Der Haken „Als Beitrag in der Gruppe veröffentlichen“ steht unter dem Zeitplan und ist **aus**.
+2. Haken setzen: Die Gruppe ist genannt (bei mehreren zur Wahl, alle angehakt), Titel und Text sind vorgeschlagen, ohne Platzhalter.
+3. Frist ändern: Der Text folgt. Text selbst ändern, Frist erneut ändern: Der eigene Text bleibt.
+4. Titel leeren: „Abfrage starten“ ist gesperrt, darunter steht der Grund.
+5. „Öffnet: An einem Tag“ mit einem späteren Tag: Statt des Hakens steht, dass ein Beitrag nur beim sofortigen Start geht.
+6. Sofort starten, zweimal schnell auf den Knopf: Die Abfrage läuft, die Meldung nennt die Gruppe. In ChurchTools steht **genau ein** Beitrag, nur für die Gruppe sichtbar, Zeilenumbrüche wie im Feld, Kommentare aus. Den Link antippen (ist er anklickbar? führt er zur Abfrage?).
+7. Fenster neu öffnen (nach „Abfrage beenden“): Der Haken ist wieder aus.
+8. Konto ohne das Gruppenrecht: kein Haken, ein Satz sagt warum; die Abfrage startet wie bisher.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dienstplan/abfrageBeitrag.ts`, `dienstplaner/src/abfrageBeitragSenden.ts`, `dienstplaner/src/useAbfrageBeitrag.ts`, `dienstplaner/src/AbfrageBeitrag.tsx`, `dienstplaner/src/AbfrageFenster.tsx`
+- **Automatisiert:** weitgehend – `shared/dienstplan/abfrageBeitrag.test.ts`, `dienstplaner/src/abfrageBeitragSenden.test.ts` (403, 429, Netz, 5xx, Nachlesen), `dienstplaner/src/AbfrageFenster.beitrag.test.tsx` (Haken, Vorschlag, Sperren, Recht, Doppelklick). Von Hand: echtes Recht der Gruppenrolle, Aussehen des Beitrags in ChurchTools, Link.
+- **Historie:** Dienstplaner Z5 (29.12.2026), Messung `dienstplaner-planung/docs/messung-z0.md` Z0a
+
+</details>

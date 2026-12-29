@@ -71,6 +71,7 @@ import { leseAuswahl, merkeAuswahl } from './auswahl';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { entwurfAnschluss } from './ladeEntwuerfe';
 import type { AbfrageAnschluss } from './AbfrageFenster';
+import { ctBeitragAnschluss } from './abfrageBeitragSenden';
 import { EinstellungenSeite } from './EinstellungenSeite';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { Toast } from '@ui/fenster/Toast';
@@ -198,6 +199,9 @@ function Dienstplaner() {
       speichern: speichereAbfragen,
       ablageStand: antwortenAblageStand,
       automatik: ctAutomatikAnschluss(),
+      beitrag: start
+        ? ctBeitragAnschluss((id) => gruppenIdsDerDienste(start.dienste.values(), id))
+        : undefined,
       ich: {
         personId: start?.ichId ?? 0,
         name: start ? [start.vorname, start.nachname].filter(Boolean).join(' ') : '',

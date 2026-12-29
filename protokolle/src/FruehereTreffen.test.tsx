@@ -27,6 +27,11 @@ vi.mock('./lesen', async (orig) => ({
 }));
 vi.mock('./beginnen', () => ({ protokollBeginnen: vi.fn() }));
 vi.mock('./vorlagen', () => ({ ladeVorlagen: vi.fn() }));
+// Die vertagten Punkte für „Wie letztes Mal“ im Fenster „Protokoll beginnen“.
+vi.mock('./vorschlaegeSchreiben', async (orig) => ({
+  ...(await orig<typeof import('./vorschlaegeSchreiben')>()),
+  vorschlagWerte: vi.fn(() => Promise.resolve([])),
+}));
 vi.mock('./mitglieder', () => ({
   ladeGruppenMitglieder: vi.fn(() => Promise.resolve('verborgen')),
 }));

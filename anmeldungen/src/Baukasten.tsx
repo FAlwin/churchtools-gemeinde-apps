@@ -76,14 +76,7 @@ import { HERVOR_MS, darfEntfernen, ersetzeFeld, istFest, mitAntworten } from './
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
 import { hinweisUnter, useHinweise } from './useHinweise';
-import {
-  kastenPfeilZiel,
-  lueckeNach,
-  lueckeVor,
-  pfeilZiel,
-  sichtbar,
-  sichtbareListe,
-} from './baukastenReihe';
+import { kastenPfeilZiel, lueckeNach, lueckeVor, pfeil, sichtbar } from './baukastenReihe';
 import { KASTEN_TEXT } from './anzeige';
 import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { FeldWerkzeug } from './FeldWerkzeug';
@@ -524,8 +517,9 @@ export function Baukasten({
   }
 
   function hochRunter(f: Feld, bereich: Bereich, um: -1 | 1) {
-    const vorId = pfeilZiel(formular, f.id, bereich, um);
-    if (vorId !== undefined) verschieben(f.id, bereich, vorId);
+    const p = pfeil({ wer, formular }, f, bereich, um);
+    if (p.art === 'frei') verschieben(f.id, bereich, p.vorId);
+    else if (p.art === 'grund') setSperre(`Nicht hier: ${p.grund}`);
   }
 
   // ── Ziehen und Ablegen (`useZiehen`) ──
@@ -602,11 +596,10 @@ export function Baukasten({
     // Name, E-Mail, Datenschutz und der Preis: verschiebbar, aber nicht zu bearbeiten oder zu entfernen (A2-3a, A2-4).
     const fest = istFest(f);
     const istAktiv = aktiv === f.id && (fest || entwurf?.feld.id === f.id);
-    const liste = sichtbareListe(formular, bereich);
-    const i = liste.findIndex((x) => x.id === f.id);
+    const aufbau = { wer, formular };
     const hierLuecke = !!ziel && ziel.bereich === bereich;
-    const lueckeDavor = hierLuecke && lueckeVor(formular, ziel, f.id, ziehtKasten);
-    const lueckeDanach = hierLuecke && lueckeNach(formular, ziel, ziehtKasten) === f.id;
+    const lueckeDavor = hierLuecke && lueckeVor(aufbau, ziel, f.id, ziehtKasten);
+    const lueckeDanach = hierLuecke && lueckeNach(aufbau, ziel, ziehtKasten) === f.id;
     const entfernt = info && info.feldId === f.id ? info : null;
     // F2c: Ein Schritt steht im Baukasten als Balken mit Nummer da (im Formular blättert er die Seite um).
     const schritt = f.typ === 'schritt' ? schrittImBaukasten(anzeigeFormular, f) : null;
@@ -626,9 +619,8 @@ export function Baukasten({
     const werkzeug = (
       <FeldWerkzeug
         f={f}
-        // Der Preis steht nie vor dem Kasten: direkt darunter geht es nicht weiter nach oben.
-        hochGesperrt={i <= 0 || (f.typ === 'price' && reihe(formular).unten[0]?.id === f.id)}
-        runterGesperrt={i < 0 || i >= liste.length - 1}
+        hoch={pfeil(aufbau, f, bereich, -1).art}
+        runter={pfeil(aufbau, f, bereich, 1).art}
         onHoch={() => hochRunter(f, bereich, -1)}
         onRunter={() => hochRunter(f, bereich, 1)}
         onKopieren={() => kopieren(f)}
@@ -1061,12 +1053,14 @@ export function Baukasten({
     );
 
   const zeigeVorschau = vorschau || !darf;
+  // Fehler und „Nicht hier: …“ bleiben beim Scrollen in Sicht. Nicht der Grund beim Ziehen: Er wechselt ständig, das ruckelte.
+  const klebt = stand.art === 'fehler' || !!hinweis || !!sperre;
 
   return (
     <div className={k.baukasten} onDragEnd={ziehenEnde}>
       {/* EINE Zeile (A1, E85): zurück · Name · Formular/Bedingungen · Computer/Handy · Vorschau, rechts der Speicherhinweis.
           Am Handy bricht sie um, scrollt aber nie waagrecht. */}
-      <div className={`${k.kopfzeile} ${stand.art === 'fehler' ? k.kopfleisteKlebt : ''}`}>
+      <div className={`${k.kopfzeile} ${klebt ? k.kopfleisteKlebt : ''}`}>
         <TextKnopf onClick={onZurueck}>
           <Icon name="chev-left" size={16} />
           Zurück

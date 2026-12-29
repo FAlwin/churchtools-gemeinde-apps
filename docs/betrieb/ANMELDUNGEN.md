@@ -654,8 +654,10 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
     eine Antwort beim Entfernen nur **ausgeblendet**; die Antworten bleiben, und unter „Ausgeblendet“ lässt
     sich das Feld zurückholen. Überschrift, Hinweistext und Trennlinie sind nur Text, ohne Spalte.
   - Ziehen geht mit der Maus (es öffnet sich eine Lücke, wo der Baustein landet); auf dem Handy Bausteine
-    antippen und mit den Pfeilen verschieben. Alles lässt sich verschieben – nur Preisbereich und Datenschutz
-    stehen immer direkt vor „Verbindlich anmelden“.
+    antippen und mit den Pfeilen verschieben. Alles lässt sich verschieben, auch der Datenschutz; der Preis
+    bleibt unter den Personen. **Bei „Weitere Personen“ und „Kinder anmelden“ bleiben die Fragen je Person zusammen**, weil sie
+    für jede Person wiederholt werden. An dieser Grenze ist der Pfeil grau: Antippen nennt oben den Grund und, wenn es ihn
+    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen.
   - **Fragetyp ändern** (unten im gewählten Feld) geht nur, solange niemand geantwortet hat: ChurchTools kann
     den Typ einer Spalte nicht ändern, die Erweiterung legt dafür eine neue an.
   - **Design:** Eine Vorlage (Klassisch, Foto, Einladung, Bunt, Zweigeteilt, Groß und deutlich) ist nur der

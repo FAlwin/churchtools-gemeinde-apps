@@ -1,6 +1,14 @@
-import type { Feld, Formular } from '@shared/anmeldung/formular';
-import type { Bereich, Ziel } from '@shared/anmeldung/baukasten';
-import { kastenStelle, reihe } from '@shared/anmeldung/teilnehmende';
+import {
+  nurText,
+  type Feld,
+  type Formular,
+  type OeffentlicheEinstellungen,
+} from '@shared/anmeldung/formular';
+import { darf, einordnen, type Bereich, type Ziel } from '@shared/anmeldung/baukasten';
+import { feldName, verschiebenSperre } from '@shared/anmeldung/bedingungen';
+import { personNameVersteckt } from '@shared/anmeldung/einzelnName';
+import { kastenStelle, kastenVon, reihe } from '@shared/anmeldung/teilnehmende';
+import { KASTEN_TEXT } from './anzeige';
 
 /**
  * **Die Reihenfolge im Baukasten** – was zu sehen ist, wo beim Ziehen die Lücke steht und wohin die Pfeile führen.
@@ -8,15 +16,20 @@ import { kastenStelle, reihe } from '@shared/anmeldung/teilnehmende';
  * `shared/anmeldung/baukasten.ts`.
  */
 
+type Aufbau = Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>;
+
 export const sichtbar = (f: Feld) => f.zustand !== 'aus';
 
 /**
  * Die sichtbaren Felder eines Bereichs – in der Reihenfolge, in der das Formular sie zeigt (`reihe`: bei der
- * Anmeldung erst die über, dann die unter dem Kasten).
+ * Anmeldung erst die über, dann die unter dem Kasten). Ohne das Namensfeld der ersten Person, wenn sie selbst ausfüllt:
+ * Es wird nicht gezeichnet, und ein Pfeil dorthin speicherte, ohne dass sich etwas bewegt.
  */
-export function sichtbareListe(formular: Formular, bereich: Bereich): Feld[] {
-  const r = reihe(formular);
-  return (bereich === 'anmeldung' ? [...r.oben, ...r.unten] : r.person).filter(sichtbar);
+export function sichtbareListe(e: Aufbau, bereich: Bereich): Feld[] {
+  const r = reihe(e.formular);
+  return bereich === 'anmeldung'
+    ? [...r.oben, ...r.unten].filter(sichtbar)
+    : r.person.filter((f) => sichtbar(f) && !personNameVersteckt(e, f, 0));
 }
 
 /**
@@ -24,36 +37,91 @@ export function sichtbareListe(formular: Formular, bereich: Bereich): Feld[] {
  * eines Felds heißt die Stelle des Kastens „ans Ende der oberen Fragen“: Die Lücke steht dann unter dem letzten Feld
  * davor, nicht über dem ersten darunter (`null`: Die Lücke steht vor ihrem Ziel).
  */
-export function lueckeNach(formular: Formular, z: Ziel, ziehtKasten: boolean): string | null {
-  const alle = sichtbareListe(formular, z.bereich);
+export function lueckeNach(e: Aufbau, z: Ziel, ziehtKasten: boolean): string | null {
+  const alle = sichtbareListe(e, z.bereich);
   if (z.vorId === null) return alle.at(-1)?.id ?? null;
-  if (ziehtKasten || z.bereich !== 'anmeldung' || z.vorId !== kastenStelle(formular)) return null;
+  if (ziehtKasten || z.bereich !== 'anmeldung' || z.vorId !== kastenStelle(e.formular)) return null;
   const i = alle.findIndex((x) => x.id === z.vorId);
   return i > 0 ? alle[i - 1].id : null;
 }
 
 /** Steht die Lücke vor diesem Feld? Nicht an der Stelle des Kastens: Dort steht sie unter dem Feld davor (`lueckeNach`). */
-export function lueckeVor(
-  formular: Formular,
-  z: Ziel,
-  feldId: string,
-  ziehtKasten: boolean,
-): boolean {
-  return z.vorId === feldId && (ziehtKasten || lueckeNach(formular, z, ziehtKasten) === null);
+export function lueckeVor(e: Aufbau, z: Ziel, feldId: string, ziehtKasten: boolean): boolean {
+  return z.vorId === feldId && (ziehtKasten || lueckeNach(e, z, ziehtKasten) === null);
 }
 
-/** Wohin der Pfeil ein Feld bringt: vor welches (`null` = ans Ende). `undefined` = weiter geht es nicht. */
-export function pfeilZiel(
-  formular: Formular,
+/** Vor welches Feld der Pfeil führt (`null` = ans Ende). `undefined` = im selben Bereich geht es nicht weiter. */
+function pfeilZiel(
+  e: Aufbau,
   feldId: string,
   bereich: Bereich,
   um: -1 | 1,
 ): string | null | undefined {
-  const liste = sichtbareListe(formular, bereich);
+  const liste = sichtbareListe(e, bereich);
   const i = liste.findIndex((x) => x.id === feldId);
   if (um === -1) return i > 0 ? liste[i - 1].id : undefined;
   // „Vor das übernächste Feld“ (`null` hieße wirklich ganz unten).
   return i >= 0 && i < liste.length - 1 ? (liste[i + 2]?.id ?? null) : undefined;
+}
+
+/** Was ein Pfeil tut: verschieben, sagen, warum es nicht weitergeht – oder nichts (Anfang und Ende des Formulars). */
+export type Pfeil =
+  | { art: 'frei'; vorId: string | null }
+  | { art: 'grund'; grund: string }
+  | { art: 'ende' };
+
+/**
+ * **Wohin führt der Pfeil?** An der Grenze des Blocks („Weitere Personen“, „Kinder anmelden“) und beim Preis direkt unter
+ * dem Kasten nennt er den Grund statt nur grau zu sein (G2: „Warum lässt sich das nicht verschieben?“).
+ */
+export function pfeil(e: Aufbau, f: Feld, bereich: Bereich, um: -1 | 1): Pfeil {
+  const vorId = pfeilZiel(e, f.id, bereich, um);
+  if (vorId === undefined) {
+    const grund = bereich === 'person' ? blockGrund(e, f, um) : null;
+    return grund ? { art: 'grund', grund } : { art: 'ende' };
+  }
+  const verbot = darf({ formular: e.formular }, f, { bereich, vorId });
+  if (!verbot) return { art: 'frei', vorId };
+  // Ohne Baustein gibt es keinen Kasten, von dem der Satz sprechen könnte.
+  return kastenVon(e.wer) ? { art: 'grund', grund: verbot } : { art: 'ende' };
+}
+
+/**
+ * **Warum eine Personenfrage nicht aus dem Block kommt** – mit dem Ausweg, wenn es ihn gibt: Statt ihrer lässt sich die
+ * Anmeldungsfrage davor oder dahinter auf die andere Seite setzen. `null`, wo nichts mehr kommt oder kein Block ist.
+ */
+function blockGrund(e: Aufbau, f: Feld, um: -1 | 1): string | null {
+  const art = kastenVon(e.wer);
+  if (!art) return null;
+  const { oben, unten } = reihe(e.formular);
+  const nachbar = um === -1 ? oben.filter(sichtbar).at(-1) : unten.find(sichtbar);
+  if (!nachbar) return null;
+  const kasten = `Kasten „${KASTEN_TEXT[art][0]}“`;
+  const jede = art === 'weitere' ? 'jede Person' : 'jedes Kind';
+  const warum =
+    art === 'weitere' && f.nurErste
+      ? `Die Fragen zur ersten Person stehen zusammen direkt über dem ${kasten}.`
+      : nurText(f.typ)
+        ? `${feldName(f)} gehört zu den Fragen für ${jede}, und die stehen zusammen.`
+        : `${feldName(f)} wird für ${jede} gefragt. Was ${um === -1 ? 'darüber' : `unter dem ${kasten}`} steht, gibt es nur einmal je Anmeldung.`;
+  const wohin =
+    um === -1
+      ? `unter den ${kasten}`
+      : art === 'weitere'
+        ? 'über die Fragen zur ersten Person'
+        : `über den ${kasten}`;
+  return kannAusweichen(e, nachbar, um)
+    ? `${warum} Du kannst stattdessen ${feldName(nachbar)} ${wohin} setzen.`
+    : warum;
+}
+
+/** Lässt sich die Anmeldungsfrage auf die andere Seite des Blocks setzen? Name und E-Mail bleiben besser oben. */
+function kannAusweichen(e: Aufbau, f: Feld, um: -1 | 1): boolean {
+  if (f.id === 'name' || f.id === 'mail') return false;
+  const vorId = pfeilZiel(e, f.id, 'anmeldung', um === -1 ? 1 : -1);
+  if (vorId === undefined) return false;
+  if (darf({ formular: e.formular }, f, { bereich: 'anmeldung', vorId })) return false;
+  return !verschiebenSperre(e.formular, einordnen(e.formular, f.id, 'anmeldung', vorId));
 }
 
 /** Wohin der Pfeil den Kasten bringt: vor welches Anmeldungsfeld (`null` = ans Ende). `undefined` = nicht weiter. */

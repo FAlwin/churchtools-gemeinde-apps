@@ -8,6 +8,7 @@ import {
   ohneFristAm,
   schlussTag,
   ueberweisenAbsatz,
+  ueberweisenNachBestaetigung,
   ueberweisenSatz,
 } from './zahlungsziel';
 
@@ -60,6 +61,20 @@ describe('Wortlaut', () => {
       `${start} bis 14 Tage nach der Anmeldung.`,
     );
     expect(ueberweisenSatz(tage(0), '2027-05-02')).toBe(`${start}.`);
+  });
+
+  it('„Deine Anmeldung“, wenn die Leitung bestätigt (H3): nie ohne die Bedingung', () => {
+    const start = 'Bitte überweise erst, wenn die Bestätigung da ist';
+    expect(ueberweisenNachBestaetigung(tage(14), '2027-05-02')).toBe(
+      `${start}, dann innerhalb von 14 Tagen.`,
+    );
+    expect(ueberweisenNachBestaetigung(datum('2027-05-01'), '2027-05-01')).toBe(
+      `${start}, dann bis zum 01.05.2027.`,
+    );
+    expect(ueberweisenNachBestaetigung(datum('2027-05-01'), '2027-05-02')).toBe(
+      `${start}, dann gleich.`,
+    );
+    expect(ueberweisenNachBestaetigung(tage(0), '2027-05-02')).toBe(`${start}.`);
   });
 
   it('automatische Bestätigung: Datum mit dem Satz für Nachrücker; Tage und keine Frist wie bisher', () => {

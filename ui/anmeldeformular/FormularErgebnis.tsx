@@ -4,6 +4,7 @@ import s from './AnmeldeFormular.module.scss';
 
 const ERGEBNIS_TEXT: Record<PersonErgebnis, string> = {
   angemeldet: '✓ angemeldet',
+  angefragt: 'angefragt',
   warteliste: 'Warteliste',
   bestaetigen: 'per Mail bestätigen',
   ausgebucht: 'kein Platz mehr',
@@ -12,7 +13,9 @@ const ERGEBNIS_TEXT: Record<PersonErgebnis, string> = {
 
 /**
  * **Die Seite nach dem Abschicken** (#602): je Person, was herauskam. Alle angemeldet → „Danke“ wie bisher; sonst die
- * Liste. Offen gebliebene schickt „Noch einmal“ erneut – nur sie, keine Doppelanmeldung.
+ * Liste. Bestätigt die Leitung jede Anmeldung (H3), steht hier nirgends „angemeldet“ oder „überweise“, sondern wie es
+ * weitergeht. Dass jetzt schon eine Mail kommt, sagt die Seite nicht: Sie weiß nicht, ob es dafür einen Ablauf gibt.
+ * Offen gebliebene schickt „Noch einmal“ erneut – nur sie, keine Doppelanmeldung.
  */
 export function Ergebnis({
   fertig,
@@ -20,6 +23,7 @@ export function Ergebnis({
   hinweis,
   sendet,
   fehler,
+  kostet,
   onNochmal,
   onZurueck,
 }: {
@@ -29,6 +33,8 @@ export function Ergebnis({
   hinweis: string | null;
   sendet: boolean;
   fehler: string | null;
+  /** Die Veranstaltung kostet etwas – für den Satz zur Bestätigung bei einer Anfrage. */
+  kostet: boolean;
   onNochmal: (offen: number[]) => void;
   onZurueck: () => void;
 }) {
@@ -40,11 +46,13 @@ export function Ergebnis({
     ? 'Fast fertig'
     : hat('bestaetigen') && p.every((x) => x.ergebnis === 'bestaetigen')
       ? 'Fast geschafft!'
-      : hat('angemeldet') || hat('bestaetigen')
-        ? 'Danke für die Anmeldung!'
-        : hat('warteliste')
-          ? 'Auf der Warteliste'
-          : 'Nicht angemeldet';
+      : hat('angefragt')
+        ? 'Deine Anfrage ist angekommen'
+        : hat('angemeldet') || hat('bestaetigen')
+          ? 'Danke für die Anmeldung!'
+          : hat('warteliste')
+            ? 'Auf der Warteliste'
+            : 'Nicht angemeldet';
   const namen = (l: { name: string }[]) =>
     l.length === 1
       ? l[0].name
@@ -71,12 +79,22 @@ export function Ergebnis({
             ? 'Wer schon bekannt ist, bestätigt'
             : 'Du bist beim Veranstalter schon bekannt. Bitte bestätige'}{' '}
           die Anmeldung über den Link in der E-Mail{fertig.mail ? ` an ${fertig.mail}` : ''} – erst
-          dann ist sie gültig.
+          dann {fertig.anfrage ? 'geht deine Anfrage an die Leitung' : 'ist sie gültig'}.
+        </p>
+      )}
+      {(hat('angefragt') || (fertig.anfrage && hat('bestaetigen'))) && (
+        <p>
+          <b>So geht es weiter:</b> Die Leitung sieht sich deine Anfrage an. Sobald sie bestätigt,
+          kommt eine E-Mail{fertig.mail ? ` an ${fertig.mail}` : ''}
+          {kostet ? ' mit Betrag und Bankverbindung' : ''}
+          {p.length > 1 ? ' – für jede Person eine eigene' : ''}.{' '}
+          <b>Erst dann ist {p.length > 1 ? 'der' : 'dein'} Platz fest</b>
+          {kostet ? ', und erst dann überweist du' : ''}.
         </p>
       )}
       {hat('warteliste') && <p>Auf der Warteliste rückt man nach, sobald ein Platz frei wird.</p>}
       {hat('ausgebucht') && <p>{fertig.meldung}</p>}
-      {(hat('angemeldet') || hat('warteliste')) && (
+      {(hat('angemeldet') || hat('warteliste')) && !hat('angefragt') && (
         <p>
           Die Bestätigung kommt per E-Mail{fertig.mail ? ` an ${fertig.mail}` : ''}
           {p.length > 1 ? ' – für jede Person eine eigene' : ''}.

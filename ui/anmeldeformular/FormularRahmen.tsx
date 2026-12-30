@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import type { AnfrageStand } from '@shared/anmeldung/oeffentlich';
 import { terminZeile } from '@shared/anmeldung/termin';
 import { SCHRIFT, textAufFarbe } from './daten';
 import {
@@ -22,6 +23,8 @@ export interface Ansicht {
   freiePlaetze?: number | null;
   /** Gibt es eine Warteliste? (#602: Hinweis an der Person, die keinen Platz mehr bekommt.) */
   warteliste?: boolean;
+  /** Die Leitung bestätigt jede Anmeldung (H3) – fehlt, wenn man sofort dabei ist. */
+  anfrage?: AnfrageStand;
   /** Letzter Anmeldetag, `YYYY-MM-DD`. */
   anmeldeschluss?: string | null;
 }

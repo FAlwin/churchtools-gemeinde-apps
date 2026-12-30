@@ -33,6 +33,7 @@ import { freiMitText, freiSchluessel, freiText } from './freieAntwort';
 import { adresseAntwort, adresseWerte } from './adresse';
 import { ANREDE_CT, anredeAntwort, anredeWert } from './anrede';
 import { GRUPPENFELD_MAX } from './feldwert';
+import { anmeldetagZeile } from './zahlung';
 import { listeAus, listeDaten, listeLesbar, listenSumme, summeFuerCt } from './zeilenListe';
 import {
   berechnePreis,
@@ -213,11 +214,18 @@ export function kontaktVon(
 }
 
 /**
- * **Was je Person herauskam** (#602 – jede Person wird einzeln angemeldet): angemeldet, auf der Warteliste, schon
+ * **Was je Person herauskam** (#602 – jede Person wird einzeln angemeldet): angemeldet, erst angefragt (H3, die Leitung
+ * bestätigt jede Anmeldung), auf der Warteliste, schon
  * bekannt (per Mail bestätigen), ausgebucht (voll, keine Warteliste – nichts geschickt) oder offen (Fehler, „Noch
  * einmal“ schickt sie erneut).
  */
-export type PersonErgebnis = 'angemeldet' | 'warteliste' | 'bestaetigen' | 'ausgebucht' | 'offen';
+export type PersonErgebnis =
+  | 'angemeldet'
+  | 'angefragt'
+  | 'warteliste'
+  | 'bestaetigen'
+  | 'ausgebucht'
+  | 'offen';
 
 /**
  * **Was aus der Einladung zu ChurchTools wurde** (L4, nur mit Haken im öffentlichen Formular): `link` (Gruppe mit
@@ -235,6 +243,8 @@ export interface Abgeschickt {
   meldung?: string;
   /** Nur mit Haken „Zugang zu ChurchTools“ (L4) – fehlt sonst. */
   einladung?: EinladungErgebnis;
+  /** Die Leitung bestätigt jede Anmeldung (H3) – auch wer erst den Link in der Mail öffnet, ist danach nur angefragt. */
+  anfrage?: true;
 }
 
 /** Die letzte Zeile der Erziehungsberechtigten, wenn eingewilligt – die Abholliste (A8-2) lässt sie weg. */
@@ -380,6 +390,8 @@ export function anmeldungAufbauen(
     nr?: string;
     mitPlatz?: boolean[];
     papier?: string;
+    /** Die Leitung bestätigt jede Anmeldung (H3): der Tag kommt in die Aufschlüsselung (`anmeldetagZeile`). */
+    anfrage?: boolean;
     /**
      * „Person dazu“ von Hand (A7-4b): Die Kontakt-Antworten sind nur dabei, damit die Bedingungen stimmen (F1e) – ihre
      * Felder stehen schon bei der ersten Person und werden nicht noch einmal umgerechnet (eine inzwischen umbenannte
@@ -509,6 +521,7 @@ export function anmeldungAufbauen(
         [
           ...(betrag.posten.length ? [aufschluesselungText(betrag.preis)] : []),
           ...betrag.warten.map(wartelistenZeile),
+          ...(weiteres.anfrage ? [anmeldetagZeile(heute)] : []),
         ].join('\n'),
       ),
     );

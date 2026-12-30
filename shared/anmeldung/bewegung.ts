@@ -33,6 +33,7 @@ import {
   absageZeile,
   aufschluesselungMitHand,
   aufschluesselungOhneHand,
+  anmeldetagBehalten,
   dazuKopf,
   eigenerBetragZeile,
   nachlassVonHand,
@@ -220,6 +221,7 @@ function nachrueckPlanFuer(
             .filter((y) => y.status === 'wartet' && !mit.has(y.personId))
             .map((y) => wartelistenZeile(ganz(y))),
           ...wer.slice(0, anzahl).map((p) => `${ganz(p)}: nachgerückt am ${tagPunkt(heute)}`),
+          ...anmeldetagBehalten(x.zahlungen.find((z) => z.personId === ids[0])?.aufschluesselung),
         ].join('\n'),
       };
       return { zahlung, auswahlFehlt: s.auswahlFehlt };
@@ -404,6 +406,9 @@ export function zurueckPlan(
       betragCent: s.cent,
       aufschluesselung: [
         mitPlatz ? aufschluesselungText(s.preis) : wartelistenZeile(b.name),
+        ...anmeldetagBehalten(
+          f.aufschluesselung === undefined ? null : b.werte[f.aufschluesselung],
+        ),
         zurueckKopf(heute),
       ].join('\n'),
     };

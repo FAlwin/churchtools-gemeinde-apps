@@ -6,10 +6,12 @@ import { ohneEmail } from '../ct/personEmail';
 import type { AdresseAntwort } from './adresse';
 import { SYSTEMFELDER } from './formular';
 import { rohWert } from './feldwert';
+import { anmeldetagAus } from './zahlung';
 import { zugangZustand, type EinladungStatus, type ZugangZustand } from './zugangStatus';
 
 /** Im Verlauf stehen die Felder mit ihrem Namen – so heißt die Anmelde-Nr. dort. */
 const NR_NAME = SYSTEMFELDER.find((f) => f.id === 'nr')!.name;
+const AUFSCHLUESSELUNG_NAME = SYSTEMFELDER.find((f) => f.id === 'aufschluesselung')!.name;
 
 /** Ein Gruppenfeld der Veranstaltung, wie ChurchTools es beschreibt (`GET /groups/{id}/memberfields`). */
 export interface CtGruppenfeld {
@@ -102,7 +104,7 @@ export interface ListenMitglied {
   nach: string;
   status: TeilnahmeStatus | 'sonst';
   warteplatz: number | null;
-  /** Tag der Anmeldung (`YYYY-MM-DD`) aus dem Verlauf, sonst das Eintrittsdatum. */
+  /** Tag der Anmeldung (`YYYY-MM-DD`) aus dem Verlauf, sonst aus der Aufschlüsselung (H3), sonst das Eintrittsdatum. */
   angemeldetAm: string | null;
   /** Vom Team eingetragen, nicht über das Formular (Verlauf: `origin: default`, A7-4). */
   vonHand: boolean;
@@ -240,6 +242,13 @@ export function mitgliederstandAus(
     }
   }
 
+  /** Der Anmeldetag: Verlauf, dann die Zeile des Formulars (H3, `anmeldetagZeile`), zuletzt das Eintrittsdatum. */
+  const aufFeld = nachName.get(AUFSCHLUESSELUNG_NAME)?.id;
+  const anmeldetag = (id: number, werte: Werte, eintritt?: string | null) =>
+    tag(dazu.get(id)) ??
+    (aufFeld === undefined ? null : anmeldetagAus(werte[aufFeld])) ??
+    tag(eintritt);
+
   // Ist nur das Entfernen zu sehen (der Verlauf davor fehlt), war es der Link in der Mail – nur er merkt vor.
   const selbstGegangen = (id: number, v: VerlaufRoh | undefined) =>
     !v || v.previous?.membershipStatus === VORGEMERKT || v.meta?.createdPerson?.id === id;
@@ -271,7 +280,7 @@ export function mitgliederstandAus(
         selbst: vorgemerkt && selbstGegangen(m.personId, v),
         warVorher: war === 'sonst' ? 'aktiv' : war,
         werte,
-        angemeldetAm: tag(dazu.get(m.personId)) ?? tag(m.memberStartDate),
+        angemeldetAm: anmeldetag(m.personId, werte, m.memberStartDate),
         email: p?.email ?? null,
         geburtstag: p?.geburtstag ?? null,
       });
@@ -283,7 +292,7 @@ export function mitgliederstandAus(
       nach: attr?.lastName ?? '',
       status: statusAus(m.groupMemberStatus),
       warteplatz: m.groupMemberStatus === 'waiting' ? (m.waitinglistPosition ?? null) : null,
-      angemeldetAm: tag(dazu.get(m.personId)) ?? tag(m.memberStartDate),
+      angemeldetAm: anmeldetag(m.personId, werte, m.memberStartDate),
       vonHand: vonHand.has(m.personId),
       email: p?.email ?? null,
       ...(ohneEmail(p) ? { ohneEmail: true as const } : {}),
@@ -314,7 +323,7 @@ export function mitgliederstandAus(
       selbst: selbstGegangen(personId, v),
       warVorher: war === 'sonst' ? 'aktiv' : war,
       werte,
-      angemeldetAm: tag(dazu.get(personId)),
+      angemeldetAm: anmeldetag(personId, werte),
       email: personen.get(personId)?.email ?? null,
       geburtstag: personen.get(personId)?.geburtstag ?? null,
     });

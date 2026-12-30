@@ -115,6 +115,7 @@ export function App() {
           bildUrl: v.bildUrl,
           freiePlaetze: v.freiePlaetze,
           warteliste: v.warteliste,
+          anfrage: v.anfrage,
         }}
         heute={heute}
         probe={probe}

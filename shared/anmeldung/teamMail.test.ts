@@ -97,7 +97,7 @@ describe('teamMailText (Markdown, M19)', () => {
       ],
     );
     expect(text).toBe(
-      '**Jonas Beispiel** (muss die Anmeldung noch per Mail bestätigen)\n\nDie Person muss ihre Anmeldung noch per Mail bestätigen – erst dann ist sie angemeldet.',
+      '**Jonas Beispiel** (muss die Anmeldung noch per Mail bestätigen)\n\nDie Person muss ihre Anmeldung noch per Mail bestätigen – erst dann kommt sie bei euch an.',
     );
     expect(teamPersonen(BEIDE.concat({ index: 2, name: 'X', ergebnis: 'ausgebucht' }))).toEqual(
       BEIDE,

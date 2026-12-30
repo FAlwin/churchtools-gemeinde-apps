@@ -265,6 +265,7 @@ export async function abschickenMit(
     anmeldung = anmeldungAufbauen(e, antworten, wahl, heute, f.data, {
       nr,
       mitPlatz: plan.map((x) => x === 'platz'),
+      anfrage: !!stand.anfrage,
       login:
         zugang.art === 'login'
           ? {
@@ -285,12 +286,20 @@ export async function abschickenMit(
   }
   const namen = personenNamen(e, antworten);
   const mail = kontaktVon(e, antworten).mail;
-  const ergebnis: Abgeschickt = { personen: [], mail };
+  const ergebnis: Abgeschickt = {
+    personen: [],
+    mail,
+    ...(stand.anfrage ? { anfrage: true as const } : {}),
+  };
   const reihe = nur ?? antworten.personen.map((_, i) => i);
   for (const [n, i] of reihe.entries()) {
     try {
       // Direkt davor frisch nachsehen: Ob es ein Platz oder die Warteliste wird, sagt nur dieser Stand (gemessen).
-      const platz = platzPlan(stand ?? (await platzStandVon(netz, gruppe)), 1)[0];
+      const jetzt = stand ?? (await platzStandVon(netz, gruppe));
+      const platz = platzPlan(jetzt, 1)[0];
+      // H3: Bestätigt die Leitung jede Anmeldung, ist man mit einem Platz erst angefragt. Die Antwort auf `signup` ist in
+      // beiden Fällen dieselbe (gemessen 30.12.2026).
+      const mitPlatz = jetzt.anfrage ? 'angefragt' : 'angemeldet';
       stand = null;
       if (platz === 'kein') throw new SendeProblem(AUSGEBUCHT);
       if (n > 0) token = await neuerToken(netz, zugang, gruppe);
@@ -341,9 +350,12 @@ export async function abschickenMit(
           : nachgesehen
             ? nachgesehen === 'IN_GROUP'
               ? 'angemeldet'
-              : 'warteliste'
+              : // `REQUESTED` heißt angefragt oder wartend – welches von beiden, sagt der Stand davor.
+                jetzt.anfrage && platz === 'platz'
+                ? 'angefragt'
+                : 'warteliste'
             : platz === 'platz'
-              ? 'angemeldet'
+              ? mitPlatz
               : 'warteliste',
       });
     } catch (fehler) {
@@ -372,7 +384,7 @@ export async function abschickenMit(
 /**
  * **Hat ChurchTools die Anmeldung doch angenommen?** (L6, F4, nur im Login) – nach einem unklaren Fehler beim `signup`
  * frisch lesen, was `GET /publicgroups/{id}` zur Person sagt (`signUpPersons`, wie die Seite „Anmelden“ es liest):
- * `IN_GROUP` = angemeldet, `REQUESTED` = angefragt (Warteliste). Nur ein Wechsel gegenüber dem Stand VOR dem Abschicken
+ * `IN_GROUP` = angemeldet, `REQUESTED` = angefragt oder auf der Warteliste. Nur ein Wechsel gegenüber dem Stand VOR dem Abschicken
  * (`vorher`) zählt als Beleg. `null`, wenn nichts zu belegen ist – auch wenn das Nachsehen selbst scheitert: Dann bleibt es
  * bei „unklar“, nie bei „nichts passiert“.
  */

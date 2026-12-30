@@ -1384,3 +1384,32 @@ bestätigten erfundenen Person.
 - **Historie:** neu am 30.12.2026 (H3, PR 1)
 
 </details>
+
+### TF-ANM-47 · Formular und „Deine Anmeldung“, wenn die Leitung bestätigt
+
+**Das brauchst du:** Das neue Formular und das neue Paket „Anmelden“ in der Test-Instanz (**nie live**) und die Veranstaltung aus TF-ANM-45 mit Preis, Konto
+und Warteliste. Nur erfundene Personen, Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Niemand liest „angemeldet“ oder „bitte überweise“, solange die Leitung nicht bestätigt hat.
+
+1. Formular öffnen und mit zwei Personen ausfüllen: Über dem Knopf steht „So geht es weiter“, beim Betrag „Bitte noch nicht überweisen“, der Knopf heißt
+   „Anfrage abschicken“.
+2. Abschicken: „Deine Anfrage ist angekommen“, beide Personen „angefragt“. In ChurchTools sind beide angefragt, und in der Aufschlüsselung der ersten Person
+   steht „Anmeldung vom“ mit dem heutigen Tag. In der Mail ans Team steht „(angefragt)“.
+3. In ChurchTools einstellen, dass Anfragen keinen Platz belegen, Formular neu laden: Statt freier Plätze steht dort die Gesamtzahl und „Die Leitung entscheidet, wer
+   dabei ist.“
+4. Alle Plätze belegen, noch einmal anmelden: „Auf die Warteliste“ wie sonst.
+5. Mit einer Person anfragen, die es in ChurchTools schon gibt: „Fast geschafft!“. Erst nach dem Link in der Mail ist sie angefragt.
+6. Den Link „Deine Anmeldung“ öffnen, einmal angefragt und einmal bestätigt: beide Male „Anfrage oder Anmeldung“, der Satz zur Mail „Anmeldung bestätigt“ und „Bitte überweise
+   erst, wenn die Bestätigung da ist“. **Zurückziehen** fragt nach, danach steht dort „zurückgezogen“.
+7. Über „Anmelden“ mit ChurchTools-Zugang anfragen: dieselben Texte, danach in der Liste „angefragt“.
+8. Eine Veranstaltung **ohne** Bestätigen: Formular, Ergebnis und „Deine Anmeldung“ sehen aus wie vorher.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/oeffentlich.ts`, `shared/anmeldung/sendeSchleife.ts`, `shared/anmeldung/senden.ts`, `shared/anmeldung/zahlung.ts`, `shared/anmeldung/mitgliederstand.ts`, `ui/anmeldeformular/Anfrage.tsx`, `ui/anmeldeformular/FormularErgebnis.tsx`, `ui/anmeldeformular/DeineAnmeldung.tsx`
+- **Automatisiert:** ja – `formular/src/anfrage.test.tsx` (vor und nach dem Absenden), `formular/src/abmelden.test.tsx`, `shared/anmeldung/sendeSchleife.test.ts`, `shared/anmeldung/oeffentlich.test.ts`, `shared/anmeldung/anmeldetag.test.ts` (Zeile „Anmeldung vom“ und alle anderen Leser der Aufschlüsselung). Von Hand bleibt der Weg gegen das echte ChurchTools
+- **Historie:** neu am 30.12.2026 (H3, PR 2)
+
+</details>

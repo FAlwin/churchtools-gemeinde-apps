@@ -68,6 +68,41 @@ export function aufschluesselungMitHand(alt: string | null, cent: number, tag: s
   return [aufschluesselungOhneHand(alt), vonHandZeile(cent, tag)].filter(Boolean).join('\n');
 }
 
+/**
+ * **Die Zeile mit dem Tag der Anmeldung** (H3) – das Formular schreibt sie, wenn die Leitung jede Anmeldung bestätigt. Wird
+ * der Betrag später neu gerechnet, entscheidet dieser Tag über den Frühbucher. Sonst steht er nur im Verlauf, und den darf
+ * ein Mitarbeiter ohne Admin-Rechte nicht lesen (403, gemessen 30.12.2026); das Eintrittsdatum ist bei Angefragten leer und
+ * danach der Tag der Bestätigung. Ist der Verlauf lesbar, gilt er (`mitgliederstandAus`): Die Zeile kommt vom Gast.
+ *
+ * Sie hat keinen Betrag und keinen Doppelpunkt – so hält sie keiner der anderen Leser für einen Posten, eine Zeile „von
+ * Hand“, eine eigene Zahlung oder jemanden auf der Warteliste.
+ */
+export const anmeldetagZeile = (tag: string): string => `Anmeldung vom ${tagPunkt(tag)}`;
+
+/** Gibt es diesen Tag? Der Text kommt von außen – „31.02.2027“ ist keiner. */
+const gibtEs = (tag: string) => {
+  const d = new Date(`${tag}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(tag);
+};
+
+const ANMELDETAG = /^Anmeldung vom (\d{2})\.(\d{2})\.(\d{4})$/;
+
+/** Der Tag aus dieser Zeile (`YYYY-MM-DD`) – `null` ohne Zeile oder wenn es den Tag nicht gibt. */
+export function anmeldetagAus(aufschluesselung: string | null | undefined): string | null {
+  for (const zeile of (aufschluesselung ?? '').split('\n')) {
+    const m = ANMELDETAG.exec(zeile.trim());
+    const tag = m && `${m[3]}-${m[2]}-${m[1]}`;
+    if (tag && gibtEs(tag)) return tag;
+  }
+  return null;
+}
+
+/** Die Zeile aus der bisherigen Aufschlüsselung – für jeden, der sie ganz neu schreibt. Leer, wenn keine da ist. */
+export function anmeldetagBehalten(bisher: string | null | undefined): string[] {
+  const tag = anmeldetagAus(bisher);
+  return tag ? [anmeldetagZeile(tag)] : [];
+}
+
 /** Die Zeile mit dem Betrag einer eigenen Zahlung (`eigeneZahlung`) – `nachlassVonHand` liest sie wieder. */
 export function eigenerBetragZeile(vor: string, cent: number): string {
   return `Für ${vor}: ${euroText(cent)}`;

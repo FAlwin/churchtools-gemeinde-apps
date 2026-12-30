@@ -33,6 +33,8 @@ import { FormularFuss } from './FormularFuss';
 import { FormularRahmen, Symbol, type Ansicht } from './FormularRahmen';
 import { EINLADUNG_HAKEN, einladungErlaubt } from '@shared/anmeldung/einladung';
 import { Ergebnis } from './FormularErgebnis';
+import { PlatzAngabe, SoGehtEsWeiter } from './Anfrage';
+import { absendenText, bezahlHinweis, plaetzeZeigen } from './anfrageTexte';
 import { useAbsenden, usePlaetze, type Abschicken } from './useAbsenden';
 import { useBedingungen } from './useBedingungen';
 import { useSchritte } from './useSchritte';
@@ -229,9 +231,8 @@ export function AnmeldeFormular({
     }));
 
   const frei = platz ? platz.freiePlaetze : (ansicht.freiePlaetze ?? null);
-  const freiZeigen =
-    frei !== null &&
-    (e.plaetze.zeigen === 'immer' || (e.plaetze.zeigen === 'knapp' && frei < e.plaetze.knappUnter));
+  // H3: Bestätigt die Leitung jede Anmeldung, ist das hier erst eine Anfrage.
+  const anfrage = platz ? platz.anfrage : ansicht.anfrage;
 
   const huelle = (f: Feld, bereich: 'anmeldung' | 'person', inhalt: ReactNode) =>
     baukasten ? <Fragment key={f.id}>{baukasten.feld(f, bereich, inhalt)}</Fragment> : inhalt;
@@ -267,6 +268,7 @@ export function AnmeldeFormular({
     onAbsenden,
     spamschutz: !login,
     einladen: einladungMoeglich && einladen,
+    anfrage: !!anfrage,
   });
 
   const zeilen = betrag.posten.filter((p) => p.betragCent !== null);
@@ -434,7 +436,9 @@ export function AnmeldeFormular({
         {/* Ohne eigenen Kopf steht das Schildchen von Person 1 hier. */}
         {fuellt && i === 0 && nichtAlle && plan?.[0] === 'platz' && (
           <p>
-            <small className={s.platzJa}>Du bekommst einen Platz</small>
+            <small className={s.platzJa}>
+              {anfrage ? 'Du fragst einen Platz an' : 'Du bekommst einen Platz'}
+            </small>
           </p>
         )}
         {plan?.[i] === 'warteliste' && !alleWarten && (
@@ -556,7 +560,9 @@ export function AnmeldeFormular({
             </small>
           )}
           {nichtAlle && plan?.[i] === 'platz' && (
-            <small className={s.platzJa}>bekommt einen Platz</small>
+            <small className={s.platzJa}>
+              {anfrage ? 'wird angefragt' : 'bekommt einen Platz'}
+            </small>
           )}
           {plan?.[i] === 'warteliste' && <small className={s.platzWarte}>Warteliste</small>}
           {plan?.[i] === 'kein' && <small className={s.platzNein}>kein Platz</small>}
@@ -632,20 +638,8 @@ export function AnmeldeFormular({
       info={
         <div className={s.info}>
           <div className={s.facts}>
-            {freiZeigen && (
-              <span className={`${s.fact} ${s.hot}`}>
-                <Symbol name="leute" />
-                {frei === 0 ? (
-                  <>
-                    <b>ausgebucht</b>
-                    {platz?.warteliste ? ' – Warteliste' : ''}
-                  </>
-                ) : (
-                  <>
-                    noch <b>{frei === 1 ? '1 Platz' : `${frei} Plätze`}</b> frei
-                  </>
-                )}
-              </span>
+            {plaetzeZeigen(e.plaetze, frei, anfrage) && (
+              <PlatzAngabe frei={frei} warteliste={!!platz?.warteliste} anfrage={anfrage} />
             )}
             {ansicht.anmeldeschluss && (
               <span className={s.fact}>
@@ -669,6 +663,7 @@ export function AnmeldeFormular({
           hinweis={vorschau ? 'Vorschau' : probe ? 'Probelauf' : null}
           sendet={sendet}
           fehler={nochmalFehler}
+          kostet={kostet}
           onNochmal={(offen) => void nochmal(offen)}
           onZurueck={() => setFertig(null)}
         />
@@ -782,11 +777,7 @@ export function AnmeldeFormular({
                   {antworten.personen.length === 1
                     ? '1 Person'
                     : `${antworten.personen.length} Personen`}
-                  <small>
-                    {kostet
-                      ? 'Die Bankverbindung kommt mit der Bestätigung per E-Mail.'
-                      : 'Die Teilnahme ist kostenlos.'}
-                  </small>
+                  <small>{bezahlHinweis(kostet, !!anfrage)}</small>
                 </div>
                 <div className={s.big}>{kostet ? euroText(betrag.gesamtCent) : 'kostenlos'}</div>
               </div>
@@ -797,6 +788,7 @@ export function AnmeldeFormular({
                     : 'Diese Auswahl ist ausgebucht – bitte eine andere wählen.'}
                 </p>
               )}
+              {anfrage && !alleWarten && <SoGehtEsWeiter />}
               {einladungMoeglich && (
                 <div className={s.pf}>
                   <label className={s.check}>
@@ -840,20 +832,12 @@ export function AnmeldeFormular({
                 <div className={s.schrittKnoepfe}>
                   {zurueckKnopf}
                   <button type="submit" className={s.go} disabled={sendet} aria-busy={sendet}>
-                    {sendet
-                      ? 'Wird gesendet …'
-                      : alleWarten
-                        ? 'Auf die Warteliste'
-                        : 'Verbindlich anmelden'}
+                    {absendenText({ sendet, alleWarten, anfrage: !!anfrage })}
                   </button>
                 </div>
               ) : (
                 <button type="submit" className={s.go} disabled={sendet} aria-busy={sendet}>
-                  {sendet
-                    ? 'Wird gesendet …'
-                    : alleWarten
-                      ? 'Auf die Warteliste'
-                      : 'Verbindlich anmelden'}
+                  {absendenText({ sendet, alleWarten, anfrage: !!anfrage })}
                 </button>
               )}
               {vorschau && !baukasten && (

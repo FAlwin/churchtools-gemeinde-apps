@@ -30,7 +30,13 @@ export type CsvForm = 'jeTermin' | 'jeZeile';
 export interface AntwortTabelle {
   termine: PlanSpalte[];
   /** Nach Name; `werte` in der Reihenfolge von `termine`, leer = keine Antwort. */
-  personen: { personId: number; name: string; werte: string[] }[];
+  personen: {
+    personId: number;
+    name: string;
+    werte: string[];
+    /** Termin-IDs mit einer Antwort, die für keinen Dienst der Person in dieser Gruppe gilt („nur bestimmte Dienste“): Der Wert ist leer. */
+    andereDienste?: ReadonlySet<number>;
+  }[];
 }
 
 /** Die gezeigten Spalten ohne abgesagte Termine – dort gibt es nichts zu beantworten. */
@@ -53,20 +59,29 @@ export function antwortTabelle(o: {
     daten: o.daten,
     antworten: o.antworten,
   });
-  const personen = new Map<number, AntwortTabelle['personen'][number]>();
+  // Nur die Leute der Gruppe (keine Gäste) – je Person einmal: Ja/Vielleicht zählt, wenn es für einen ihrer Dienste hier gilt.
+  const personen = new Map<
+    number,
+    AntwortTabelle['personen'][number] & { andereDienste: Set<number> }
+  >();
   for (const b of raster.blocks) {
     for (const r of b.zeilen) {
-      // Nur die Leute der Gruppe (keine Gäste) – je Person einmal, der Wert hängt nicht am Dienst.
       if (!r.mitglied) continue;
-      personen.set(r.personId, {
+      const da = personen.get(r.personId) ?? {
         personId: r.personId,
         name: r.name,
-        werte: r.zellen.map((z) =>
-          z.abwesend ? CSV_ANTWORT.nein : z.antwort ? CSV_ANTWORT[z.antwort.a] : '',
-        ),
+        werte: r.zellen.map(() => ''),
+        andereDienste: new Set<number>(),
+      };
+      personen.set(r.personId, da);
+      r.zellen.forEach((z, i) => {
+        if (z.flaeche) da.werte[i] = CSV_ANTWORT[z.flaeche];
+        else if (z.antwort) da.andereDienste.add(o.plan.spalten[spalten[i]].id);
       });
     }
   }
+  for (const p of personen.values())
+    spalten.forEach((s, i) => p.werte[i] && p.andereDienste.delete(o.plan.spalten[s].id));
   return {
     termine: spalten.map((i) => o.plan.spalten[i]),
     personen: [...personen.values()].sort(

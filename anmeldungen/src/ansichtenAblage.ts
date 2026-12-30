@@ -10,19 +10,20 @@ import {
   ansichtenSpeichern,
   ansichtenUmziehen,
 } from '@shared/anmeldung/ansichtenAblage';
+import { einteilungenEntfernen } from '@shared/anmeldung/einteilungAblage';
 import type { EigeneAnsicht } from '@shared/anmeldung/formular';
 import { meineNummer } from './vorlagenAblage';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
 /** Der Anschluss – erst beim Aufruf geholt (Tests ersetzen `@ui/ct/modulPort` teils ohne ihn). */
-const port = () => versionPort;
+export const speicherAnschluss = () => versionPort;
 
 /** Das eigene Modul – `null`, wenn es (für diese Person) nicht zu finden ist. Vorübergehendes wirft. */
-async function modul(): Promise<number | null> {
+export async function eigenesModul(): Promise<number | null> {
   try {
     return await modulId(WER);
   } catch (e) {
-    if (port().istNichtGefunden(e) || port().istKeinRecht(e)) return null;
+    if (speicherAnschluss().istNichtGefunden(e) || speicherAnschluss().istKeinRecht(e)) return null;
     throw e;
   }
 }
@@ -32,9 +33,9 @@ async function modul(): Promise<number | null> {
  * dann gilt, was noch in der Beschreibung steht. Wirft bei allem Vorübergehenden.
  */
 export async function gespeicherteAnsichten(gruppe: number): Promise<EigeneAnsicht[] | null> {
-  const m = await modul();
+  const m = await eigenesModul();
   if (m === null) return null;
-  const r = await ansichtenLesen(port(), m, gruppe);
+  const r = await ansichtenLesen(speicherAnschluss(), m, gruppe);
   return r.art === 'gespeichert' ? r.ansichten : null;
 }
 
@@ -43,9 +44,9 @@ export async function gespeicherteAnsichten(gruppe: number): Promise<EigeneAnsic
  * Fehlt die Ablage oder das Recht daran, sagt die Meldung den Weg zur Einrichtung; angelegt wird hier nichts (ER-6a).
  */
 export async function ansichtenMerken(gruppe: number, ansichten: EigeneAnsicht[]): Promise<void> {
-  const m = await modul();
-  if (m === null) throw port().fehler(403, ANSICHTEN_NICHT_EINGERICHTET);
-  await ansichtenSpeichern(port(), m, gruppe, ansichten, await meineNummer());
+  const m = await eigenesModul();
+  if (m === null) throw speicherAnschluss().fehler(403, ANSICHTEN_NICHT_EINGERICHTET);
+  await ansichtenSpeichern(speicherAnschluss(), m, gruppe, ansichten, await meineNummer());
 }
 
 /** **Alte Ansichten aus der Beschreibung umziehen** – `true`, wenn sie danach nachweislich in der Ablage stehen. Wirft nie. */
@@ -54,9 +55,9 @@ export async function ansichtenUmziehenFuer(
   alt: EigeneAnsicht[],
 ): Promise<boolean> {
   try {
-    const m = await modul();
+    const m = await eigenesModul();
     if (m === null) return false;
-    return await ansichtenUmziehen(port(), m, gruppe, alt, await meineNummer());
+    return await ansichtenUmziehen(speicherAnschluss(), m, gruppe, alt, await meineNummer());
   } catch {
     return false;
   }
@@ -65,9 +66,22 @@ export async function ansichtenUmziehenFuer(
 /** **Nach dem endgültigen Löschen einer Veranstaltung** ihre Ansichten entfernen. Wirft nie (Hinweis in der Konsole). */
 export async function ansichtenWeg(gruppe: number): Promise<void> {
   try {
-    const m = await modul();
-    if (m !== null) await ansichtenEntfernen(port(), m, gruppe);
+    const m = await eigenesModul();
+    if (m !== null) await ansichtenEntfernen(speicherAnschluss(), m, gruppe);
   } catch (e) {
     console.warn('Ansichten der gelöschten Veranstaltung nicht entfernt.', e);
+  }
+}
+
+/**
+ * **Und die Einteilung der gelöschten Veranstaltung** (H4) – für sich: Scheitern die Ansichten, geht sie trotzdem weg.
+ * Wirft nie.
+ */
+export async function einteilungenWeg(gruppe: number): Promise<void> {
+  try {
+    const m = await eigenesModul();
+    if (m !== null) await einteilungenEntfernen(speicherAnschluss(), m, gruppe);
+  } catch (e) {
+    console.warn('Einteilung der gelöschten Veranstaltung nicht entfernt.', e);
   }
 }

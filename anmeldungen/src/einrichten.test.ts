@@ -3350,6 +3350,58 @@ describe('Ansichten in der Ablage (E129)', () => {
     expect(inAblage(kopie)).toEqual([KUECHE]);
   });
 
+  it('endgültig gelöscht → die Einteilung ist weg, auch wenn die Ansichten scheitern – und umgekehrt', async () => {
+    const einteilung = (id: number) =>
+      ablage.werte.filter((w) => w.value.includes(`"anmeldungen-einteilung-${id}"`)).length;
+    const beides = async () => {
+      const id = await neu();
+      await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] }));
+      ablage.werte.push({
+        id: ablage.naechster++,
+        dataCategoryId: ANSICHTEN_KAT,
+        value: JSON.stringify({
+          art: `anmeldungen-einteilung-${id}`,
+          fassung: 1,
+          version: 1,
+          inhalt: { einteilungen: [] },
+        }),
+      });
+      return id;
+    };
+    /** Nur das Löschen des Werts mit dieser Art scheitert. */
+    const scheitertBei = (art: string) => {
+      const echt = vi.mocked(globalThis.fetch).getMockImplementation()!;
+      vi.mocked(globalThis.fetch).mockImplementation(async (input, init) => {
+        const nr = Number(/customdatavalues\/(\d+)$/.exec(new URL(String(input)).pathname)?.[1]);
+        return init?.method === 'DELETE' &&
+          ablage.werte.find((w) => w.id === nr)?.value.includes(art)
+          ? new Response('{}', { status: 503 })
+          : echt(input, init);
+      });
+    };
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const eins = await beides();
+    await loeschenEndgueltig(eins);
+    expect([einteilung(eins), inAblage(eins)]).toEqual([0, undefined]);
+
+    const zwei = await beides();
+    scheitertBei('anmeldungen-ansichten-');
+    await loeschenEndgueltig(zwei);
+    expect([einteilung(zwei), inAblage(zwei)]).toEqual([0, [MUELLER]]);
+
+    ct();
+    const drei = await beides();
+    scheitertBei('anmeldungen-einteilung-');
+    await loeschenEndgueltig(drei);
+    expect([einteilung(drei), inAblage(drei)]).toEqual([1, undefined]);
+    expect(warn).toHaveBeenCalledWith(
+      'Einteilung der gelöschten Veranstaltung nicht entfernt.',
+      expect.anything(),
+    );
+    warn.mockRestore();
+  });
+
   it('endgültig gelöscht → auch die Ansichten sind weg; scheitert das, bleibt das Löschen trotzdem gültig', async () => {
     const id = await neu();
     await aendereEinstellungen(id, (x) => ({ ...x, ansichten: [MUELLER] }));

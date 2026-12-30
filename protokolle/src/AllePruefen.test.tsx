@@ -87,6 +87,30 @@ describe('Alle prüfen (ER-7b)', () => {
     expect(screen.queryByRole('button', { name: 'Gruppe öffnen …' })).toBeNull();
   });
 
+  it.each([
+    ['alles geprüft', {}, 'alle stimmen'],
+    [
+      'ein Recht unbekannt',
+      { unbekannt: ['Gruppentreffen pflegen'] },
+      'keine Abweichung je Gruppe',
+    ],
+    ['versteckte Ablagen', { versteckte: true }, 'keine Abweichung je Gruppe'],
+    [
+      'Abweichung für alle',
+      { alle: { abweichungen: ['Die Ablage fehlt.'], ungeprueft: [] } },
+      'keine Abweichung je Gruppe',
+    ],
+    [
+      'für alle nicht prüfbar',
+      { alle: { abweichungen: [], ungeprueft: ['Unklar.'] } },
+      'keine Abweichung je Gruppe',
+    ],
+  ])('„alle stimmen“ nur ohne Lücke: %s', async (_, teil, text) => {
+    pruefen.mockResolvedValue(pruefung({ gruppen: [g(1), g(2)], ...teil }));
+    await oeffnen();
+    expect((await screen.findByRole('status')).textContent).toBe(`2 Gruppen geprüft · ${text}`);
+  });
+
   it('Hinweise und unbekannte Rechte stehen da und ändern kein Urteil', async () => {
     pruefen.mockResolvedValue(
       pruefung({

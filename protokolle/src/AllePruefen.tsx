@@ -45,8 +45,14 @@ function urteil(g: GruppenErgebnis): string {
   return g.ungeprueft.length ? `${zahl}, nicht alles prüfbar` : zahl;
 }
 
-/** „7 Gruppen geprüft · 2 mit Abweichung · 1 nicht prüfbar“. */
-function zusammenfassung(gruppen: readonly GruppenErgebnis[]): string {
+/**
+ * „7 Gruppen geprüft · 2 mit Abweichung · 1 nicht prüfbar“. „alle stimmen“ nur, wenn wirklich alles geprüft wurde –
+ * sonst wäre es eine falsche Entwarnung.
+ */
+function zusammenfassung({ gruppen, unbekannt, alle, versteckte }: Pruefung): string {
+  const lueckenlos =
+    !unbekannt.length && !versteckte && !alle.abweichungen.length && !alle.ungeprueft.length;
+  const gut = gruppen.length === 1 ? 'sie stimmt' : 'alle stimmen';
   const [n, ab, offen] = [
     gruppen.length,
     gruppen.filter(mitAbweichung).length,
@@ -56,7 +62,7 @@ function zusammenfassung(gruppen: readonly GruppenErgebnis[]): string {
     `${n} ${n === 1 ? 'Gruppe' : 'Gruppen'} geprüft`,
     ab ? `${ab} mit Abweichung` : '',
     offen ? `${offen} nicht prüfbar` : '',
-    !ab && !offen ? (n === 1 ? 'sie stimmt' : 'alle stimmen') : '',
+    !ab && !offen ? (lueckenlos ? gut : 'keine Abweichung je Gruppe') : '',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -258,7 +264,7 @@ function Ergebnis({
     <>
       <div className={styles.urteil}>
         <h2 role="status">
-          {p.gruppen.length ? zusammenfassung(p.gruppen) : 'Noch keine Gruppe ist eingerichtet'}
+          {p.gruppen.length ? zusammenfassung(p) : 'Noch keine Gruppe ist eingerichtet'}
         </h2>
         <TextKnopf onClick={onNochmal}>Noch einmal prüfen</TextKnopf>
         <p>Die Prüfung liest nur und ändert nichts.</p>

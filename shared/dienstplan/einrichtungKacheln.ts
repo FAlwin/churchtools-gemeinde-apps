@@ -4,6 +4,7 @@
  */
 import type { Befund, JedesRecht } from '../ct/einrichtung';
 import type { KachelAngabe } from '../ct/einrichtungKacheln';
+import { MEHR_ARTEN, MEHR_LUECKEN } from './einrichtungMehr';
 import {
   EVENTS_PUNKT,
   KALENDER_PUNKT,
@@ -46,7 +47,8 @@ export function dienstgruppenKacheln(a: Auswahl, namen: Namen): KachelAngabe {
   for (const l of rollen.values()) {
     const ids = (x: readonly { id: number }[]) => x.map((d) => String(d.id));
     for (const art of ['mitmachen', 'frei']) zu.set(`${art}:${l.rolle}`, ids(l.mitarbeit));
-    for (const art of ['planen', 'planungsrecht']) zu.set(`${art}:${l.rolle}`, ids(l.planer));
+    for (const art of ['planen', 'planungsrecht', ...MEHR_ARTEN])
+      zu.set(`${art}:${l.rolle}`, ids(l.planer));
   }
 
   const lueckeVon = (r: JedesRecht, punktId: string): { gruppe: string | null; satz: string } => {
@@ -63,6 +65,8 @@ export function dienstgruppenKacheln(a: Auswahl, namen: Namen): KachelAngabe {
       return { gruppe: String(r.dataId), satz: 'Das Planungsrecht fehlt' };
     if (punktId.startsWith('frei:'))
       return { gruppe: null, satz: 'Selbst in freie Dienste eintragen geht nicht' };
+    const mehr = MEHR_ARTEN.find((art) => punktId.startsWith(`${art}:`));
+    if (mehr) return { gruppe: null, satz: MEHR_LUECKEN[mehr] };
     return { gruppe: null, satz: 'Angaben zum eigenen Team sind nicht zu sehen' };
   };
 

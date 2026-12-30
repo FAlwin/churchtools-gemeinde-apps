@@ -8,6 +8,7 @@
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { angemeldeteId } from '@ui/ct/ich';
+import { ladeKalender } from '@ui/ct/kalenderListe';
 import { modulId, modulPort, versionPort } from '@ui/ct/modulPort';
 import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
 import {
@@ -101,7 +102,7 @@ import {
 } from './gemeinde';
 import { gemerkt, gemerktVergessen } from './gemerkt';
 import { anmeldungTypFrisch, ladeNachweise } from './nachweisDaten';
-import { ladeKalender, punkteDerTeams, teamStandVergessen } from './teamDaten';
+import { punkteDerTeams, teamStandVergessen } from './teamDaten';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
 const ct = () =>

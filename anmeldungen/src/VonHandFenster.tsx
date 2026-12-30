@@ -195,7 +195,7 @@ export function VonHandFenster({
   // Was gespeichert würde: ohne Ausgeblendetes (`leeren`, wie beim Absenden) – fürs Geburtsdatum unten.
   const geleert = leeren(e.formular, antworten);
   const mitGeburt = geburtsdatumAn(e.formular);
-  const platz = handPlatz(lage, trotzdem);
+  const platz = handPlatz(lage, trotzdem, !dazu?.personen.some((p) => p.status === 'aktiv'));
   const mitPlatz = platz.status === 'active';
   const betrag = betragAus(e, antworten, { option, extras }, heute, [mitPlatz]);
   // F2d: Von Hand blättert wie das Formular (Klick-Runde 8) – dasselbe Blättern (`useSchritte`), mit den Fragen von
@@ -353,6 +353,7 @@ export function VonHandFenster({
             felder: werte,
             nrFeld: e.ctFelder.nr,
             platz,
+            begrenzung: e.begrenzung,
             adresse: adresseSchreiben,
             anrede: anredeNachtragen,
           },

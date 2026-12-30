@@ -6,7 +6,6 @@ import * as Kern from '@shared/anmeldung/nachweisEintragen';
 import type { EintragErgebnis } from '@shared/anmeldung/nachweisEintragen';
 import * as Gruppenart from '@shared/ct/gruppenart';
 import * as Nachweise from './nachweise';
-import * as Arten from './nachweisArten';
 import * as Einrichten from './einrichten';
 import * as Personen from './nachweisPersonen';
 import * as Ablage from './nachweisStandAblage';
@@ -26,10 +25,6 @@ import {
 vi.mock('./nachweise', async (original) => ({
   ...(await original<typeof import('./nachweise')>()),
   nachweisGrundlageLesen: vi.fn(),
-}));
-vi.mock('./nachweisArten', async (original) => ({
-  ...(await original<typeof import('./nachweisArten')>()),
-  adminNachziehen: vi.fn(),
 }));
 vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
@@ -55,9 +50,9 @@ vi.mock('@shared/anmeldung/nachweisEintragen', async (original) => ({
 vi.mock('@ui/ct/verbindung', async (original) => ({
   ...(await original<typeof import('@ui/ct/verbindung')>()),
   ctDaten: vi.fn(),
+  ctAnfrage: vi.fn(),
 }));
 const nachweise = vi.mocked(Nachweise);
-const arten = vi.mocked(Arten);
 const einrichten = vi.mocked(Einrichten);
 const personen = vi.mocked(Personen);
 const ablage = vi.mocked(Ablage);
@@ -130,7 +125,7 @@ describe('eintragMeldung – höchstens eine stille Meldung', () => {
     ...x,
   });
   it('nachgelesen Neue zählen (über alle Arten)', () => {
-    expect(eintragMeldung(r({ neu: new Map([[61, [10]]]) }))).toBe(
+    expect(eintragMeldung(r({ neu: new Map([[61, [10]]]) }), false)).toBe(
       '1 Person zum Nachweis angemeldet.',
     );
     expect(
@@ -141,15 +136,44 @@ describe('eintragMeldung – höchstens eine stille Meldung', () => {
             [62, [10]],
           ]),
         }),
+        false,
       ),
     ).toBe('3 Personen zum Nachweis angemeldet.');
   });
   it('fehlendes Recht (sehen oder eintragen): ein Hinweis; sonst nichts', () => {
-    expect(eintragMeldung(r({ abbruch: 'ohneRecht' }))).toMatch(/fehlt noch ein Recht/);
-    expect(eintragMeldung(r({ verweigert: [61] }))).toMatch(/fehlt noch ein Recht/);
-    expect(eintragMeldung(r({}))).toBeNull();
-    expect(eintragMeldung(r({ abbruch: 'bremse' }))).toBeNull();
-    expect(eintragMeldung(r({ abbruch: 'voruebergehend' }))).toBeNull();
+    expect(eintragMeldung(r({ abbruch: 'ohneRecht' }), false)).toMatch(/fehlt dir .* ein Recht/);
+    expect(eintragMeldung(r({ verweigert: [61] }), false)).toMatch(/fehlt dir .* ein Recht/);
+    expect(eintragMeldung(r({}), true)).toBeNull();
+    expect(eintragMeldung(r({ abbruch: 'bremse' }), true)).toBeNull();
+    expect(eintragMeldung(r({ abbruch: 'voruebergehend' }), true)).toBeNull();
+  });
+});
+
+describe('eintragMeldung – wohin es bei einer Lücke geht (ER-6d)', () => {
+  const r = (abbruch: EintragErgebnis['abbruch']): EintragErgebnis => ({
+    arten: [],
+    neu: new Map(),
+    verweigert: [],
+    ohneEmail: new Map(),
+    zuletzt: new Map(),
+    zuletztFehler: [],
+    abbruch,
+  });
+  it.each(['ohneRecht', 'ohneAblage'] as const)(
+    '%s: Leitungen fragen jemanden, wer es selbst darf, sieht nach; nichts „kommt von selbst“',
+    (abbruch) => {
+      const leitung = eintragMeldung(r(abbruch), false)!;
+      const admin = eintragMeldung(r(abbruch), true)!;
+      expect(leitung).toMatch(
+        /Niemand wurde neu eingetragen.*Bitte jemanden mit „Berechtigungen verwalten“/,
+      );
+      expect(admin).toMatch(/Niemand wurde neu eingetragen.*unter „Einstellungen“, „Einrichtung“/);
+      expect(admin).not.toContain('Bitte jemanden');
+      expect(leitung + admin).not.toContain('sobald ein Admin');
+    },
+  );
+  it('fehlt die Ablage, wird sie genannt', () => {
+    expect(eintragMeldung(r('ohneAblage'), true)).toContain('„Nachweis-Stand“');
   });
 });
 
@@ -189,7 +213,7 @@ describe('nachweiseBeimOeffnen – einmal je Seite, nie doppelt', () => {
   });
 });
 
-describe('nachweiseBeimOeffnen – der Lauf drumherum (Admin nachziehen, Stand danach)', () => {
+describe('nachweiseBeimOeffnen – der Lauf drumherum (richtet nichts ein, Stand danach)', () => {
   const EINST = { gueltigJahre: 5, ab: 'ausstellung', betreff: 'B', text: 'T' } as const;
   const art = (id: number) => ({ id, name: `Art ${id}`, einstellungen: { ...EINST } });
   const ergebnis = (x: Partial<EintragErgebnis> = {}): EintragErgebnis => ({
@@ -208,7 +232,6 @@ describe('nachweiseBeimOeffnen – der Lauf drumherum (Admin nachziehen, Stand d
   beforeEach(() => {
     vi.stubGlobal('navigator', {});
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    arten.adminNachziehen.mockReset().mockResolvedValue(true);
     einrichten.anmeldungsArt.mockReset().mockResolvedValue(5);
     einrichten.leitungsRollen.mockReset().mockResolvedValue(new Set([35]));
     gruppenart.gruppenartRollen.mockReset().mockResolvedValue({ leiter: 56, teilnehmer: 53 });
@@ -218,10 +241,10 @@ describe('nachweiseBeimOeffnen – der Lauf drumherum (Admin nachziehen, Stand d
     kern.nachweiseEintragen.mockReset().mockResolvedValue(ergebnis());
   });
 
-  it('Admin mit fehlendem Recht: zieht nach, bevor eingetragen wird; Kontext aus ChurchTools', async () => {
+  it('Admin mit fehlendem Recht: richtet nichts ein, trägt aber ein; Kontext aus ChurchTools', async () => {
     grundlage(true, true);
     await nachweiseBeimOeffnen();
-    expect(arten.adminNachziehen).toHaveBeenCalledTimes(1);
+    expect(verbindung.ctAnfrage).not.toHaveBeenCalled();
     expect(kern.nachweiseEintragen).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -234,16 +257,6 @@ describe('nachweiseBeimOeffnen – der Lauf drumherum (Admin nachziehen, Stand d
         leitung: new Set([35]),
       }),
     );
-  });
-
-  it('nichts fehlt oder kein Admin: kein Nachziehen', async () => {
-    grundlage(true, false);
-    await nachweiseBeimOeffnen();
-    _vergissLauf();
-    grundlage(false, true);
-    await nachweiseBeimOeffnen();
-    expect(arten.adminNachziehen).not.toHaveBeenCalled();
-    expect(kern.nachweiseEintragen).toHaveBeenCalledTimes(2);
   });
 
   it('Neue: Stand nur für die Arten mit Neuen, aus frischer Lesung; Meldung zählt die Neuen', async () => {

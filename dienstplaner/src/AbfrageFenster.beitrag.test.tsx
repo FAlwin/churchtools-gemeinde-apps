@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { ChurchToolsBremst, KeinSpeicherRecht } from '@ui/ct/verbindung';
 import { diensteAus } from '@shared/ct/dienste';
@@ -10,12 +19,13 @@ import {
   type VerfuegbarkeitArt,
 } from '@shared/dienstplan/abfragen';
 import { standardInhalt, type AbfragenStand } from '@shared/dienstplan/abfragenSpeicher';
-import { BEITRAG_SPAETER_SATZ } from '@shared/dienstplan/abfrageBeitrag';
+import { BEITRAG_SPAETER_SATZ, BEITRAG_WIRD_GEPRUEFT } from '@shared/dienstplan/abfrageBeitrag';
 import { planAus } from '@shared/dienstplan/plan';
 import type { RohTermin } from '@shared/dienstplan/termine';
 import type { CtPort } from '@shared/ct/gruppenart';
 import { AbfrageFenster, type AbfrageAnschluss } from './AbfrageFenster';
-import { beitragAnschluss } from './abfrageBeitragSenden';
+import { beitragAnschluss, type BeitragAnschluss } from './abfrageBeitragSenden';
+import { useAbfrageBeitrag } from './useAbfrageBeitrag';
 import type { AutomatikAnschluss } from './abfrageAutomatikLauf';
 import { EINR, hilfsgruppe, R_TEILNEHMER } from './abfrageAutomatik.testutil';
 import { ganzSichtbar, planbar } from './start';
@@ -334,8 +344,23 @@ describe('Nach dem Start', () => {
       await waitFor(() => expect(speichern).toHaveBeenCalled());
       await bereit();
       expect(welt.posts).toHaveLength(0);
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Der Beitrag wurde nicht veröffentlicht.',
+      );
     },
   );
+
+  it('solange der Beitrag unterwegs ist: „Fertig“ gesperrt, das Fenster sagt es', async () => {
+    let fertig: (v: unknown) => void = () => {};
+    zeige({ welt: ct({ post: () => new Promise((f) => (fertig = f)) }) });
+    await anhakenUndStarten();
+    expect(await screen.findByText(/Der Beitrag wird veröffentlicht/)).toBeTruthy();
+    const knopf = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Fertig' });
+    expect(knopf().disabled).toBe(true);
+    fertig({ id: 19 });
+    expect(await screen.findByText('Die Abfrage läuft. Der Beitrag steht in „Chor“.')).toBeTruthy();
+    expect(knopf().disabled).toBe(false);
+  });
 
   const da = () => Promise.resolve({ id: 19 });
   const scheitert = (e: Error) => () => Promise.reject(e);
@@ -394,4 +419,24 @@ describe('Nach dem Start', () => {
     expect(speichern).toHaveBeenCalledTimes(1);
     expect(welt.posts).toHaveLength(1);
   });
+});
+
+it('Rechte werden neu gelesen, der Haken sitzt schon: Start wartet, statt still ohne Beitrag zu starten', async () => {
+  const an = (gruppen: BeitragAnschluss['gruppen']): BeitragAnschluss => ({
+    gruppen,
+    veroeffentlichen: () => Promise.resolve({ art: 'da' }),
+  });
+  const erst = an(() => Promise.resolve([{ id: 9, name: 'Chor', recht: 'ja' }]));
+  const haengt = an(() => new Promise<never>(() => {}));
+  const vorschlag = { titel: 'T', text: 'X' };
+  const { result, rerender } = renderHook(
+    ({ anschluss }) =>
+      useAbfrageBeitrag({ anschluss, dienstgruppeId: 4, aktiv: true, vorschlag, sofort: true }),
+    { initialProps: { anschluss: erst } },
+  );
+  await waitFor(() => expect(result.current.moeglich).toHaveLength(1));
+  act(() => result.current.setAn(true));
+  expect(result.current.fehler).toBeNull();
+  rerender({ anschluss: haengt });
+  expect(result.current.fehler).toBe(BEITRAG_WIRD_GEPRUEFT);
 });

@@ -4,12 +4,12 @@
  * `parents` und Stammdaten 23.10.2026).
  */
 import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, NichtUebernommen, Unklar } from '@ui/ct/fehler';
 import { ctId } from '@shared/ct/ctId';
 import { ctAlleSeiten } from '@ui/ct/verbindung';
 import { aktivStatus, archivStatus, type StrukturZugriff } from '@shared/organigramm/struktur';
 import type { UmbauStatus, UmbauZugriff } from '@shared/organigramm/umbau';
-import type { RohGruppe } from '@shared/organigramm/gruppen';
+import { elternAus, type RohGruppe, type RohHierarchie } from '@shared/organigramm/gruppen';
 
 export const STRUKTUR_VERWEIGERT = 'Du darfst die Gruppen in ChurchTools nicht so ändern.';
 
@@ -77,7 +77,24 @@ export const strukturZugriff: StrukturZugriff = {
   async loeschen(gruppeId) {
     await ctAnfrage(`/groups/${gruppeId}`, { method: 'DELETE', verweigert: STRUKTUR_VERWEIGERT });
   },
+  async istLeer(gruppeId) {
+    // Die Hierarchie nennt auch Untergruppen, die man nicht sehen darf. `/members` liefert jeden Status.
+    const [mitglieder, hierarchie] = await Promise.all([
+      ctDaten<unknown>(`/groups/${gruppeId}/members`),
+      ctDaten<unknown>('/groups/hierarchies'),
+    ]);
+    if (!Array.isArray(mitglieder) || !Array.isArray(hierarchie)) {
+      throw new ApiError(502, 'ChurchTools hat Mitglieder oder Untergruppen nicht geliefert.');
+    }
+    if (mitglieder.length > 0) return false;
+    return ![...elternAus(hierarchie as RohHierarchie[]).values()].some((oben) =>
+      oben.includes(gruppeId),
+    );
+  },
   nichtUebernommen: (was) => new NichtUebernommen(was),
+  // „Abgemeldet“ bleibt „abgemeldet“ – sonst meldete die Seite einen Halt statt der abgelaufenen Anmeldung.
+  halt: (text, ursache) =>
+    ursache instanceof ApiError && ursache.status === 401 ? ursache : new Unklar(text),
 };
 
 /** Die Gruppen-Status aus den Stammdaten (`/person/masterdata` → `groupStatuses`) – `null`, wenn sie fehlen. */

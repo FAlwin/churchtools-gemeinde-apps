@@ -90,12 +90,22 @@ export function Diagramm({
   // Neue Ansicht, neue Spitze oder andere Personen-Wahl (die Kästchen werden viel größer oder kleiner) → der Blick
   // fängt neu an; Auf- und Zuklappen lässt ihn stehen.
   const wofuer = `${art}|${sicht.schluessel}|${personen?.wahl ?? 'aus'}`;
-  const [eingepasst, setEingepasst] = useState<string | null>(null);
+  // Eine Suche zeigt einen anderen, meist viel kleineren Baum – mit dem alten Blick klebte das Ergebnis in einer Ecke. Neue
+  // Treffer → neu einpassen; ist die Suche zu Ende, steht der Blick wieder dort, wo er vorher war.
+  const gesucht = suche ? [...suche.treffer].join(' ') : null;
+  const [eingepasst, setEingepasst] = useState<{ wofuer: string; gesucht: string | null } | null>(
+    null,
+  );
+  const vorSuche = useRef<{ wofuer: string; blick: Blick } | null>(null);
   useLayoutEffect(() => {
-    if (eingepasst === wofuer) return;
-    setBlick(anfang(anordnung, flaeche()));
-    setEingepasst(wofuer);
-  }, [wofuer, eingepasst, anordnung]);
+    if (eingepasst?.wofuer === wofuer && eingepasst.gesucht === gesucht) return;
+    if (gesucht !== null && eingepasst?.gesucht === null)
+      vorSuche.current = { wofuer: eingepasst.wofuer, blick };
+    const zurueck = gesucht === null && vorSuche.current?.wofuer === wofuer;
+    setBlick(zurueck ? vorSuche.current!.blick : anfang(anordnung, flaeche()));
+    if (gesucht === null) vorSuche.current = null;
+    setEingepasst({ wofuer, gesucht });
+  }, [wofuer, gesucht, eingepasst, anordnung, blick]);
 
   // „Dorthin“ (O10-2): zur Stelle springen, Zoom bleibt. Läuft nach dem Einpassen oben (derselbe Durchgang, später), und nur
   // einmal je Sprung – danach lässt der Blick sich wieder frei verschieben.
@@ -133,6 +143,8 @@ export function Diagramm({
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   const runter = (e: PointerEvent<SVGSVGElement>) => {
+    // Rechte Maustaste: Das Kontextmenü verschluckt das Loslassen – das Diagramm „klebte“ danach an der Maus.
+    if (e.button > 0) return;
     zeiger.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (zeiger.current.size === 1) {
       bewegt.current = false;
@@ -140,9 +152,15 @@ export function Diagramm({
     }
     if (zeiger.current.size === 2) abstand.current = zweiAbstand();
   };
+  const hoch = (e: PointerEvent<SVGSVGElement>) => {
+    zeiger.current.delete(e.pointerId);
+    if (!zeiger.current.size) setZieht(false);
+  };
   const bewegen = (e: PointerEvent<SVGSVGElement>) => {
     const alt = zeiger.current.get(e.pointerId);
     if (!alt) return;
+    // Außerhalb losgelassen (bevor das Festhalten griff): Die Maus kommt ohne gedrückte Taste zurück → fertig gezogen.
+    if (e.pointerType === 'mouse' && e.buttons === 0) return hoch(e);
     zeiger.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (zeiger.current.size === 1 && start.current) {
       if (
@@ -174,10 +192,6 @@ export function Diagramm({
       abstand.current = d;
       setBlick((bl) => zoomen(bl, faktor, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top));
     }
-  };
-  const hoch = (e: PointerEvent<SVGSVGElement>) => {
-    zeiger.current.delete(e.pointerId);
-    if (!zeiger.current.size) setZieht(false);
   };
 
   const knopf = (z: 'aus' | 'ein' | 'ganz') => {
@@ -239,7 +253,11 @@ export function Diagramm({
                       if (!bewegt.current && k.id !== null) onGruppe(k.id, k.schluessel);
                     },
                     onKeyDown: (e) => taste(e, () => k.id !== null && onGruppe(k.id, k.schluessel)),
-                    onFocus: () => sichtbarMachen(x, y, w, h),
+                    // Nur für die Tastatur: Mit der Maus kommt der Fokus schon beim Drücken – schöbe sich das Diagramm dann,
+                    // läge beim Loslassen etwas anderes unter der Maus, und der Klick ginge ins Leere.
+                    onFocus: () => {
+                      if (zeiger.current.size === 0) sichtbarMachen(x, y, w, h);
+                    },
                   }
             }
             schalter={({ knoten: k }) => ({

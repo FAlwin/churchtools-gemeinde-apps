@@ -14,6 +14,8 @@ import type { Start } from './start';
 import type { ReiterId } from './reiter';
 import type { Uebersicht } from './veranstaltungen';
 import type { Aenderung } from './Rueckgaengig';
+import { freiText, zuVielText } from '@shared/anmeldung/begrenzung';
+import { Fuellstand } from './Fuellstand';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { EndgueltigLoeschenFenster } from './EndgueltigLoeschenFenster';
 import { insArchiv } from './archiv';
@@ -348,17 +350,25 @@ function HinweisZeile({
         ? {
             etikett: (
               <Etikett ton="blau">
-                {h.frei === null ? 'Plätze frei' : `${anzahlText(h.frei, 'Platz', 'Plätze')} frei`}
+                {freiText({
+                  nach: v.einstellungen.begrenzung ? 'anmeldungen' : 'personen',
+                  frei: h.frei,
+                }) ?? 'Plätze frei'}
               </Etikett>
             ),
             zeile: `${anzahlText(h.wartend, 'Person wartet', 'Personen warten')} auf der Warteliste. Wer rückt nach?`,
           }
-        : {
-            etikett: (
-              <Etikett ton="rot">{anzahlText(h.offen, 'Zahlung', 'Zahlungen')} offen</Etikett>
-            ),
-            zeile: 'In der Liste „bezahlt“ abhaken, sobald das Geld da ist.',
-          };
+        : h.art === 'ueberbucht'
+          ? {
+              etikett: <Etikett ton="rot">{h.lage.zuViel} zu viel</Etikett>,
+              zeile: `${zuVielText(h.lage)}. Bitte klärt, wer kommen kann.`,
+            }
+          : {
+              etikett: (
+                <Etikett ton="rot">{anzahlText(h.offen, 'Zahlung', 'Zahlungen')} offen</Etikett>
+              ),
+              zeile: 'In der Liste „bezahlt“ abhaken, sobald das Geld da ist.',
+            };
   const inhalt = (
     <>
       <Kachel tag={v.tag} />
@@ -381,29 +391,6 @@ function HinweisZeile({
     <KlickZeile className={styles.zeile} href={gruppenUrl(v.id)}>
       {inhalt}
     </KlickZeile>
-  );
-}
-
-function Belegung({ v }: { v: Veranstaltung }) {
-  if (v.phase === 'entwurf' || !v.belegung) {
-    return v.maxPlaetze !== null ? (
-      <span className={styles.fuellung}>{anzahlText(v.maxPlaetze, 'Platz', 'Plätze')}</span>
-    ) : null;
-  }
-  const { aktiv } = v.belegung;
-  if (v.maxPlaetze === null) {
-    return <span className={styles.fuellung}>{aktiv} angemeldet</span>;
-  }
-  const prozent = Math.min(100, Math.round((aktiv / Math.max(1, v.maxPlaetze)) * 100));
-  return (
-    <span className={styles.fuellung}>
-      <span>
-        <b>{aktiv}</b> / {v.maxPlaetze} angemeldet
-      </span>
-      <span className={`${styles.balken}${aktiv >= v.maxPlaetze ? ' ' + styles.voll : ''}`}>
-        <i style={{ width: `${prozent}%` }} />
-      </span>
-    </span>
   );
 }
 
@@ -444,7 +431,7 @@ function VeranstaltungZeile({
           {v.termin?.ort && <small>{v.termin.ort}</small>}
         </span>
       </div>
-      <Belegung v={v} />
+      <Fuellstand v={v} />
     </KlickZeile>
   );
 }

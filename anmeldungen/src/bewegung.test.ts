@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import * as E from './einrichten';
 import { ApiError } from '@ui/ct/fehler';
+import { grenzLage } from '@shared/anmeldung/begrenzung';
 import { absagePlan, nachrueckPlan } from '@shared/anmeldung/bewegung';
 import { anmeldungenAus, type MitgliedRoh } from '@shared/anmeldung/liste';
 import { STICHTAG, e, mitglieder, stand } from '@shared/anmeldung/liste.testdaten';
@@ -102,6 +103,23 @@ describe('nachrueckenLassen', () => {
     ]);
     // Die Zahlung der Anmeldung (bei Jonas, bezahlt) bleibt.
     expect(feld(JONAS, x.ctFelder.bezahlt)).toBe('1');
+    expect(ei.speichereAnmeldung).not.toHaveBeenCalled();
+  });
+
+  it('„höchstens … Anmeldungen“ (G3): gesperrt – rückt nach, ohne die Sperre anzuheben', async () => {
+    const x = { ...e(), begrenzung: { anmeldungen: 1, personen: null } };
+    laden(mitglieder('AAAAAA', [true, false], JONAS));
+    const grenze = grenzLage(x, { belegt: 1, wartend: 1, anmeldungen: 1 }, 1);
+    const plan = nachrueckPlan(
+      x,
+      anmeldung(x),
+      LENA,
+      { belegt: 1, max: 1, wartende: [], grenze },
+      HEUTE,
+    );
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await nachrueckenLassen(165, x, plan);
+    expect(gruppe.get(LENA)!.groupMemberStatus).toBe('active');
     expect(ei.speichereAnmeldung).not.toHaveBeenCalled();
   });
 

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { neueEinstellungen } from './vorlagen';
-import {
-  nachpruefen,
-  pruefMitgliederAus,
-  wartenTrotzPlatz,
-  type PruefMitglied,
-} from './nachpruefung';
+import { nachpruefen, pruefMitgliederAus, type PruefMitglied } from './nachpruefung';
 import {
   ctSeite,
   dazu,
@@ -200,9 +195,6 @@ describe('Beträge', () => {
 describe('Plätze und Auswahl', () => {
   it('Platz frei, aber jemand wartet: kein Hinweis der Nachprüfung (steht seit U2-1 in Kachel und Warteliste)', () => {
     const e = kinder15();
-    expect(wartenTrotzPlatz({ belegt: 9, wartend: 2, max: 10 })).toBe(true);
-    expect(wartenTrotzPlatz({ belegt: 10, wartend: 2, max: 10 })).toBe(false);
-    expect(wartenTrotzPlatz({ belegt: 3, wartend: 1, max: null })).toBe(true);
     expect(nachpruefen(e, [], { belegt: 9, wartend: 2, max: 10 }).hinweise).toBe(0);
     expect(nachpruefen(e, [], { belegt: 3, wartend: 1, max: null }).hinweise).toBe(0);
   });

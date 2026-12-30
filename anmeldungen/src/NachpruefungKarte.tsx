@@ -169,7 +169,18 @@ export function NachpruefungKarte({
           <div className={v.pruefTeil}>
             <h3>Plätze</h3>
             <dl className={v.pruefZeilen}>
-              <dt>Belegt</dt>
+              {n.begrenzt && (
+                <>
+                  <dt>Anmeldungen</dt>
+                  <dd className={n.begrenzt.zuViel > 0 ? v.pruefRot : undefined}>
+                    <b>
+                      {n.begrenzt.anmeldungen} von {n.begrenzt.grenze}
+                    </b>
+                    {n.begrenzt.zuViel > 0 && ` · ${n.begrenzt.zuViel} zu viel`}
+                  </dd>
+                </>
+              )}
+              <dt>{n.begrenzt ? 'Personen' : 'Belegt'}</dt>
               <dd>
                 <b>
                   {n.plaetze.max === null

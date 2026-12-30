@@ -207,6 +207,41 @@ describe('Umbau (O7-3)', () => {
     expect(screen.getByText('0 von 4 erledigt')).toBeTruthy();
   });
 
+  it('„Ausführen“ sieht vorher nach: Hat schon jemand die Gruppe angelegt, entsteht keine zweite', async () => {
+    const liste = await zumUmbau();
+    // Der andere Admin war schneller – diese Seite zeigt noch den alten Stand.
+    h.ct.gruppen.add(700);
+    h.ct.name.set(700, 'Gemeinschaft');
+    h.ct.eltern.set(700, []);
+    fireEvent.click(
+      zeile(liste, '„Gemeinschaft“ anlegen').getByRole('button', { name: 'Ausführen' }),
+    );
+    await screen.findByText(/hat inzwischen schon jemand gemacht/);
+    expect(h.ct.log).toEqual([]);
+    expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
+    // Die Liste ist neu geladen und bietet an, die vorhandene in den Plan zu nehmen.
+    expect(await screen.findByRole('button', { name: 'Im Plan übernehmen' })).toBeTruthy();
+  });
+
+  it('„Ausführen“ sieht vorher nach: Hängt inzwischen etwas darunter, wird nicht archiviert', async () => {
+    const liste = await zumUmbau();
+    h.ct.eltern.set(47, [12]);
+    fireEvent.click(
+      zeile(liste, '„Stream“ archivieren').getByRole('button', { name: 'Ausführen' }),
+    );
+    await screen.findByText(/der Schritt geht so nicht mehr/);
+    expect(h.ct.log).toEqual([]);
+  });
+
+  it('die Obergruppe aus dem Plan gibt es nicht mehr: „Alle“ hält dort nicht mehr fest, der Schritt sagt, was zu tun ist', async () => {
+    const liste = await zumUmbau({ ...PLAN, neu: [], eltern: { '47': 999 }, archiv: [] });
+    expect(liste.getByText(/Die Obergruppe aus dem Plan gibt es nicht mehr/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle offenen nacheinander ausführen' }));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ausführen' }));
+    await screen.findByText('1 von 2 erledigt', undefined, { timeout: 3000 });
+    expect(h.ct.log).toEqual(['aendern 7 {"name":"Medien"}']);
+  });
+
   it('Archivieren wartet, solange noch eine Gruppe darunter hängt', async () => {
     const liste = await zumUmbau({ ...PLAN, archiv: [7] });
     expect(liste.getByText('wartet: erst „Stream“ woanders einhängen')).toBeTruthy();

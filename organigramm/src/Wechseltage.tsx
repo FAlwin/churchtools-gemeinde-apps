@@ -108,10 +108,11 @@ export function Wechseltage({
           <thead>
             <tr>
               <th scope="col">Jahr</th>
-              <th scope="col">Sommerferien</th>
+              {/* Erst die Tage, auf die es ankommt – am Handy passen genau diese ohne Schieben (30.12.2026). */}
               <th scope="col">Ankündigung</th>
               <th scope="col">Wechseltag</th>
               <th scope="col">Stichtag</th>
+              <th scope="col">Sommerferien</th>
               {regel && <th scope="col">In den Regeln</th>}
             </tr>
           </thead>
@@ -123,12 +124,12 @@ export function Wechseltage({
                   <td>
                     <b>{j.jahr}</b>
                   </td>
-                  <td>{f ? `${tagPunkt(f.beginn)} – ${tagPunkt(f.ende)}` : '–'}</td>
                   <td>{tagPunkt(j.ankuendigung)}</td>
                   <td>
                     <b>{wechseltagText(j.wechseltag)}</b>
                   </td>
                   <td>{tagPunkt(j.stichtag)}</td>
+                  <td>{f ? `${tagPunkt(f.beginn)} – ${tagPunkt(f.ende)}` : '–'}</td>
                   {regel && (
                     <td>
                       <StatusChip regel={regel} jahr={j.jahr} />

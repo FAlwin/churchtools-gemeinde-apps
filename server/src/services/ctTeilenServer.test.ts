@@ -87,3 +87,38 @@ describe('Teilen umschalten ohne Erweiterung', () => {
     expect((await sharing.listSharers()).map((s) => s.id)).toContain(ICH);
   });
 });
+
+describe('Ablage vorübergehend nicht zu lesen', () => {
+  /** Die Dateiliste dieser Person antwortet mit dem Status (`mal`: nur so oft). */
+  function faellt(personId: number, status: number, mal = Infinity) {
+    const echt = fake.aktuell.port.bind(fake.aktuell);
+    let rest = mal;
+    vi.spyOn(fake.aktuell, 'port').mockImplementation((id) => {
+      const port = echt(id);
+      return {
+        ...port,
+        lesen: (pfad) =>
+          pfad === `/files/person/${personId}` && rest-- > 0
+            ? Promise.reject(Object.assign(new Error('weg'), { status }))
+            : port.lesen(pfad),
+      };
+    });
+  }
+  beforeEach(() => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  it('die einzige Person: „unlesbar“ statt „niemand teilt“', async () => {
+    faellt(KOLLEGE, 503);
+    expect(await teilen.teilende('ct=1', ICH, [1])).toEqual([
+      { id: KOLLEGE, name: '', songs: [], unlesbar: [1] },
+    ]);
+  });
+
+  it('klappt der zweite Weg (Volume), steht die Person nur einmal da – ohne „unlesbar“', async () => {
+    faellt(KOLLEGE, 503, 1);
+    expect(await teilen.teilende('ct=1', ICH, [1])).toEqual([
+      { id: KOLLEGE, name: 'Kollege', songs: [1] },
+    ]);
+  });
+});

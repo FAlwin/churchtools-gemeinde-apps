@@ -17,6 +17,8 @@ export interface PruefAbschnitt {
   text: string;
   befunde: readonly Befund[];
   onAendern?: () => void;
+  /** Was ohne Punkte dasteht (`null` = nichts); sonst „nichts gewählt“. */
+  leer?: string | null;
   /** Wo steht, wie es von Hand geht (für Punkte, die die App nur prüft). */
   anleitung?: string;
 }
@@ -124,7 +126,9 @@ function Abschnitt({
             </div>
           )}
           <p className={styles.leise}>{a.text}</p>
-          {a.befunde.length === 0 && <p className={styles.leise}>nichts gewählt</p>}
+          {a.befunde.length === 0 && a.leer !== null && (
+            <p className={styles.leise}>{a.leer ?? 'nichts gewählt'}</p>
+          )}
           {a.befunde.map((b) => (
             <PunktZeile key={b.punkt.id} befund={b} ablagen={ablagen} />
           ))}

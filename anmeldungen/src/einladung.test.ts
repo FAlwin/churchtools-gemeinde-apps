@@ -28,7 +28,7 @@ const ablage = vi.hoisted(() => ({
   gemerkt: [] as number[],
 }));
 vi.mock('./gemeinde', () => ({
-  gemeindeEinstellungen: async () => ({
+  gemeindeWert: async () => ({
     neuePersonen: ablage.vorgaben ? { statusId: 2, campusId: 0, departmentId: 1 } : null,
     einladungGruppe: ablage.einladungGruppe,
   }),
@@ -46,7 +46,12 @@ interface G {
   note: string;
   settings: Record<string, unknown>;
   newMember: Record<string, unknown>;
-  mitglieder: { personId: number; groupTypeRoleId: number; groupMemberStatus: string }[];
+  mitglieder: {
+    personId: number;
+    groupTypeRoleId: number;
+    groupMemberStatus: string;
+    memberEndDate?: string | null;
+  }[];
 }
 interface R {
   id: number;
@@ -70,6 +75,8 @@ let schluckeMitglied: boolean;
 let gastMeldet: string[];
 /** Die Rechte der Leiter-Rolle der Gruppenart „Anmeldung“ (L5) – `authId`s. */
 let leiterRechte: number[];
+/** Das Recht ist an der Leiter-Rolle bewusst entzogen (`type: revoke`). */
+let entzogen: boolean;
 /** ChurchTools sagt 200 zum Recht und übernimmt es nicht. */
 let schluckeRecht: boolean;
 /** `GET /permissions/group_type_role/…` antwortet mit diesem Status (403 = „Berechtigungen verwalten“ fehlt). */
@@ -127,7 +134,16 @@ function ct() {
       if (m === 'GET') {
         if (rechteStatus !== 200) return json(rechteStatus, {});
         return json(200, {
-          data: leiterRechte.map((authId) => ({ authId, dataId: null, isInherited: false })),
+          data: entzogen
+            ? [
+                {
+                  authId: EINLADEN_RECHT_AUTH_ID,
+                  dataId: null,
+                  isInherited: false,
+                  type: 'revoke',
+                },
+              ]
+            : leiterRechte.map((authId) => ({ authId, dataId: null, isInherited: false })),
         });
       }
       if (m === 'PUT') {
@@ -172,11 +188,14 @@ function ct() {
       if (mm && (m === 'PUT' || m === 'PATCH')) {
         if (schluckeMitglied) return json(200, {});
         const person = Number(mm[1]);
+        const alt = g.mitglieder.find((x) => x.personId === person)?.memberEndDate;
         g.mitglieder = g.mitglieder.filter((x) => x.personId !== person);
         g.mitglieder.push({
           personId: person,
           groupTypeRoleId: Number(body.groupTypeRoleId),
           groupMemberStatus: String(body.groupMemberStatus),
+          // Wie gemessen: Das Enddatum bleibt stehen, solange es nicht mitgeschickt wird.
+          ...(alt && !('memberEndDate' in body) ? { memberEndDate: alt } : {}),
         });
         return json(200, {});
       }
@@ -231,6 +250,7 @@ beforeEach(() => {
   schluckeMitglied = false;
   gastMeldet = [];
   leiterRechte = [];
+  entzogen = false;
   schluckeRecht = false;
   rechteStatus = 200;
   ablage.einladungGruppe = null;
@@ -290,6 +310,31 @@ describe('Recht der Leitung, einzuladen (L5)', () => {
     expect(ablage.gemerkt).toEqual([]);
   });
 
+  it('in der Einrichtung (`streng`) ist „nicht lesbar“ auch nicht „eingerichtet“', async () => {
+    await einladungEinrichten(JETZT);
+    rechteStatus = 403;
+    await expect(einladungLesen({ streng: true })).rejects.toMatchObject({ art: 'unlesbar' });
+  });
+
+  it('in ChurchTools entzogen: bleibt so, alles andere wird fertig und gilt als eingerichtet', async () => {
+    entzogen = true;
+    await einladungEinrichten(JETZT);
+    expect(aufrufe.filter((a) => a.startsWith('PUT /permissions'))).toEqual([]);
+    expect(ablage.gemerkt).toEqual([100]);
+    expect(await einladungLesen({ streng: true })).toMatchObject({
+      art: 'eingerichtet',
+      rechtEntzogen: true,
+    });
+  });
+
+  it('andere Angaben für neue Personen gewählt: Die Gruppe zieht mit', async () => {
+    await einladungEinrichten(JETZT);
+    expect(await einladungLesen({ vorgaben: { ...VORGABEN, statusId: 3 } })).toMatchObject({
+      art: 'unvollstaendig',
+      was: ['die Vorgaben für neue Personen'],
+    });
+  });
+
   it('Einrichten ohne „Berechtigungen verwalten“ (403 beim Recht) → wirft den 403 (die Oberfläche macht Klartext daraus), nichts festgehalten', async () => {
     rechteStatus = 403;
     await expect(einladungEinrichten(JETZT)).rejects.toMatchObject({ status: 403 });
@@ -341,6 +386,24 @@ describe('Einladung einrichten (L4)', () => {
     expect(routinen.size).toBe(1);
     expect(schreibend().filter((a) => a !== 'PATCH /routines/101')).toEqual([]);
     expect(ablage.gemerkt).toEqual([100]);
+  });
+
+  it('die Leitung ist beendet (Status bleibt „active“): wer einrichtet, wird wieder Leitung – das Enddatum ist weg', async () => {
+    await einladungEinrichten(JETZT);
+    gruppen.get(100)!.mitglieder = [
+      {
+        personId: ICH,
+        groupTypeRoleId: LEITUNG,
+        groupMemberStatus: 'active',
+        memberEndDate: '2026-12-13',
+      },
+    ];
+    aufrufe = [];
+    await einladungEinrichten(JETZT);
+    expect(schreibend()).toContain('PATCH /groups/100/members/7');
+    expect(gruppen.get(100)!.mitglieder).toEqual([
+      { personId: ICH, groupTypeRoleId: LEITUNG, groupMemberStatus: 'active' },
+    ]);
   });
 
   it('noch nichts festgehalten: Lesen sagt „fehlt“', async () => {

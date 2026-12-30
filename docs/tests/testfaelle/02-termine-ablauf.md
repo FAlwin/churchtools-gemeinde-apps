@@ -2658,12 +2658,16 @@ mit erfundenen Antworten und einem Konto mit dem Recht „Abwesenheiten verwalte
 9. In Excel mit Umlauten als „CSV“ ohne UTF-8 speichern: Hinweis „CSV UTF-8“, nichts eingelesen.
 10. **Test-Instanz:** Ein „Kann nicht“ steht danach im ChurchTools-Kalender der Person, zur Zeit des Termins. Eine vorhandene
     Notiz bleibt, wenn sich nur Ja/Vielleicht ändert.
+11. **Test-Instanz, zwei Konten:** Die Person öffnet nach dem Import „Verfügbarkeit“: Die eingelesenen Antworten stehen dort.
+    Sie nimmt alle zurück: Auch in „Personen“ ist danach nichts mehr zu sehen.
+12. **Test-Instanz:** Die Person hat Antworten in einer zweiten Dienstgruppe, die der Planer nicht sehen darf. Nach dem Import
+    sind sie noch da.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/dienstplan/csvImport.ts`, `shared/dienstplan/csvImportPruefen.ts`, `shared/dienstplan/csvImportSchreiben.ts`, `dienstplaner/src/CsvImportFenster.tsx`, `dienstplaner/src/csvImportAnschluss.ts`
-- **Automatisiert:** teilweise – `csvImport.test.ts`, `csvImportPruefen.test.ts`, `csvImportSchreiben.test.ts`, `Planen.csvImport.test.tsx`; Excel, Gerät und echtes ChurchTools nur von Hand
+- **Betrifft:** `shared/dienstplan/csvImport.ts`, `shared/dienstplan/csvImportPruefen.ts`, `shared/dienstplan/csvImportSchreiben.ts`, `shared/dienstplan/nachtrag.ts`, `dienstplaner/src/CsvImportFenster.tsx`, `dienstplaner/src/csvImportAnschluss.ts`
+- **Automatisiert:** teilweise – `csvImport.test.ts`, `csvImportPruefen.test.ts`, `csvImportSchreiben.test.ts`, `nachtrag.test.ts`, `Planen.csvImport.test.tsx`; Excel, Gerät und echtes ChurchTools nur von Hand
 - **Historie:** Scheibe Z4 (29.12.2026)
 
 </details>

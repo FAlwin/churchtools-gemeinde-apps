@@ -5,3 +5,5 @@
   Termine wählst du aus.
 - „Kann nicht“ wird dabei als Abwesenheit in ChurchTools eingetragen, wenn du das Recht dafür hast. Vorhandene Abwesenheiten
   löscht der Import nie.
+- Was jemand selbst geantwortet hat, bleibt gespeichert: Der Import legt seine Antworten nur darüber. Speichert die Person
+  danach selbst, gilt wieder ihr Stand.

@@ -15,6 +15,7 @@ import { einmalFelder } from '@shared/anmeldung/liste';
 import type { AbsagePlan, NachrueckPlan } from '@shared/anmeldung/bewegung';
 import { euroText } from '@shared/anmeldung/preis';
 import { NichtUebernommen, anmeldungVon, speichereAnmeldung } from './einrichten';
+import { mitNachziehen } from './begrenzungNachziehen';
 import { felderSchreiben } from './zahlung';
 import {
   mitgliedAendern,
@@ -46,7 +47,13 @@ function rohWerte(m: MitgliedRoh): Map<number, string | string[] | null> {
 }
 
 /** **Nachrücken lassen** – bei voller Gruppe vorher die Plätze erhöhen; die Zahlung aus dem Plan bei der Person. */
-export async function nachrueckenLassen(
+export const nachrueckenLassen = (
+  id: number,
+  e: OeffentlicheEinstellungen,
+  plan: NachrueckPlan,
+): Promise<void> => mitNachziehen(id, e, () => nachruecken(id, e, plan));
+
+async function nachruecken(
   id: number,
   e: OeffentlicheEinstellungen,
   plan: NachrueckPlan,
@@ -100,6 +107,15 @@ async function zuruecksetzen(id: number, alt: Map<number, Feldwerte>): Promise<v
  * Rolle, Status, Warteplatz und allen Antworten zurück, geänderte Felder anderer werden zurückgeschrieben.
  */
 export async function absagenLassen(
+  id: number,
+  e: OeffentlicheEinstellungen,
+  plan: AbsagePlan,
+): Promise<() => Promise<void>> {
+  const zurueck = await mitNachziehen(id, e, () => absagen(id, e, plan));
+  return () => mitNachziehen(id, e, zurueck);
+}
+
+async function absagen(
   id: number,
   e: OeffentlicheEinstellungen,
   plan: AbsagePlan,

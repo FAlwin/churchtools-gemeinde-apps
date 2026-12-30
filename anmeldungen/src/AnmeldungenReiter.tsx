@@ -41,7 +41,7 @@ import {
   type AmpelFall,
 } from '@shared/anmeldung/nachweisAmpel';
 import { nachweisLageBauen } from '@shared/anmeldung/nachweisAmpelLage';
-import { wartenTrotzPlatz } from '@shared/anmeldung/nachpruefung';
+import { freiText, grenzLage } from '@shared/anmeldung/begrenzung';
 import {
   anmeldungenAus,
   listenZahlen,
@@ -395,7 +395,8 @@ export function AnmeldungenReiter({
   };
 
   const z = listenZahlen(e, liste);
-  const plaetze = { belegt: z.belegt, wartend: z.wartend, max: maxPlaetze };
+  const grenze = grenzLage(e, z, maxPlaetze);
+  const handLage = { belegt: z.belegt, max: maxPlaetze, wartende: z.wartend, warteliste, grenze };
   const filterAktiv = basis !== 'abgesagt' ? spaltenFilter : [];
   const {
     wartende,
@@ -426,7 +427,6 @@ export function AnmeldungenReiter({
     ? imReiter.filter((x) => passtAnmeldung(e, filterAktiv, x))
     : liste;
   const fuerDruck = gefiltert ? gefilterteListe(e, imReiter, filterAktiv) : liste;
-  const frei = maxPlaetze === null ? null : maxPlaetze - z.belegt;
   // Das „⋯“-Menü der Liste (R6, B7): was vorher drei Knöpfe nebeneinander waren.
   const stelle = aktiveAnsicht ? ansichten.indexOf(aktiveAnsicht) : -1;
   // In einer eigenen Ansicht oben „Diese Ansicht“ (Entwurf): umbenennen, Spalten, verschieben, löschen – mit Recht.
@@ -523,6 +523,7 @@ export function AnmeldungenReiter({
   const lage: PlatzLage = {
     belegt: z.belegt,
     max: maxPlaetze,
+    grenze,
     wartende: wartende.map(({ p }) => ({ personId: p.personId, name: ganzerName(p) })),
   };
   const nrFeld = e.ctFelder.nr;
@@ -888,14 +889,12 @@ export function AnmeldungenReiter({
         )}
 
         {/* „Platz frei – jemand wartet“ steht seit U2-1 nur noch hier und in der Kachel (Alwin, 29.10.2026). */}
-        {basis === 'warte' && wartenTrotzPlatz(plaetze) && wartende[0] && (
+        {basis === 'warte' && grenze.wartenTrotzPlatz && wartende[0] && (
           <p className={a.warteHinweis}>
             <span>
               <b>
-                {frei === null
-                  ? 'Es ist Platz frei'
-                  : `${anzahlText(frei, 'Platz', 'Plätze')} frei`}{' '}
-                – {z.wartend === 1 ? '1 wartet' : `${z.wartend} warten`}.
+                {freiText(grenze) ?? 'Es ist Platz frei'} –{' '}
+                {z.wartend === 1 ? '1 wartet' : `${z.wartend} warten`}.
               </b>{' '}
               ChurchTools lässt niemanden von selbst nachrücken. Als Nächste wartet{' '}
               {ganzerName(wartende[0].p)}
@@ -1106,7 +1105,7 @@ export function AnmeldungenReiter({
           e={e}
           veranstaltung={veranstaltung}
           heute={heute}
-          lage={{ belegt: z.belegt, max: maxPlaetze, wartende: z.wartend, warteliste }}
+          lage={handLage}
           anmeldeschluss={anmeldeschluss}
           dabei={new Set(stand!.mitglieder.map((m) => m.personId))}
           abgesagt={new Set(stand!.absagen.map((b) => b.personId))}
@@ -1235,7 +1234,7 @@ export function AnmeldungenReiter({
           e={e}
           veranstaltung={veranstaltung}
           heute={heute}
-          lage={{ belegt: z.belegt, max: maxPlaetze, wartende: z.wartend, warteliste }}
+          lage={handLage}
           b={zurueck.b}
           liste={liste}
           onClose={() => setZurueck(null)}

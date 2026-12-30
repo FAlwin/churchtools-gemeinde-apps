@@ -1114,3 +1114,28 @@ mit zwei Vertrauenspersonen. Beendet wird in ChurchTools in der Gruppe (Enddatum
 - **Historie:** neu am 30.12.2026
 
 </details>
+
+### TF-ANM-36 · Fenster bleibt offen, wenn man beim Markieren daneben loslässt
+
+**Das brauchst du:** Einen Rechner oder ein iPad mit Maus, eine Veranstaltung (**nie live**) und das Fenster „Anmeldung“ (Vorbereiten → Anmeldung →
+Bearbeiten). Gilt genauso für jedes andere Fenster aller Apps.
+
+**Das muss passieren:** Ein Fenster schließt durch den Klick daneben nur, wenn Drücken **und** Loslassen neben dem Fenster liegen. Eingaben gehen nicht
+verloren.
+
+1. In das Feld „Plätze“ klicken, die Maustaste halten, nach außen neben das Fenster ziehen und loslassen: Das Fenster bleibt offen, die Eingaben
+   stehen noch da.
+2. Neben dem Fenster die Maustaste drücken, ins Fenster ziehen und loslassen: Das Fenster bleibt offen.
+3. Einmal kurz neben das Fenster klicken: Es schließt wie bisher.
+4. Dasselbe mit einer Rückfrage („… löschen?“): Markieren und daneben loslassen lässt sie offen, der Klick daneben bricht ab.
+5. Am Handy: Ein Tipp neben das Fenster schließt wie bisher.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `ui/fenster/useHintergrundKlick.ts`, `ui/fenster/Sheet.tsx`, `ui/fenster/ConfirmDialog.tsx`
+- **Automatisiert:** ja – `useHintergrundKlick.test.tsx` (alle drei Fenster-Aufbauten, beide Richtungen, „läuft gerade“). Von Hand bleibt, dass der
+  Browser das Ziehen so meldet, und das Tippen am Handy
+- **Historie:** neu am 30.12.2026 (Rückmeldung einer Gemeinde)
+
+</details>

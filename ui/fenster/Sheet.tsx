@@ -3,6 +3,7 @@ import { Icon } from '../icons/icons';
 import { useEscape } from '../bedienung/useEscape';
 import { FensterEbene } from './FensterEbene';
 import { FensterKnopf } from './FensterKnopf';
+import { useHintergrundKlick } from './useHintergrundKlick';
 import { useKnopfZeile } from './useKnopfZeile';
 import { useOverlayKeyboardInset } from './useOverlayKeyboardInset';
 import styles from './Sheet.module.scss';
@@ -99,6 +100,10 @@ export function Sheet({
   const overlayRef = useOverlayKeyboardInset();
   const titelId = useId();
   const knopfZeile = useKnopfZeile<HTMLDivElement>();
+  // Der Tipp daneben. Ohne `knoepfe` (alter Aufbau) gilt wie bisher immer `onClose`.
+  const daneben = useHintergrundKlick(
+    knoepfe === undefined ? onClose : beschaeftigt ? undefined : onHintergrund,
+  );
   // Escape = der Klick daneben (18.11.2026; vorher schloss die Taste kein Fenster): Wer ungespeicherte Änderungen hat,
   // reicht dort etwas, das nicht schließt – so verwirft auch Escape nichts. Gesperrt, solange etwas läuft – aber offen
   // bleibt es dabei, damit die Taste nicht das Fenster darunter schließt.
@@ -113,7 +118,7 @@ export function Sheet({
         <div
           ref={overlayRef}
           className={`${styles.overlay}${einblenden ? '' : ` ${styles.still}`}${handyVoll ? ` ${styles.overlayVoll}` : ''}${vonLinks ? ` ${styles.overlayLinks}` : ''}`}
-          onClick={beschaeftigt ? undefined : onHintergrund}
+          {...daneben}
         >
           <div
             className={`${styles.sheet} ${styles.ct}${breit ? ` ${styles.breit}` : ''}${mittel ? ` ${styles.mittel}` : ''}${handyVoll ? ` ${styles.handyVoll}` : ''}${vonLinks ? ` ${styles.vonLinks}` : ''}`}
@@ -169,7 +174,7 @@ export function Sheet({
 
   return (
     <FensterEbene>
-      <div ref={overlayRef} className={styles.overlay} onClick={onClose}>
+      <div ref={overlayRef} className={styles.overlay} {...daneben}>
         <div className={styles.sheet} onClick={(e) => e.stopPropagation()}>
           <div className={styles.title}>{title}</div>
           {children}

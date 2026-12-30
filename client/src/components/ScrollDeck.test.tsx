@@ -983,3 +983,108 @@ describe('ScrollDeck – hat ein Mensch gescrollt? (`onSeite`)', () => {
     expect(onSeite).toHaveBeenLastCalledWith(3, false);
   });
 });
+
+describe('ScrollDeck – ein angesprungenes kurzes Lied bleibt gewählt', () => {
+  // Jede Seite 200px hoch, das Fenster 500px: Die Bildmitte liegt immer schon im nächsten Lied.
+  const mass = (name: string, wert: (el: HTMLElement) => number) =>
+    vi.spyOn(HTMLElement.prototype, name as 'offsetTop', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return wert(this);
+    });
+  let hoch = 200;
+
+  async function aufbauen() {
+    hoch = 200;
+    mass('offsetTop', (el) => [...(el.parentElement?.children ?? [])].indexOf(el) * hoch);
+    mass('offsetHeight', (el) => (el.dataset.testid === 'scroll-inhalt' ? 10 * hoch : hoch));
+    vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(500);
+    vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(2300);
+    const onSeite = vi.fn();
+    const schrittRef = { current: null as ((r: PedalRichtung) => void) | null };
+    const positionRef = { current: SCROLL_START };
+    const deckMit = (pages: HTMLCanvasElement[], aktiv: number) => (
+      <ScrollDeck
+        pages={pages}
+        loading={false}
+        error={null}
+        loadingLabel=""
+        anmerkungFuer={KEINE}
+        seite={aktiv}
+        onSeite={onSeite}
+        positionRef={positionRef}
+        schrittRef={schrittRef}
+      />
+    );
+    let pages = Array.from({ length: 10 }, seite);
+    const { rerender } = render(deckMit(pages, 0));
+    const deck = screen.getByTestId('scroll-deck');
+    // jsdom kennt kein `scrollTo` – die Bewegung macht der Test selbst.
+    deck.scrollTo = vi.fn();
+    const scrolle = async (y: number) => {
+      deck.scrollTop = y;
+      fireEvent.scroll(deck);
+      await act(() => new Promise((r) => setTimeout(r, 40)));
+    };
+    return {
+      onSeite,
+      deck,
+      scrolle,
+      schrittRef,
+      waehle: (i: number) => rerender(deckMit(pages, i)),
+      neu: (i: number) => {
+        pages = Array.from({ length: 10 }, seite);
+        rerender(deckMit(pages, i));
+      },
+    };
+  }
+
+  it('Tipp auf ein Lied: Der Sprung selbst meldet kein anderes; erst ein Wisch gibt die Bildmitte frei', async () => {
+    const { onSeite, deck, scrolle, waehle } = await aufbauen();
+    waehle(3);
+    expect(deck.scrollTop).toBe(600);
+    await scrolle(600);
+    expect(onSeite).not.toHaveBeenCalled();
+    fireEvent.touchStart(deck, { touches: [{ clientX: 1, clientY: 1 }] });
+    await scrolle(600); // nur getippt
+    expect(onSeite).not.toHaveBeenCalled();
+    await scrolle(620);
+    expect(onSeite).toHaveBeenLastCalledWith(4, true);
+  });
+
+  it('Pedal: gemeldet wird sofort das Lied am Ziel, unterwegs und danach kein anderes', async () => {
+    const { onSeite, scrolle, waehle, schrittRef } = await aufbauen();
+    waehle(3);
+    await scrolle(600);
+    act(() => schrittRef.current?.(1));
+    expect(onSeite.mock.calls).toEqual([[4, true]]);
+    waehle(4);
+    await scrolle(700);
+    await scrolle(799);
+    await scrolle(800);
+    expect(onSeite).toHaveBeenCalledTimes(1);
+  });
+
+  it('Neuaufbau: Das angesprungene Lied bleibt oben und gewählt', async () => {
+    const { onSeite, deck, scrolle, waehle, neu } = await aufbauen();
+    waehle(3);
+    await scrolle(600);
+    hoch = 150;
+    neu(3);
+    expect(deck.scrollTop).toBe(450);
+    await scrolle(450);
+    expect(onSeite).not.toHaveBeenCalled();
+  });
+
+  it('Neue Größe: Steht das Lied noch oben, bleibt es gewählt – sonst gilt die Bildmitte', async () => {
+    const { onSeite, scrolle, waehle } = await aufbauen();
+    waehle(3);
+    await scrolle(600);
+    hoch = 190;
+    await scrolle(610);
+    expect(onSeite).not.toHaveBeenCalled();
+    hoch = 130;
+    await scrolle(610);
+    expect(onSeite).toHaveBeenLastCalledWith(6, false);
+  });
+});

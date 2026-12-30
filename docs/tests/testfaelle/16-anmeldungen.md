@@ -971,6 +971,30 @@ mit Platz an.
 
 </details>
 
+### TF-ANM-37 · Uhrzeit beim Anmeldestart
+
+**Das brauchst du:** Eine Veranstaltung in der Test-Instanz (**nie live**) als Leitung, dazu ChurchTools zum Gegenprüfen.
+
+**Das muss passieren:** Der Beginn der Anmeldung hat eine Uhrzeit, und eine in ChurchTools gesetzte Uhrzeit geht beim Speichern nicht verloren.
+
+1. **Vorbereiten → Was & wann → Anmeldung → Bearbeiten:** „Anmeldung ab“ heute, „Uhrzeit“ eine halbe Stunde in der Zukunft, speichern. Die Karte zeigt
+   Datum **und** Uhrzeit, in ChurchTools steht an der Gruppe derselbe Zeitpunkt.
+2. In ChurchTools die Uhrzeit ändern, in der Erweiterung das Fenster öffnen: Es zeigt die neue Uhrzeit. Nur die Plätze ändern und speichern: Die Uhrzeit
+   in ChurchTools ist unverändert.
+3. „Uhrzeit“ auf 00:00 setzen: Die Karte nennt nur das Datum.
+4. Das öffentliche Formular **vor** dem Start öffnen: „… gerade nicht anmelden. Öffnet die Anmeldung erst noch, lade die Seite dann neu.“ Nach dem Start neu
+   laden: Der Hinweis ist weg, die Anmeldung geht.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/Bearbeiten.tsx`, `shared/anmeldung/termin.ts`, `anmeldungen/src/schritte.ts`, `anmeldungen/src/Vorbereiten.tsx`, `anmeldungen/src/VeranstaltungSeite.tsx`, `formular/src/App.tsx`, `anmelden/src/AnmeldeFenster.tsx`
+- **Automatisiert:** ja – `AnmeldeBeginn.test.tsx` (lesen, erhalten, Sommerzeit, leer), `termin.test.ts` (Anzeige). Von Hand bleibt, was ChurchTools speichert und
+  wann es die Anmeldung annimmt
+- **Historie:** neu am 30.12.2026 (Rückmeldung einer Gemeinde)
+
+</details>
+
 ### TF-ANM-31 · Baukasten: warum sich eine Frage nicht weiter verschieben lässt
 
 **Das brauchst du:** Eine Veranstaltung mit „Weitere Personen“ und eine mit „Kinder anmelden“, jeweils mit „Bemerkungen“ und

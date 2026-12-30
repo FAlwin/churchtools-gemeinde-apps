@@ -62,6 +62,16 @@ export function terminWann(t: Pick<TerminAngabe, 'beginn' | 'ende'>): string {
 }
 
 /**
+ * **Ab wann man sich anmelden kann, in Worten** – „Do, 03.12.2026“, mit Uhrzeit „Do, 03.12.2026, 18:00 Uhr“. ChurchTools
+ * führt einen Zeitpunkt; Mitternacht ist der Tagesbeginn und wird nicht genannt (30.12.2026).
+ */
+export function anmeldeBeginnText(zeitpunkt: string, zeitzone: string): string {
+  const lokal = ortszeitAus(zeitpunkt, zeitzone);
+  const uhr = lokal.slice(11, 16);
+  return `${datumText(lokal.slice(0, 10))}${uhr === '00:00' ? '' : `, ${uhr} Uhr`}`;
+}
+
+/**
  * **Einen Termin von Hand wählen** (K1) – im Termin-Fenster und beim Kopieren. „Im Kalender verschoben“ gehört zur
  * alten Wahl: Bliebe es stehen, meldete der Hinweis eine Verschiebung zum neu gewählten Termin. Die eine Stelle dafür.
  */

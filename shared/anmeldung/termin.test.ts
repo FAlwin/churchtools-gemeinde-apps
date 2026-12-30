@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { neueEinstellungen } from './vorlagen';
 import {
+  anmeldeBeginnText,
   anmeldeLink,
   letzterTagVon,
   loeschDatum,
@@ -82,6 +83,16 @@ describe('terminAusCt', () => {
       beginn: '2026-12-28T00:00',
       ende: '2027-01-02T23:59',
     });
+  });
+});
+
+describe('anmeldeBeginnText', () => {
+  it('nennt die Uhrzeit nur, wenn sie nicht Mitternacht ist – in der Uhr der Gemeinde', () => {
+    expect(anmeldeBeginnText('2027-02-28T23:00:00Z', 'Europe/Berlin')).toBe('Mo, 01.03.2027');
+    expect(anmeldeBeginnText('2027-03-01T17:00:00Z', 'Europe/Berlin')).toBe(
+      'Mo, 01.03.2027, 18:00 Uhr',
+    );
+    expect(anmeldeBeginnText('2027-06-01T00:00:00+02:00', 'Europe/Berlin')).toBe('Di, 01.06.2027');
   });
 });
 

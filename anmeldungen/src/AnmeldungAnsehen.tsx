@@ -6,6 +6,7 @@ import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import {
   absagePlan,
+  type NachlassWahl,
   bescheidMail,
   familiePlan,
   nachrueckPlan,
@@ -168,7 +169,8 @@ export type FensterModus =
   | { art: 'nach'; personId: number }
   /** „Alle nachrücken lassen“ – alle Wartenden dieser Anmeldung (Alwin, 30.12.2026). */
   | { art: 'familie' }
-  | { art: 'ab'; personId: number }
+  /** `nachlass`: ob ein Betrag von Hand bleibt – ohne Angabe bleibt er (Alwin, 30.12.2026). */
+  | { art: 'ab'; personId: number; nachlass?: NachlassWahl }
   | { art: 'einladen'; personId: number }
   | { art: 'mail'; mail: Mail }
   | null;
@@ -283,7 +285,9 @@ export function AnmeldungAnsehen({
     ? aufzaehlung([nachPlan, ...nachPlan.weitere].map((n) => person(n.personId)!.vor))
     : '';
   const abPlan =
-    modus?.art === 'ab' && person(modus.personId) ? absagePlan(e, x, modus.personId, heute) : null;
+    modus?.art === 'ab' && person(modus.personId)
+      ? absagePlan(e, x, modus.personId, heute, modus.nachlass)
+      : null;
 
   // L5: wen die Einladung trifft (E118) – nie ein Kind selbst. `hatZugang` gibt es als Rückfrage nicht.
   const einladenPerson = modus?.art === 'einladen' ? person(modus.personId) : undefined;
@@ -313,7 +317,7 @@ export function AnmeldungAnsehen({
       () => {
         setModus(null);
         const wer = r.fertig.map((n) => person(n.personId)!);
-        const { text, hinweis } = nachgeruecktText(plan, r);
+        const { text, hinweis } = nachgeruecktText(plan, r, mitBestaetigung);
         onGemeldet({
           aenderung: { text, rueckgaengig: null },
           ...(hinweis ? { hinweis } : {}),
@@ -421,6 +425,7 @@ export function AnmeldungAnsehen({
       belegt={lage.belegt}
       max={lage.grenze?.nach === 'anmeldungen' ? null : lage.max}
       fehler={fehler}
+      onNachlass={(nachlass) => setModus({ art: 'ab', personId: abPlan.personId, nachlass })}
     />
   ) : einladenFrage ? (
     <EinladenFrage ziel={einladenFrage} vor={einladenPerson?.vor ?? ''} fehler={fehler} />

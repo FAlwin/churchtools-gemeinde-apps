@@ -1303,3 +1303,32 @@ Mails nur an eine eigene Adresse.
 - **Historie:** neu am 30.12.2026 (Alwin: „Erst wenn die Grenze angehoben wurde, können weitere zugelassen werden“)
 
 </details>
+
+### TF-ANM-44 · Absagen, wenn der Betrag von Hand geändert ist
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**), eine Wegwerf-Veranstaltung mit einem festen Preis je Person, zum Beispiel 6 €,
+und eine Anmeldung mit zwei erfundenen Kindern, beide mit Platz (12 €). Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Das Fenster fragt nach dem Nachlass und zeigt vorher, was danach zu zahlen ist. Kein Nachlass wird stillschweigend nachgefordert.
+
+1. **Betrag ändern** auf 8 €. Bei Kind B **Absagen**: „Ihr hattet 4,00 € Nachlass gegeben.“ Vorgewählt ist „Behalten: 2,00 €“, daneben „Ohne Nachlass: 6,00 €“.
+   Beim Umschalten ändert sich der Betrag darunter mit.
+2. Mit „Behalten“ absagen: Zu zahlen sind 2 €. Die Aufschlüsselung nennt „Nachlass 4,00 € bleibt“. Die **Nachprüfung** meldet nichts.
+3. **Rückgängig**: wieder 8 €, auch in ChurchTools.
+4. Noch einmal mit „Ohne Nachlass“: 6 €. **Rückgängig**: wieder 8 €.
+5. 8 € als **bezahlt** eintragen und Schritt 1 wiederholen: Bei „Behalten“ steht 6 € zurückzahlen, bei „Ohne Nachlass“ 2 €.
+6. **Betrag ändern** auf 2 €, **bezahlt**, dann mit „Ohne Nachlass“ absagen: 6 € und wieder „offen“, die Aufschlüsselung nennt die bezahlten 2 €.
+   **Rückgängig**: 2 € und „bezahlt“, mit Tag und Zahlart.
+7. **Betrag ändern** auf 15 €: Das Fenster spricht von „3,00 € mehr“, die Antworten sind 9 € und 6 €.
+8. Drei Kinder, eins davon nachgerückt mit eigener Zahlung, dort **Betrag ändern** auf 3 €. Eins der anderen beiden absagen: keine Frage, die Zahlung der
+   Anmeldung ist 6 € (nicht 9 €), die eigene bleibt 3 €.
+9. Eine Anmeldung ohne geänderten Betrag: Beim Absagen erscheint keine Frage.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/bewegung.ts`, `shared/anmeldung/zahlung.ts`, `anmeldungen/src/bewegung.ts`, `anmeldungen/src/AnmeldungAktion.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`
+- **Automatisiert:** ja – `shared/anmeldung/bewegung.test.ts` (Nachlass und Aufschlag auf der Anmeldung, auf einer eigenen Zahlung, auf beiden, bezahlt, nie unter 0 €, mehrere Absagen nacheinander), `anmeldungen/src/bewegung.test.ts` (Schreiben und Rückgängig), `AnmeldungAktion.test.tsx` und `AnmeldungenReiter.test.tsx` (Fenster). Von Hand bleibt das Zusammenspiel mit dem echten ChurchTools
+- **Historie:** neu am 30.12.2026 (Alwin: beim Absagen fragen)
+
+</details>

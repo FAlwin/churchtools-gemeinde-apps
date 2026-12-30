@@ -415,7 +415,13 @@ describe('Alle nachrücken lassen', () => {
     const r = await los();
     expect(r.fertig.map((s) => s.personId)).toEqual([20]);
     expect([mitPlatz(), betrag(20), nachgeruecktCent(plan, r)]).toEqual([3, '6,00 €', 600]);
-    const t = nachgeruecktText(plan, r);
+    const t = nachgeruecktText(plan, r, true);
+    // Der Betrag für alle stand schon da, als die erste ihren Platz bekam – ChurchTools schickt ihn womöglich mit.
+    expect(ct.log.slice(0, 2)).toEqual(['max:4', 'rein:20']);
+    const mail = /In der Bestätigung an Jonas Beispiel steht womöglich noch der Betrag für alle\./;
+    expect(t.hinweis).toMatch(mail);
+    // Ohne eingerichtete Mails nennt die von ChurchTools keinen Betrag.
+    expect(nachgeruecktText(plan, r, false).hinweis).not.toMatch(mail);
     expect(t.text).toBe('Jonas Beispiel hat einen Platz. Lena Beispiel wartet noch.');
     expect(t.hinweis).toMatch(/nicht weiter: .*antwortet.*Grenze ist schon für alle angehoben/);
     // Danach geht die zweite einzeln weiter – ohne noch einmal zu fragen.
@@ -441,7 +447,7 @@ describe('Alle nachrücken lassen', () => {
     });
     const r = await los();
     expect(r.abbruch?.betragPruefen).toBe(true);
-    expect(nachgeruecktText(plan, r).hinweis).toMatch(
+    expect(nachgeruecktText(plan, r, false).hinweis).toMatch(
       /Betrag bei Jonas Beispiel gilt noch für alle/,
     );
   });

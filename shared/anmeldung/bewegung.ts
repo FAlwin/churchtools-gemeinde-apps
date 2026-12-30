@@ -29,7 +29,16 @@ import {
 import { euroText, kannEtwasKosten } from './preis';
 import { aufschluesselungText, wartelistenZeile } from './senden';
 import { sollBetrag } from './sollbetrag';
-import { absageZeile, dazuKopf, nachrueckKopf, zurueckKopf } from './zahlung';
+import {
+  absageZeile,
+  aufschluesselungMitHand,
+  aufschluesselungOhneHand,
+  dazuKopf,
+  eigenerBetragZeile,
+  nachlassVonHand,
+  nachrueckKopf,
+  zurueckKopf,
+} from './zahlung';
 
 const ganz = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
 
@@ -261,7 +270,7 @@ function eigeneZahlung<P extends { vor: string; geburtstag: string | null; statu
         kopf,
         `Anmeldung mit ${neu.vor}: ${euroText(mit.cent)}`,
         `Anmeldung ohne ${neu.vor}: ${euroText(ohne.cent)}`,
-        `Für ${neu.vor}: ${euroText(betragCent)}`,
+        eigenerBetragZeile(neu.vor, betragCent),
       ].join('\n'),
     },
   };
@@ -421,14 +430,21 @@ export interface AbsagePlan {
    */
   haupt:
     | (ZahlungNeu & {
-        /** Was vorher bei beiden stand, wenn zwei Zahlungen zusammenkommen (`zusammen`). */
+        /** Was vorher bei beiden stand, wenn zwei Zahlungen zusammenkommen (`stand`). */
         vorherCent: number | null;
         rueckzahlungCent: number;
         /**
-         * **Wer die Zahlung der Anmeldung übernimmt, hatte schon eine eigene** – es gibt je Person nur einen Platz dafür:
-         * beide werden eine, mit diesem Stand. Ohne das ging die eigene samt „bezahlt“ verloren (30.12.2026).
+         * **Das Team hatte den Betrag von Hand geändert** (Alwin, 30.12.2026: „beim Absagen fragen“): um so viel weniger
+         * (negativ: mehr) als nach den Regeln, und was bei jeder Antwort gilt. Fehlt, wenn es nichts zu fragen gibt.
          */
-        zusammen?: {
+        nachlass?: { cent: number; bleibt: boolean; behaltenCent: number; ohneCent: number };
+        /**
+         * Der neue Stand von „bezahlt“ – fehlt, wenn er bleibt, wie er ist. Zwei Fälle:
+         * - **Wer die Zahlung der Anmeldung übernimmt, hatte schon eine eigene.** Es gibt je Person nur einen Platz dafür:
+         *   Beide werden eine. Ohne das ging die eigene samt „bezahlt“ verloren (30.12.2026).
+         * - Ein Nachlass entfällt, und bezahlt ist erst der kleinere Betrag: Dann ist sie wieder offen.
+         */
+        stand?: {
           bezahlt: boolean;
           bezahltAm: string | null;
           zahlart: string | null;
@@ -443,6 +459,9 @@ export interface AbsagePlan {
   letzte: boolean;
 }
 
+/** Was mit einem Betrag von Hand passiert, wenn jemand absagt. */
+export type NachlassWahl = 'behalten' | 'ohne';
+
 const gezahltCent = (z: Zahlung | undefined) => (z?.bezahlt ? (z.betragCent ?? 0) : 0);
 
 export function absagePlan(
@@ -450,6 +469,7 @@ export function absagePlan(
   x: ListenAnmeldung,
   personId: number,
   heute: string,
+  wahl: NachlassWahl = 'behalten',
 ): AbsagePlan {
   const p = x.personen.find((y) => y.personId === personId);
   if (!p) throw new Error('Diese Person gehört nicht zur Anmeldung.');
@@ -492,22 +512,66 @@ export function absagePlan(
     : hauptZahlung.betragCent;
   // Wer wartete, zählte im Betrag nicht: Dann bleibt, was da steht – bei einer eigenen Zahlung genau diese.
   let neu = (eigeneHalter ? eigeneHalter.betragCent : vorherCent) ?? 0;
-  if (p.status === 'aktiv' && kostet) {
+  let nachlass: NonNullable<AbsagePlan['haupt']>['nachlass'];
+  // Bleibt in der Zahlung ein Betrag von Hand stehen, steht hier der nach den Regeln – für die Aufschlüsselung.
+  let regelCent: number | null = null;
+  // Um wie viel weniger das Team dort eingetragen hat (`nachlassVonHand`), 0 = nach den Regeln.
+  let handCent = 0;
+  const gerechnet = p.status === 'aktiv' && kostet;
+  if (gerechnet) {
     const s = soll(e, x, rest, (y) => y.status === 'aktiv', heute);
+    // Eigene Zahlungen zählen mit dem Betrag nach den Regeln: Ein Nachlass dort darf nicht bei der Zahlung der
+    // Anmeldung wieder dazukommen (30.12.2026).
     const eigeneRest = x.zahlungen
       .filter((z) => z !== hauptZahlung && z.personId !== personId && z.personId !== halter)
-      .reduce((summe, z) => summe + (z.betragCent ?? 0), 0);
-    neu = Math.max(0, s.cent - eigeneRest);
+      .reduce((summe, z) => summe + (z.betragCent ?? 0) + (nachlassVonHand(z) ?? 0), 0);
+    const nachRegeln = Math.max(0, s.cent - eigeneRest);
+    // Kommen zwei Zahlungen zusammen, galt der Betrag von Hand bei der Zahlung der Anmeldung nur noch der Absagenden und
+    // geht mit ihr; der bei der eigenen Zahlung bleibt ohne Frage – wie bei allen anderen eigenen Zahlungen.
+    handCent = nachlassVonHand(eigeneHalter ?? hauptZahlung) ?? 0;
+    const behaltenCent = Math.max(0, nachRegeln - handCent);
+    if (!eigeneHalter && handCent !== 0 && nachRegeln > 0)
+      nachlass = {
+        cent: handCent,
+        bleibt: wahl === 'behalten',
+        behaltenCent,
+        ohneCent: nachRegeln,
+      };
+    const bleibt = handCent !== 0 && nachRegeln > 0 && (nachlass?.bleibt ?? true);
+    neu = bleibt ? behaltenCent : nachRegeln;
+    if (bleibt) regelCent = nachRegeln;
   }
   const gezahlt = gezahltCent(hauptZahlung) + gezahltCent(eigeneHalter);
   const rueck = Math.max(0, gezahlt - neu) + gezahltCent(eigene);
   const bezahlt = gezahlt > 0 && gezahlt >= neu;
-  const teilbezahltCent = eigeneHalter && !bezahlt ? gezahlt : 0;
+  // „Bezahlt“ ändert sich, wenn zwei Zahlungen eine werden oder ohne Nachlass mehr zu zahlen ist als bezahlt wurde.
+  const neuerStand = !!eigeneHalter || (!!nachlass && hauptZahlung.bezahlt && gezahlt < neu);
+  const teilbezahltCent = neuerStand && !bezahlt ? gezahlt : 0;
   const quelle = eigeneHalter?.bezahlt ? eigeneHalter : hauptZahlung;
   const geaendert = neu !== (vorherCent ?? 0);
   // Ohne gemeldeten Betrag bleibt alles, wie es ist – sonst stünde dort plötzlich „0,00 €“.
   if (!geaendert && rueck === 0 && uebergabeAn === null && vorherCent === null)
     return { ...basis, uebergabeAn, haupt: null, rueckzahlungOhneRestCent: 0 };
+  // Die alte Zeile „von Hand“ gilt nach dem Rechnen nicht mehr; bleibt der Nachlass, kommt unten eine neue dazu.
+  const bisher = (z: Zahlung) =>
+    gerechnet ? aufschluesselungOhneHand(z.aufschluesselung) : z.aufschluesselung;
+  const aufschluesselung = [
+    // Nie mit „Nachgerückt am …“ beginnen: Das wäre wieder eine eigene Zahlung (`istEigeneZahlung`).
+    ...(bisher(hauptZahlung)
+      ? [bisher(hauptZahlung)]
+      : eigeneHalter
+        ? ['Zahlung der Anmeldung']
+        : []),
+    ...(eigeneHalter && bisher(eigeneHalter) ? [bisher(eigeneHalter)] : []),
+    absageZeile(ganz(p), heute, {
+      neuCent: regelCent ?? (geaendert ? neu : null),
+      nachlass: nachlass ?? (regelCent === null ? null : { cent: handCent, bleibt: true }),
+      rueckzahlungCent: rueck,
+      teilbezahlt: teilbezahltCent
+        ? { gezahltCent: teilbezahltCent, offenCent: neu - teilbezahltCent }
+        : null,
+    }),
+  ].join('\n');
   return {
     ...basis,
     uebergabeAn,
@@ -517,9 +581,10 @@ export function absagePlan(
       betragCent: neu,
       vorherCent,
       rueckzahlungCent: rueck,
-      ...(eigeneHalter
+      ...(nachlass ? { nachlass } : {}),
+      ...(neuerStand
         ? {
-            zusammen: {
+            stand: {
               bezahlt,
               bezahltAm: bezahlt ? quelle.bezahltAm : null,
               zahlart: bezahlt ? quelle.zahlart : null,
@@ -527,22 +592,10 @@ export function absagePlan(
             },
           }
         : {}),
-      aufschluesselung: [
-        // Nie mit „Nachgerückt am …“ beginnen: Das wäre wieder eine eigene Zahlung (`istEigeneZahlung`).
-        ...(hauptZahlung.aufschluesselung
-          ? [hauptZahlung.aufschluesselung]
-          : eigeneHalter
-            ? ['Zahlung der Anmeldung']
-            : []),
-        ...(eigeneHalter?.aufschluesselung ? [eigeneHalter.aufschluesselung] : []),
-        absageZeile(ganz(p), heute, {
-          neuCent: geaendert ? neu : null,
-          rueckzahlungCent: rueck,
-          teilbezahlt: teilbezahltCent
-            ? { gezahltCent: teilbezahltCent, offenCent: neu - teilbezahltCent }
-            : null,
-        }),
-      ].join('\n'),
+      aufschluesselung:
+        regelCent === null
+          ? aufschluesselung
+          : aufschluesselungMitHand(aufschluesselung, neu, heute),
     },
   };
 }

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
-import { absagePlan, nachrueckPlan } from '@shared/anmeldung/bewegung';
+import { absagePlan, nachrueckPlan, type NachlassWahl } from '@shared/anmeldung/bewegung';
 import { anmeldungenAus, type MitgliedRoh } from '@shared/anmeldung/liste';
 import { STICHTAG, e, mitglieder, stand } from '@shared/anmeldung/liste.testdaten';
+import { aufschluesselungMitHand } from '@shared/anmeldung/zahlung';
 import { absagenLassen, nachrueckenLassen } from './bewegung';
 
 /**
@@ -203,6 +204,39 @@ describe('absagenLassen', () => {
         .map(([, init]) => (JSON.parse(String(init!.body)) as { fields: object }).fields);
       expect(rueck).toEqual([expect.objectContaining({ [x.ctFelder.bezahlt]: lenaBezahlt })]);
       expect(zahlungen()).toEqual(vorher);
+    },
+  );
+
+  // 2 € von Hand statt 12 €, bezahlt. Bleibt der Nachlass: 0 €. Ohne: 6 €, davon 2 € bezahlt – also wieder offen.
+  it.each<[number, NachlassWahl, string, string]>([
+    [LENA, 'behalten', '0,00 €', '1'],
+    [LENA, 'ohne', '6,00 €', '0'],
+    [JONAS, 'behalten', '0,00 €', '1'],
+    [JONAS, 'ohne', '6,00 €', '0'],
+  ])(
+    'Betrag von Hand, bezahlt (%i sagt ab, %s) → %s; Rückgängig stellt Betrag, Vermerk und „bezahlt“ her',
+    async (wer, wahl, betrag, bezahlt) => {
+      const x = e();
+      const f = x.ctFelder;
+      const roh = mitglieder('AAAAAA', [true, true], JONAS, { bezahlt: true });
+      for (const y of roh[0].fields!) {
+        if (Number(y.id) === f.betrag) y.value = '2,00 €';
+        if (Number(y.id) === f.aufschluesselung)
+          y.value = aufschluesselungMitHand(y.value as string, 200, HEUTE);
+      }
+      laden(roh);
+      const wo = (id: number) =>
+        [f.betrag, f.aufschluesselung, f.bezahlt, f.bezahltAm, f.zahlart].map((k) => feld(id, k));
+      const vorher = [wo(JONAS), wo(LENA)];
+      const plan = absagePlan(x, anmeldung(x), wer, HEUTE, wahl);
+      const zurueck = await absagenLassen(165, x, plan);
+      const bleibt = wer === LENA ? JONAS : LENA;
+      expect([feld(bleibt, f.betrag), feld(bleibt, f.bezahlt)]).toEqual([betrag, bezahlt]);
+      expect(feld(bleibt, f.zahlart)).toBe(bezahlt === '1' ? 'Bar' : null);
+      await zurueck();
+      const nachher = [wo(JONAS), wo(LENA)];
+      const leer = (v: unknown) => (v === '0' || v === '' ? null : v);
+      expect(nachher.map((z) => z.map(leer))).toEqual(vorher.map((z) => z.map(leer)));
     },
   );
 

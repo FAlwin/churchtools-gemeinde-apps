@@ -21,8 +21,12 @@ export function systemfeldAnlage(f: (typeof SYSTEMFELDER)[number]) {
 }
 
 /**
- * `ctFelder` auf die Felder der Kopie umschreiben. Zuordnung über den **Namen** (in einer Gruppe eindeutig);
- * fehlt ein Name in der Kopie, wirft es – lieber kein Kopieren als Antworten im falschen Feld.
+ * `ctFelder` auf die Felder der Kopie umschreiben. Zuordnung über den **Namen**; fehlt ein Name in der Kopie, wirft es –
+ * lieber kein Kopieren als Antworten im falschen Feld.
+ *
+ * Unsere Namen sind untereinander eindeutig (`ctFeldName`). Legt die Gemeinde danach ein eigenes Feld mit demselben Namen
+ * an, kopiert ChurchTools beide – dann gilt die Reihenfolge der Nummern: das erste bleibt das erste. Sonst zeigte die Kopie
+ * auf das Feld der Gemeinde und änderte es beim nächsten Speichern (H2).
  */
 export function felderNeuZuordnen(
   ctFelder: Record<string, number>,
@@ -30,11 +34,18 @@ export function felderNeuZuordnen(
   neuFelder: { id: number; name: string }[],
 ): Record<string, number> {
   const nameVon = new Map(altFelder.map((f) => [f.id, f.name]));
-  const idVon = new Map(neuFelder.map((f) => [f.name, f.id]));
+  const nummern = (felder: { id: number; name: string }[], name: string) =>
+    felder
+      .filter((f) => f.name === name)
+      .map((f) => f.id)
+      .sort((a, b) => a - b);
   const out: Record<string, number> = {};
   for (const [schluessel, altId] of Object.entries(ctFelder)) {
     const name = nameVon.get(altId);
-    const neu = name === undefined ? undefined : idVon.get(name);
+    const neu =
+      name === undefined
+        ? undefined
+        : nummern(neuFelder, name)[nummern(altFelder, name).indexOf(altId)];
     if (neu === undefined) {
       throw new Error(`Das Feld „${name ?? schluessel}“ fehlt in der Kopie.`);
     }

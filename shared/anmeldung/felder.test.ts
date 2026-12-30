@@ -43,6 +43,18 @@ describe('Gruppenfelder (A3, #486)', () => {
     ).toEqual({ betrag: 90, bezahlt: 91 });
   });
 
+  it('ein Feld der Gemeinde mit demselben Namen bekommt unsere Nummer nicht (H2)', () => {
+    const felder = (ab: number) => [
+      { id: ab, name: 'Stamm' },
+      { id: ab + 5, name: 'Stamm' },
+    ];
+    expect(felderNeuZuordnen({ stamm: 33 }, felder(33), felder(90))).toEqual({ stamm: 90 });
+    // Auch wenn ChurchTools sie andersherum liefert – es zählt die Nummer.
+    expect(felderNeuZuordnen({ stamm: 38 }, felder(33), felder(90).reverse())).toEqual({
+      stamm: 95,
+    });
+  });
+
   it('fehlt ein Feld in der Kopie → Fehler statt Antworten im falschen Feld', () => {
     expect(() =>
       felderNeuZuordnen(

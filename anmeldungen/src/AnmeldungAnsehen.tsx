@@ -21,6 +21,7 @@ import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { euroText } from '@shared/anmeldung/preis';
 import { zahlungTitel } from '@shared/anmeldung/zahlung';
 import { fragen } from '@shared/anmeldung/druckliste';
+import { eigeneZeilen } from '@shared/anmeldung/eigeneFelder';
 import { adresseText } from '@shared/anmeldung/adresse';
 import { anredeVonPerson } from '@shared/anmeldung/anrede';
 import { unterschriftLesen } from '@shared/anmeldung/unterschrift';
@@ -508,6 +509,8 @@ export function AnmeldungAnsehen({
                       ? [{ frage: adresse.frage, text: adresseText(p.adresse) }]
                       : []),
                     ...antwortZeilen(e.formular.person, p.werte, e.ctFelder),
+                    // H2: was die Gemeinde in ChurchTools selbst einträgt (z. B. „Stamm“) – nur, wenn ausgefüllt.
+                    ...eigeneZeilen(e, p.werte),
                   ]}
                 />
                 <div className={a.personAktionen}>

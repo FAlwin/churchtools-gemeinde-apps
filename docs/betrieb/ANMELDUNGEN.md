@@ -193,7 +193,16 @@ ausgeblendet, ebenso das Geburtsdatum); ihre Summe zählt jede Anmeldung einmal.
 wie die Wahl der Druckliste in den Einstellungen der Veranstaltung – gespeichert wird nur, was von der Vorgabe abweicht,
 und nur von dem, der die Veranstaltung bearbeiten darf (alle anderen können umstellen, bis die Seite neu lädt).
 Gelöschte Fragen fallen aus der Wahl, neue stehen hinten; „Wie zu Beginn“ holt die Vorgabe zurück. Eine Kopie der
-Veranstaltung übernimmt die Wahl. **Filter** (R2, 23.11.2026): Neben jeder Spaltenüberschrift (außer Name, Nr., Vor-
+Veranstaltung übernimmt die Wahl. **Eigene Felder aus ChurchTools** (H2, 30.12.2026): Felder, die ihr selbst an der Gruppe
+der Veranstaltung anlegt (z. B. „Stamm“ für die Einteilung), stehen im „⋯ → Spalten“ je Person ganz unten unter
+„Ausgeblendet“, in der Druckliste und in „Neue Ansicht“ in der Gruppe „Eigene Felder aus ChurchTools“ (bei „Eine
+Person“ gibt es kein „Je Person“ – dort stehen sie in der einen Tabelle). Sortieren, Filtern und die Summenzeile gehen wie
+bei einer Frage, im Fenster einer Anmeldung steht der Wert bei der Person, wenn er ausgefüllt ist. Die Erweiterung **zeigt
+sie nur**: Eintragen und Ändern geht in ChurchTools. Umbenennen ändert an der Wahl nichts (gemerkt wird die Nummer des
+Felds), ein gelöschtes Feld fällt still aus Spalten, Filtern und Druckliste. Beim Kopieren einer Veranstaltung nimmt
+ChurchTools auch diese Felder mit, aber mit neuen Nummern – **in der Kopie die Spalte einmal neu anhaken**. Nicht zur Wahl
+stehen die Felder der Erweiterung selbst („Betrag“, „Anmelde-Schlüssel“ …). Sieht jemand ein Feld nicht, fehlt in
+ChurchTools das Recht dafür (Sicherheitsstufe des Felds); die Liste funktioniert trotzdem. **Filter** (R2, 23.11.2026): Neben jeder Spaltenüberschrift (außer Name, Nr., Vor-
 und Nachname, Geburtsdatum, Angemeldet am) steht ein Trichter; er öffnet das Filterfenster direkt dort (am Handy als
 Fenster). Auswahl, Ja/Nein, Ankreuzen, Bezahlt und Status bieten ihre Antworten mit Anzahl an (mehrere angehakt = eine
 davon reicht; die freie Antwort unter ihrer Beschriftung, nicht der getippte Text), Zahlen „ab / bis“ (Betrag in Euro,
@@ -288,7 +297,8 @@ Herunterladen. Vorn stehen die Listen, die zum Formular passen; „＋ weitere�
 bleibt die Spalte leer zum Ausfüllen von Hand):
 
 - **Teilnehmer** – eine Zeile je Person, die Spalten wählt ihr aus den Fragen des Formulars (Alter, Angemeldet von,
-  Telefon, Allergien …), sortiert nach Nachname, Alter oder Anmeldung.
+  Telefon, Allergien …) und aus euren eigenen Feldern in ChurchTools (z. B. „Stamm“), sortiert nach Nachname, Alter oder
+  Anmeldung.
 - **Küche & Allergien** (bei „Allergien & Essen“) – oben die Zahlen (Personen, Kinder unter 12 und unter 3), darunter
   nur, wer einen Hinweis hat.
 - **Zimmer** (bei einer Auswahl im Preis, die Liste heißt dann wie die Auswahl) – je Option die Anmeldungen mit ihren

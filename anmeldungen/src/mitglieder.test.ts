@@ -136,6 +136,17 @@ describe('ladeMitglieder', () => {
     await expect(ladeMitglieder(165)).rejects.toThrow();
   });
 
+  it('H2: die Gruppenfelder kommen mit; nicht lesbar (403) → leer, die Liste bleibt; 502 → wirft', async () => {
+    ct.ctAlleSeiten.mockResolvedValue([mitglied(2, 'active')]);
+    antworten();
+    expect((await ladeMitglieder(165))?.felder?.get(531)?.name).toBeTruthy();
+    antworten({ '/groups/165/memberfields': new ApiError(403, 'nein') });
+    const ohne = await ladeMitglieder(165);
+    expect([ohne?.felder?.size, ohne?.mitglieder.length]).toEqual([0, 1]);
+    antworten({ '/groups/165/memberfields': new ApiError(502, 'weg') });
+    await expect(ladeMitglieder(165)).rejects.toThrow();
+  });
+
   it('Verlauf genau so lang wie die Grenze → gekürzt', async () => {
     ct.ctAlleSeiten.mockResolvedValue([]);
     antworten(

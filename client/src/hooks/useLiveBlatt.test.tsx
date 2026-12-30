@@ -424,6 +424,25 @@ describe('useLiveBlatt', () => {
     expect([ct.pos, ...wo(result)]).toEqual([2, 1, 1]);
   });
 
+  it('quer war das rechte Lied gewählt: Nach dem Drehen auf hochkant führt Zurück zu ihm, nicht zum linken', async () => {
+    landscape.mockReturnValue(true);
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    act(() => result.current.nav.setActivePage(1));
+    expect([ct.pos, ...wo(result)]).toEqual([2, 0, 1]);
+    const c = result.current.live.punkte.find((p) => p.id === PUNKT.liedC)!;
+    act(() => result.current.live.schalte(c, c.id));
+    await ruhe();
+    expect([ct.pos, ...wo(result)]).toEqual([4, 1, 2]);
+    drehe(hook, false);
+    expect(result.current.live.zurueckNimmtMit).toBe(true);
+    act(() => result.current.nav.prev());
+    await ruhe();
+    drehe(hook, false);
+    expect([ct.pos, ...wo(result)]).toEqual([2, 1, 1]);
+  });
+
   it('quer am letzten Paar geschaltet, dann hochkant gedreht: Zurückwischen nimmt Live mit zurück', async () => {
     landscape.mockReturnValue(true);
     const hook = blatt();

@@ -31,14 +31,16 @@ export function useHeftSeiten({
   dunkel,
   onDocError,
 }: Args) {
-  const jetzt = { sig: songsSig, songs, punkte };
+  const jetzt = { sig: songsSig, songs, punkte, settings };
   const stream = useChartStream({ songs, songsSig, punkte, settings, logo, rolle, dunkel });
+  const seitenHeft = geltendesHeft(stream?.heft, jetzt);
   const { heft, ...seiten } = useSetlistPages({
     chordPdfData: stream?.data ?? null,
     chordOwners: stream?.owners ?? [],
     chordDunkel: stream?.dunkel ?? false,
-    heft: geltendesHeft(stream?.heft, jetzt),
-    settings,
+    heft: seitenHeft,
+    // Es gelten die aktuellen; ein eben entferntes Lied behält seine (Notenblatt statt Akkorde), bis die Seiten neu sind.
+    settings: { ...seitenHeft.settings, ...settings },
     onDocError,
   });
   return { ...seiten, punkteJeLied: geltendesHeft(heft, jetzt).punkte };

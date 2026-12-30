@@ -1,4 +1,5 @@
 import type { SetlistSong } from '@shared/types/index';
+import type { SongSettings } from './chartSettings';
 
 /**
  * **Das Liederheft, zu dem ein Satz Seiten gehört.** Ändert sich der Ablauf beim Spielen, sind Lieder und Punkte sofort neu,
@@ -11,6 +12,8 @@ export interface Heft {
   songs: SetlistSong[];
   /** Zu jedem Lied die ID seines Ablaufpunkts, in derselben Reihenfolge. */
   punkte: readonly number[] | undefined;
+  /** Einstellungen der Lieder von damals: Fällt eines weg, kennt die Ansicht seine nicht mehr, sein Blatt steht aber noch da. */
+  settings: Record<number, SongSettings>;
 }
 
 /**

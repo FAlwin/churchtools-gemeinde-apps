@@ -109,7 +109,7 @@ export function useChartStream({
         data: doc.output('arraybuffer'),
         owners,
         dunkel,
-        heft: { sig: songsSig, songs, punkte },
+        heft: { sig: songsSig, songs, punkte, settings },
       });
     };
     // Nach dem Zeichnen bauen; `requestIdleCallback` lässt Eingaben zuerst durch, der Timeout sorgt

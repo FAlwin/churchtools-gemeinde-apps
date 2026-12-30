@@ -15,6 +15,8 @@ interface Seite {
   songId: number;
   localPage: number;
 }
+/** Lied 9 zeigt sein hochgeladenes Notenblatt; auf dessen Seite steht 90 statt der 9 seiner Akkorde. */
+const NOTENBLATT = 90;
 let gesetzt: Seite[] = [];
 let zeichnen: (() => void)[] = [];
 vi.mock('@ui/lied/chordPdf', () => ({
@@ -35,7 +37,7 @@ vi.mock('../services/fileDownload', () => ({
   ladeDokument: () => Promise.resolve(new ArrayBuffer(1)),
 }));
 vi.mock('../utils/dokumentSeiten', () => ({
-  dokumentSeiten: () => Promise.resolve([{ liedId: 9 }]),
+  dokumentSeiten: () => Promise.resolve([{ liedId: NOTENBLATT }]),
 }));
 
 const { useHeftSeiten } = await import('./useHeftSeiten');
@@ -47,21 +49,21 @@ const lied = (id: number) =>
     versions: [],
     documents: id === 9 ? [{ fileId: 90, type: 'pdf', name: 'Noten.pdf' }] : [],
   }) as unknown as SetlistSong;
-const settings = Object.fromEntries(
-  [1, 2, 3, 9].map((id) => [
-    id,
-    id === 9 ? { ...DEFAULT_SETTINGS, viewSource: 90 } : { ...DEFAULT_SETTINGS },
-  ]),
-);
+/** Nur die Lieder, die JETZT im Ablauf stehen, haben Einstellungen – wie in der Ansicht nach einer Änderung. */
+const einstellungen = (ids: number[]) =>
+  Object.fromEntries(
+    ids.map((id) => [id, { ...DEFAULT_SETTINGS, ...(id === 9 ? { viewSource: 90 } : {}) }]),
+  );
 /** Ein Ablauf als Liste `[Punkt, Lied]`. */
 type Ablauf = [punkt: number, lied: number][];
+const soll = (a: Ablauf) => a.map(([p, id]) => [p, id === 9 ? NOTENBLATT : id]);
 const args = (a: Ablauf) => {
   const songs = a.map(([, id]) => lied(id));
   return {
     songs,
     songsSig: blattSignatur(songs),
     punkte: a.map(([p]) => p),
-    settings,
+    settings: einstellungen(songs.map((x) => x.id)),
     logo: null,
     rolle: false,
     dunkel: false,
@@ -104,19 +106,48 @@ describe('useHeftSeiten – Punkte und Seiten wechseln gemeinsam', () => {
       initialProps: VORHER,
     });
     await fertigZeichnen();
-    expect(bild(result.current)).toEqual(VORHER);
+    expect(bild(result.current)).toEqual(soll(VORHER));
 
     rerender(nachher);
-    expect(bild(result.current)).toEqual(VORHER);
+    expect(bild(result.current)).toEqual(soll(VORHER));
     // Das PDF ist noch nicht neu gesetzt, ein Zeichnen des alten kann aber schon fertig werden.
     zeichnen.splice(0).forEach((f) => f());
     await act(() => Promise.resolve());
-    expect(bild(result.current)).toEqual(VORHER);
+    expect(bild(result.current)).toEqual(soll(VORHER));
     await schritt();
     expect(gesetzt).toHaveLength(nachher.length);
-    expect(bild(result.current)).toEqual(VORHER);
+    expect(bild(result.current)).toEqual(soll(VORHER));
     await fertigZeichnen();
-    expect(bild(result.current)).toEqual(nachher);
+    expect(bild(result.current)).toEqual(soll(nachher));
+  });
+
+  it('ein Lied mit eigenem Notenblatt fällt weg: bis zum Neuaufbau steht sein Blatt, danach nicht mehr', async () => {
+    const mitBlatt: Ablauf = [[19, 9], ...VORHER];
+    const { result, rerender } = renderHook((a: Ablauf) => useHeftSeiten(args(a)), {
+      initialProps: mitBlatt,
+    });
+    await fertigZeichnen();
+    expect(bild(result.current)).toEqual(soll(mitBlatt));
+    rerender(VORHER);
+    for (let i = 0; i < 6; i++) {
+      zeichnen.splice(0).forEach((f) => f());
+      await act(() => Promise.resolve());
+      expect([soll(mitBlatt), soll(VORHER)]).toContainEqual(bild(result.current));
+    }
+    await fertigZeichnen();
+    await fertigZeichnen();
+    expect(bild(result.current)).toEqual(soll(VORHER));
+  });
+
+  it('der Ablauf wird leer: Seiten und Punkte verschwinden', async () => {
+    const { result, rerender } = renderHook((a: Ablauf) => useHeftSeiten(args(a)), {
+      initialProps: VORHER,
+    });
+    await fertigZeichnen();
+    rerender([]);
+    await fertigZeichnen();
+    await fertigZeichnen();
+    expect(bild(result.current)).toEqual([]);
   });
 
   it('neue Punkt-IDs bei denselben Liedern gelten sofort – neue Seiten entstehen dafür nicht', async () => {
@@ -126,6 +157,6 @@ describe('useHeftSeiten – Punkte und Seiten wechseln gemeinsam', () => {
     await fertigZeichnen();
     const neu: Ablauf = [[21, 1], VORHER[1], VORHER[2]];
     rerender(neu);
-    expect(bild(result.current)).toEqual(neu);
+    expect(bild(result.current)).toEqual(soll(neu));
   });
 });

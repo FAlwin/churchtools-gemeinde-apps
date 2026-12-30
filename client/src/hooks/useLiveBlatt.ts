@@ -135,7 +135,9 @@ export function useLiveBlatt({
   const imFormat = (s: BlattStelle) => stelleImFormat(s, owners.length, maxLeft);
   const zurueck = () => {
     const s = steuerung?.zurueck();
-    if (s) zeigeStelle(s.links, s.aktiv);
+    // Hochkant steht nur EINE Seite da: die des gewählten Lieds, nicht die linke von damals.
+    const hochkant = maxLeft >= owners.length - 1;
+    if (s) zeigeStelle(hochkant ? s.aktiv : s.links, s.aktiv);
   };
 
   // „Nochmal“ gilt nur, solange das Blatt dort steht. Beim Öffnen zählt es als bewegt: Es ist womöglich ein anderes Lied.

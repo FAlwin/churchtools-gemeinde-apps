@@ -4,6 +4,7 @@
  * damit die Seite ohne Instanz zu sehen ist. Fälle: `?demo` (Admin; versteckte, eingerichtete Gruppe + nicht
  * eingerichtete), `?demo=mitglied` (kein Admin, also keine Einstellungen), `?demo=leer` (in keiner Gruppe),
  * `?demo=ohne-modul` (Erweiterung nicht installiert), `?demo=fehler` (ChurchTools antwortet nicht),
+ * `?demo=pruefen` – Einstellungen → Gruppen → „Alle prüfen“ (ER-7b, `./demoPruefen`),
  * `?demo=einrichten-fehler` (Rechte setzen scheitert vorübergehend), `?demo=gesperrt` (am Entwurf schreibt gerade
  * Johann – Mitlesen und Übernehmen, S4-1). Wird nie mitgebaut (siehe `main.tsx`).
  *
@@ -34,6 +35,7 @@ import { praefix } from '@shared/protokolle/tabellenZeile';
 import { neuerToDoVorschlag, vorschlagAblehnen } from '@shared/protokolle/todoVorschlag';
 import { plusTage } from '@shared/ct/datum';
 import { gemeindeZeitzone, heuteImKalender, ortszeitAus } from '@shared/ct/zeit';
+import { pruefenAntwort, pruefenSeeden } from './demoPruefen';
 import { punktVertagen } from '@shared/protokolle/vertagen';
 import { ablehnen, NAECHSTE, neuerVorschlag, VORGEMERKT } from '@shared/protokolle/vorschlaege';
 import type { Block } from '@shared/protokolle/dokument';
@@ -1305,6 +1307,8 @@ function antwort(
   abfrage = new URLSearchParams(),
 ): Antwort {
   if (fall === 'fehler' && pfad.endsWith('/customdatacategories')) return { status: 502 };
+  const eigene = fall === 'pruefen' && pruefenAntwort(methode, pfad, abfrage, RECHTE, DATEN);
+  if (eigene) return eigene;
   if (pfad === '/api/csrftoken') return { status: 200, data: 'demo' };
   if (pfad === '/api/whoami')
     return { status: 200, data: { id: 1, firstName: 'Alwin', lastName: 'Friesen' } };
@@ -1890,6 +1894,7 @@ export function demoStarten(fall: string): void {
   // das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
   const speicher = speicherAnlegen(fall);
+  if (fall === 'pruefen') pruefenSeeden(speicher, MODUL, RECHTE, DATEN);
   // Dateien (Feld „Bild“) lädt `ctHochladen` per `XMLHttpRequest` hoch – nicht über `fetch`. Die Demo nimmt sie an.
   class DemoUpload {
     status = 0;
@@ -1927,6 +1932,8 @@ export function demoStarten(fall: string): void {
       typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
     // Schreiben dauert in ChurchTools spürbar (Einrichten ~10 s) – etwas davon, damit „Wird eingerichtet …“ zu sehen ist.
     if (methode !== 'GET') await new Promise((r) => setTimeout(r, 40));
+    // „Alle prüfen“: so langsam, dass Fortschritt und „Anhalten“ zu sehen sind.
+    else if (fall === 'pruefen') await new Promise((r) => setTimeout(r, 120));
     const a = antwort(fall, speicher, methode, url.pathname, rumpf, url.searchParams);
     if (!a) return new Response('{"message":"Nicht im Demo"}', { status: 404 });
     // `/info` kommt von ChurchTools ohne die Hülle `{ data: … }` (gemessen, `shared/ct/info.ts`).

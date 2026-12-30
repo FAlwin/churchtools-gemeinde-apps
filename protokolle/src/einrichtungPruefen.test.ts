@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Befund } from '@shared/ct/einrichtung';
+import { Angehalten, OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
 import { ApiError } from '@ui/ct/fehler';
 import { gruppeEinrichten, type Wahl } from './einrichten';
 import { gruppenPruefen } from './einrichtungPruefen';
@@ -185,5 +186,24 @@ describe('gruppenPruefen', () => {
     expect(p.gruppen[0].abweichungen).toHaveLength(1);
     expect(ct.aufrufe.filter((a) => a.includes('/groups/11/'))).toEqual([]);
     expect(ct.aufrufe.filter((a) => !a.startsWith('GET '))).toEqual([]);
+  });
+
+  it('meldet den Fortschritt in Gruppen und lässt sich schon bei der ersten anhalten', async () => {
+    const schritte: string[] = [];
+    let halt = false;
+    const lauf: Lauf = {
+      ...OHNE_WARTEN,
+      fortschritt: (fertig, von) => schritte.push(`${fertig}/${von}`),
+      pruefeHalt: () => {
+        if (halt) throw new Angehalten();
+      },
+    };
+    await gruppenPruefen(MODUL, lauf);
+    expect(schritte).toEqual(['0/2', '1/2']);
+    ct.aufrufe.length = 0;
+    await expect(
+      gruppenPruefen(MODUL, { ...lauf, fortschritt: () => (halt = true) }),
+    ).rejects.toBeInstanceOf(Angehalten);
+    expect(ct.aufrufe.filter((a) => a.includes('/roles'))).toEqual([]);
   });
 });

@@ -1513,6 +1513,38 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 
 </details>
 
+### TF-PROT-41 · „Alle prüfen“ über alle Gruppen
+
+**Das brauchst du:** In der Test-Instanz ein **Admin**-Konto und mindestens drei eingerichtete Gruppen, davon eine
+versteckte. Vorbereiten darfst du nur an diesen Test-Gruppen: in einer eine neue Rolle ohne Stufe anlegen, in einer
+anderen einer Rolle ein Recht an der Ablage „Mitarbeit“ wegnehmen.
+
+**Das muss passieren:** Die Seite nennt genau die vorbereiteten Abweichungen, ändert selbst nichts und zeigt nach dem
+Speichern im Fenster die Gruppe neu.
+
+1. **Einstellungen** → **Gruppen** → **Alle prüfen**: Erst „Wird geprüft … n von m“ mit **Anhalten**, dann die
+   Zusammenfassung („3 Gruppen geprüft · 2 mit Abweichung“). Gruppen mit Abweichung stehen oben, die stimmigen
+   zusammengeklappt.
+2. Die Gruppen mit Abweichung aufklappen: je ein verständlicher Satz („… noch keine Stufe“, „Rolle „…“ (Stufe „…“): Es
+   fehlt …“). Steht oben „… kann ChurchTools hier nicht nennen“? Das bitte melden (mit den Namen der Rechte).
+3. **Gruppe öffnen …** → Fenster schließen ohne Speichern: Nichts wird neu geprüft.
+4. **Gruppe öffnen …** → **Speichern**: Nur diese Gruppe zeigt „wird geprüft …“ und danach „stimmt“.
+5. **Noch einmal prüfen**, dabei **Anhalten**: „Angehalten …“, **Weiter prüfen** fängt von vorn an.
+6. **‹ Gruppen**: zurück in die Liste.
+7. Eine Rolle in „Gruppe einrichten“ auf **Kein Zugriff** stellen und ihr in ChurchTools von Hand „Daten sehen“ an der
+   Ablage „Protokolle“ geben: Nach **Noch einmal prüfen** steht das unten unter „Zur Kenntnis“, die Gruppe stimmt
+   trotzdem.
+8. Hell und dunkel, PC und 375 px: nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `protokolle/src/AllePruefen.tsx`, `protokolle/src/einrichtungPruefen.ts`, `protokolle/src/pruefSaetze.ts`, `shared/protokolle/einrichtungSoll.ts`, `protokolle/src/Verwaltung.tsx`, `protokolle/src/demoPruefen.ts`
+- **Automatisiert:** größtenteils – `protokolle/src/einrichtungPruefen.test.ts`, `protokolle/src/AllePruefen.test.tsx`, `shared/protokolle/einrichtungSoll.test.ts`; **nur von Hand:** echtes ChurchTools (ob es die Gruppenrechte nennt, Zahl und Dauer der Abrufe), Aussehen
+- **Historie:** 30.12.2026 angelegt (ER-7b); in der Demo `?demo=pruefen` durchgeklickt, in der Test-Instanz noch nicht.
+
+</details>
+
 ### TF-PROT-42 · Vertagte Punkte: Vorschlag, Übernehmen mit Notizen, Vermerk „vertagt“
 
 **Das brauchst du:** Vorerst die **Demo** (den Knopf „Vertagen“ am Punkt gibt es noch nicht): im normalen Fall stehen die im

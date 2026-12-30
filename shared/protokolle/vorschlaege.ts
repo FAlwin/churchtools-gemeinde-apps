@@ -55,7 +55,21 @@ export interface VorschlagVerlauf {
     | 'angenommen'
     | 'imProtokoll'
     | 'abgelehnt'
-    | 'zurueckgezogen';
+    | 'zurueckgezogen'
+    /** Ein Punkt wurde aufs nächste Mal vertagt (`vertagen.ts`). */
+    | 'vertagt';
+}
+
+/** Woher ein vertagter Punkt kommt (`vertagen.ts`). */
+export interface Vertagt {
+  /** Kopf-ID des alten Protokolls. */
+  sitzung: string;
+  /** Block-ID der Überschrift dort. */
+  punkt: string;
+  /** Beginn dieser Sitzung (ISO). */
+  beginn: string;
+  /** Wie oft bis dahin vertagt – beim ersten Mal 1. */
+  mal: number;
 }
 
 export interface Vorschlag {
@@ -76,6 +90,27 @@ export interface Vorschlag {
   /** Protokoll (Kopf-ID), in dem der Punkt steht – nur bei `imProtokoll`. */
   sitzung: string | null;
   verlauf: VorschlagVerlauf[];
+  /**
+   * Ein vertagter Punkt – **freiwilliger** Zusatz, gelesen nur über `vertagtVon`. Kein eigener `stand`: Ältere Fassungen
+   * verwürfen den ganzen Wert.
+   */
+  vertagt?: Vertagt;
+}
+
+/** Der Zusatz „vertagt“, streng gelesen – ein kaputtes Feld gilt als fehlend, der Vorschlag bleibt ein Vorschlag. */
+export function vertagtVon(v: { vertagt?: unknown }): Vertagt | null {
+  const x = v.vertagt as Partial<Vertagt> | null | undefined;
+  return !!x &&
+    typeof x.sitzung === 'string' &&
+    !!x.sitzung &&
+    typeof x.punkt === 'string' &&
+    !!x.punkt &&
+    typeof x.beginn === 'string' &&
+    !Number.isNaN(Date.parse(x.beginn)) &&
+    Number.isInteger(x.mal) &&
+    x.mal! >= 1
+    ? (x as Vertagt)
+    : null;
 }
 
 export const TITEL_MAX = 120;
@@ -203,8 +238,8 @@ export function neuerVorschlag(q: {
 
 /** Ein Vorschlag, der schon entschieden ist, bleibt, wie er ist – wer ihn ändern will, bekommt einen Fehler. */
 export class SchonEntschieden extends Error {
-  constructor() {
-    super('Über diesen Vorschlag hat die Leitung schon entschieden.');
+  constructor(text = 'Über diesen Vorschlag hat die Leitung schon entschieden.') {
+    super(text);
   }
 }
 const nurOffen = (v: Vorschlag): void => {
@@ -317,15 +352,18 @@ export function imProtokoll(
  * - Eine bestimmte Sitzung, die noch kommt (auch ein begonnenes Protokoll von gestern): diese.
  * - Vorgemerkt (W17): keiner – `null`, und er rutscht nicht weiter.
  * - Sonst die nächste ab heute (bzw. nach `nach`) – `null`, wenn keine festgelegt ist („Nächste Sitzung“).
+ * - Ein vertagter Punkt gehört nie zu der Sitzung, aus der er kommt – auch wenn deren Beginn später verschoben wird.
  */
 export function zielSitzung(
-  v: Pick<Vorschlag, 'ziel'>,
+  v: Pick<Vorschlag, 'ziel' | 'vertagt'>,
   kommend: readonly Sitzung[],
   heute: string,
   zeitzone: string,
 ): Sitzung | null {
   const z = v.ziel;
   if (z.art === 'vorgemerkt') return null;
+  const herkunft = vertagtVon(v)?.sitzung;
+  if (herkunft) kommend = kommend.filter((s) => s.kopf?.sitzung !== herkunft);
   const da = genau(z, kommend);
   if (da) return da;
   const nach = z.art === 'naechste' ? z.nach : z.beginn;
@@ -338,9 +376,12 @@ export function zielSitzung(
   );
 }
 
-/** Wer darf hier was? Mitglied: eigene, offene ändern/zurückziehen. Leitung: offene entscheiden. */
-export function darfAendern(v: Pick<Vorschlag, 'stand' | 'von'>, ich: number): boolean {
-  return v.stand === 'offen' && v.von === ich;
+/**
+ * Wer darf hier was? Mitglied: eigene, offene ändern/zurückziehen. Leitung: offene entscheiden. Ein vertagter Punkt lässt
+ * sich so nie ändern oder zurückziehen – sonst strich ihn „Schreibt mit“; streichen (ablehnen) darf nur die Leitung.
+ */
+export function darfAendern(v: Pick<Vorschlag, 'stand' | 'von' | 'vertagt'>, ich: number): boolean {
+  return v.stand === 'offen' && v.von === ich && !vertagtVon(v);
 }
 
 export interface VorschlagGruppe {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adresseInInstanz, sichererLink } from './sichereAdresse';
+import { adresseInInstanz, mitSchraegstrichen, sichererLink } from './sichereAdresse';
 
 /** Die eine Prüfung für Adressen aus fremden Daten (#849). */
 describe('sichererLink', () => {
@@ -40,6 +40,18 @@ describe('sichererLink', () => {
     for (const a of [null, undefined, 7, '', 'www.example.org', '/relativ'])
       expect(sichererLink(a)).toBeNull();
   });
+});
+
+it('http(s) ohne // nie – als href wäre es relativ', () => {
+  for (const a of ['https:gemeinde.de', 'https:/gemeinde.de', 'http:gemeinde.de'])
+    expect(sichererLink(a)).toBeNull();
+});
+
+it('Gespeichertes ohne // bekommt die Striche, alles andere bleibt', () => {
+  expect(mitSchraegstrichen('https:gemeinde.de')).toBe('https://gemeinde.de/');
+  expect(mitSchraegstrichen('http:/gemeinde.de/a')).toBe('http://gemeinde.de/a');
+  for (const a of ['https://gemeinde.de', 'mailto:a@b.de', 'javascript:alert(1)', 'www.x.de'])
+    expect(mitSchraegstrichen(a)).toBe(a);
 });
 
 describe('adresseInInstanz', () => {

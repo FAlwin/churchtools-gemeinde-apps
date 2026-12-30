@@ -12,6 +12,8 @@ export function nachbau(start: Record<number, number[]>, namen: Record<number, s
   const gruppen = new Set([...eltern.keys(), ...[...eltern.values()].flat()]);
   const name = new Map<number, string>(Object.entries(namen).map(([k, v]) => [Number(k), v]));
   const status = new Map<number, number>();
+  /** Zahl der Mitglieder je Gruppe – nur für „ist sie noch leer?“. */
+  const mitglieder = new Map<number, number>();
   const log: string[] = [];
   const panne = {
     setzenOhneWirkung: false,
@@ -53,6 +55,10 @@ export function nachbau(start: Record<number, number[]>, namen: Record<number, s
       if (!anlegenPanne.loeschenOhneWirkung) gruppen.delete(id);
       return Promise.resolve();
     },
+    istLeer: (id) =>
+      Promise.resolve(
+        !(mitglieder.get(id) ?? 0) && ![...eltern.values()].some((oben) => oben.includes(id)),
+      ),
     gruppe: (id) =>
       Promise.resolve(
         gruppen.has(id) ? { name: name.get(id) ?? '', statusId: status.get(id) ?? 1 } : null,
@@ -66,6 +72,7 @@ export function nachbau(start: Record<number, number[]>, namen: Record<number, s
       return Promise.resolve();
     },
     nichtUebernommen: (was) => new Error(`nicht übernommen: ${was}`),
+    halt: (text) => new Error(text),
   };
-  return { z, eltern, gruppen, name, status, log, panne, anlegenPanne };
+  return { z, eltern, mitglieder, gruppen, name, status, log, panne, anlegenPanne };
 }

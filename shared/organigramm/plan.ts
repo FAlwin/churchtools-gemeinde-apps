@@ -222,6 +222,13 @@ export type Schritt =
        * ist dann nicht ausführbar – sonst hinge „Alle nacheinander“ jedes Mal genau hier fest. Im Plan neu wählen.
        */
       zielFehlt?: true;
+      /** ALLE sichtbaren Obergruppen von heute – der Schritt löst von jeder (außer dem Ziel), also nennt der Text jede. */
+      vorher: number[];
+      /**
+       * Hängt auch unter einer Gruppe, die man nicht sehen darf (O10-4). Von ihr lösen geht nicht: ChurchTools nennt sie beim
+       * Umhängen nicht. Sie bleibt; der Schritt gilt trotzdem als erledigt, sonst stünde er für immer offen da.
+       */
+      verborgen?: true;
     }
   | { art: 'name'; id: number; name: string; erledigt: boolean; wartetAuf: null }
   | {
@@ -311,7 +318,10 @@ export function umbauSchritte(
     const id = Number(k);
     if (!h.gruppen.some((g) => g.id === id)) continue;
     const e = aufgeloest(roh);
-    const jetzt = h.eltern.get(id) ?? [];
+    const alle = h.eltern.get(id) ?? [];
+    const vorher = alle.filter((x) => h.gruppen.some((g) => g.id === x));
+    // Was nicht zu sehen ist, zählt nur, wenn es selbst das Ziel ist.
+    const jetzt = alle.filter((x) => x === e || vorher.includes(x));
     const erledigt = e === null ? jetzt.length === 0 : jetzt.length === 1 && jetzt[0] === e;
     s.push({
       art: 'um',
@@ -320,6 +330,8 @@ export function umbauSchritte(
       erledigt,
       wartetAuf: erledigt ? null : wartet(e),
       ...(!erledigt && fehlt(e) ? { zielFehlt: true } : {}),
+      vorher,
+      ...(alle.length > jetzt.length ? { verborgen: true } : {}),
     });
   }
   for (const [k, name] of Object.entries(a.namen)) {

@@ -477,12 +477,15 @@ neue Versionsnummer.
 1. Nach einem Release die App öffnen (oder offen lassen).
 2. Im Hinweis unten auf **Jetzt laden** tippen.
 3. Unten auf **Einstellungen** und ganz unten die Versionsnummer ansehen.
+4. Beim nächsten Release: App offen lassen, kurz in eine andere App und zurück, etwas warten → der Hinweis kommt von
+   selbst. **Später** tippen, dann **Einstellungen** → **Nach Updates suchen**: „Neue Version gefunden“, der Hinweis ist
+   wieder da, **Jetzt laden** lädt die neue Version.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/hooks/useUpdateCheck.ts`, `client/src/components/UpdateBanner.tsx`, `server/src/services/updateCheck.ts`
-- **Automatisiert:** teilweise – `server/src/services/updateCheck.test.ts`
+- **Betrifft:** `client/src/hooks/useUpdateCheck.ts`, `client/src/hooks/useSwUpdate.tsx`, `client/src/components/UpdateBanner.tsx`, `server/src/services/updateCheck.ts`
+- **Automatisiert:** teilweise – `server/src/services/updateCheck.test.ts`, `client/src/hooks/useSwUpdate.test.tsx`
 - **Historie:** –
 
 </details>

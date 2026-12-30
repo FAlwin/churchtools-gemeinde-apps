@@ -58,6 +58,11 @@ interface LogRoh {
   message?: string;
 }
 
+/** Mehr Zeilen je Seite nimmt `GET /logs` nicht an (101 → 400, gemessen 30.12.2026). */
+const LOG_JE_SEITE = 100;
+/** Weiter zurück wird nie geblättert. Im Normalfall sind es wenige Seiten: Bei Älterem als dem Senden ist Schluss. */
+const LOG_HOECHSTENS_SEITEN = 50;
+
 /**
  * **Senden** – je Person eine Mail, danach im Protokoll nachgelesen: `bestaetigt` = an so viele der Adressen steht dort
  * „Speichere Mail an …“ (seit dem Senden); `null`, wenn das Protokoll nicht lesbar ist (fehlendes Recht, vorübergehend)
@@ -107,22 +112,31 @@ export async function mailSenden(
 }
 
 /**
- * Wie viele der Adressen stehen seit `ab` im Protokoll („Speichere Mail an …“) – `null`, wenn es nicht lesbar ist **oder
- * niemand eine Adresse hat** (nichts zum Nachprüfen).
+ * Wie viele der Adressen stehen seit `ab` im Protokoll („Speichere Mail an …“) – `null`, wenn es nicht (vollständig)
+ * lesbar ist **oder niemand eine Adresse hat** (nichts zum Nachprüfen).
+ *
+ * `GET /logs` liefert die neuesten Einträge zuerst, seitenweise mit `page` (gemessen 30.12.2026). Geblättert wird, bis alle
+ * Adressen gefunden sind, eine Seite bis vor `ab` reicht oder nichts mehr kommt. Scheitert eine spätere Seite oder reicht
+ * `LOG_HOECHSTENS_SEITEN` nicht, ist das `null` und nicht die bis dahin gezählte Zahl – die sähe aus, als fehlten Mails.
+ * Neue Einträge während des Blätterns schieben alte nach hinten: Dann kommt eine Zeile doppelt, keine geht verloren.
  */
 async function nachlesen(an: readonly MailEmpfaenger[], ab: number): Promise<number | null> {
-  const adressen = an.flatMap((x) => (x.email ? [x.email.toLowerCase()] : []));
-  if (adressen.length === 0) return null;
+  const offen = new Set(an.flatMap((x) => (x.email ? [x.email.toLowerCase()] : [])));
+  const gesucht = offen.size;
+  if (gesucht === 0) return null;
   try {
-    const log = await ctDaten<LogRoh[]>(`/logs?limit=${Math.min(500, an.length * 4 + 20)}`);
-    const gespeichert = log
-      .filter((l) => typeof l.message === 'string' && Date.parse(l.date ?? '') >= ab)
-      .map((l) => l.message!.toLowerCase());
-    return new Set(
-      adressen.filter((mail) =>
-        gespeichert.some((m) => m.startsWith(`speichere mail an ${mail} `)),
-      ),
-    ).size;
+    for (let seite = 1; seite <= LOG_HOECHSTENS_SEITEN; seite++) {
+      const log = await ctDaten<LogRoh[]>(`/logs?limit=${LOG_JE_SEITE}&page=${seite}`);
+      const gespeichert = log
+        .filter((l) => typeof l.message === 'string' && Date.parse(l.date ?? '') >= ab)
+        .map((l) => l.message!.toLowerCase());
+      for (const mail of offen)
+        if (gespeichert.some((m) => m.startsWith(`speichere mail an ${mail} `))) offen.delete(mail);
+      const amEnde = log.length < LOG_JE_SEITE || log.some((l) => Date.parse(l.date ?? '') < ab);
+      if (offen.size === 0 || amEnde) return gesucht - offen.size;
+    }
+    console.warn('Protokoll nach dem Mailversand zu lang zum Nachprüfen');
+    return null;
   } catch (x) {
     console.warn('Protokoll nach dem Mailversand nicht lesbar', x);
     return null;

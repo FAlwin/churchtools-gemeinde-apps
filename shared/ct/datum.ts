@@ -76,10 +76,15 @@ export function wochentagName(tag: string): string {
   return WOCHENTAG_LANG[datum(tag).getUTCDay()];
 }
 
+/** „1. November“ */
+export function tagMonatName(tag: string): string {
+  const d = datum(tag);
+  return `${d.getUTCDate()}. ${MONATE[d.getUTCMonth()]}`;
+}
+
 /** „Sonntag, 1. November“ – ausgeschrieben unter der Uhr der Ablauf-Anzeige (E6b-1). */
 export function tagLang(tag: string): string {
-  const d = datum(tag);
-  return `${WOCHENTAG_LANG[d.getUTCDay()]}, ${d.getUTCDate()}. ${MONATE[d.getUTCMonth()]}`;
+  return `${wochentagName(tag)}, ${tagMonatName(tag)}`;
 }
 
 /** „08. Nov“ – wie die Termine der Musik-App (`mapEvent`: Tag zweistellig, Monat kurz). */

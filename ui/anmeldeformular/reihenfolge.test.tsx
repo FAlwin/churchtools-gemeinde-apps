@@ -354,6 +354,33 @@ describe('Frei gemischt, wenn sich jede Person selbst anmeldet (G2)', () => {
     expect(titel().filter((x) => x === 'Deine Angaben')).toHaveLength(1);
   });
 
+  it('Kontaktfrage hinter der letzten Personenfrage: gemischt bleibt sie in derselben Karte', () => {
+    const roh = gemischt();
+    const ids = folge(roh.formular)
+      .map((f) => f.id)
+      .filter((x) => !['price', 'priv', 'tel'].includes(x));
+    const e = { ...roh, formular: mitFolge(roh.formular, [...ids, 'tel', 'price', 'priv']) };
+    expect(istGemischt(e.formular)).toBe(true);
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
+    expect(imDom()).toEqual(soll(e));
+    const karte = (pfad: string) =>
+      document.querySelector(`[data-pfad="${pfad}"]`)!.closest('section');
+    expect(karte('anmeldung.tel')).toBe(karte('personen.0.birth'));
+    expect(karte('anmeldung.priv')).not.toBe(karte('anmeldung.tel'));
+  });
+
+  it('ungemischt bleibt es wie bisher: eine Frage unter den Personenfragen beginnt eine neue Karte', () => {
+    const roh = mitPreis({ ...neueEinstellungen('freizeit'), wer: 'einzeln' });
+    const e = { ...roh, formular: einordnen(roh.formular, 'note', 'anmeldung', null) };
+    expect(istGemischt(e.formular)).toBe(false);
+    for (const f of e.formular.anmeldung) if (f.id === 'tel') f.unterKasten = true;
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
+    const karte = (pfad: string) =>
+      document.querySelector(`[data-pfad="${pfad}"]`)!.closest('section');
+    expect(imDom().indexOf('anmeldung.tel')).toBeGreaterThan(imDom().indexOf('personen.0.birth'));
+    expect(karte('anmeldung.tel')).not.toBe(karte('personen.0.birth'));
+  });
+
   it('in Schritten: jede Seite in der Reihenfolge der Mischung', () => {
     const roh = gemischt();
     const s2: Feld = { ...bausteinFeld('schritt', 's2'), frage: 'Teil 2' };

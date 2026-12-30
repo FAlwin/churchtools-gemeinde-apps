@@ -438,10 +438,12 @@ export function Baukasten({
   }
 
   /** Ohne `vorId` wechselt nur der Bereich (Adresse), die Stelle bleibt – das gibt es frei sortiert (G2). */
-  function verschieben(feldId: string, bereich: Bereich, vorId: string | null | undefined) {
+  function verschieben(feldId: string, wohin: Bereich, vorId: string | null | undefined) {
     if (vorId === feldId) return;
     feldSichern();
     const fo = formularRef.current;
+    // Frei sortiert bleibt der Bereich – und so wird er auch gespeichert, falls inzwischen ein Baustein dazukam.
+    const bereich = frei && vorId !== undefined ? (bereichVon(fo, feldId) ?? wohin) : wohin;
     const feld = [...fo.anmeldung, ...fo.person].find((x) => x.id === feldId);
     const verbot = feld ? darfVerlegen(lageJetzt(), feld, { bereich, vorId }) : null;
     if (verbot) {

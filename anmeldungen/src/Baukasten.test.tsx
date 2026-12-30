@@ -2891,6 +2891,15 @@ describe('Baukasten (G2): eine Person – alle Felder frei mischen', () => {
     expect(screen.queryByText(/^Nicht hier/)).toBeNull();
   });
 
+  it('Personenfrage zwischen Kontaktfragen ziehen: gespeichert wird sie weiter als Personenfrage', async () => {
+    const { huelle, container } = zeigen(eine());
+    const y = lage(container);
+    fireEvent.dragStart(huelle('f1'), { dataTransfer: dt() });
+    mitY('drop', huelle('tel'), y('tel', 'oben'));
+    await waitFor(() => expect(ff.feldEinordnen).toHaveBeenCalled());
+    expect(ff.feldEinordnen.mock.calls[0]).toEqual([91, 'f1', 'person', 'tel']);
+  });
+
   it('eine Quelle lässt sich nicht hinter ihre Bedingung ziehen – der Grund steht da', () => {
     const e = eine();
     const allergy = e.formular.person.find((f) => f.id === 'allergy')!;

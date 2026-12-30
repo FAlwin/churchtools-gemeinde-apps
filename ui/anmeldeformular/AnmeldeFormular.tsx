@@ -15,7 +15,8 @@ import {
   mehrerePersonen,
   reihe,
 } from '@shared/anmeldung/teilnehmende';
-import { folge } from '@shared/anmeldung/mischen';
+import { folge, istGemischt } from '@shared/anmeldung/mischen';
+import { nieUebersprungen } from '@shared/anmeldung/reihe';
 import { aufteilen } from './abschnitte';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
@@ -456,7 +457,10 @@ export function AnmeldeFormular({
   // Füllt Person 1 selbst aus, stehen ihre Fragen zwischen denen der Anmeldung – meldet sich jede Person selbst an, auch
   // frei gemischt (G2, `folge`). Sonst (Kinder, Login) haben die Personen ihren eigenen Abschnitt.
   const ich = new Set(fuellt && schritt.mitPersonen ? felderVon(0) : []);
-  const unten = new Set(teile.unten);
+  // Gemischt gibt es kein „unter dem Kasten“: Alles steht in einer Karte, nur Preis und Datenschutz schließen ab.
+  const unten = new Set(
+    istGemischt(e.formular) ? teile.unten.filter(nieUebersprungen) : teile.unten,
+  );
   const { kopf, vorher, schluss } = aufteilen(
     folge(e.formular).filter((f) => ich.has(f) || (!personFelder.includes(f) && gezeigt(f))),
     unten,

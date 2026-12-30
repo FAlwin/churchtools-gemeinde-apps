@@ -12,8 +12,8 @@ export interface Abschnitte {
 
 /**
  * **Die Felder einer Seite in Abschnitte teilen** – in ihrer Reihenfolge, auch frei gemischt (G2).
- * `unten`: Anmeldungsfragen hinter dem Kasten oder der letzten Personenfrage (`reihe`). Der Kopf reicht bis dorthin, wo
- * nur noch solche kommen – oder bis zum Preis, wenn er weiter oben steht.
+ * `unten`: was das Formular abschließt – die Anmeldungsfragen hinter dem Kasten (`reihe`), gemischt nur Preis und
+ * Datenschutz. Der Kopf reicht bis dorthin, wo nur noch solche kommen – oder bis zum Preis, wenn er weiter oben steht.
  */
 export function aufteilen(felder: Feld[], unten: ReadonlySet<Feld>): Abschnitte {
   const ende = felder.map((f) => !unten.has(f)).lastIndexOf(true) + 1;

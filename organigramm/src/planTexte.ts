@@ -1,5 +1,5 @@
 import { MAX_ZEICHEN } from '@shared/ct/modulDaten';
-import type { SpeicherGrund } from '@shared/ct/versionierterWert';
+import type { LeseGrund } from './speicher';
 
 /** Wovon die Rede ist – der Plan (O7-2) oder „Was das Organigramm zeigt“ (O7b-7). */
 export interface Gespeichertes {
@@ -24,7 +24,7 @@ export const PLAN: Gespeichertes = { akk: 'den Plan', alt: 'der alte Plan', kate
  * Was beim Laden oder Speichern schiefging (O7-2) – im Ton der Dienstplaner-Texte (`plaetzeTexte`). EINE Stelle für
  * den Plan und „Was das Organigramm zeigt“.
  */
-export function planFehlerText(grund: SpeicherGrund, was: Gespeichertes = PLAN): string {
+export function planFehlerText(grund: LeseGrund, was: Gespeichertes = PLAN): string {
   switch (grund) {
     case 'konflikt':
       return `Ein anderer hat ${was.akk} gerade geändert – nichts überschrieben.`;
@@ -36,6 +36,8 @@ export function planFehlerText(grund: SpeicherGrund, was: Gespeichertes = PLAN):
       return 'ChurchTools antwortet gerade nicht – nicht gespeichert. Bitte gleich noch einmal.';
     case 'nicht-angekommen':
       return `ChurchTools hat es angenommen, nachgelesen steht aber ${was.alt} da.`;
+    case 'unlesbar':
+      return `In der Kategorie „${was.kategorie}“ ist etwas gespeichert, das diese Fassung der Erweiterung nicht lesen kann. Es bleibt unverändert stehen. Meist hilft es, die neueste Fassung zu installieren.`;
     case 'zu-gross':
       return `Das ist zu groß für einen Wert in ChurchTools (höchstens ${MAX_ZEICHEN.toLocaleString('de-DE')} Zeichen).`;
   }

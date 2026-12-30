@@ -70,7 +70,7 @@ describe('Was das Organigramm zeigt – im Speicher der Erweiterung (O7b-7)', ()
     });
   });
 
-  it('ein Wert in anderem Format zählt wie keiner', async () => {
+  it('ein Wert in anderem Format heißt „unlesbar“ – nicht „nichts ausgeblendet“ (30.12.2026)', async () => {
     await speichereSichtbarkeit({ typen: [9], gruppen: [], personen: 'alle' as const }, ALEX, null);
     // Von Hand verdorben: Gruppen fehlen.
     sp.s.werte[0].value = JSON.stringify({
@@ -80,6 +80,12 @@ describe('Was das Organigramm zeigt – im Speicher der Erweiterung (O7b-7)', ()
       von: ALEX,
       inhalt: { typen: [9] },
     });
-    expect(await ladeSichtbarkeit()).toEqual({ ok: true, daten: null });
+    expect(await ladeSichtbarkeit()).toEqual({ ok: false, grund: 'unlesbar', version: 1 });
+    // Ohne die Version nichts überschreiben und nichts danebenlegen, mit ihr bewusst ersetzen.
+    const neu = { typen: [9], gruppen: [], personen: 'alle' as const };
+    expect(await speichereSichtbarkeit(neu, ALEX, null)).toEqual({ ok: false, grund: 'unlesbar' });
+    expect(await speichereSichtbarkeit(neu, ALEX, 1)).toMatchObject({ ok: true });
+    expect(sp.s.werte).toHaveLength(1);
+    expect(await ladeSichtbarkeit()).toMatchObject({ ok: true, daten: { inhalt: neu } });
   });
 });

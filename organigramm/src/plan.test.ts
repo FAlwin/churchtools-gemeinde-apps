@@ -46,14 +46,33 @@ describe('Plan im Speicher der Erweiterung (O7-1)', () => {
     });
   });
 
-  it('ein Wert, der kein Plan ist, zählt wie „kein Plan“', async () => {
+  it('ein Wert, der kein Plan ist, heißt „unlesbar“ – nicht „kein Plan“ (sonst böte die Seite „Plan anlegen“ an)', async () => {
     h.kategorie = KAT;
     sp.s.werte.push({
       id: 1,
       dataCategoryId: KAT,
       value: JSON.stringify({ ...PLAN_ART, version: 1, zeit: 'z', von: ALEX, inhalt: 'Unsinn' }),
     });
-    expect(await ladePlan()).toEqual({ ok: true, daten: null });
+    expect(await ladePlan()).toEqual({ ok: false, grund: 'unlesbar', version: 1 });
+    // Auch Speichern sagt es – beim Anlegen wie mit einer anderen gesehenen Version; nie ein erfundener „neuer Stand“.
+    for (const erwartet of [null, 7])
+      expect(await speicherePlan(KEINE_AENDERUNGEN, ALEX, erwartet)).toEqual({
+        ok: false,
+        grund: 'unlesbar',
+      });
+    expect(await verwerfePlan(7)).toEqual({ ok: false, grund: 'unlesbar' });
+    expect(sp.s.werte).toHaveLength(1);
+  });
+
+  it('jemand speichert ihn mit einer neueren Fassung, während er offen ist: „unlesbar“, kein zweiter Plan daneben', async () => {
+    await speicherePlan(KEINE_AENDERUNGEN, ALEX, null);
+    sp.s.werte[0].value = JSON.stringify({ ...PLAN_ART, fassung: 99, version: 2, inhalt: {} });
+    for (const erwartet of [1, null])
+      expect(await speicherePlan(KEINE_AENDERUNGEN, ALEX, erwartet)).toEqual({
+        ok: false,
+        grund: 'unlesbar',
+      });
+    expect(sp.s.werte).toHaveLength(1);
   });
 
   it('verwerfen mit der gesehenen Version; danach kein Plan', async () => {

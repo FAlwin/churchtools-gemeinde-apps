@@ -300,7 +300,7 @@ beforeEach(() => {
   m.anmeldeBedingungen.mockResolvedValue([]);
   // A9-1: Bestätigungsmails – Recht da, eingerichtet.
   m.darfAblaeufeEinrichten.mockResolvedValue(true);
-  ab.ablaeufeEinrichten.mockResolvedValue();
+  ab.ablaeufeEinrichten.mockResolvedValue(null);
   ab.ablaeufeLesen.mockResolvedValue({
     platz: true,
     warte: true,
@@ -313,6 +313,7 @@ beforeEach(() => {
     anmeldeschluss: null,
     erinnerungen: [],
     zweite: null,
+    vorlage: null,
   });
   // A9-2a: Wer einrichten darf, gleicht ab – hier liefert der Abgleich, was ChurchTools hat.
   ab.ablaeufeAbgleichen.mockImplementation((id: number) => ab.ablaeufeLesen(id));
@@ -552,6 +553,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
       anmeldeschluss: null,
       erinnerungen: [],
       zweite: null,
+      vorlage: null,
     });
     stelle(true, 1);
     zeigen();
@@ -587,6 +589,7 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
         anmeldeschluss: null,
         erinnerungen: [],
         zweite: null,
+        vorlage: null,
         ...x,
       });
 
@@ -1693,6 +1696,7 @@ describe('Löschen (A9-3a)', () => {
       anmeldeschluss: null,
       erinnerungen: [],
       zweite: null,
+      vorlage: null,
       ...x,
     });
   const karte = () => karteIn('Datenschutz');

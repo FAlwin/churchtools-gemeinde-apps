@@ -30,6 +30,8 @@ import { AntwortKnoepfe } from './AntwortKnoepfe';
 import { ErinnerungWahl } from './ErinnerungWahl';
 import { ZweiteMailWahl } from './ZweiteMailWahl';
 import { TeamMailWahl } from './TeamMailWahl';
+import { MailVorlageWahl, useMailVorlagen, vorschauVorlage } from './MailVorlageWahl';
+import { VORLAGEN_HINWEIS } from '@shared/anmeldung/mailVorlage';
 import { alsHtml, TEAM_STANDARD, teamMailTeile, teamMailVon } from '@shared/anmeldung/teamMail';
 import { standardGruss } from '@shared/anmeldung/bewegung';
 import type { TeamMailEinstellung } from '@shared/anmeldung/formular';
@@ -77,6 +79,16 @@ export function MailsFenster({
   const [zweiteEntwurf, setZweiteEntwurf] = useState<ZweiteEntwurf>(() => entwurfAus(stand.zweite));
   const zweite = zweiteAusEntwurf(zweiteEntwurf);
   const [team, setTeam] = useState<TeamMailEinstellung>(() => teamMailVon(e));
+  // G3: Hat bei uns noch niemand gewählt, gilt eine in ChurchTools angehängte – Speichern übernimmt sie.
+  const [vorlage, setVorlage] = useState<number | null>(
+    e.mailVorlage === undefined ? stand.vorlage : e.mailVorlage,
+  );
+  // „ohne“ nach einer von Hand angehängten muss ausdrücklich gespeichert werden – sonst käme sie wieder.
+  const vorlageGeaendert =
+    e.mailVorlage === undefined
+      ? vorlage !== null || stand.vorlage !== null
+      : vorlage !== e.mailVorlage;
+  const vorlagen = useMailVorlagen();
   const leitungStand = useLaden(
     () => leitungsKandidaten(id).then((k) => k.filter((x) => x.leitung)),
     [id],
@@ -174,7 +186,13 @@ export function MailsFenster({
       // Die zweite Mail gibt es nur eingeschaltet – ausgeschaltet hat der Reiter keinen Knopf „Vorschau“.
       const m = art === 'zweite' ? mails.zweite : mails[art];
       if (m) {
-        const r = await vorschauLaden(id, person.personId, m.betreff, m.html);
+        const r = await vorschauLaden(
+          id,
+          person.personId,
+          m.betreff,
+          m.html,
+          vorschauVorlage(vorlagen.vorlagen, vorlage),
+        );
         setVorschau({ ...r, echt: person.echt });
       }
       // Wie beim Speichern (dort bricht es ab): Fehlt eine Spalte, sagt es auch die Vorschau – sonst fehlte die Antwort
@@ -193,7 +211,7 @@ export function MailsFenster({
     try {
       // Erst die Tage (die Routine liest sie aus den Einstellungen), dann die Routinen. Scheitert das Zweite, zieht der
       // Abgleich beim nächsten Öffnen nach.
-      if (tageGeaendert || teamGeaendert)
+      if (tageGeaendert || teamGeaendert || vorlageGeaendert)
         await aendereEinstellungen(id, (x) => {
           const { erinnerungTage: _alt, teamMail: _team, ...rest } = x;
           const neu = tage.filter((n): n is number => n !== null);
@@ -204,10 +222,13 @@ export function MailsFenster({
             ...(teamMail && JSON.stringify(teamMail) !== JSON.stringify(TEAM_STANDARD)
               ? { teamMail }
               : {}),
+            ...(vorlageGeaendert ? { mailVorlage: vorlage } : {}),
           };
         });
-      await ablaeufeEinrichten(id, absender, { ...texte, zweite }, qr);
-      onGespeichert('Mails gespeichert.');
+      const hinweis = await ablaeufeEinrichten(id, absender, { ...texte, zweite }, qr);
+      onGespeichert(
+        hinweis ? `Mails gespeichert. ${VORLAGEN_HINWEIS[hinweis]}` : 'Mails gespeichert.',
+      );
       return;
     } catch (x) {
       setFehler(fehlerMeldung(x).text);
@@ -412,6 +433,14 @@ export function MailsFenster({
             Erscheint als „Name &lt;noreply@churchtools.de&gt;“ – Antworten gehen an diese Person.
             Zur Wahl steht die Leitung der Veranstaltung.
           </p>
+          <MailVorlageWahl
+            wert={vorlage}
+            onWert={(x) => {
+              setVorlage(x);
+              setVorschau(null);
+            }}
+            {...vorlagen}
+          />
         </>
       )}
       {vorschau ? (
@@ -424,6 +453,14 @@ export function MailsFenster({
                 Noch niemand so angemeldet – Betrag, Nr. und Link fehlen in der Vorschau.
               </>
             )}
+            {art !== 'team' &&
+              vorlage !== null &&
+              vorschauVorlage(vorlagen.vorlagen, vorlage) === null && (
+                <>
+                  <br />
+                  Hier ohne die gewählte Gestaltung.
+                </>
+              )}
             {art === 'platz' && qr && !stand.qr && (
               <>
                 <br />

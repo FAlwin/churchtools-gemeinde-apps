@@ -123,6 +123,13 @@ let offenBeimLoeschen: string[];
 let vorherAngemeldet: { person: string; status: 'active' | 'waiting' }[];
 /** Status der Gruppe: 1 freigegeben, 2 Entwurf (dort laufen Routinen nicht – echte Prüfung #866, 05.11.2026). */
 let gruppenStatus: number;
+/**
+ * G3: E-Mail-Vorlagen der Gemeinde, wie am 30.12.2026 gemessen – Quelltext, `403` ohne das Recht, `502` als Aussetzer; was
+ * hier fehlt, gibt es nicht (404, auch beim Schreiben einer Mail). Ohne `templateId` geschrieben, ist die Vorlage weg.
+ */
+let vorlagen: Map<number, string | 403 | 502>;
+/** ChurchTools übernimmt die Mail, aber nicht die Vorlage. */
+let vorlageSchlucken: boolean;
 /** F7a: die Spalten der Gruppe (`/groups/{id}/memberfields`) – Nummer und Name in ChurchTools. */
 let spalten: { id: number; name: string }[];
 
@@ -181,6 +188,8 @@ beforeEach(() => {
   vorherAngemeldet = [];
   gruppenStatus = 1;
   spalten = [];
+  vorlagen = new Map();
+  vorlageSchlucken = false;
   ct.ctAlleSeiten.mockImplementation(async (pfad: string) => {
     const m = /^\/routines\/(\d+)\/runs(\?with_potential_domain_objects=true)?$/.exec(pfad);
     if (!m) throw new Error(`unerwartet: ${pfad}`);
@@ -247,6 +256,12 @@ beforeEach(() => {
         laeufe.push({ routine: r.id, person: v.person, status: 'not-started', schritt: null });
       return { data: { id: r.id } };
     }
+    const v = /^\/htmltemplates\/(\d+)\/html$/.exec(pfad);
+    if (methode === 'GET' && v) {
+      const html = vorlagen.get(Number(v[1])) ?? 404;
+      if (typeof html === 'number') throw new ApiError(html, 'x');
+      return html;
+    }
     const m = /^\/routines\/(\d+)$/.exec(pfad);
     if (methode === 'PATCH' && m) {
       // Nur die Routine wird verschluckt – so prüft der Test das Nachlesen der Routine, nicht das der Standard-Mail.
@@ -275,6 +290,12 @@ beforeEach(() => {
         ...(s as Schritt),
         id: s.id ?? 100 + naechste++,
       }));
+      for (const s of neu) {
+        const nr = s.actionData?.templateId as number | undefined;
+        if (nr && !vorlagen.has(nr)) throw new ApiError(404, `HtmlTemplate ${nr} not found`);
+        if (s.actionKey === 'send-member-email')
+          s.actionData = { ...s.actionData, templateId: vorlageSchlucken ? null : (nr ?? null) };
+      }
       // Das Löschdatum steht im Warte-Schritt direkt vor „entfernen“ – davor warten die Erinnerungen (A9-3b).
       for (const w of neu.filter(
         (s, i) => s.actionKey === 'special:wait' && neu[i + 1]?.actionKey === 'remove-member',
@@ -417,6 +438,7 @@ describe('ablaeufeLesen', () => {
       anmeldeschluss: null,
       erinnerungen: [],
       zweite: null,
+      vorlage: null,
     });
   });
   it('nach dem Einrichten: beide an, Standard-Mail aus, Absender aus ChurchTools', async () => {
@@ -435,6 +457,7 @@ describe('ablaeufeLesen', () => {
       anmeldeschluss: null,
       erinnerungen: [],
       zweite: null,
+      vorlage: null,
     });
   });
   it('abgeschaltet (z. B. beim Archivieren) oder fremd: zählt nicht als eingerichtet', async () => {
@@ -844,7 +867,7 @@ describe('Löschen (A9-3a)', () => {
     mitTermin('2026-07-28');
     await expect(
       ablaeufeEinrichten(165, 7, undefined, undefined, optionen),
-    ).resolves.toBeUndefined();
+    ).resolves.toBeNull();
     expect(ei.anmeldungenIn).toHaveBeenCalledWith(165);
     for (const r of ['active', 'waiting'])
       expect(routine(r).steps[1].actionData.untilDate).toBe('2026-10-28');
@@ -858,7 +881,7 @@ describe('Löschen (A9-3a)', () => {
     });
     await expect(
       ablaeufeEinrichten(165, 9, undefined, undefined, optionen),
-    ).resolves.toBeUndefined();
+    ).resolves.toBeNull();
   });
 
   it('Termin entfernt: Warten und Entfernen fallen weg, Wartende werden beendet statt entfernt', async () => {
@@ -1715,5 +1738,184 @@ describe('Zweite Mail (F7b)', () => {
     vorlage(zweite({ art: 'datum', datum: '2025-05-01' }));
     await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
     expect((await ablaeufeLesen(165)).zweite).toBeNull();
+  });
+});
+
+describe('E-Mail-Vorlage der Gemeinde (G3)', () => {
+  const optionen = { heute: HEUTE, zeitzone: 'Europe/Berlin' };
+  const MIT = '<div>Logo {{body}}</div>';
+  /** Mit Termin (Löschen 15.02.2027), einer Erinnerung und der Wahl aus dem Fenster. */
+  const einst = (x: Partial<OeffentlicheEinstellungen> = {}) => {
+    const e = {
+      ...neueEinstellungen('kinder'),
+      termin: { beginn: '2026-11-15T10:00', ende: '2026-11-15T18:00', ort: '', terminId: 1 },
+      loeschfristMonate: 3,
+      erinnerungTage: [3],
+      ...x,
+    };
+    ei.systemfelderNachziehen.mockResolvedValue(e);
+    return e;
+  };
+  const zweite: ZweiteMail = { wann: { art: 'tage', tage: 3 }, betreff: 'Infos', text: 'Hallo' };
+  const einrichten = (z?: ZweiteMail | null) =>
+    ablaeufeEinrichten(165, 7, z === undefined ? undefined : { zweite: z }, undefined, optionen);
+  const abgleichen = () => ablaeufeAbgleichen(165, HEUTE, 'Europe/Berlin');
+  const routine = (status: string) => [...routinen.values()].find((x) => x.status === status)!;
+  const mails = () =>
+    [...routinen.values()].flatMap((r) =>
+      r.steps.filter((s) => s.actionKey === 'send-member-email'),
+    );
+  const haengt = () => mails().map((s) => s.actionData.templateId);
+  /** Nur die Schreibaufrufe – das Lesen der Vorlage zählt nicht. */
+  const geschrieben = () => aufrufe.filter((a) => !a.startsWith('GET'));
+  /** Jeder Mail-Schritt in jedem Schreiben an eine Routine. */
+  const inJedemPatch = () =>
+    routinenPatches.flatMap((p) =>
+      ((p.steps as Schritt[] | undefined) ?? [])
+        .filter((s) => s.actionKey === 'send-member-email')
+        .map((s) => s.actionData.templateId),
+    );
+
+  it('hängt an allen vier Mails; ohne Wahl wird nichts gefragt und nichts mitgeschickt', async () => {
+    einst();
+    await einrichten(zweite);
+    expect(haengt()).toEqual([null, null, null, null]);
+    expect(aufrufe.some((a) => a.includes('htmltemplates'))).toBe(false);
+    expect(inJedemPatch().every((x) => x === undefined)).toBe(true);
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    expect(await einrichten()).toBeNull();
+    expect(haengt()).toEqual([29, 29, 29, 29]);
+    expect((await ablaeufeLesen(165)).vorlage).toBe(29);
+  });
+
+  it('auch beim Durchlassen und Nachstarten geht sie in jedem Schreiben mit', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten(zweite);
+    const r = routine('active');
+    laeufe = [{ routine: r.id, person: 'Lena', status: 'finished', schritt: null }];
+    routinenPatches = [];
+    // Die zweite Mail fällt weg (Durchlass), Lena wird nachgestartet (Mails aus und wieder an).
+    await einrichten(null);
+    expect(routinenPatches.length).toBeGreaterThan(4);
+    expect(new Set(inJedemPatch())).toEqual(new Set([29]));
+  });
+
+  it('ChurchTools übernimmt sie nicht → Fehler statt „gespeichert“', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    vorlageSchlucken = true;
+    await expect(einrichten()).rejects.toBeInstanceOf(NichtUebernommen);
+  });
+
+  it('Abgleich: passt sie, wird nichts geschrieben; fehlt sie an einer Mail, kommt sie wieder dran', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten(zweite);
+    aufrufe = [];
+    expect((await abgleichen()).vorlagenHinweis).toBeUndefined();
+    expect(geschrieben()).toEqual([]);
+    mails()[2].actionData.templateId = null;
+    await abgleichen();
+    expect(haengt()).toEqual([29, 29, 29, 29]);
+  });
+
+  it('ausdrücklich „ohne“: eine von Hand angehängte kommt weg', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: null });
+    await einrichten();
+    mails()[0].actionData.templateId = 29;
+    await abgleichen();
+    expect(new Set(haengt())).toEqual(new Set([null]));
+  });
+
+  it('nichts gewählt, in ChurchTools von Hand angehängt: übernommen, für alle Mails', async () => {
+    vorlagen.set(29, MIT);
+    einst();
+    await einrichten();
+    mails()[0].actionData.templateId = 29;
+    await abgleichen();
+    expect(new Set(haengt())).toEqual(new Set([29]));
+  });
+
+  it('gelöscht: Die Mails gehen ohne sie raus, mit Hinweis – und nicht bei jedem Öffnen neu', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten(zweite);
+    vorlagen.delete(29);
+    // Auch der Durchlass darf die gelöschte nicht mehr nennen (ChurchTools: 404).
+    expect(await einrichten(null)).toBe('weg');
+    expect(new Set(haengt())).toEqual(new Set([null]));
+    expect(mails().every((s) => s.isEnabled)).toBe(true);
+    aufrufe = [];
+    expect((await abgleichen()).vorlagenHinweis).toBe('weg');
+    expect(geschrieben()).toEqual([]);
+  });
+
+  it('nachträglich ohne Stelle für den Text: weg damit – sonst fehlte der ganze Text', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten();
+    vorlagen.set(29, '<div>Nur Logo</div>');
+    expect((await abgleichen()).vorlagenHinweis).toBe('ohneText');
+    expect(new Set(haengt())).toEqual(new Set([null]));
+  });
+
+  it('nicht zu sehen (403): Was hängt, bleibt – auch wenn aus anderem Grund neu geschrieben wird', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten();
+    vorlagen.set(29, 403);
+    einst({ mailVorlage: 29, kontakt: 'neu@x.de' });
+    expect((await abgleichen()).vorlagenHinweis).toBeUndefined();
+    expect(String(mails()[0].actionData.body)).toContain('neu@x.de');
+    expect(new Set(haengt())).toEqual(new Set([29]));
+  });
+
+  it('nicht zu sehen und noch nicht dran: Hinweis, kein Schreiben bei jedem Öffnen; mit dem Recht kommt sie dran', async () => {
+    vorlagen.set(29, 403);
+    einst({ mailVorlage: 29 });
+    expect(await einrichten()).toBe('unsichtbar');
+    expect(new Set(haengt())).toEqual(new Set([null]));
+    aufrufe = [];
+    expect((await abgleichen()).vorlagenHinweis).toBe('unsichtbar');
+    expect(geschrieben()).toEqual([]);
+    vorlagen.set(29, MIT);
+    expect((await abgleichen()).vorlagenHinweis).toBeUndefined();
+    expect(new Set(haengt())).toEqual(new Set([29]));
+  });
+
+  it('ein Aussetzer beim Lesen der Vorlage ändert nichts', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten();
+    vorlagen.set(29, 502);
+    einst({ mailVorlage: 29, kontakt: 'neu@x.de' });
+    aufrufe = [];
+    await expect(abgleichen()).rejects.toMatchObject({ status: 502 });
+    expect(geschrieben()).toEqual([]);
+    expect(new Set(haengt())).toEqual(new Set([29]));
+  });
+
+  it('Kopie: übernimmt eine, die an der früheren Veranstaltung von Hand hing – später nicht noch einmal', async () => {
+    vorlagen.set(29, MIT);
+    einst();
+    await einrichten();
+    for (const r of routinen.values()) {
+      r.gruppe = 99;
+      for (const s of r.steps)
+        if (s.actionKey === 'send-member-email') s.actionData.templateId = 29;
+    }
+    einst({ kopieVon: 99 });
+    await einrichten();
+    const eigene = () =>
+      [...routinen.values()]
+        .filter((r) => r.gruppe === 165)
+        .flatMap((r) => r.steps.filter((s) => s.actionKey === 'send-member-email'));
+    expect(new Set(eigene().map((s) => s.actionData.templateId))).toEqual(new Set([29]));
+    for (const s of eigene()) s.actionData.templateId = null;
+    await einrichten();
+    expect(new Set(eigene().map((s) => s.actionData.templateId))).toEqual(new Set([null]));
   });
 });

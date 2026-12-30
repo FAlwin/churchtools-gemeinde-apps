@@ -333,6 +333,23 @@ in ChurchTools (höchstens 1.000 Zeichen, das Fenster zählt mit). Ändert ihr T
 den Namen, schreibt die Erweiterung die Mails beim nächsten Öffnen der Veranstaltung neu – mit eurem Text und Absender.
 Eine Kopie („Wie eine frühere Veranstaltung“) übernimmt beim Freigeben den eigenen Text der Vorlage.
 
+**Gestaltung der Mails:** Im selben Fenster wählt ihr unter **„Gestaltung“** eine E-Mail-Vorlage eurer Gemeinde, zum Beispiel mit Logo und
+Farben. Sie gilt für alle Mails der Veranstaltung an Gäste: Bestätigung, Warteliste, Erinnerungen und zweite Mail. Mails ans Team gehen
+ohne sie raus.
+
+- **Vorlage anlegen:** in ChurchTools unter **Personen → E-Mails → „Vorlagen verwalten“**, als Vorlage der Gemeinde. Persönliche Vorlagen
+  bietet die Erweiterung nicht an.
+- **Die Stelle für den Text:** In der Vorlage muss `{{body}}` stehen. Dort kommt unser Text hinein. Fehlt es, käme die Mail ohne Text an.
+  Solche Vorlagen lassen sich darum nicht wählen.
+- **Änderungen an der Vorlage gelten sofort,** auch für Veranstaltungen, die schon laufen.
+- **Vorlage gelöscht oder `{{body}}` entfernt:** Die Mails gehen weiter raus, dann ohne Vorlage. Das passiert, sobald jemand aus der Leitung
+  die Veranstaltung öffnet. Die Karte „Mails“ sagt es. Eine Vorlage, mit der schon eine Mail verschickt wurde, lässt ChurchTools nicht
+  mehr löschen.
+- **Recht:** Zum Auswählen braucht ihr in ChurchTools das Recht, E-Mail-Vorlagen der Gemeinde zu benutzen (`use church html templates`).
+  Ohne das Recht bleibt eine gewählte Vorlage bestehen, ihr könnt sie nur nicht ändern.
+- **Bitte nur hier ändern:** Was ihr in ChurchTools an diesen Mails ändert, ersetzt die Erweiterung beim nächsten Öffnen. Einzige Ausnahme:
+  Ist hier noch nichts gewählt, übernimmt sie eine Vorlage, die dort schon an einer der Mails hängt, für alle Mails der Veranstaltung.
+
 **Check-in-Code** (A9-2b): Im Reiter **Bestätigung** schaltet „Check-in-Code (QR) mitschicken“ den Check-in der Gruppe
 in ChurchTools ein – und zugleich dessen eigene Mail „Dein Check-in-Code“ aus. Sonst bekäme jede Person zwei Mails, und
 beim Einschalten bekämen alle schon Angemeldeten eine. Jede Person bekommt ihren Code als Bild in der Bestätigung; wer

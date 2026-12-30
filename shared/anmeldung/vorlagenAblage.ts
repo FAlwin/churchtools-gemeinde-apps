@@ -95,6 +95,8 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   plaetze: 'bleibt',
   loeschfristMonate: 'bleibt',
   erinnerungTage: 'bleibt',
+  // Die Nummer einer Gemeindevorlage – keine Personen.
+  mailVorlage: 'bleibt',
   // Nur Kennungen von Fragen und ein Text – keine Personen (`TeamMailEinstellung`).
   teamMail: 'bleibt',
   ersterSchritt: 'bleibt',

@@ -685,6 +685,8 @@ export interface ZweiteSchritte {
  * kam (Beschreibung der Routine), damit ihre Schritte erkannt werden. Ihre Nummern bleiben nur, wenn sie an **derselben
  * Stelle** bleibt (gleiche Art, gleich viele Erinnerungen davor) – ein Schritt mit Wartenden wandert nie; sonst wird sie
  * neu angelegt, und die alten Schritte fallen weg (Wartende vorher über „bis heute“ weiter, `wegfallendeWarten`).
+ *
+ * G3: `vorlage` – die E-Mail-Vorlage der Gemeinde, an **jeder** Mail und bei **jedem** Schreiben (`mailVorlage.ts`).
  */
 export function routinenSchritte(
   mail: AblaufMail,
@@ -695,6 +697,7 @@ export function routinenSchritte(
   erinnerung: { mail: AblaufMail; liste: readonly Erinnerung[] } | null = null,
   zweite: ZweiteSchritte | null = null,
   vorherWann: ZweiteWann | null = null,
+  vorlage: number | null = null,
 ): RoutinenSchritt[] {
   const f = schrittFolge(vorher, vorherWann);
   const nr = (id: number | undefined) => (id ? { id } : {});
@@ -703,6 +706,7 @@ export function routinenSchritte(
     body: m.html,
     addSignOutUrl: false as const,
     senderId: absenderId,
+    ...(vorlage === null ? {} : { templateId: vorlage }),
   });
   const schritte: RoutinenSchritt[] = [
     {
@@ -795,16 +799,26 @@ export function wegfallendeWarten(
 /**
  * **Erst durchlassen, dann wegnehmen** (gemessen M5-5, M3): die bisherigen Schritte unverändert, nur die wegfallenden
  * Warte-Schritte „bis heute“ und die Mail direkt dahinter aus – so laufen Wartende ohne diese Mail weiter. Danach
- * können die neuen Schritte geschrieben werden. **Nie eine `emailId` mitschicken** (M5-1).
+ * können die neuen Schritte geschrieben werden. **Nie eine `emailId` mitschicken** (M5-1). `vorlage` (G3) wie in den neuen
+ * Schritten: Eine inzwischen gelöschte E-Mail-Vorlage nähme ChurchTools nicht mehr an (404).
  */
 export function durchlassSchritte(
   vorher: readonly SchrittRoh[],
   weg: readonly number[],
   heute: string,
+  vorlage: number | null = null,
 ): Record<string, unknown>[] {
   const fort = new Set(weg);
   return vorher.map((s, i) => {
-    const { emailId: _id, ...daten } = (s.actionData ?? {}) as Record<string, unknown>;
+    const {
+      emailId: _id,
+      templateId: _vorlage,
+      ...rest
+    } = (s.actionData ?? {}) as Record<string, unknown>;
+    const daten =
+      s.actionKey === 'send-member-email' && vorlage !== null
+        ? { ...rest, templateId: vorlage }
+        : rest;
     const nachWeg = i > 0 && fort.has(vorher[i - 1].id) && s.actionKey === 'send-member-email';
     return {
       id: s.id,

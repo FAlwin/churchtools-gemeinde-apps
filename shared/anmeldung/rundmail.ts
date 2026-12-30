@@ -11,10 +11,11 @@ import { tagPunkt } from '../ct/datum';
 import { bankZeilen } from './bezahlung';
 import { fristAn } from './zahlungsziel';
 import { grussZeilen } from './bewegung';
+import { hatAnfrage } from './anfragen';
 import type { OeffentlicheEinstellungen } from './formular';
 import type { ListenAnmeldung } from './liste';
 
-export type RundmailFilter = 'alle' | 'offen' | 'warte';
+export type RundmailFilter = 'alle' | 'offen' | 'warte' | 'angefragt';
 
 export interface RundmailEmpfaenger {
   /** An diese Person schickt ChurchTools – ihre Felder füllen die Platzhalter. */
@@ -27,7 +28,8 @@ export interface RundmailEmpfaenger {
 /**
  * **Wer die Rundmail bekommt** – je Anmeldung eine Person: die erste (bei ihr stehen Kontakt, Betrag und Anmelde-Nr.),
  * hat sie keine E-Mail-Adresse, die nächste mit Adresse. Ohne jede Adresse wird die Anmeldung übersprungen und genannt.
- * Auswahl wie die Filter der Liste: alle, Zahlung offen, Warteliste (mindestens eine Person wartet).
+ * Auswahl wie die Filter der Liste: alle, Zahlung offen, Warteliste (mindestens eine Person wartet), angefragt (H3). Wer nur
+ * angefragt hat, gehört nicht zu „alle“ – „Infos vorab“ sind für die, die kommen.
  */
 export function rundmailEmpfaenger(
   liste: ListenAnmeldung[],
@@ -38,7 +40,9 @@ export function rundmailEmpfaenger(
       ? x.zahlungOffen
       : filter === 'warte'
         ? x.personen.some((p) => p.status === 'wartet')
-        : true;
+        : filter === 'angefragt'
+          ? hatAnfrage(x)
+          : x.personen.some((p) => p.status !== 'angefragt');
   const an: RundmailEmpfaenger[] = [];
   const ohneAdresse: string[] = [];
   for (const x of liste.filter(passt)) {

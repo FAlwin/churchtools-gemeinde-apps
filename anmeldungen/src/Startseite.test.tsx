@@ -110,7 +110,7 @@ function uebersicht(
         beginn: '2026-11-20T18:00',
         betragCent: 6552,
       },
-      { aktiv: 4, wartend: 0, unbezahlt: 3 },
+      { aktiv: 4, wartend: 0, angefragt: 3, unbezahlt: 3 },
     ),
     v({ id: 43, name: 'Workshop', gruppeId: 9, statusId: 2, beginn: '2026-12-05T10:00' }, null),
     v(
@@ -291,6 +291,8 @@ describe('Startseite (A2, #480)', () => {
       within(liste).getAllByText('Anmeldeschluss 30.10. (noch 18 Tage)').length,
     ).toBeGreaterThan(0);
     expect(within(liste).getByText('2 auf der Warteliste')).toBeTruthy();
+    // H3: Angefragte stehen extra.
+    expect(within(liste).getByText('3 angefragt')).toBeTruthy();
   });
 
   it('Gruppen-Filter blendet die Veranstaltungen einer Gruppe aus und wieder ein', () => {

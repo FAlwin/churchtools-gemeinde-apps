@@ -29,6 +29,7 @@ import { angemeldeteId } from '@ui/ct/ich';
 import { personenRoh } from './mitglieder';
 import { personenSuchen, type Gefunden } from '@ui/ct/personen';
 import { mitgliedAnlegen, mitgliedEntfernen, mitgliedOderNichts } from '@ui/ct/mitglieder';
+import { VORGEMERKT } from '@shared/anmeldung/mitgliederstand';
 import {
   ADRESSE_TEILE,
   adresseAus,
@@ -141,6 +142,7 @@ interface MitgliedRoh {
 
 /** Das Mitglied – oder `null`, wenn die Person (noch) nicht in der Gruppe ist (404, gemessen; `@ui/ct/mitglieder`). */
 const mitgliedDa = (id: number, personId: number) => mitgliedOderNichts<MitgliedRoh>(id, personId);
+const istVorgemerkt = (m: MitgliedRoh | null) => m?.groupMemberStatus === VORGEMERKT;
 
 /** Was von Hand angemeldet wird. */
 export interface VonHandPlan {
@@ -239,7 +241,8 @@ export async function vonHandAnmelden(
 
 async function anmelden(id: number, plan: VonHandPlan, heute: string): Promise<VonHandErgebnis> {
   // Schon dabei (auch wartend)? Dann nichts überschreiben – das wäre eine andere Anmeldung.
-  if (plan.person.art === 'da' && (await mitgliedDa(id, plan.person.personId)))
+  const schon = plan.person.art === 'da' ? await mitgliedDa(id, plan.person.personId) : null;
+  if (schon && !istVorgemerkt(schon))
     throw new ApiError(409, 'Diese Person ist schon bei dieser Veranstaltung angemeldet.');
   const { platz } = plan;
   const da: PlatzDa | null =
@@ -296,6 +299,9 @@ async function eintragen(
   }
 
   const wartet = plan.platz.status === 'waiting';
+  // Über den Link abgesagt, in ChurchTools aber erst zum Löschen vorgemerkt (H3): ganz entfernen, sonst lehnt es ab.
+  if (plan.person.art === 'da' && istVorgemerkt(await mitgliedDa(id, personId)))
+    await mitgliedEntfernen(id, personId);
   await mitgliedAnlegen(id, personId, {
     groupTypeRoleId: rolle,
     groupMemberStatus: plan.platz.status,

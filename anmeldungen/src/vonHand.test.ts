@@ -207,6 +207,30 @@ describe('vorhandene Person', () => {
     expect(gruppe.get(HANNA)!.groupMemberStatus).toBe('waiting');
   });
 
+  it('über den Link abgesagt, erst zum Löschen vorgemerkt (H3): ganz entfernt, dann neu aufgenommen', async () => {
+    gruppe.set(HANNA, {
+      groupTypeRoleId: 32,
+      groupMemberStatus: 'to_delete',
+      waitinglistPosition: null,
+      fields: [{ id: NR_FELD, value: 'ALT001' }],
+    });
+    await vonHandAnmelden(GRUPPE, plan(), HEUTE);
+    expect(gruppe.get(HANNA)).toMatchObject({ groupMemberStatus: 'active' });
+    expect(anfragen.map((a) => a.method)).toEqual(['DELETE', 'PUT']);
+    expect(gruppe.get(HANNA)!.fields).toContainEqual({ id: NR_FELD, value: 'HAND01' });
+  });
+
+  it('hat sie nur angefragt, bleibt es bei „schon angemeldet“ – nichts entfernt', async () => {
+    gruppe.set(HANNA, {
+      groupTypeRoleId: 32,
+      groupMemberStatus: 'requested',
+      waitinglistPosition: null,
+      fields: [],
+    });
+    await expect(vonHandAnmelden(GRUPPE, plan(), HEUTE)).rejects.toThrow(/schon .* angemeldet/);
+    expect(anfragen.some((a) => a.method === 'DELETE')).toBe(false);
+  });
+
   it('fehlendes Geburtsdatum wird nachgetragen und nachgelesen', async () => {
     await vonHandAnmelden(
       GRUPPE,

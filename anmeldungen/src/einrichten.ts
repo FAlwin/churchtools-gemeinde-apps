@@ -15,7 +15,7 @@ import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
 import { mapLimit } from '@shared/ct/mapLimit';
-import { istAktiveMitgliedschaft, wiederOffen } from '@shared/ct/gruppen';
+import { hatMitgliedStatus, istAktiveMitgliedschaft, wiederOffen } from '@shared/ct/gruppen';
 import {
   gleicheWahl,
   stammdatenAus,
@@ -47,14 +47,17 @@ import {
 } from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
 import { eigeneGrenze } from '@shared/anmeldung/begrenzung';
+import { anfrageRegelAus, type AnfrageRegel } from '@shared/anmeldung/anfragen';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
 import { NACHNAME, ZWECK_MAX, zweckMitNeuemNamen } from '@shared/anmeldung/bezahlung';
 import {
   LOGO_KENNUNG,
+  alleAngemeldeten,
   belegungAus,
   istAnmeldungArt,
   istLogoGruppe,
 } from '@shared/anmeldung/uebersicht';
+import { VORGEMERKT } from '@shared/anmeldung/mitgliederstand';
 import { ohneFristAm } from '@shared/anmeldung/zahlungsziel';
 import { felderNeuZuordnen, systemfeldAnlage } from '@shared/anmeldung/felder';
 import { neueEinstellungen, type Vorlage } from '@shared/anmeldung/vorlagen';
@@ -106,6 +109,10 @@ interface GruppeRoh {
     allowWaitinglist?: boolean;
     signUpOpeningDate?: string | null;
     signUpClosingDate?: string | null;
+    /** `false` = neue Anmeldungen sind zuerst angefragt (H3). */
+    autoAccept?: boolean;
+    /** Welche Status einen Platz belegen, z. B. `['active', 'requested']`. */
+    statusesCountedTowardsSeats?: string[] | null;
     emailVerificationMode?: string;
     sendDefaultSignUpMail?: boolean;
     visibility?: string;
@@ -330,16 +337,22 @@ export async function reparieren(id: number): Promise<OeffentlicheEinstellungen 
   return e;
 }
 
-/** Name, Status (1 aktiv, 2 Entwurf) und Titelbild einer Veranstaltung. */
-export async function kopfVon(
-  id: number,
-): Promise<{ name: string; statusId: number; bildUrl: string | null; fuerWen: FuerWenWahl }> {
+/** Name, Status (1 aktiv, 2 Entwurf), Titelbild, Zielgruppen und der Umgang mit Anfragen. */
+export async function kopfVon(id: number): Promise<{
+  name: string;
+  statusId: number;
+  bildUrl: string | null;
+  fuerWen: FuerWenWahl;
+  /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
+  anfragen: AnfrageRegel;
+}> {
   const g = await gruppe(id);
   return {
     name: g.name,
     statusId: Number(g.information?.groupStatusId),
     bildUrl: g.information?.imageUrl || null,
     fuerWen: wahlAus(g.information),
+    anfragen: anfrageRegelAus(g.settings),
   };
 }
 
@@ -769,6 +782,7 @@ export async function belegungNachziehen(id: number): Promise<boolean> {
   const auswahlId = e.ctFelder.auswahl;
   if (g.art !== 'auswahl' || auswahlId === undefined || !g.optionen.some((o) => o.kontingent > 0))
     return false;
+  const { haelt } = await anfrageRegelVon(id);
   const mitglieder = await ctAlleSeiten<{
     groupMemberStatus?: string;
     memberEndDate?: string | null;
@@ -781,7 +795,7 @@ export async function belegungNachziehen(id: number): Promise<boolean> {
   const belegt = optionenBelegt(
     g.optionen,
     mitglieder.map((m) => ({
-      aktiv: istAktiveMitgliedschaft(m),
+      aktiv: istAktiveMitgliedschaft(m) || (haelt && hatMitgliedStatus(m, 'requested')),
       nr: text(m, e.ctFelder.nr),
       auswahl: text(m, auswahlId),
     })),
@@ -816,7 +830,7 @@ export async function anmeldungenZahl(id: number): Promise<number | null> {
       leitungsRollen(),
     ]);
     const b = belegungAus(mitglieder, undefined, leitung);
-    return b.aktiv + b.wartend;
+    return alleAngemeldeten(b);
   } catch (e) {
     if (e instanceof ApiError && e.status === 403) return null;
     throw e;
@@ -872,6 +886,11 @@ export async function plaetzeUebernehmen(id: number, p: VorlagenPlaetze): Promis
   const jetzt = await anmeldungVon(id);
   if (jetzt.maxPlaetze === p.max && jetzt.warteliste === p.warteliste) return;
   await speichereAnmeldung(id, { ...jetzt, maxPlaetze: p.max, warteliste: p.warteliste });
+}
+
+/** Sind neue Anmeldungen zuerst angefragt, und hält eine Anfrage ihren Platz frei (H3)? Frisch gelesen. */
+export async function anfrageRegelVon(id: number): Promise<AnfrageRegel> {
+  return anfrageRegelAus((await gruppe(id)).settings);
 }
 
 /** Liest Zeitraum, Plätze, Warteliste. */
@@ -1228,13 +1247,17 @@ export async function darfEndgueltigLoeschen(id: number): Promise<boolean> {
   }
 }
 
-/** Wie viele Anmeldungen (Teilnehmende mit Platz oder wartend) die Veranstaltung in ChurchTools noch hat. */
+/** Wie viele Anmeldungen (mit Platz, angefragt oder wartend) die Veranstaltung noch hat – wer über den Link abgesagt hat, nicht. */
 export async function anmeldungenIn(id: number): Promise<number> {
   const [mitglieder, rolle] = await Promise.all([
-    ctAlleSeiten<{ groupTypeRoleId?: number }>(`/groups/${id}/members`, 200),
+    ctAlleSeiten<{ groupTypeRoleId?: number; groupMemberStatus?: string }>(
+      `/groups/${id}/members`,
+      200,
+    ),
     teilnehmerRolle(id),
   ]);
-  return mitglieder.filter((m) => m.groupTypeRoleId === rolle).length;
+  return mitglieder.filter((m) => m.groupTypeRoleId === rolle && m.groupMemberStatus !== VORGEMERKT)
+    .length;
 }
 
 /**

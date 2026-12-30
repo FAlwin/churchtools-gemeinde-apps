@@ -185,6 +185,7 @@ function stelle(
     statusId,
     bildUrl: null,
     fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
+    anfragen: { an: false, haelt: false },
   });
   m.einstellungenVon.mockResolvedValue({ ...neueEinstellungen('einfach'), ...einstellungen });
   m.anmeldungVon.mockResolvedValue({ maxPlaetze: null, warteliste: false, ab: null, bis: null });
@@ -1971,6 +1972,35 @@ describe('Seitengerüst (U1): zwei Bereiche, Einstieg je nach Stand', () => {
     expect(bereich('Anmeldungen').getAttribute('aria-pressed')).toBe('true');
     expect(screen.queryByRole('region', { name: 'Termin' })).toBeNull();
     expect(screen.queryByRole('region', { name: 'Nächster Schritt' })).toBeNull();
+  });
+
+  it('H3: Die Einstellung der Gruppe kommt überall an – Kachel, Liste und beide Nachprüfungen', async () => {
+    stelle(true, 1, eListe());
+    const regel = { an: true, haelt: true };
+    m.kopfVon.mockResolvedValue({
+      name: 'Gemeindeessen',
+      statusId: 1,
+      bildUrl: null,
+      fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
+      anfragen: regel,
+    });
+    mg.ladeMitglieder.mockResolvedValue({
+      ...standListe(
+        mitgliederListe('AAAAAA', [true, true], 10).map((x, i) =>
+          i ? { ...x, groupMemberStatus: 'requested' } : x,
+        ),
+      ),
+      verlaufGekuerzt: false,
+    });
+    np.nachpruefungAus.mockReturnValue(PRUEF_OK);
+    np.nachpruefungAus.mockClear();
+    seite('anmeldungen');
+    const kz = await screen.findByRole('region', { name: 'Kennzahlen' });
+    await waitFor(() => expect(within(kz).getByText('1 fest · 1 angefragt')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /^Angefragt/ }));
+    expect(screen.getByText(/Anfragen halten ihren Platz frei/)).toBeTruthy();
+    expect(np.nachpruefungAus.mock.calls.length).toBeGreaterThan(1);
+    expect(np.nachpruefungAus.mock.calls.every((c) => c[4] === regel)).toBe(true);
   });
 
   it('Kachel „Warteliste“ → Bereich „Anmeldungen“, die Liste beginnt mit der Warteliste', async () => {

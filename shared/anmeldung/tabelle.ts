@@ -37,6 +37,7 @@ import {
 import { mehrerePersonen } from './teilnehmende';
 import { altersregel, euroText, kannEtwasKosten } from './preis';
 import { zahlText } from './feldwert';
+import { ohnePlatz, statusText } from './zellTexte';
 import { hundertstel, listeKurz, summeText } from './zeilenListe';
 import {
   ampelDerAnmeldung,
@@ -154,6 +155,9 @@ export function zellTitel(
   return f?.typ === 'liste' ? frageAntwort(e, f, x, p) : null;
 }
 
+/** Reiter „Angefragt“: Hier ist noch niemand bestätigt, und es wartet auch niemand (H3). */
+const nurAngefragte = (liste: ListenAnmeldung[]) =>
+  liste.length > 0 && liste.every((x) => x.personen.every((p) => p.status === 'angefragt'));
 const mitPlatz = (x: ListenAnmeldung) => x.personen.filter((p) => p.status === 'aktiv');
 const ersterWarteplatz = (x: ListenAnmeldung) =>
   Math.min(...x.personen.map((p) => (p.status === 'wartet' ? (p.warteplatz ?? 999) : 999)));
@@ -351,12 +355,15 @@ export function summe(
       return { text: anzahl(liste.length, 'Anmeldung', 'Anmeldungen') };
     case 'personen': {
       const z = listenZahlen(e, liste);
+      if (nurAngefragte(liste)) return { text: anzahl(z.angefragt, 'Person', 'Personen') };
       return {
         text: anzahl(z.belegt, 'Person', 'Personen'),
-        ...(z.wartend ? { klein: `+ ${z.wartend} auf der Warteliste` } : {}),
+        ...ohnePlatz(z.wartend, z.angefragt),
       };
     }
     case 'betrag': {
+      // Solange niemand bestätigt ist, ist nichts zu zahlen – „0,00 € offen“ unter lauter Beträgen wäre verwirrend (H3).
+      if (nurAngefragte(liste)) return null;
       const z = listenZahlen(e, liste);
       return {
         text: euroText(z.offenCent + z.eingegangenCent),
@@ -437,7 +444,7 @@ export function personZellText(
     case 'warteplatz':
       return p.status === 'wartet' && p.warteplatz ? String(p.warteplatz) : '';
     case 'status':
-      return p.status === 'wartet' ? 'Warteliste' : 'Platz';
+      return p.status === 'wartet' ? 'Warteliste' : statusText(p);
     case 'betrag':
       return x.betragCent === null ? '' : euroText(x.betragCent);
     case ZUGANG_SPALTE:
@@ -467,7 +474,7 @@ function personSortWert(
     case 'warteplatz':
       return z.p.status === 'wartet' ? (z.p.warteplatz ?? null) : null;
     case 'status':
-      return z.p.status === 'wartet' ? 1 : 0;
+      return { aktiv: 0, angefragt: 1, wartet: 2 }[z.p.status];
     case 'betrag':
     case 'bezahlt':
       return sortWert(e, schluessel, z.x);
@@ -538,10 +545,11 @@ export function personSumme(
   const zaehlen = mitPlatz.length > 0 ? mitPlatz : zeilen;
   switch (schluessel) {
     case 'vor': {
-      const wartend = zeilen.length - mitPlatz.length;
+      const n = (status: ListenPerson['status']) =>
+        zeilen.filter((z) => z.p.status === status).length;
       return {
         text: anzahl(zaehlen.length, 'Person', 'Personen'),
-        ...(mitPlatz.length > 0 && wartend ? { klein: `+ ${wartend} auf der Warteliste` } : {}),
+        ...(mitPlatz.length > 0 ? ohnePlatz(n('wartet'), n('angefragt')) : {}),
       };
     }
     case 'alter':

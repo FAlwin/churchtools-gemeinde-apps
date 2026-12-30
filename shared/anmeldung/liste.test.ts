@@ -70,6 +70,8 @@ describe('Eine Anmeldung, zwei Kinder (wie das Formular sie schreibt)', () => {
       belegt: 1,
       wartend: 1,
       nachzuegler: 1,
+      angefragt: 0,
+      haelt: false,
       anmeldungen: 1,
       kostet: true,
       offenCent: 600,

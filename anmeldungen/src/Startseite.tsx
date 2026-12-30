@@ -410,6 +410,7 @@ function VeranstaltungZeile({
   const teile = [v.tag ? datumText(v.tag) : 'Datum folgt', gruppenName(v.gruppeId), v.preis];
   const schluss = schlussText(v, heute, zeitzone);
   const wartend = v.belegung?.wartend ?? 0;
+  const angefragt = v.belegung?.angefragt ?? 0;
   return (
     // Die ganze Zeile öffnet die Veranstaltung (E24). „In ChurchTools“ steht dort im Kopf – ein Klick weiter.
     <KlickZeile className={styles.zeile} onClick={() => onOeffnen(v.id)}>
@@ -427,6 +428,7 @@ function VeranstaltungZeile({
             </Etikett>
           )}
           {schluss && <small>{schluss}</small>}
+          {angefragt > 0 && <small>{angefragt} angefragt</small>}
           {wartend > 0 && <small>{wartend} auf der Warteliste</small>}
           {v.termin?.ort && <small>{v.termin.ort}</small>}
         </span>

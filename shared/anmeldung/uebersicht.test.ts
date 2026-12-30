@@ -153,7 +153,7 @@ describe('belegungAus', () => {
         undefined,
         new Set([35]),
       ),
-    ).toEqual({ aktiv: 2, wartend: 1, unbezahlt: null });
+    ).toEqual({ aktiv: 2, wartend: 1, angefragt: 1, unbezahlt: null });
   });
 
   it('beendete Mitgliedschaften zählen nicht mit – ihr Status bleibt „active“ bzw. „waiting“', () => {

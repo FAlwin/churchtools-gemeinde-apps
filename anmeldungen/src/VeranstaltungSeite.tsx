@@ -37,6 +37,7 @@ import { FreigebenFenster } from './FreigebenFenster';
 import { NachpruefungKarte, type NachpruefungStand } from './NachpruefungKarte';
 import { Vorbereiten, type VorbereitenFenster } from './Vorbereiten';
 import { ablaeufeAbgleichen, ablaeufeLesen, type AblaufStand } from './ablaeufe';
+import { SOFORT_DABEI, type AnfrageRegel } from '@shared/anmeldung/anfragen';
 import { begrenzungNachziehen, nacheinander, standZurueck } from './begrenzungNachziehen';
 import { useZaehlTakt } from './useZaehlTakt';
 import { MailsFenster } from './MailsFenster';
@@ -87,6 +88,8 @@ interface Daten {
   anmeldung: AnmeldeEinstellungen;
   /** Zielgruppe und Altersgruppen der Gruppe (L3). */
   fuerWen: FuerWenWahl;
+  /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
+  anfragen: AnfrageRegel;
   darf: boolean;
   /** Darf hier zu ChurchTools einladen (L5, E117) – `false` auch, wenn sich das Recht nicht lesen ließ (nie raten). */
   einladen: boolean;
@@ -223,6 +226,8 @@ export function VeranstaltungSeite({
   // A7-1: Mitglieder einmal laden – für die Liste und die Nachprüfung (A6-5c). `null` = Entwurf, nichts geladen.
   const [mitglieder, setMitglieder] = useState<MitgliederZustand | null>(null);
   const ladeLauf = useRef(0);
+  // Für die Nachprüfung beim Laden der Mitglieder – dort sind die Daten der Seite noch nicht gesetzt.
+  const anfragenRef = useRef<AnfrageRegel>(SOFORT_DABEI);
   // Wo die Nachprüfung zuletzt stand – beim „Neu prüfen“ bleibt sie dort, statt nach unten und zurück zu springen.
   const [pruefWarOben, setPruefWarOben] = useState(false);
   // A9-1: Stand der Bestätigungsmails – nebenher geladen, die Seite wartet nicht darauf. `null` = lädt noch.
@@ -271,8 +276,13 @@ export function VeranstaltungSeite({
           setMitglieder(stand ? { art: 'fertig', stand } : { art: 'verboten' });
           setPruefWarOben(
             !!stand &&
-              nachpruefungAus(einstellungen, stand, maxPlaetze, stichtagVon(einstellungen))
-                .hinweise > 0,
+              nachpruefungAus(
+                einstellungen,
+                stand,
+                maxPlaetze,
+                stichtagVon(einstellungen),
+                anfragenRef.current,
+              ).hinweise > 0,
           );
         },
         (x: unknown) =>
@@ -319,8 +329,11 @@ export function VeranstaltungSeite({
       }),
     ]).then(
       ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin, einladen]) => {
+        const anfragen = kopf.anfragen ?? SOFORT_DABEI;
+        anfragenRef.current = anfragen;
         setDaten({
           ...kopf,
+          anfragen,
           fuerWen: kopf.fuerWen ?? NICHTS_GEWAEHLT,
           einstellungen,
           anmeldung,
@@ -453,7 +466,7 @@ export function VeranstaltungSeite({
           ? { art: 'fehler', text: `Ließ sich gerade nicht prüfen. ${mitglieder.text}` }
           : {
               art: 'fertig',
-              n: nachpruefungAus(e, mitglieder.stand, a.maxPlaetze, stichtagVon(e)),
+              n: nachpruefungAus(e, mitglieder.stand, a.maxPlaetze, stichtagVon(e), daten.anfragen),
             };
   const neuLaden = () => mitgliederLaden(e, a.maxPlaetze);
   const pruefOben = pruef?.art === 'fertig' ? pruef.n.hinweise > 0 : pruefWarOben;
@@ -636,6 +649,7 @@ export function VeranstaltungSeite({
           zeitzone={zeitzone}
           onAnsicht={zurListe}
           onAnmeldung={bearbeiten('anmeldung')}
+          anfragen={daten.anfragen}
         />
       )}
       {/* Mit Hinweisen oben, sonst klein unten bei den Anmeldungen (Entwurf a6-5c). */}
@@ -696,6 +710,7 @@ export function VeranstaltungSeite({
             veranstaltung={daten.name}
             e={e}
             maxPlaetze={a.maxPlaetze}
+            anfragen={daten.anfragen}
             warteliste={a.warteliste}
             anmeldeschluss={a.bis}
             entwurf={entwurf}

@@ -24,7 +24,7 @@ import {
   zellTitel,
   type TabellenSpalte,
 } from './tabelle';
-import { bezahltText, erstBeimNachruecken, personenText, warteText } from './zellTexte';
+import { bezahltText, erstBeimNachruecken, personenText, statusText } from './zellTexte';
 import { istWaehrung, summenSpalte } from './zeilenListe';
 
 type Art = 'text' | 'zahl' | 'euro';
@@ -122,7 +122,7 @@ export function tabelleExcel(
     }
     if (k === 'personen') return personenText(x);
     if (k === 'bezahlt') return bezahltText(x, kostet);
-    if (k === 'status' && p) return p.status === 'wartet' ? warteText(p) : 'Platz';
+    if (k === 'status' && p) return statusText(p);
     if (k === 'betrag' && erstBeimNachruecken(x)) return '';
     const tag = tagRoh(e, k, x, p);
     if (tag) return { tag };

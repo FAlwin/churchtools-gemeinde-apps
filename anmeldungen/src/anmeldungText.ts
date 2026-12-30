@@ -10,7 +10,20 @@ export const kurz = (tag: string | null) => (tag ? tagMonat(tag) : '');
 export const ganzerName = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
 
 export const absageText = (b: Absage) =>
-  `am ${kurz(b.am)} ${b.selbst ? 'selbst abgesagt (Link in der Mail)' : 'vom Team entfernt'}`;
+  `${b.am ? `am ${kurz(b.am)} ` : ''}${
+    b.selbst
+      ? b.warVorher === 'angefragt'
+        ? 'Anfrage selbst zurückgezogen (Link in der Mail)'
+        : 'selbst abgesagt (Link in der Mail)'
+      : 'vom Team entfernt'
+  }`;
+
+/**
+ * Solange aus einer Anmeldung jemand nur angefragt hat, gäbe es für Nachrücken, Absagen, „Person dazu“ und Zurückholen keinen
+ * verlässlichen Betrag – darum erst die Anfrage entscheiden (H3).
+ */
+export const ANFRAGE_OFFEN =
+  'In dieser Anmeldung ist noch eine Anfrage offen. Bestätigen oder ablehnen geht zurzeit nur in ChurchTools. Danach lassen sich hier wieder Personen nachrücken lassen, absagen, dazunehmen und zurückholen.';
 
 /**
  * **Der Hinweis nach dem Anmelden** – im Fenster der Anmeldung, nicht in der Zeile mit „Rückgängig“ (der lange Satz

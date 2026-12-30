@@ -9,7 +9,7 @@ import type { PreisOption } from './preis';
 
 /** Ein Mitglied, wie es fürs Zählen gebraucht wird. */
 export interface MitgliedAuswahl {
-  /** Hat einen Platz (nicht Warteliste, nicht angefragt). */
+  /** Belegt einen Platz (`belegtPlatz`) – nicht auf der Warteliste, angefragt nur, wenn Anfragen ihren Platz frei halten. */
   aktiv: boolean;
   /** Anmelde-Nr. (A6-5a) – `null` bei älteren Anmeldungen. */
   nr: string | null;

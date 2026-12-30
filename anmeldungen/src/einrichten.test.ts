@@ -1082,6 +1082,29 @@ describe('Preise und Bezahlung (A4)', () => {
     expect(aufrufe.filter((a) => !a.startsWith('GET'))).toEqual([]);
   });
 
+  it('H3: Hält eine Anfrage ihren Platz frei, belegt sie auch ein Zimmer – sonst nicht', async () => {
+    const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'freizeit' });
+    await aendereEinstellungen(id, (e) => ({ ...e, preis: { ...e.preis, grundpreis: zimmer(0) } }));
+    const { auswahl, nr } = einstellungenLesen(gruppen.get(id)!.note)!.ctFelder;
+    mitglieder.set(id, [
+      {
+        groupMemberStatus: 'requested',
+        fields: [
+          { id: nr, value: 'AAAAAA' },
+          { id: auswahl, value: '4-Bett' },
+        ],
+      },
+    ]);
+    const belegt = () =>
+      einstellungenLesen(gruppen.get(id)!.note)!.preis.grundpreis.optionen[0].belegt;
+    gruppen.get(id)!.settings.statusesCountedTowardsSeats = ['active'];
+    await belegungNachziehen(id);
+    expect(belegt()).toBe(0);
+    gruppen.get(id)!.settings.statusesCountedTowardsSeats = ['active', 'requested'];
+    await belegungNachziehen(id);
+    expect(belegt()).toBe(1);
+  });
+
   it('A6-5b: ohne Kontingent wird gar nicht gezählt', async () => {
     const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
     aufrufe = [];
@@ -1181,14 +1204,15 @@ describe('Preise und Bezahlung (A4)', () => {
     expect((z as ApiError).status).toBe(422);
   });
 
-  it('Zahl der Anmeldungen: angemeldet + Warteliste; 403 → unbekannt; 502 → Fehler (vorübergehend)', async () => {
+  it('Zahl der Anmeldungen: angemeldet + angefragt + Warteliste; 403 → unbekannt; 502 → Fehler (vorübergehend)', async () => {
     mitglieder.set(91, [
       { groupMemberStatus: 'active' },
       { groupMemberStatus: 'active' },
       { groupMemberStatus: 'waiting' },
+      { groupMemberStatus: 'requested' },
       { groupMemberStatus: 'to_delete' },
     ]);
-    expect(await anmeldungenZahl(91)).toBe(3);
+    expect(await anmeldungenZahl(91)).toBe(4);
     expect(await anmeldungenZahl(92)).toBe(0);
     mitglieder.set(93, 403);
     expect(await anmeldungenZahl(93)).toBeNull();
@@ -1272,6 +1296,16 @@ describe('Verwalten (A4-Nachtrag)', () => {
       ['Basar', 'Technik'],
       ['Zelten', 'Technik'],
     ]);
+  });
+
+  it('H3: eine Anfrage hält das endgültige Löschen auf, eine nur noch vorgemerkte Absage nicht', async () => {
+    const id = await neu();
+    const m = { personId: 4, groupTypeRoleId: 32 };
+    mitglieder.set(id, [{ ...m, groupMemberStatus: 'requested' }]);
+    await expect(loeschenEndgueltig(id)).rejects.toMatchObject({ status: 409 });
+    mitglieder.set(id, [{ ...m, groupMemberStatus: 'to_delete' }]);
+    await loeschenEndgueltig(id);
+    expect(gruppen.has(id)).toBe(false);
   });
 
   it('endgültig löschen: mit Anmeldungen nur aus dem Archiv; danach muss die Gruppe weg sein', async () => {

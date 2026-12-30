@@ -98,7 +98,13 @@ import { druckDateiname } from '@shared/anmeldung/druckliste';
 import { datumUhrText } from '@shared/ct/zeit';
 import { downloadExcel } from '@ui/teilen/excel';
 import { tabelleExcel } from '@shared/anmeldung/excelListe';
-import { erstBeimNachruecken, personText, warteText } from '@shared/anmeldung/zellTexte';
+import { erstBeimNachruecken, personText, statusText } from '@shared/anmeldung/zellTexte';
+import {
+  SOFORT_DABEI,
+  hatAnfrage,
+  ohneAngefragte,
+  type AnfrageRegel,
+} from '@shared/anmeldung/anfragen';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
@@ -144,6 +150,7 @@ export function AnmeldungenReiter({
   startFilter = 'alle',
   startRundmail = false,
   startOffen = null,
+  anfragen = SOFORT_DABEI,
 }: {
   id: number;
   /** Name der Veranstaltung – für die Mail an die Familie (A7-3). */
@@ -178,6 +185,8 @@ export function AnmeldungenReiter({
   startRundmail?: boolean;
   /** Diese Anmeldung gleich öffnen (Schlüssel) – Sprung aus der Nachprüfung (F1e). */
   startOffen?: string | null;
+  /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
+  anfragen?: AnfrageRegel;
 }) {
   // Der gewählte Reiter: ein fester oder eine eigene Ansicht des Teams (U3, `ansicht:<id>`).
   const [filter, setFilter] = useState<ReiterWahl>(startFilter);
@@ -319,8 +328,8 @@ export function AnmeldungenReiter({
   const aktiveAnsicht = filter.startsWith('ansicht:')
     ? ansichten.find((x) => `ansicht:${x.id}` === filter)
     : undefined;
-  // Eine Ansicht zeigt alle Anmeldungen (wie „Alle“) mit ihren Filtern; ist sie weg (gelöscht), steht „Alle“ da.
-  const basis: ListenFilter = filter.startsWith('ansicht:') ? 'alle' : (filter as ListenFilter);
+  // Eine Ansicht zeigt alle Anmeldungen außer den Angefragten, mit ihren Filtern; ist sie weg (gelöscht), steht „Alle“ da.
+  const basis = filter.startsWith('ansicht:') ? 'ansicht' : (filter as ListenFilter);
   const jetzt = { filter: spaltenFilter, sortierung, jePerson };
   const ansichtOffen = !!aktiveAnsicht && ansichtGeaendert(aktiveAnsicht, jetzt);
   /**
@@ -343,7 +352,9 @@ export function AnmeldungenReiter({
     );
   };
 
-  const z = listenZahlen(e, liste);
+  const z = listenZahlen(e, liste, anfragen.haelt);
+  // H3: Die Leitung bestätigt hier – oder hat es getan, und es sind noch Anfragen offen.
+  const bestaetigen = anfragen.an || z.angefragt > 0;
   const grenze = grenzLage(e, z, maxPlaetze);
   const handLage = { belegt: z.belegt, max: maxPlaetze, wartende: z.wartend, warteliste, grenze };
   const filterAktiv = basis !== 'abgesagt' ? spaltenFilter : [];
@@ -363,6 +374,7 @@ export function AnmeldungenReiter({
     sortierung,
     jePerson,
     oben,
+    bestaetigen,
   });
   // Rundmail und Druckliste nehmen immer das Gefilterte (Klick-Runde 23.11.2026) – dieselbe Regel wie die Tabelle.
   const gefiltert = filterAktiv.length > 0 || !!aktiveAnsicht;
@@ -375,7 +387,8 @@ export function AnmeldungenReiter({
   const fuerRundmail = gefiltert
     ? imReiter.filter((x) => passtAnmeldung(e, filterAktiv, x))
     : liste;
-  const fuerDruck = gefiltert ? gefilterteListe(e, imReiter, filterAktiv) : liste;
+  // Auf dem Papier stehen die, die kommen – Angefragte nie (H3).
+  const fuerDruck = ohneAngefragte(gefiltert ? gefilterteListe(e, imReiter, filterAktiv) : liste);
   const zeilenGezeigt = (basis === 'abgesagt' ? absageZeilen : jePerson ? personenGezeigt : zeilen)
     .length;
   /** Die Tabelle, wie sie gerade zu sehen ist (H2) – Reiter, Spalten, Filter, Suche und Sortierung. */
@@ -384,6 +397,8 @@ export function AnmeldungenReiter({
       aktiveAnsicht?.name ??
       {
         alle: jePerson ? 'Personen' : 'Anmeldungen',
+        ansicht: 'Anmeldungen',
+        angefragt: 'Angefragt',
         offen: 'Zahlung offen',
         warte: 'Warteliste',
         abgesagt: 'Abgesagt',
@@ -475,7 +490,7 @@ export function AnmeldungenReiter({
           },
         ]
       : []),
-    ...(liste.length > 0
+    ...(fuerDruck.length > 0 && basis !== 'angefragt'
       ? [
           {
             // Je Person zählt die Druckliste Personen (wie die Tabelle), sonst Anmeldungen.
@@ -538,7 +553,9 @@ export function AnmeldungenReiter({
   const wahl = aktiveAnsicht
     ? ansichtSpalten(eA, aktiveAnsicht, modus)
     : (eigeneWahl[modus] ?? spaltenWahl(e, modus));
-  const spalten = gezeigteSpalten(e, modus, wahl, { warteliste: basis === 'warte' });
+  const spalten = gezeigteSpalten(e, modus, wahl, { warteliste: basis === 'warte' }).map((x) =>
+    basis === 'angefragt' && x.schluessel === 'am' ? { ...x, titel: 'Angefragt am' } : x,
+  );
   /** Übernehmen: gilt sofort; gemerkt fürs Team, wenn man darf und sich etwas geändert hat (wie die Druckliste). */
   const spaltenUebernehmen = (w: TabellenWahl) => {
     setSpaltenOffen(false);
@@ -671,7 +688,7 @@ export function AnmeldungenReiter({
   /** Die Zahl am Reiter einer eigenen Ansicht – mit ihren Filtern, dieselbe Rechnung wie die Tabelle. */
   const ansichtZahl = (x: EigeneAnsicht) => {
     const r = listenAnsicht(e, liste, [], {
-      filter: 'alle',
+      filter: 'ansicht',
       spaltenFilter: x.filter,
       suche: '',
       sortierung: null,
@@ -681,7 +698,17 @@ export function AnmeldungenReiter({
     return jePerson ? r.personenGezeigt.length : r.zeilen.length;
   };
   const reiter: Reiter<ReiterWahl>[] = [
-    { id: 'alle', label: 'Alle', icon: 'people', zahl: zahlen.alle },
+    { id: 'alle', label: bestaetigen ? 'Bestätigt' : 'Alle', icon: 'people', zahl: zahlen.alle },
+    ...(bestaetigen
+      ? [
+          {
+            id: 'angefragt' as const,
+            label: 'Angefragt',
+            icon: 'clock' as const,
+            zahl: zahlen.angefragt,
+          },
+        ]
+      : []),
     ...(z.kostet
       ? [
           {
@@ -719,7 +746,7 @@ export function AnmeldungenReiter({
             {x.personen.map((p) => (
               <span key={p.personId} className={a.p}>
                 {personText(p)}
-                {p.status === 'wartet' && <Etikett ton="blau">{warteText(p)}</Etikett>}
+                {p.status !== 'aktiv' && <Etikett ton="blau">{statusText(p)}</Etikett>}
               </span>
             ))}
           </span>
@@ -763,7 +790,7 @@ export function AnmeldungenReiter({
   const personZelle = (k: string, y: PersonZeile): ReactNode => {
     switch (k) {
       case 'status':
-        return y.p.status === 'wartet' ? <Etikett ton="blau">{warteText(y.p)}</Etikett> : 'Platz';
+        return y.p.status === 'aktiv' ? 'Platz' : <Etikett ton="blau">{statusText(y.p)}</Etikett>;
       case 'nr':
       case 'betrag':
       case 'bezahlt':
@@ -892,8 +919,10 @@ export function AnmeldungenReiter({
                 naechste.x.angemeldetAm &&
                 ` (seit ${kurz(naechste.x.angemeldetAm)})`}
               .
+              {hatAnfrage(naechste.x) &&
+                ' Aus dieser Anmeldung ist noch eine Anfrage offen – erst danach geht das Nachrücken.'}
             </span>
-            {darf && (
+            {darf && !hatAnfrage(naechste.x) && (
               <span className={a.personAktionen}>
                 <FensterKnopf
                   art="hell"
@@ -1045,7 +1074,11 @@ export function AnmeldungenReiter({
               ? 'Alle haben bezahlt.'
               : filter === 'warte'
                 ? 'Niemand auf der Warteliste.'
-                : 'Noch keine Anmeldungen.',
+                : filter === 'angefragt'
+                  ? 'Keine offenen Anfragen.'
+                  : bestaetigen
+                    ? 'Noch niemand ist bestätigt.'
+                    : 'Noch keine Anmeldungen.',
           )
         ) : jePerson ? (
           <AnmeldungenTabelle
@@ -1084,6 +1117,8 @@ export function AnmeldungenReiter({
         )}
 
         <p className={v.pruefFuss}>
+          {basis === 'angefragt' &&
+            `${anfragen.haelt ? 'Anfragen halten ihren Platz frei.' : 'Anfragen halten keinen Platz frei.'} Unter „Bestätigt“ und in den Drucklisten stehen sie erst nach der Bestätigung. `}
           {jePerson
             ? 'Eine Zeile je Person, ohne Wahl nach Anmeldetag – ein Tipp auf die Überschrift einer Spalte sortiert, der Trichter daneben filtert. Die Summen zählen Personen mit Platz (gefiltert nur die gezeigten); Betrag und Bezahlt gehören der Anmeldung und zählen sie einmal.'
             : 'Eine Zeile je Anmeldung, ohne Wahl nach Anmeldetag – ein Tipp auf die Überschrift einer Spalte sortiert, der Trichter daneben filtert. Die Summen zählen Anmeldungen mit Platz (gefiltert nur die gezeigten). Ältere Anmeldungen ohne Nr. stehen je Person einzeln.'}{' '}
@@ -1136,7 +1171,7 @@ export function AnmeldungenReiter({
           liste={fuerRundmail}
           gefiltert={filterBeschreibung}
           // Wie der Filter der Liste – „Zahlung offen“ beginnt mit der Zahlungserinnerung.
-          startFilter={basis === 'offen' ? 'offen' : basis === 'warte' ? 'warte' : 'alle'}
+          startFilter={basis === 'ansicht' || basis === 'abgesagt' ? 'alle' : basis}
           onClose={() => setRundmail(false)}
         />
       )}
@@ -1176,6 +1211,7 @@ export function AnmeldungenReiter({
               sortierung: null,
               jePerson,
               oben: new Set(),
+              bestaetigen,
             });
             return jePerson ? r.personenGezeigt.length : r.zeilen.length;
           }}

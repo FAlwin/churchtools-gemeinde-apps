@@ -49,6 +49,7 @@ vi.mock('./einrichten', () => {
   return {
     NichtUebernommen,
     einstellungenVon: vi.fn(async () => ct.e),
+    anfrageRegelVon: vi.fn(async () => ({ an: false, haelt: false })),
     anmeldungVon: vi.fn(async () => ({
       maxPlaetze: ct.max,
       warteliste: true,

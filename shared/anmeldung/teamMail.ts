@@ -62,9 +62,9 @@ export function antwortAlsText(f: Feld, teil: Record<string, Antwort>): string |
       return 'ja';
     case 'adresse':
       return adresseText(w) || null;
-    // E77: nur „Frau“ oder „Herr“ – alles andere ist keine Antwort.
+    // E77: nur die zwei Worte des Felds – alles andere ist keine Antwort.
     case 'anrede':
-      return anredeAus(w);
+      return anredeAus(w, f);
     case 'erziehungsberechtigte':
       return erziehungText(w);
     case 'unterschrift':

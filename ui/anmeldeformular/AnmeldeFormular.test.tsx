@@ -1430,6 +1430,21 @@ describe('Anrede im Formular (E77)', () => {
     expect(screen.getByText('Wird im Profil in ChurchTools gespeichert.')).toBeTruthy();
   });
 
+  it('umgestellt: „weiblich“ und „männlich“ zur Wahl', () => {
+    const e = mitAnrede();
+    Object.assign(e.formular.person.find((f) => f.id === 'anrede')!, {
+      worte: 'geschlecht',
+      frage: 'Geschlecht',
+    });
+    zeigen(e);
+    const gruppe = screen.getByRole('radiogroup', { name: /^Geschlecht/ });
+    expect(
+      within(gruppe)
+        .getAllByRole('radio')
+        .map((r) => (r as HTMLInputElement).value),
+    ).toEqual(['weiblich', 'männlich']);
+  });
+
   it('Pflicht: ohne Wahl „Bitte ausfüllen.“ – gewählt geht es weiter', () => {
     zeigen(mitAnrede());
     fireEvent.click(screen.getByLabelText(/Ich bin einverstanden/));

@@ -3,6 +3,7 @@ import { ableiten, BLOCK, textAus, type Block } from './dokument';
 import {
   alsFormular,
   ausFormular,
+  kommtJedesMal,
   formularPruefen,
   istVorlage,
   STANDARD_VORLAGEN,
@@ -137,9 +138,14 @@ describe('Vorlage ↔ Formular (S2-3)', () => {
     const f: VorlagenFormular = {
       name: '  Jahresplanung ',
       punkte: [
-        { titel: ' Rückblick ', text: 'Zeile eins\n\n  Zeile zwei ', verweis: null },
-        { titel: '   ', text: 'geht verloren', verweis: null },
-        { titel: 'Offene To-Dos', text: '', verweis: 'offene-aufgaben' },
+        {
+          titel: ' Rückblick ',
+          text: 'Zeile eins\n\n  Zeile zwei ',
+          verweis: null,
+          jedesMal: true,
+        },
+        { titel: '   ', text: 'geht verloren', verweis: null, jedesMal: true },
+        { titel: 'Offene To-Dos', text: '', verweis: 'offene-aufgaben', jedesMal: true },
       ],
       aufgaben: [' Saal buchen ', ''],
     };
@@ -164,9 +170,12 @@ describe('Vorlage ↔ Formular (S2-3)', () => {
     const gut = alsFormular(STANDARD_VORLAGEN[1]);
     expect(formularPruefen(gut)).toEqual([]);
     expect(formularPruefen({ ...gut, name: ' ' })).toEqual(['Die Vorlage braucht einen Namen.']);
-    expect(formularPruefen({ ...gut, punkte: [{ titel: '', text: 'x', verweis: null }] })).toEqual([
-      'Die Vorlage braucht mindestens einen Tagesordnungspunkt.',
-    ]);
+    expect(
+      formularPruefen({
+        ...gut,
+        punkte: [{ titel: '', text: 'x', verweis: null, jedesMal: true }],
+      }),
+    ).toEqual(['Die Vorlage braucht mindestens einen Tagesordnungspunkt.']);
   });
 
   it('istVorlage und vorlageKurz', () => {
@@ -175,5 +184,62 @@ describe('Vorlage ↔ Formular (S2-3)', () => {
     expect(istVorlage(null)).toBe(false);
     expect(vorlageKurz(STANDARD_VORLAGEN[0])).toBe('6 Punkte · 1 feste Aufgabe');
     expect(vorlageKurz(STANDARD_VORLAGEN[1])).toBe('4 Punkte');
+  });
+});
+
+describe('Kommt jedes Mal (V2)', () => {
+  let n = 0;
+  const id = () => `n${++n}`;
+  const punkt = (titel: string, jedesMal: boolean) => ({
+    titel,
+    text: '',
+    verweis: null,
+    jedesMal,
+  });
+  const vorlage = (...punkte: VorlagenFormular['punkte']) =>
+    ausFormular({ name: 'V', punkte, aufgaben: [] }, 'v', id);
+
+  it('Schalter übersteht Hin- und Rückweg – auch umgeordnet, entfernt, ohne Titel', () => {
+    const v = vorlage(punkt('A', true), punkt('B', false), punkt('C', true));
+    expect(alsFormular(v).punkte.map((p) => p.jedesMal)).toEqual([true, false, true]);
+    const [a, b, c] = alsFormular(v).punkte;
+    // Umordnen, Punkt entfernen, leerer Titel: `ausFormular` vergibt neue IDs.
+    const neu = vorlage(b, punkt('', false), c);
+    expect(alsFormular(neu).punkte.map((p) => [p.titel, p.jedesMal])).toEqual([
+      ['B', false],
+      ['C', true],
+    ]);
+    expect(neu.einmalig).toEqual([neu.bloecke[0].id]);
+    expect(a.titel).toBe('A');
+  });
+
+  it('alle an: kein Feld; fehlendes oder kaputtes Feld heißt: alle jedes Mal', () => {
+    const v = vorlage(punkt('A', true));
+    expect('einmalig' in v).toBe(false);
+    for (const einmalig of [undefined, 'x', [1], {}]) {
+      const kaputt = { ...v, einmalig } as unknown as typeof v;
+      expect(istVorlage(kaputt)).toBe(true);
+      expect(alsFormular(kaputt).punkte[0].jedesMal).toBe(true);
+      expect(kommtJedesMal([kaputt], 'A')).toBe(true);
+    }
+  });
+
+  it('feste Punkte haben keinen Schalter', () => {
+    const v = vorlage({ titel: 'T', text: '', verweis: 'offene-aufgaben', jedesMal: false });
+    expect('einmalig' in v).toBe(false);
+  });
+
+  it('der Vorlagen-Text wird nicht ins Protokoll mit Schalter kopiert', () => {
+    const v = vorlage(punkt('A', false));
+    expect(startDokument(v, id)[0].props).toEqual({ level: 1 });
+  });
+
+  it('kommtJedesMal: Titel getrimmt, Groß/Klein und NFC egal, gegen alle Vorlagen', () => {
+    const aus = vorlage(punkt('Bücher', false));
+    const an = vorlage(punkt(' BÜCHER ', true));
+    expect(kommtJedesMal([aus], 'Bücher')).toBe(false);
+    expect(kommtJedesMal([aus, an], 'bu\u0308cher')).toBe(true);
+    expect(kommtJedesMal([an], 'Anderes')).toBe(false);
+    expect(kommtJedesMal([], 'Bücher')).toBe(false);
   });
 });

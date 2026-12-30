@@ -26,8 +26,12 @@ export interface StrukturZugriff {
   /** Gibt es die Gruppe (noch)? */
   gibtEs(gruppeId: number): Promise<boolean>;
   loeschen(gruppeId: number): Promise<void>;
+  /** Ist die Gruppe leer – keine Mitgliedschaft (gleich welcher Status), keine Untergruppe? Nicht lesbar → wirft. */
+  istLeer(gruppeId: number): Promise<boolean>;
   /** Fehler „ChurchTools hat … nicht übernommen“ in der Fehlerklasse des Aufrufers. */
   nichtUebernommen(was: string): Error;
+  /** Ein Halt, bei dem „noch einmal versuchen“ der falsche Rat wäre – der Text sagt, was zu tun ist. */
+  halt(text: string, ursache?: unknown): Error;
 }
 
 export interface NeueGruppe {
@@ -88,12 +92,23 @@ export async function obergruppeLoesen(
 
 /**
  * Untergruppe (oder ohne Obergruppe: einen Bereich) anlegen und nachlesen: Gibt es sie, und hängt sie, wo sie soll?
- * Liefert die neue ID.
+ * Liefert die neue ID. Scheitert nur das Nachlesen, sagt der Fehler, dass die Gruppe schon angelegt ist – ein zweiter
+ * Versuch legte sie doppelt an.
  */
 export async function untergruppeAnlegen(z: StrukturZugriff, d: NeueGruppe): Promise<number> {
   const id = await z.anlegen(d);
-  if (!(await z.gibtEs(id))) throw z.nichtUebernommen('die neue Gruppe');
-  const oben = await z.obergruppen(id);
+  let da: boolean;
+  let oben: number[];
+  try {
+    da = await z.gibtEs(id);
+    oben = da ? await z.obergruppen(id) : [];
+  } catch (e) {
+    throw z.halt(
+      `„${d.name}“ ist in ChurchTools angelegt, ließ sich aber gerade nicht nachlesen. Bitte die Seite neu laden und nachsehen – nicht noch einmal anlegen.`,
+      e,
+    );
+  }
+  if (!da) throw z.nichtUebernommen('die neue Gruppe');
   if (d.elternId === null ? oben.length > 0 : !oben.includes(d.elternId)) {
     throw z.nichtUebernommen('die Obergruppe der neuen Gruppe');
   }
@@ -120,8 +135,16 @@ export async function obergruppenGenau(
   return vorher;
 }
 
-/** „Rückgängig“ nach dem Anlegen: die neue (leere) Gruppe wieder löschen und nachlesen. */
+/**
+ * „Rückgängig“ nach dem Anlegen: die neue Gruppe wieder löschen und nachlesen – **nur solange sie leer ist**. Zwischen
+ * Anlegen und Rückgängig kann jemand anderes Mitglieder oder Untergruppen eingetragen haben; die gingen sonst mit verloren.
+ */
 export async function gruppeWiederLoeschen(z: StrukturZugriff, gruppeId: number): Promise<void> {
+  if (!(await z.istLeer(gruppeId))) {
+    throw z.halt(
+      'Die neue Gruppe ist nicht mehr leer – inzwischen hat jemand Mitglieder oder Untergruppen eingetragen. Sie bleibt stehen; löschen geht nur in ChurchTools.',
+    );
+  }
   await z.loeschen(gruppeId);
   if (await z.gibtEs(gruppeId)) throw z.nichtUebernommen('das Löschen der Gruppe');
 }

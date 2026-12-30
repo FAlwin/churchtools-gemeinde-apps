@@ -36,6 +36,12 @@ const BLAU: Farbe = [21, 93, 252];
 /** Hintergrund von Code im Text. */
 const CODE: Farbe = [238, 242, 246];
 
+/**
+ * Der geschützte Bindestrich (U+2011, „2‑mal“) fehlt in der PDF-Schrift – hier steht ein normaler. Umbrochen wird nur an
+ * Leerzeichen, das Wort bleibt also auch so zusammen.
+ */
+export const fuerPdfSchrift = (text: string): string => text.replace(/\u2011/g, '-');
+
 export const zeilenHoehe = (pt: number) => pt * PT * 1.3;
 
 /** Was oben und unten auf jeder Seite steht. */
@@ -218,17 +224,18 @@ export class PdfSatz {
   private woerter(absatz: Absatz, pt: number): Wort[] {
     const aus: Wort[] = [];
     for (const l of absatz) {
+      const text = fuerPdfSchrift(l.text);
       if (l.stil === 'schild') {
         aus.push({
-          text: l.text,
+          text,
           stil: l.stil,
-          breite: this.textBreite(l.text, l.stil, pt) + 3.2,
+          breite: this.textBreite(text, l.stil, pt) + 3.2,
           leer: false,
           lauf: l,
         });
         continue;
       }
-      for (const teil of l.text.split(/(\s+)/)) {
+      for (const teil of text.split(/(\s+)/)) {
         if (!teil) continue;
         const leer = /^\s+$/.test(teil);
         aus.push({

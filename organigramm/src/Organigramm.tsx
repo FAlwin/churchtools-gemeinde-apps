@@ -3,7 +3,7 @@ import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import { PersonBild } from '@ui/bedienung/PersonBild';
 import { Icon } from '@ui/icons/icons';
 import { gruppenFarbe, sichtFarbe } from '@shared/organigramm/farbe';
-import type { Knoten } from '@shared/organigramm/gruppen';
+import { direkteGruppen, type Knoten } from '@shared/organigramm/gruppen';
 import { knotenAmPfad, pfadKind, type SichtKnoten } from '@shared/organigramm/ansichten';
 import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
@@ -51,7 +51,7 @@ interface Props {
   /** Was Gruppen-Admins für alle ausgeblendet haben (O7b-7). */
   fuerAlle: Sichtbarkeit;
   /** Ließ sich gerade nicht lesen – dann sind alle Gruppen zu sehen, Personen ohne Leitung ohne Namen; mit Hinweis. */
-  fuerAlleFehler: boolean;
+  fuerAlleFehler: false | 'gerade' | 'unlesbar';
   /** Wie viel man von den Personen je Gruppe sehen darf (#915 C) – für Kästchen, Liste und die Leitung auf den Karten. */
   grenze: PersonenGrenze;
   onFuerAlleNochmal: () => void;
@@ -398,9 +398,14 @@ export function Organigramm({
       )}
       {fuerAlleFehler && (
         <div className={styles.hinweis} role="status">
-          Was das Organigramm für alle zeigt, ließ sich gerade nicht laden –{' '}
+          {fuerAlleFehler === 'unlesbar'
+            ? 'Was das Organigramm für alle zeigt, ist gespeichert, aber diese Fassung der Erweiterung kann es nicht lesen'
+            : 'Was das Organigramm für alle zeigt, ließ sich gerade nicht laden'}{' '}
+          –{' '}
           {start.rechte.gruppenVerwalten
-            ? 'zu sehen ist alles.'
+            ? fuerAlleFehler === 'unlesbar'
+              ? 'zu sehen ist alles. Bitte die neueste Fassung der Erweiterung installieren.'
+              : 'zu sehen ist alles.'
             : 'zu sehen sind alle Gruppen, Personen vorsichtshalber ohne Namen (außer in Gruppen, die du leitest).'}
           <button type="button" className={styles.nochmal} onClick={onFuerAlleNochmal}>
             Erneut versuchen
@@ -475,7 +480,7 @@ export function Organigramm({
               >
                 <VerborgeneGruppe />
                 <span className={styles.meta}>
-                  {anzahl(voll.kinder.length, 'Gruppe', 'Gruppen')}
+                  {anzahl(direkteGruppen(voll).length, 'Gruppe', 'Gruppen')}
                 </span>
               </div>
             );
@@ -500,8 +505,8 @@ export function Organigramm({
                       <b className={styles.bereichName}>{b.gruppe.name}</b>
                       <span className={styles.meta}>
                         {[
-                          voll.kinder.length
-                            ? anzahl(voll.kinder.length, 'Gruppe', 'Gruppen')
+                          direkteGruppen(voll).length
+                            ? anzahl(direkteGruppen(voll).length, 'Gruppe', 'Gruppen')
                             : null,
                           personen === null
                             ? null

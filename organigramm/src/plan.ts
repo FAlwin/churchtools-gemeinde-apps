@@ -8,21 +8,23 @@
  * für ChurchTools „nicht da“ – dann gibt es eben keinen Plan.
  */
 import { kategorieSicherstellen, kategorieSuchen } from '@shared/ct/modulDaten';
-import {
-  dokumentEntfernen,
-  dokumentSpeichern,
-  type LeseErgebnis,
-  type SpeicherErgebnis,
-} from '@shared/ct/versionierterWert';
+import { dokumentEntfernen, dokumentSpeichern } from '@shared/ct/versionierterWert';
 import { PLAN_KATEGORIE } from '@shared/organigramm/ablagen';
 import { PLAN_ART, planAus, type PlanAenderungen } from '@shared/organigramm/plan';
-import { dokumentAusKategorie, modulId, port } from './speicher';
+import {
+  dokumentAusKategorie,
+  genauSchreiben,
+  modulId,
+  port,
+  type DokumentErgebnis,
+  type SpeicherErgebnisGenau,
+} from './speicher';
 
 export { _vergissModul } from './speicher';
 
 const NUR_ADMIN =
   'Den Plan dürfen nur Gruppen-Admins ändern – und wer in ChurchTools die Kategorie „Plan“ bearbeiten darf.';
-export type PlanStand = LeseErgebnis<PlanAenderungen>;
+export type PlanStand = DokumentErgebnis<PlanAenderungen>;
 
 /** Den Plan frisch lesen. Keine Kategorie (noch nie gespeichert) = kein Plan. */
 export function ladePlan(): Promise<PlanStand> {
@@ -34,16 +36,22 @@ export async function speicherePlan(
   aenderungen: PlanAenderungen,
   von: { personId: number; name: string },
   erwartet: number | null,
-): Promise<SpeicherErgebnis<PlanAenderungen>> {
+): Promise<SpeicherErgebnisGenau<PlanAenderungen>> {
   const modul = await modulId();
   const kategorie = await kategorieSicherstellen(port, modul, PLAN_KATEGORIE, NUR_ADMIN);
-  return dokumentSpeichern(port, modul, kategorie, PLAN_ART, aenderungen, von, erwartet, NUR_ADMIN);
+  return genauSchreiben(PLAN_KATEGORIE.kuerzel, PLAN_ART, planAus, erwartet, () =>
+    dokumentSpeichern(port, modul, kategorie, PLAN_ART, aenderungen, von, erwartet, NUR_ADMIN),
+  );
 }
 
 /** Den Plan verwerfen – nur, wenn noch die gesehene Version dasteht. ChurchTools selbst bleibt, wie es ist. */
-export async function verwerfePlan(erwartet: number): Promise<SpeicherErgebnis<PlanAenderungen>> {
+export async function verwerfePlan(
+  erwartet: number,
+): Promise<SpeicherErgebnisGenau<PlanAenderungen>> {
   const modul = await modulId();
   const kategorie = await kategorieSuchen(port, modul, PLAN_KATEGORIE.kuerzel);
   if (kategorie === null) return { ok: true, daten: null };
-  return dokumentEntfernen(port, modul, kategorie, PLAN_ART, erwartet, NUR_ADMIN);
+  return genauSchreiben(PLAN_KATEGORIE.kuerzel, PLAN_ART, planAus, erwartet, () =>
+    dokumentEntfernen(port, modul, kategorie, PLAN_ART, erwartet, NUR_ADMIN),
+  );
 }

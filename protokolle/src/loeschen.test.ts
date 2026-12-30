@@ -17,6 +17,15 @@ import {
   terminStandGeloescht,
   type TerminStand,
 } from '@shared/protokolle/terminStand';
+import { punktVertagen } from '@shared/protokolle/vertagen';
+import {
+  imProtokoll,
+  istVorschlag,
+  NAECHSTE,
+  neuerVorschlag,
+  vorschlagBlockId,
+  type Vorschlag,
+} from '@shared/protokolle/vorschlaege';
 import { NichtUebernommen } from '@ui/ct/fehler';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { LoeschUnterbrochen, protokollLoeschen, type LoeschPlan } from './loeschen';
@@ -280,6 +289,65 @@ describe('protokollLoeschen – Vermerke im Reiter „Termine“', () => {
     const s = standAblegen('s1', 'b1', 'imKalender');
     expect(await protokollLoeschen(plan())).toMatchObject({ art: 'gesperrt' });
     expect(staende('s1')).toEqual([s]);
+  });
+});
+
+describe('protokollLoeschen – übernommene vertagte Punkte', () => {
+  const ICHV = { person: 1, name: 'Alwin Friesen' };
+  const vertagt = (sitzung: string, punkt: string) =>
+    punktVertagen(undefined, {
+      gruppe: 194,
+      sitzung,
+      beginn: '2027-04-01T17:00:00Z',
+      punkt,
+      titel: 'Technik',
+      ich: ICHV,
+      am: '2027-04-01T19:00:00Z',
+      vorschlaege: [],
+    });
+  const ablegen = (...liste: Vorschlag[]) => {
+    for (const v of liste) werteVon(ct, MIT).push({ id: ct.naechste++, value: JSON.stringify(v) });
+  };
+  const stand = (id: string) =>
+    werteVon(ct, MIT)
+      .map((w) => JSON.parse(w.value) as unknown)
+      .filter(istVorschlag)
+      .find((v) => v.id === id)!;
+  const drin = (v: Vorschlag, sitzung: string) =>
+    imProtokoll(v, sitzung, ICHV, '2027-05-26T18:00:00Z');
+
+  it('kommen zurück in die Sammlung; andere Protokolle und normale Vorschläge bleiben', async () => {
+    protokollAblegen('s1');
+    const a = vertagt('alt', 'p1');
+    const b = vertagt('alt', 'p2');
+    const normal = neuerVorschlag({
+      id: 'n',
+      gruppe: 194,
+      titel: 'Normal',
+      text: '',
+      ziel: NAECHSTE,
+      ich: ICHV,
+      am: '2027-04-01T19:00:00Z',
+    });
+    ablegen(drin(a, 's1'), drin(b, 's9'), drin(normal, 's1'));
+    expect(await protokollLoeschen(plan())).toEqual({ art: 'ok' });
+    expect(stand(a.id)).toMatchObject({
+      stand: 'offen',
+      sitzung: null,
+      ziel: { art: 'naechste', nach: '2027-04-01T17:00:00Z' },
+    });
+    expect(stand(b.id).stand).toBe('imProtokoll');
+    expect(stand('n').stand).toBe('imProtokoll');
+  });
+
+  it('von dort schon weiter vertagt: nur der neuere bleibt, nichts steht doppelt', async () => {
+    protokollAblegen('s1');
+    const a = vertagt('alt', 'p1');
+    const weiter = vertagt('s1', vorschlagBlockId(a));
+    ablegen(drin(a, 's1'), weiter);
+    await protokollLoeschen(plan());
+    expect(stand(a.id).stand).toBe('imProtokoll');
+    expect(stand(weiter.id).stand).toBe('offen');
   });
 });
 

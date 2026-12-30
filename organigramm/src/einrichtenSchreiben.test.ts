@@ -711,6 +711,20 @@ describe('Stufen ändern – Status, entfernte Stufen, nichts löschen', () => {
     });
   });
 
+  it('eine wegfallende Wechsel-Gruppe hält nicht auf – auch nicht mit fremder Regel oder falschem Gruppentyp', async () => {
+    for (const falsch of [false, true]) {
+      const { f, s, ausgang } = await eingerichtet();
+      (f.regeln.get(101) as unknown[]).push({ shorty: 'von-hand' });
+      const gruppe = f.gruppen.get(101);
+      if (falsch && gruppe) gruppe.typId = 1;
+      const soll = { ...SOLL3, einstellung: einstellungMit(2) };
+      const e: Eingabe = { art: 'aendern', soll, ausgang, von: VON };
+      expect(gelaufen(await schreibeEinrichtung(e, anschluss(f, s, e))).ok).toBe(true);
+      // Unsere Regeln sind heraus, die von Hand steht noch da.
+      expect(f.regeln.get(101)).toEqual([{ shorty: 'von-hand' }]);
+    }
+  });
+
   it('eine Stufe fällt weg: nur UNSERE Regeln gehen; fremde bleiben, der Status auch; die Wechsel-Gruppe ohne Übergang wird NICHT gelöscht', async () => {
     const { f, s, ausgang } = await eingerichtet();
     (f.regeln.get(S3) as unknown[]).push({ shorty: 'jugendliste' });
@@ -894,6 +908,44 @@ describe('Wechseltage nachtragen – nur die Regeln, Ausnahmen bleiben', () => {
       expect(kinder.process[teil].to_delete).toEqual({});
   });
 
+  it('eine eingetragene Gruppe, die keine Wechsel-Gruppe ist (falsche Nummer im Speicher): gestoppt, nichts geschrieben', async () => {
+    const { f, s } = await eingerichtet();
+    const [erste, zweite] = s.inhalt!.wechselGruppen;
+    s.inhalt = { ...s.inhalt!, wechselGruppen: [{ ...erste, gruppeId: BEREICH }, zweite] };
+    const davor = f.aufrufe.length;
+    const eingaben: Eingabe[] = [
+      { art: 'nachtragen', soll: null, ausgang: null, von: VON },
+      { art: 'rechte', soll: null, ausgang: null, von: VON },
+      { art: 'aendern', soll: SOLL3, ausgang: s.inhalt, von: VON },
+    ];
+    for (const e of eingaben) {
+      const lauf = await schreibeEinrichtung(e, anschluss(f, s, e));
+      if (lauf.art !== 'gestoppt') throw new Error('erwartet: gestoppt');
+      expect(lauf.grund).toContain('„Kinder & Jugend“ ist als Wechsel-Gruppe eingetragen');
+      expect(lauf.nochmal).toBe(false);
+    }
+    expect(f.aufrufe).toHaveLength(davor);
+  });
+
+  it('Gruppentypen gerade nicht lesbar: gestoppt und wiederholbar – nie „das ist keine Wechsel-Gruppe“', async () => {
+    const { f, s } = await eingerichtet();
+    const davor = f.aufrufe.length;
+    const e: Eingabe = { art: 'nachtragen', soll: null, ausgang: null, von: VON };
+    const a = anschluss(f, s, e);
+    const lauf = await schreibeEinrichtung(e, {
+      ...a,
+      port: {
+        ...a.port,
+        holen: (pfad) =>
+          pfad === '/group/grouptypes'
+            ? Promise.reject(new ApiError(503, 'x'))
+            : a.port.holen(pfad),
+      },
+    });
+    expect(lauf).toMatchObject({ art: 'gestoppt', nochmal: true });
+    expect(f.aufrufe).toHaveLength(davor);
+  });
+
   it('fremde Regeln in einer Stufe halten auch das Nachtragen auf – es würde sie ersetzen', async () => {
     const { f, s } = await eingerichtet();
     (f.regeln.get(S2) as unknown[]).push({ shorty: 'jugendliste' });
@@ -901,6 +953,17 @@ describe('Wechseltage nachtragen – nur die Regeln, Ausnahmen bleiben', () => {
     const e: Eingabe = { art: 'nachtragen', soll: null, ausgang: null, von: VON };
     const lauf = await schreibeEinrichtung(e, anschluss(f, s, e));
     expect(lauf).toMatchObject({ art: 'gestoppt' });
+    expect(f.aufrufe).toHaveLength(davor);
+  });
+
+  it('eine von Hand ergänzte Regel in einer Wechsel-Gruppe hält das Nachtragen ebenso auf', async () => {
+    const { f, s } = await eingerichtet();
+    (f.regeln.get(100) as unknown[]).push({ shorty: 'von-hand' });
+    const davor = f.aufrufe.length;
+    const e: Eingabe = { art: 'nachtragen', soll: null, ausgang: null, von: VON };
+    const lauf = await schreibeEinrichtung(e, anschluss(f, s, e));
+    if (lauf.art !== 'gestoppt') throw new Error('erwartet: gestoppt');
+    expect(lauf.grund).toContain('hat schon eigene Regeln in ChurchTools');
     expect(f.aufrufe).toHaveLength(davor);
   });
 

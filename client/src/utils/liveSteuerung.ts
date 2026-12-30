@@ -54,6 +54,8 @@ interface Schritt {
   rueck: Rueck | null;
   /** Bei „Rückgängig“: der Stand, von dem es ausgeht. */
   von?: Rueck;
+  /** Zählerstand (`zug`), nachdem das Blatt diesen Schritt mitgemacht hat. Höher = seitdem weitergeblättert. */
+  zug: number;
 }
 
 /** Der Stand mit dem Zeitpunkt seines Eintreffens (Uhr des Geräts) – daraus die Uhr von ChurchTools. */
@@ -92,6 +94,8 @@ export class LiveSteuerung {
   private schlange: Schritt[] = [];
   private schaltet = false;
   private gescheitert: Schritt | null = null;
+  /** Zählt, wie oft das Blatt von Hand bewegt wurde: „Nochmal“ gilt nur, solange es noch dort steht. */
+  private zug = 0;
   /** Zählt jedes Schalten: Eine Abfrage von davor bringt einen älteren Stand. */
   private nr = 0;
   private fragt = false;
@@ -255,7 +259,18 @@ export class LiveSteuerung {
     const rueck: Rueck = { ziel: vorher, blatt, danach: null };
     this.rueckWeg();
     this.setze({ rueck });
-    this.einreihen({ ziel: ziel.id, name: punktName(ziel), rueck });
+    this.einreihen({ ziel: ziel.id, name: punktName(ziel), rueck, zug: this.zugMit(blatt) });
+  }
+
+  /** Bewegt der Schritt selbst das Blatt, meldet `geblaettert` das erst nach dem Schalten. */
+  private zugMit(blatt: Rueck['blatt']): number {
+    return this.zug + (blatt ? 1 : 0);
+  }
+
+  /** Das Blatt wurde von Hand bewegt: Ein „Nochmal“ von davor schaltete jetzt auf das falsche Lied. */
+  geblaettert(anzahl: number): void {
+    this.zug += anzahl;
+    if (this.gescheitert && this.zug > this.gescheitert.zug) this.meldungSchliessen();
   }
 
   /** Nach einem Neuaufbau der Seiten: die gemerkten Stellen unter ihren neuen Nummern. */
@@ -281,6 +296,7 @@ export class LiveSteuerung {
       name: punkt ? punktName(punkt) : '',
       rueck: null,
       von: rueck,
+      zug: this.zugMit(rueck.blatt),
     });
     return rueck.blatt?.vorher ?? null;
   }
@@ -294,7 +310,7 @@ export class LiveSteuerung {
       s.rueck.danach = null;
       this.setze({ rueck: s.rueck });
     }
-    this.einreihen({ ...s, von: undefined });
+    this.einreihen({ ...s, von: undefined, zug: this.zug });
   }
 
   meldungSchliessen(): void {
@@ -326,6 +342,7 @@ export class LiveSteuerung {
     if (this.schaltet) return;
     this.schaltet = true;
     clearTimeout(this.takt);
+    let unklar = false;
     for (let s = this.schlange.shift(); s; s = this.schlange.shift()) {
       // Zurückgenommen wird nur genau der eigene Wechsel. (Heute ist das immer auch der zuletzt bestätigte Stand.)
       const erwartet = s.von?.danach ?? this.bestaetigt?.stand;
@@ -337,12 +354,13 @@ export class LiveSteuerung {
         offen: this.offen,
       });
       this.nr++;
+      unklar = r.art === 'fehler' && r.grund !== 'abgemeldet' && r.grund !== 'kein-recht';
       this.fertig(s, r);
     }
     this.schaltet = false;
     if (this.zustand.an && this.bestaetigt) this.setze({ stand: this.bestaetigt.stand });
     // Nach einem Fehler sofort nachsehen: Vielleicht kam es doch an.
-    if (this.gescheitert) void this.holen();
+    if (unklar) void this.holen();
     else this.planen();
   }
 
@@ -393,7 +411,7 @@ export class LiveSteuerung {
       case 'fehler':
         if (r.grund === 'abgemeldet') return melde(`${kopf}: Du bist nicht mehr angemeldet.`);
         if (r.grund === 'kein-recht') return melde(`${kopf}: ChurchTools erlaubt es dir nicht.`);
-        return melde(`${kopf}.`, true);
+        return melde(`${kopf}.`, this.zug <= s.zug);
     }
   }
 

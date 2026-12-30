@@ -70,6 +70,8 @@ export interface ProtokollQuelle {
   dokument: readonly Block[];
   /** Alle To-Dos der Gruppe. */
   aufgaben: readonly Aufgabe[];
+  /** Block-IDs der vertagten Tagesordnungspunkte (`vertagtePunkte`). */
+  vertagt?: ReadonlySet<string>;
   /** Die Reihen der Gruppe nach ID (Baustein „Reihe“, `props.reihe`) – fehlt sie, steht dort „nicht geladen“. */
   themenreihen?: ReadonlyMap<string, Themenreihe>;
   /** Name einer Person aus der Mitgliederliste – `null`, wenn man sie nicht sieht. */
@@ -459,8 +461,21 @@ function teilAus(
       const stufe = Number(b.props?.level ?? 1);
       const p = k.punkte.get(b.id);
       if (!hatText && !p) return null;
-      if (stufe <= 1)
-        return { art: 'punkt', ebene: 0, nummer: p ? punktNummer(p) : null, absaetze, einzug };
+      if (stufe <= 1) {
+        const mit = q.vertagt?.has(b.id)
+          ? [
+              ...absaetze.slice(0, -1),
+              [...(absaetze[absaetze.length - 1] ?? []), grau(' (vertagt)')],
+            ]
+          : absaetze;
+        return {
+          art: 'punkt',
+          ebene: 0,
+          nummer: p ? punktNummer(p) : null,
+          absaetze: mit,
+          einzug,
+        };
+      }
       if (p) return { art: 'punkt', ebene: p.tiefe, nummer: punktNummer(p), absaetze, einzug };
       return { art: 'ueberschrift', klein: stufe === 3, absaetze, einzug };
     }

@@ -22,6 +22,8 @@ import {
   teilnehmerRolle,
   type AnmeldeEinstellungen,
 } from './einrichten';
+import type { Begrenzung } from '@shared/anmeldung/begrenzung';
+import { mitNachziehen } from './begrenzungNachziehen';
 import type { NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import { angemeldeteId } from '@ui/ct/ich';
 import { personenRoh } from './mitglieder';
@@ -151,6 +153,8 @@ export interface VonHandPlan {
   /** Feldnummer der Anmelde-Nr. – damit wird nachgelesen. */
   nrFeld: number | undefined;
   platz: HandPlatz;
+  /** G3: die Begrenzung nach Anmeldungen, wenn es eine gibt – danach wird die Grenze in ChurchTools nachgezogen. */
+  begrenzung?: Begrenzung;
   /**
    * **Die Adresse ins Profil** (F4c) – `null`: nichts zu schreiben (leer, gleich, oder anders ohne Häkchen).
    * `vorher`: was im Profil stand – „Rückgängig“ stellt es wieder her.
@@ -227,6 +231,13 @@ export async function vonHandAnmelden(
   plan: VonHandPlan,
   heute: string,
 ): Promise<VonHandErgebnis> {
+  // G3: Bei „höchstens … Anmeldungen“ zieht jede Änderung die Grenze nach – auch das Zurücknehmen.
+  const e = { begrenzung: plan.begrenzung };
+  const r = await mitNachziehen(id, e, () => anmelden(id, plan, heute));
+  return { ...r, rueckgaengig: () => mitNachziehen(id, e, r.rueckgaengig) };
+}
+
+async function anmelden(id: number, plan: VonHandPlan, heute: string): Promise<VonHandErgebnis> {
   let personId: number;
   if (plan.person.art === 'neu') {
     const v = await neuePersonVorgaben(id);

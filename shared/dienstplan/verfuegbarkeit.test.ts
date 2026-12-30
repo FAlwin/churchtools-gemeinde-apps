@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { modulRechteAus, schubladenStand, type EntwurfPort } from './entwuerfe';
 import { Fehler } from './einteilen.testutil';
+import { speicher } from './verfuegbarkeit.testutil';
 import { MAX_ZEICHEN, type Wert } from '../ct/modulDaten';
 import {
   alleAntwortenLesen,
@@ -31,78 +32,6 @@ const MODUL = 16;
 const K1 = 40;
 const K2 = 41;
 const HEUTE = '2026-11-18';
-
-type Auftrag = { method: 'POST' | 'PUT' | 'DELETE'; kat: number; json?: unknown };
-
-/** Nachgebauter Speicher mit mehreren Kategorien. Verhält sich wie gemessen (POST legt an, PUT/DELETE auf fehlende ID → 404). */
-function speicher() {
-  let naechste = 100;
-  let uhr = 0;
-  const s = {
-    werte: [] as Wert[],
-    auftraege: [] as Auftrag[],
-    /** Je Kategorie: Lesen wirft. */
-    lesenWirft: new Map<number, Fehler>(),
-    /** Je Kategorie: Schreiben wirft (mit `trotzdemSchreiben` landet es vorher doch). */
-    schreibenWirft: new Map<number, Fehler>(),
-    trotzdemSchreiben: false,
-    /** ChurchTools sagt OK, schreibt aber nichts (Befund vom 11.08.2026). */
-    verschlucken: new Set<number>(),
-    /** Nach dem Schreiben, vor dem Nachlesen: ein anderer Schreiber dazwischen. */
-    nachSchreiben: null as (() => void) | null,
-  };
-  const katAus = (pfad: string) => Number(/customdatacategories\/(\d+)/.exec(pfad)![1]);
-  const ausfuehren = (pfad: string, kat: number, a: Omit<Auftrag, 'kat'>) => {
-    const id = Number(pfad.split('/').pop());
-    if (a.method === 'POST') {
-      s.werte.push({
-        id: naechste++,
-        dataCategoryId: kat,
-        value: (a.json as { value: string }).value,
-      });
-      return;
-    }
-    const i = s.werte.findIndex((w) => w.id === id && w.dataCategoryId === kat);
-    if (i < 0) throw new Fehler(404);
-    if (a.method === 'PUT')
-      s.werte[i] = { ...s.werte[i], value: (a.json as { value: string }).value };
-    else s.werte.splice(i, 1);
-  };
-  const port: EntwurfPort = {
-    kuerzel: () => 'dienstplaner',
-    daten: <T>(pfad: string) => {
-      const kat = katAus(pfad);
-      const f = s.lesenWirft.get(kat);
-      if (f) return Promise.reject(f);
-      return Promise.resolve(structuredClone(s.werte.filter((w) => w.dataCategoryId === kat)) as T);
-    },
-    schreibe: (pfad, a) => {
-      const kat = katAus(pfad);
-      s.auftraege.push({ method: a.method, kat, json: a.json });
-      try {
-        const f = s.schreibenWirft.get(kat);
-        if (f) {
-          if (s.trotzdemSchreiben) ausfuehren(pfad, kat, a);
-          throw f;
-        }
-        if (!s.verschlucken.has(kat)) ausfuehren(pfad, kat, a);
-        s.nachSchreiben?.();
-        return Promise.resolve();
-      } catch (e) {
-        return Promise.reject(e instanceof Error ? e : new Error(String(e)));
-      }
-    },
-    fehler: (status, meldung) => Object.assign(new Fehler(status), { message: meldung }),
-    istKeinRecht: (e) => e instanceof Fehler && e.status === 403,
-    istNichtGefunden: (e) => e instanceof Fehler && e.status === 404,
-    istAbgemeldet: (e) => e instanceof Fehler && e.status === 401,
-    jetzt: () => `2026-11-18T20:00:${String(uhr++).padStart(2, '0')}.000Z`,
-  };
-  const inKat = (kat: number) => s.werte.filter((w) => w.dataCategoryId === kat);
-  const eigene = (kat: number, person: number) =>
-    inKat(kat).filter((w) => personenWertAus(w)?.person === person);
-  return { s, port, inKat, eigene };
-}
 
 const ANNA = 46;
 const BERT = 47;
@@ -217,7 +146,7 @@ describe('Schreiben', () => {
     expect(Object.keys(personenWertAus(eigene(K1, ANNA)[0])!.antworten)).toEqual(['2', '3']);
   });
 
-  it('nur Vergangenes oder leer → eigener Wert wird gelöscht, kein leerer geschrieben', async () => {
+  it('nur Vergangenes oder leer → ein leerer Wert bleibt, sein `stand` hält ältere Stände zurück', async () => {
     const { port, s, eigene } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     const r = await eigeneAntwortenSchreiben(
@@ -229,11 +158,11 @@ describe('Schreiben', () => {
       HEUTE,
     );
     expect(r).toEqual([{ kategorie: K1, ok: true }]);
-    expect(eigene(K1, ANNA)).toHaveLength(0);
-    expect(s.auftraege.at(-1)?.method).toBe('DELETE');
+    expect(eigene(K1, ANNA).map((w) => personenWertAus(w)?.antworten)).toEqual([{}]);
+    expect(s.auftraege.at(-1)?.method).toBe('PUT');
     // Leer und nichts da: nichts zu tun, trotzdem Erfolg, kein Schreibvorgang
     const n = s.auftraege.length;
-    expect(await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, {}, HEUTE)).toEqual([
+    expect(await eigeneAntwortenSchreiben(port, MODUL, [K1], BERT, {}, HEUTE)).toEqual([
       { kategorie: K1, ok: true },
     ]);
     expect(s.auftraege).toHaveLength(n);
@@ -278,7 +207,7 @@ describe('Schreiben', () => {
     ]);
   });
 
-  it('Nachlesen: Löschen ohne Wirkung → nicht-angekommen', async () => {
+  it('Nachlesen: Leeren ohne Wirkung → nicht-angekommen', async () => {
     const { port, s } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     s.verschlucken.add(K1);
@@ -418,18 +347,26 @@ describe('Lesen', () => {
     });
   });
 
-  it('eine Kategorie nicht lesbar: die übrigen zählen; keine lesbar → Fehler, nicht „leer“', async () => {
+  it('eine Kategorie ohne Recht: die übrigen zählen; vorübergehend, abgemeldet oder keine lesbar → Fehler, nicht „leer“', async () => {
     const { port, s } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K2], ANNA, A1, HEUTE);
-    s.lesenWirft.set(K1, new Fehler(503));
+    s.lesenWirft.set(K1, new Fehler(403));
     expect(await eigeneAntwortenLesen(port, MODUL, [K1, K2], ANNA)).toMatchObject({
       ok: true,
       wert: { antworten: A1 },
     });
+    for (const [status, grund] of [
+      [503, 'voruebergehend'],
+      [401, 'abgemeldet'],
+    ] as const) {
+      s.lesenWirft.set(K1, new Fehler(status));
+      expect(await eigeneAntwortenLesen(port, MODUL, [K1, K2], ANNA)).toEqual({ ok: false, grund });
+    }
+    s.lesenWirft.set(K1, new Fehler(403));
     s.lesenWirft.set(K2, new Fehler(403));
     expect(await eigeneAntwortenLesen(port, MODUL, [K1, K2], ANNA)).toEqual({
       ok: false,
-      grund: 'voruebergehend',
+      grund: 'kein-recht',
     });
   });
 
@@ -834,11 +771,11 @@ describe('Vertretung gesucht – Markierung im eigenen Wert', () => {
     expect(await markierungen(port, [K1])).toEqual({ [SCHLUESSEL]: markierung() });
   });
 
-  it('ohne Antworten UND ohne Markierung wird der Wert gelöscht wie bisher', async () => {
+  it('ohne Antworten UND ohne Markierung bleibt ein leerer Wert', async () => {
     const { port, eigene } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, {}, HEUTE);
-    expect(eigene(K1, ANNA)).toHaveLength(0);
+    expect(eigene(K1, ANNA).map((w) => personenWertAus(w)?.antworten)).toEqual([{}]);
   });
 
   it('Vergangenes fällt aus den Markierungen heraus – beim Speichern der Antworten und beim ausdrücklichen Schreiben', async () => {
@@ -1141,7 +1078,7 @@ describe('„Fertig“ bei „Nur abwesend“ – Bestätigung im eigenen Wert (
     expect(await bestaetigt(port, K1)).toEqual(vorher);
   });
 
-  it('der Wert bleibt wegen der Bestätigung stehen, auch wenn alle Antworten entfernt werden; ohne alles wird er gelöscht', async () => {
+  it('der Wert bleibt wegen der Bestätigung stehen, auch wenn alle Antworten entfernt werden', async () => {
     const { port, eigene } = speicher();
     await eigeneAntwortenSchreiben(port, MODUL, [K1], ANNA, A1, HEUTE);
     await fertigMarkieren(port, MODUL, [K1], ANNA, ABFRAGE, HEUTE);
@@ -1150,11 +1087,6 @@ describe('„Fertig“ bei „Nur abwesend“ – Bestätigung im eigenen Wert (
     ]);
     expect(eigene(K1, ANNA)).toHaveLength(1);
     expect(Object.keys((await bestaetigt(port, K1)) ?? {})).toEqual([ABFRAGE]);
-    // Ohne Antworten, Vertretung UND Bestätigung: gelöscht (der Erzeuger mit leerem `fertig` – hier direkt über ein Doppel-Wert-Beispiel).
-    const frisch = speicher();
-    await eigeneAntwortenSchreiben(frisch.port, MODUL, [K1], ANNA, A1, HEUTE);
-    await eigeneAntwortenSchreiben(frisch.port, MODUL, [K1], ANNA, {}, HEUTE);
-    expect(frisch.eigene(K1, ANNA)).toHaveLength(0);
   });
 
   it('abwärtskompatibel: ein alter Wert ohne das Feld gilt (fertig leer); ohne Bestätigung schreibt der Erzeuger kein Feld', async () => {

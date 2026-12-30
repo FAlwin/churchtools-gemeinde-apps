@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@ui/ct/fehler';
 import { GRUNDWERTE } from '@shared/organigramm/gruppenwechsel';
 import { einrichtungAus, type Einrichtung } from '@shared/organigramm/gruppenwechselEinrichtung';
+import type { KjZugang } from '@shared/organigramm/gruppenwechselSicht';
 import type { RohMitglied } from '@shared/organigramm/mitglieder';
 import { KEINE_GRUPPENRECHTE } from '@shared/organigramm/rechte';
 import { ladeFerien, ladeKjDaten, ladeWechselRechte } from './ladeKinderJugend';
@@ -87,6 +88,7 @@ describe('ladeKjDaten', () => {
     bereichGruppeId: 9,
     wechselGruppen: [{ vonGruppeId: 1, nachGruppeId: 2, gruppeId: 12 }],
   })!;
+  const ALLE: KjZugang = { art: 'bereich' };
   const LEITER = 48;
   const zeile = (personId: number, status = 'active', rolle = 45): RohMitglied => ({
     personId,
@@ -104,10 +106,54 @@ describe('ladeKjDaten', () => {
         : Promise.reject(new ApiError(403, 'verboten'));
   const istLeitung = (r: number | null) => r === LEITER;
 
+  it('eine Leitung lädt nur ihre Stufen, die davor und deren Wechsel-Gruppen – auch die Rechte nur dort', async () => {
+    const vier = einrichtungAus({
+      einstellung: {
+        ...GRUNDWERTE,
+        stufen: [1, 2, 3, 4].map((n) => ({ gruppeId: n, name: `S${n}`, abAlter: 3 * n })),
+      },
+      bereichGruppeId: 9,
+      wechselGruppen: [1, 2, 3].map((n) => ({
+        vonGruppeId: n,
+        nachGruppeId: n + 1,
+        gruppeId: 10 + n,
+      })),
+    })!;
+    const lauf = async (zugang: KjZugang) => {
+      const gruppen: string[] = [];
+      const rechte: number[] = [];
+      await ladeKjDaten(
+        vier,
+        zugang,
+        istLeitung,
+        (pfad) => {
+          gruppen.push(pfad.split('/')[2]);
+          return Promise.resolve([]);
+        },
+        () => Promise.resolve([]),
+        (id) => {
+          rechte.push(id);
+          return rechteOk();
+        },
+      );
+      return [gruppen.sort(), rechte.sort()];
+    };
+    expect(await lauf({ art: 'leitung', stufen: [3] })).toEqual([
+      ['12', '13', '2', '3'],
+      [12, 13],
+    ]);
+    expect(await lauf({ art: 'leitung', stufen: [1] })).toEqual([['1', '11'], [11]]);
+    expect(await lauf({ art: 'bereich' })).toEqual([
+      ['1', '11', '12', '13', '2', '3', '4'],
+      [11, 12, 13],
+    ]);
+  });
+
   it('lädt Stufen und Wechsel-Gruppen mit Status und holt die Geburtstage nur der Kinder', async () => {
     const gefragt: number[][] = [];
     const s = await ladeKjDaten(
       E,
+      ALLE,
       istLeitung,
       mitglieder,
       (ids) => {
@@ -143,6 +189,7 @@ describe('ladeKjDaten', () => {
   it('scheitern die Geburtstage vorübergehend, scheitert alles – sonst hieße es „Geburtstag fehlt“', async () => {
     const s = await ladeKjDaten(
       E,
+      ALLE,
       istLeitung,
       mitglieder,
       () => Promise.reject(new TypeError('Failed to fetch')),
@@ -155,6 +202,7 @@ describe('ladeKjDaten', () => {
     await expect(
       ladeKjDaten(
         E,
+        ALLE,
         istLeitung,
         mitglieder,
         () => Promise.reject(new ApiError(401, 'x')),
@@ -171,7 +219,7 @@ describe('ladeKjDaten', () => {
 
   it('holt die Rechte je Wechsel-Gruppe mit (O9-3)', async () => {
     const gefragt: number[] = [];
-    const s = await ladeKjDaten(E, istLeitung, mitglieder, kinder, (id) => {
+    const s = await ladeKjDaten(E, ALLE, istLeitung, mitglieder, kinder, (id) => {
       gefragt.push(id);
       return rechteOk();
     });
@@ -186,7 +234,7 @@ describe('ladeKjDaten', () => {
       new ApiError(503, 'x'),
       new TypeError('Failed to fetch'),
     ]) {
-      const s = await ladeKjDaten(E, istLeitung, mitglieder, kinder, () => Promise.reject(x));
+      const s = await ladeKjDaten(E, ALLE, istLeitung, mitglieder, kinder, () => Promise.reject(x));
       if (s.art !== 'da') throw new Error('erwartet: da');
       expect(s.rechte.size).toBe(0);
       expect(s.daten.gruppen.get(12)).toMatchObject({ art: 'sichtbar' });
@@ -195,7 +243,9 @@ describe('ladeKjDaten', () => {
 
   it('abgemeldet beim Lesen der Rechte wird geworfen', async () => {
     await expect(
-      ladeKjDaten(E, istLeitung, mitglieder, kinder, () => Promise.reject(new ApiError(401, 'x'))),
+      ladeKjDaten(E, ALLE, istLeitung, mitglieder, kinder, () =>
+        Promise.reject(new ApiError(401, 'x')),
+      ),
     ).rejects.toMatchObject({ status: 401 });
   });
 

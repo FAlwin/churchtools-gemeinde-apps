@@ -41,6 +41,12 @@ describe('deriveActiveSongView – Tonart und Kapo', () => {
     expect(v.curKey).toBe('D');
     expect(v.shapeKey).toBe('C');
   });
+
+  it('D# aus ChurchTools oder der eigenen Wahl heißt Eb, die gegriffene Tonart Db', () => {
+    expect(deriveActiveSongView(song({ targetKey: 'D#' }), set()).curKey).toBe('Eb');
+    const v = deriveActiveSongView(song(), set({ key: 'D#', capo: 2 }));
+    expect([v.curKey, v.shapeKey]).toEqual(['Eb', 'Db']);
+  });
 });
 
 describe('deriveActiveSongView – Versionen', () => {

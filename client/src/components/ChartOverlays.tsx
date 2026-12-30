@@ -1,6 +1,6 @@
 import type { ChordProSection, SetlistSong, SongArrangementOption } from '@shared/types/index';
 import type { VersionZiel } from '../hooks/useChartEditor';
-import type { ResolvedVersion } from '../utils/songVersions';
+import { klingendeTonart, type ResolvedVersion } from '../utils/songVersions';
 import type { SongSettings } from '../utils/chartSettings';
 import { KapoSeite } from './KapoSeite';
 import { ChartAppearanceMenu } from './ChartAppearanceMenu';
@@ -192,7 +192,7 @@ export function ChartOverlays({
     return (
       <KeyPicker
         currentKey={curKey}
-        defaultKey={song.targetKey}
+        defaultKey={klingendeTonart(song, set.versionKey)}
         isCustom={set.key !== null}
         onPick={(k) => {
           onSetting({ key: k });

@@ -15,8 +15,8 @@ afterEach(nachbauEnde);
 const NEU: VorlagenFormular = {
   name: 'Jahresplanung',
   punkte: [
-    { titel: 'Rückblick', text: 'Was hat getragen?', verweis: null },
-    { titel: 'Offene To-Dos', text: '', verweis: 'offene-aufgaben' },
+    { titel: 'Rückblick', text: 'Was hat getragen?', verweis: null, jedesMal: true },
+    { titel: 'Offene To-Dos', text: '', verweis: 'offene-aufgaben', jedesMal: true },
   ],
   aufgaben: ['Saal buchen'],
 };
@@ -77,7 +77,10 @@ describe('Vorlagen speichern, ändern, löschen', () => {
   });
 
   it('zu lang für einen Wert: 413, nichts geschrieben', async () => {
-    const lang = { ...NEU, punkte: [{ titel: 'Viel', text: 'x'.repeat(10_500), verweis: null }] };
+    const lang = {
+      ...NEU,
+      punkte: [{ titel: 'Viel', text: 'x'.repeat(10_500), verweis: null, jedesMal: true }],
+    };
     await expect(vorlageSpeichern(MODUL, lang, null)).rejects.toMatchObject({ status: 413 });
     expect(ct.aufrufe.filter((a) => !a.startsWith('GET'))).toEqual([]);
   });

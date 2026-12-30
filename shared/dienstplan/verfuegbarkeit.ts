@@ -12,6 +12,7 @@
  *   Schreiben entfernt.
  * - Eine Person schreibt in **alle ihre Dienstgruppen dasselbe**. Beim Lesen über mehrere Kategorien gilt der
  *   neueste `stand` (bei Gleichstand die Kategorie mit der kleineren ID).
+ * - Daneben kann ein **Nachtrag** liegen (CSV-Import, `nachtrag.ts`). Was gilt, sagt nur `geltenderStand`.
  * - **Kein Schreibvorgang wird automatisch wiederholt.** Erfolg ist erst, was nachgelesen dasteht – nicht der
  *   Statuscode (Lehre vom 11.08.2026). Vorübergehende Fehler sind nicht „kein Recht“ (`grundAus` aus den
  *   Entwürfen, eine Regel).
@@ -28,6 +29,13 @@ import {
 } from '../ct/modulDaten';
 import { grundAus, type EntwurfPort } from './entwuerfe';
 import { kategorieName } from './kategorieNamen';
+import {
+  mitNachtraegen,
+  nachtraegeJePerson,
+  neuesteNachtraege,
+  zeitNach,
+  type Nachtraege,
+} from './nachtrag';
 
 const ART = 'dienstplaner-verfuegbarkeit';
 const FASSUNG = 1;
@@ -310,14 +318,17 @@ export interface StandAntworten {
   vertretungen?: Vertretungen;
   /** „Fertig“ bei Abfragen „Nur abwesend“ (V-4); fehlt = keine. */
   fertig?: Fertig;
+  /** Von anderen nachgetragene Antworten (`nachtrag.ts`); fehlt = keine. */
+  nachtraege?: Nachtraege;
+  /** Leer (`''`), wenn die Person selbst nichts gespeichert hat und nur ein Nachtrag da ist. */
   stand: string;
 }
 
 /**
- * **Die eine Regel, welche Antworten gelten, wenn eine Person in mehreren Kategorien (Dienstgruppen) welche hat**
+ * **Die Regel, welche Antworten gelten, wenn eine Person in mehreren Kategorien (Dienstgruppen) welche hat**
  * (E5c-3 aus `eigeneAntwortenLesen` herausgezogen – die Ansicht „Personen“ braucht sie für alle Personen): Eine Person
  * schreibt in alle ihre Dienstgruppen dasselbe, es gilt der **neueste `stand`**; bei Gleichstand die Kategorie mit der
- * **kleineren ID**. `null`, wenn es keinen Kandidaten gibt.
+ * **kleineren ID**. `null`, wenn es keinen Kandidaten gibt. Nur die Grundlage: Was gilt, sagt `geltenderStand`.
  */
 export function neuesterStand<T extends { stand: string }>(
   kandidaten: readonly { kategorie: number; wert: T }[],
@@ -331,7 +342,22 @@ export function neuesterStand<T extends { stand: string }>(
 }
 
 /**
- * **Je Person aus mehreren Kategorien den Wert des `neuesterStand` nehmen** – die EINE Mechanik hinter `antwortenZusammen`,
+ * **Was für eine Person gilt** – der einzige Weg dahin, für die eigenen Antworten, alle Ansichten der Planer und den CSV-Import:
+ * `neuesterStand` als Grundlage, darüber die Nachträge aus allen Kategorien (`mitNachtraegen`).
+ */
+export function geltenderStand(
+  kandidaten: readonly { kategorie: number; wert: StandAntworten }[],
+): StandAntworten | null {
+  const grundlage = neuesterStand(kandidaten);
+  if (!grundlage) return null;
+  const nachtraege = neuesteNachtraege(
+    [...kandidaten].sort((a, b) => a.kategorie - b.kategorie).map((k) => k.wert.nachtraege ?? {}),
+  );
+  return { ...grundlage, nachtraege, antworten: mitNachtraegen(grundlage, nachtraege) };
+}
+
+/**
+ * **Je Person aus mehreren Kategorien den `geltenderStand` nehmen** – die EINE Mechanik hinter `antwortenZusammen`,
  * `vertretungenZusammen` und `fertigZusammen` (V-4: sonst wäre `fertigZusammen` die dritte Kopie). `wahl` holt aus dem
  * Stand der Person, was gezeigt wird; `undefined` = die Person kommt nicht vor.
  */
@@ -345,7 +371,7 @@ function zusammenAus<T>(
       kandidaten.set(person, [...(kandidaten.get(person) ?? []), { kategorie, wert }]);
   const zusammen = new Map<number, T>();
   for (const [person, liste] of kandidaten) {
-    const beste = neuesterStand(liste);
+    const beste = geltenderStand(liste);
     const t = beste ? wahl(beste) : undefined;
     if (t !== undefined) zusammen.set(person, t);
   }
@@ -353,7 +379,7 @@ function zusammenAus<T>(
 }
 
 /**
- * Die Antworten aller Personen aus mehreren Kategorien zusammenführen: je Person gilt `neuesterStand`. Eingang: je
+ * Die Antworten aller Personen aus mehreren Kategorien zusammenführen: je Person gilt `geltenderStand`. Eingang: je
  * Kategorie das Ergebnis von `alleAntwortenLesen`.
  */
 export const antwortenZusammen = (
@@ -379,6 +405,27 @@ export const fertigZusammen = (
     s.fertig && Object.keys(s.fertig).length > 0 ? s.fertig : undefined,
   );
 
+/** Je Person ihr neuester eigener Wert in einer Kategorie und die Nachträge dazu. */
+function staendeAus(werte: Wert[]): Map<number, StandAntworten> {
+  const staende = new Map<number, StandAntworten>(
+    [...jePerson(werte).je].map(([person, v]) => [
+      person,
+      {
+        antworten: v.antworten,
+        vertretungen: v.vertretungen,
+        fertig: v.fertig,
+        stand: v.stand,
+      },
+    ]),
+  );
+  for (const [person, { eintraege }] of nachtraegeJePerson(werte))
+    staende.set(person, {
+      ...(staende.get(person) ?? { antworten: {}, stand: '' }),
+      nachtraege: eintraege,
+    });
+  return staende;
+}
+
 /** Alle Antworten einer Kategorie, je Person der neueste Wert (mit `stand`) – **frisch**, nie aus einem Cache. */
 export async function alleAntwortenLesen(
   p: EntwurfPort,
@@ -386,31 +433,17 @@ export async function alleAntwortenLesen(
   kategorie: number,
 ): Promise<LesenErgebnis<Map<number, StandAntworten>>> {
   try {
-    const { je } = jePerson(await werteLesen(p, modul, kategorie));
-    return {
-      ok: true,
-      wert: new Map(
-        [...je].map(([person, v]) => [
-          person,
-          {
-            antworten: v.antworten,
-            vertretungen: v.vertretungen,
-            fertig: v.fertig,
-            stand: v.stand,
-          },
-        ]),
-      ),
-    };
+    return { ok: true, wert: staendeAus(await werteLesen(p, modul, kategorie)) };
   } catch (e) {
     return { ok: false, grund: grundAus(p, e) };
   }
 }
 
 /**
- * Die eigenen Antworten – aus allen Kategorien der Person der Wert mit dem **neuesten `stand`** (bei
- * Gleichstand die kleinere Kategorie-ID, `neuesterStand`). Nacheinander gelesen (ChurchTools drosselt). Ist eine
- * Kategorie nicht lesbar, zählen die übrigen; **keine** lesbar → Fehler (nicht „keine Antworten“). `stand` ist `null`,
- * wenn noch nichts gespeichert ist.
+ * Die eigenen Antworten aus allen Kategorien der Person (`geltenderStand`). Nacheinander gelesen (ChurchTools drosselt). Darf man
+ * eine Kategorie nicht lesen, zählen die übrigen; **keine** lesbar → Fehler (nicht „keine Antworten“). Ist eine **vorübergehend**
+ * nicht lesbar, ist das ein Fehler: Ein Nachtrag liegt nur in einer Kategorie, und wer ohne ihn speichert, löscht ihn. `stand` ist
+ * `null`, wenn die Person selbst noch nichts gespeichert hat.
  */
 export async function eigeneAntwortenLesen(
   p: EntwurfPort,
@@ -425,27 +458,29 @@ export async function eigeneAntwortenLesen(
     stand: string | null;
   }>
 > {
-  const kandidaten: { kategorie: number; wert: PersonenWert }[] = [];
+  const kandidaten: { kategorie: number; wert: StandAntworten }[] = [];
   let gelesen = 0;
   let fehler: VerfuegbarkeitGrund | null = null;
   for (const kat of [...kategorien].sort((a, b) => a - b)) {
     try {
-      const eigener = jePerson(await werteLesen(p, modul, kat)).je.get(person);
+      const eigener = staendeAus(await werteLesen(p, modul, kat)).get(person);
       gelesen++;
       if (eigener) kandidaten.push({ kategorie: kat, wert: eigener });
     } catch (e) {
-      fehler ??= grundAus(p, e);
+      const grund = grundAus(p, e);
+      if (grund !== 'kein-recht') return { ok: false, grund };
+      fehler = grund;
     }
   }
   if (gelesen === 0 && fehler) return { ok: false, grund: fehler };
-  const beste = neuesterStand(kandidaten);
+  const beste = geltenderStand(kandidaten);
   return {
     ok: true,
     wert: {
       antworten: beste?.antworten ?? {},
       vertretungen: beste?.vertretungen ?? {},
       fertig: beste?.fertig ?? {},
-      stand: beste?.stand ?? null,
+      stand: beste?.stand || null,
     },
   };
 }
@@ -547,15 +582,23 @@ async function eineKategorieSchreiben(
     ok: false,
     grund,
   });
-  const stand = p.jetzt();
+  let stand = p.jetzt();
 
   // 1. Frisch lesen.
   let eigene: PersonenWert[];
+  let nachtraege: Nachtraege | undefined;
   try {
-    eigene = eigeneWerte(await werteLesen(p, modul, kategorie), person);
+    const werte = await werteLesen(p, modul, kategorie);
+    eigene = eigeneWerte(werte, person);
+    nachtraege = nachtraegeJePerson(werte).get(person)?.eintraege;
   } catch (e) {
     return fehl(grundAus(p, e));
   }
+  // Was die Person selbst speichert, gilt – auch wenn die Uhr dessen vorging, der etwas nachgetragen hat.
+  stand = zeitNach(
+    stand,
+    Object.values(nachtraege ?? {}).map((e) => e.zeit),
+  );
 
   // Die gesuchten Vertretungen (E5c-6) gehören zum Wert der Person: Wer nur die Antworten speichert („Verfügbarkeit“),
   // gibt `undefined` mit – dann bleibt, was FRISCH gelesen dasteht (nicht, was die Seite beim Öffnen sah). Sonst löschte
@@ -567,6 +610,9 @@ async function eineKategorieSchreiben(
   const fertigZiel = fertigBereinigt(fertig ?? eigene[0]?.fertig ?? {});
   const hatFertig = Object.keys(fertigZiel).length > 0;
   const leer = Object.keys(antworten).length === 0 && !hatVertretung && !hatFertig;
+  // Nichts zu sagen und nichts da: kein Schreibvorgang. Steht aber etwas da, wird ein **leerer** Wert geschrieben, nicht gelöscht:
+  // Sein `stand` hält ältere Nachträge und ältere eigene Werte zurück, auch solche in Ablagen, die die Person nicht sieht.
+  if (leer && eigene.length === 0 && !nachtraege) return { kategorie, ok: true };
   const text = JSON.stringify({
     art: ART,
     fassung: FASSUNG,
@@ -578,19 +624,14 @@ async function eineKategorieSchreiben(
     ...(hatFertig ? { fertig: fertigZiel } : {}),
     stand,
   } satisfies Ablage);
-  if (!leer && text.length > MAX_ZEICHEN) return fehl('zu-gross');
+  if (text.length > MAX_ZEICHEN) return fehl('zu-gross');
 
   // 2. Schreiben – nie wiederholt. Den neuesten eigenen Wert ändern, die Doppel löschen.
   let abgebrochen = false;
   try {
-    if (leer) {
-      for (const v of eigene) await wertLoeschen(p, modul, kategorie, v.wert.id, VERWEIGERT);
-    } else {
-      if (eigene[0]) await wertAendern(p, modul, kategorie, eigene[0].wert.id, text, VERWEIGERT);
-      else await wertAnlegen(p, modul, kategorie, text, VERWEIGERT);
-      for (const v of eigene.slice(1))
-        await wertLoeschen(p, modul, kategorie, v.wert.id, VERWEIGERT);
-    }
+    if (eigene[0]) await wertAendern(p, modul, kategorie, eigene[0].wert.id, text, VERWEIGERT);
+    else await wertAnlegen(p, modul, kategorie, text, VERWEIGERT);
+    for (const v of eigene.slice(1)) await wertLoeschen(p, modul, kategorie, v.wert.id, VERWEIGERT);
   } catch (e) {
     const g = grundAus(p, e);
     if (g !== 'voruebergehend') return fehl(g);
@@ -605,26 +646,25 @@ async function eineKategorieSchreiben(
     return fehl(grundAus(p, e));
   }
   const da = jetzt[0];
-  const angekommen = leer
-    ? !da
-    : !!da &&
-      da.stand === stand &&
-      gleicheAntworten(da.antworten, antworten) &&
-      gleicheVertretungen(da.vertretungen, vertretungenZiel) &&
-      gleichesFertig(da.fertig, fertigZiel);
+  const angekommen =
+    !!da &&
+    da.stand === stand &&
+    gleicheAntworten(da.antworten, antworten) &&
+    gleicheVertretungen(da.vertretungen, vertretungenZiel) &&
+    gleichesFertig(da.fertig, fertigZiel);
   if (angekommen) return { kategorie, ok: true };
   return fehl(abgebrochen ? 'voruebergehend' : 'nicht-angekommen');
 }
 
 /**
  * **Die eigenen Antworten speichern** – in jede übergebene Kategorie dasselbe, **nacheinander** (ChurchTools
- * drosselt). Einträge mit `tag < heute` fallen raus; bleibt nichts übrig, wird der eigene Wert gelöscht statt
- * ein leerer geschrieben. Je Kategorie ein Ergebnis; eine gescheiterte bricht die anderen nicht ab, und nichts
+ * drosselt). Einträge mit `tag < heute` fallen raus; bleibt nichts übrig, steht danach ein leerer Wert da
+ * (sein `stand` hält ältere Stände zurück). Je Kategorie ein Ergebnis; eine gescheiterte bricht die anderen nicht ab, und nichts
  * wird wiederholt.
  *
  * **`vertretungen` (E5c-6):** `undefined` = **erhalten, was in der Kategorie frisch gelesen dasteht** (der Weg von „Wann kann
  * ich?“ – sonst löschte das Speichern die Markierung „Vertretung gesucht“); ein Wert = genau diese (der Weg von „Vertretung
- * suchen“). Vergangene Termine fallen in beiden Fällen heraus. Ein Wert ohne Antworten, ohne Vertretung **und** ohne „Fertig“ wird gelöscht.
+ * suchen“). Vergangene Termine fallen in beiden Fällen heraus.
  *
  * **`fertig` (V-4):** genauso – `undefined` erhält, was frisch gelesen dasteht; ein Wert (der Weg von `fertigMarkieren`) ersetzt es.
  */

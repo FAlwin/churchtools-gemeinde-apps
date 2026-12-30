@@ -24,6 +24,8 @@ export interface Sharer {
   name: string;
   /** Lieder (aus der Anfrage), zu denen diese Person Anmerkungen hat. */
   songs: number[];
+  /** Ihre Ablage war vorübergehend nicht zu lesen (`songs` leer, kein Name) – siehe `Teilender` in `shared/ct`. */
+  unlesbar?: number[];
 }
 
 /** Teilt mein Konto seine Anmerkungen gerade? */
@@ -78,16 +80,10 @@ export function clearViewMirror(): void {
 }
 
 /**
- * Spiegelt die geteilte Ebene einer Person in den Ansichts-Namensraum (für PageDeck). `nochGewollt` wird nach dem
- * Laden gefragt: Bei `false` (überholte Anfrage) bleibt der Spiegel, wie er ist.
+ * Spiegelt die geteilte Ebene einer Person in den Ansichts-Namensraum (für PageDeck) und ersetzt dabei, was dort lag.
+ * Erst bei der Wahl einer Ebene aufrufen – ein Antippen der Person darf die laufende Ansicht nicht verändern.
  */
-export async function loadViewMirror(
-  personId: number,
-  songIds: number[],
-  nochGewollt: () => Promise<boolean> = () => Promise.resolve(true),
-): Promise<void> {
-  const data = await getAnnotationsOf(personId, songIds);
-  if (!(await nochGewollt())) return;
+export function schreibeViewMirror(data: Record<string, SharedPage>): void {
   clearViewMirror();
   for (const [key, page] of Object.entries(data)) {
     // `lokalSchreiben` wirft nie (#457) – sonst bräche ein voller Speicher das Ansehen ganz ab.

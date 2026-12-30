@@ -43,7 +43,8 @@ export function kategorieName(art: 'Protokolle' | 'Mitarbeit', gruppe: string): 
   return `${art}${NAMENS_TRENNER}${gruppe}`;
 }
 
-function gruppenNameAus(kategorieName: string | undefined): string | null {
+/** Der Gruppenname aus dem Namen einer Kategorie – `null`, wenn er keinen trägt. */
+export function gruppenNameAus(kategorieName: string | undefined): string | null {
   if (!kategorieName) return null;
   const i = kategorieName.indexOf(NAMENS_TRENNER);
   const name = i >= 0 ? kategorieName.slice(i + NAMENS_TRENNER.length).trim() : '';

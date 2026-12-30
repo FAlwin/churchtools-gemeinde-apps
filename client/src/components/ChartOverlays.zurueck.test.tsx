@@ -11,7 +11,13 @@ import { ChartOverlays, type ChartOverlay } from './ChartOverlays';
  * öffnen die Abschnitte aus „Tonart wählen“ (dort steht „Einzelne Abschnitte“), ihr Pfeil führt also zur Tonart. Das X
  * schließt ganz. Unten steht kein „Schließen“/„Fertig“ mehr: Es täte dasselbe wie das X.
  */
-const SONG = { id: 7, title: 'Treu', targetKey: 'G', originalKey: 'G' } as unknown as SetlistSong;
+const SONG = {
+  id: 7,
+  title: 'Treu',
+  targetKey: 'G',
+  originalKey: 'G',
+  versions: [],
+} as unknown as SetlistSong;
 
 function zeige(overlay: ChartOverlay, sections: unknown[] = []) {
   const onOverlay = vi.fn();
@@ -76,6 +82,14 @@ describe('Tonart wählen › Einzelne Abschnitte (OS5)', () => {
     const onOverlay = zeige('key', TEILE);
     fireEvent.click(screen.getByRole('button', { name: /Abschnitte transponieren/ }));
     expect(onOverlay).toHaveBeenLastCalledWith('sec');
+  });
+
+  it('bietet die gängigen Namen an: Eb, Ab, Bb statt D#, G#, A#', () => {
+    zeige('key');
+    for (const k of ['Eb', 'Ab', 'Bb', 'Bbm', 'F#'])
+      expect(screen.getByRole('button', { name: k })).toBeTruthy();
+    for (const k of ['D#', 'G#', 'A#', 'A#m'])
+      expect(screen.queryByRole('button', { name: k })).toBeNull();
   });
 
   it('ohne Teile keine Zeile – kein Bedienelement ohne Zweck', () => {

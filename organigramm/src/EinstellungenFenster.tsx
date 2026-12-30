@@ -27,11 +27,13 @@ interface Props {
   start: Start;
   /** Was jetzt gilt – `null`, wenn noch nie gespeichert. */
   stand: Versioniert<Sichtbarkeit> | null;
+  /** Version eines gespeicherten Werts, dessen Inhalt nicht zu lesen ist – Speichern ersetzt ihn bewusst. */
+  ersetzt?: number | null;
   /** Nach dem Speichern – oder bei einem Konflikt mit dem, was jetzt dasteht. */
   onStand: (stand: Versioniert<Sichtbarkeit> | null) => void;
   onSchliessen: () => void;
   /**
-   * Zeigt unten „Einrichtung“ (ER-5b) – nur mit „Berechtigungen verwalten“. Läuft, wenn dort etwas geschrieben wurde. Die Häkchen
+   * Zeigt oben „Einrichtung“ (ER-5b) – nur mit „Berechtigungen verwalten“. Läuft, wenn dort etwas geschrieben wurde. Die Häkchen
    * dieses Fensters bleiben dabei stehen.
    */
   onEinrichtungGeschrieben?: () => void;
@@ -46,6 +48,7 @@ interface Props {
 export function EinstellungenFenster({
   start,
   stand,
+  ersetzt = null,
   onStand,
   onSchliessen,
   onEinrichtungGeschrieben,
@@ -145,7 +148,7 @@ export function EinstellungenFenster({
       const r = await speichereSichtbarkeit(
         neu,
         { personId: start.ichId, name: start.vorname },
-        basis?.version ?? null,
+        basis?.version ?? ersetzt,
       );
       if (r.ok) {
         onStand(r.daten);
@@ -200,15 +203,33 @@ export function EinstellungenFenster({
         </FensterKnopf>
       }
     >
+      {ersetzt !== null && !basis && (
+        <p className={fenster.leise} role="note">
+          <b>Was bisher gespeichert ist, lässt sich nicht lesen.</b> „Speichern“ ersetzt es durch
+          die Auswahl hier.
+        </p>
+      )}
       <p className={fenster.leise}>
         Gilt für <b>alle</b>, die das Organigramm öffnen – im Reiter, in der Präsentation und in der
         PDF. Ausgeblendet heißt nur: hier nicht zu sehen; in ChurchTools bleibt alles, wie es ist.
         Damit es bei allen gilt, brauchen sie in ChurchTools an der Kategorie „Was das Organigramm
         zeigt“ zwei Rechte: „Kategorien sehen“ und „Daten sehen“.{' '}
         {onEinrichtungGeschrieben
-          ? 'Ob sie da sind, steht unten unter „Einrichtung“.'
+          ? 'Ob sie da sind, steht unter „Einrichtung“.'
           : 'Setzen kann sie, wer „Berechtigungen verwalten“ darf, hier unter „Einrichtung“.'}
       </p>
+      {onEinrichtungGeschrieben && (
+        <KlickZeile
+          className={styles.zurEinrichtung}
+          pfeil="weiter"
+          onClick={() => setEinrichtung(true)}
+        >
+          <span>
+            Einrichtung
+            <small>Wer das Organigramm öffnen darf, Ablage und Rechte prüfen</small>
+          </span>
+        </KlickZeile>
+      )}
       <div className={fenster.abschnitt}>
         <h3>Gruppentypen</h3>
         <p className={fenster.leise}>
@@ -283,18 +304,6 @@ export function EinstellungenFenster({
           </p>
         )}
       </div>
-      {onEinrichtungGeschrieben && (
-        <KlickZeile
-          className={styles.zurEinrichtung}
-          pfeil="weiter"
-          onClick={() => setEinrichtung(true)}
-        >
-          <span>
-            Einrichtung
-            <small>Wer das Organigramm öffnen darf, Ablage und Rechte prüfen</small>
-          </span>
-        </KlickZeile>
-      )}
       {problem && (
         <p className={fenster.fehler} role="alert">
           {problem}

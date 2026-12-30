@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { neueEinstellungen, VORLAGEN } from '@shared/anmeldung/vorlagen';
 import { bausteinFeld, EMPFOHLEN, einordnen, standardStelle } from '@shared/anmeldung/baukasten';
@@ -10,6 +11,7 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
+import { folge, istGemischt, mitFolge } from '@shared/anmeldung/mischen';
 import { reihe } from '@shared/anmeldung/teilnehmende';
 import { AnmeldeFormular } from './AnmeldeFormular';
 import { musterAntworten } from './daten';
@@ -285,5 +287,160 @@ describe('Reihenfolge frei (A2-3a, E84)', () => {
     expect(imDom()).toContain('anmeldung.fahrt');
     fireEvent.click(screen.getByRole('button', { name: 'Verbindlich anmelden' }));
     expect(screen.getByRole('alert').textContent).toMatch(/markierten Angaben/);
+  });
+});
+
+describe('Frei gemischt, wenn sich jede Person selbst anmeldet (G2)', () => {
+  /** Preis ganz oben, danach Anmeldungs- und Personenfragen im Wechsel. */
+  function gemischt(): OeffentlicheEinstellungen {
+    const e = mitPreis({ ...neueEinstellungen('freizeit'), wer: 'einzeln' });
+    const alle = folge(e.formular).filter((f) => f.typ !== 'price' && f.id !== 'pname');
+    const person = new Set(e.formular.person.map((f) => f.id));
+    const p = alle.filter((f) => person.has(f.id));
+    const a = alle.filter((f) => !person.has(f.id));
+    const ids = ['price'];
+    for (let i = 0; i < Math.max(p.length, a.length); i++)
+      for (const f of [p[i], a[i]]) if (f) ids.push(f.id);
+    return { ...e, formular: mitFolge(e.formular, ids) };
+  }
+  const soll = (e: OeffentlicheEinstellungen) => {
+    const person = new Set(e.formular.person);
+    // Alles, was eingeschaltet ist, muss da sein – nicht nur in der richtigen Folge.
+    return folge(e.formular)
+      .filter((f) => f.zustand !== 'aus' && f.id !== 'pname' && f.typ !== 'schritt')
+      .map((f) =>
+        f.typ === 'price' ? 'preis' : `${person.has(f) ? 'personen.0' : 'anmeldung'}.${f.id}`,
+      );
+  };
+  const titel = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+
+  it('eine Seite und im Baukasten: genau die Reihenfolge der Mischung, „Deine Angaben“ einmal unter dem Preis', () => {
+    const e = gemischt();
+    expect(istGemischt(e.formular)).toBe(true);
+    const start = musterAntworten(e, HEUTE);
+    for (const baukasten of [undefined, { feld: (_f: Feld, _b: string, i: ReactNode) => i }]) {
+      render(
+        <AnmeldeFormular
+          ansicht={ansicht(e)}
+          heute={HEUTE}
+          vorschau={!baukasten}
+          start={start}
+          baukasten={baukasten}
+        />,
+      );
+      const dom = imDom();
+      expect(dom).toEqual(soll(e));
+      expect(dom[0]).toBe('preis');
+      // Der Preis ist ein eigener Abschnitt, „Deine Angaben“ beginnt danach.
+      expect(document.querySelector('section section')).toBeNull();
+      expect(titel().indexOf('Deine Angaben')).toBe(1);
+      expect(dom.indexOf('personen.0.birth')).toBeLessThan(dom.indexOf('anmeldung.name'));
+      expect(titel().filter((x) => x === 'Deine Angaben')).toHaveLength(1);
+      cleanup();
+    }
+  });
+
+  it('Preis zwischen den Fragen: davor „Deine Angaben“, danach geht es ohne zweite Überschrift weiter', () => {
+    const roh = gemischt();
+    const ids = folge(roh.formular).map((f) => f.id);
+    const ohne = ids.filter((x) => x !== 'price');
+    const e = {
+      ...roh,
+      formular: mitFolge(roh.formular, [...ohne.slice(0, 4), 'price', ...ohne.slice(4)]),
+    };
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
+    expect(imDom()).toEqual(soll(e));
+    expect(document.querySelector('section section')).toBeNull();
+    expect(titel().filter((x) => x === 'Deine Angaben')).toHaveLength(1);
+  });
+
+  it('Kontaktfrage hinter der letzten Personenfrage: gemischt bleibt sie in derselben Karte', () => {
+    const roh = gemischt();
+    const ids = folge(roh.formular)
+      .map((f) => f.id)
+      .filter((x) => !['price', 'priv', 'tel'].includes(x));
+    const e = { ...roh, formular: mitFolge(roh.formular, [...ids, 'tel', 'price', 'priv']) };
+    expect(istGemischt(e.formular)).toBe(true);
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
+    expect(imDom()).toEqual(soll(e));
+    const karte = (pfad: string) =>
+      document.querySelector(`[data-pfad="${pfad}"]`)!.closest('section');
+    expect(karte('anmeldung.tel')).toBe(karte('personen.0.birth'));
+    expect(karte('anmeldung.priv')).not.toBe(karte('anmeldung.tel'));
+  });
+
+  it('ungemischt bleibt es wie bisher: eine Frage unter den Personenfragen beginnt eine neue Karte', () => {
+    const roh = mitPreis({ ...neueEinstellungen('freizeit'), wer: 'einzeln' });
+    const e = { ...roh, formular: einordnen(roh.formular, 'note', 'anmeldung', null) };
+    expect(istGemischt(e.formular)).toBe(false);
+    for (const f of e.formular.anmeldung) if (f.id === 'tel') f.unterKasten = true;
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
+    const karte = (pfad: string) =>
+      document.querySelector(`[data-pfad="${pfad}"]`)!.closest('section');
+    expect(imDom().indexOf('anmeldung.tel')).toBeGreaterThan(imDom().indexOf('personen.0.birth'));
+    expect(karte('anmeldung.tel')).not.toBe(karte('personen.0.birth'));
+  });
+
+  it('in Schritten: jede Seite in der Reihenfolge der Mischung', () => {
+    const roh = gemischt();
+    const s2: Feld = { ...bausteinFeld('schritt', 's2'), frage: 'Teil 2' };
+    const frei = (l: Feld[]) =>
+      l.map((f) => (f.zustand === 'pflicht' ? { ...f, zustand: 'freiwillig' as const } : f));
+    const ids = folge(roh.formular).map((f) => f.id);
+    const e = {
+      ...roh,
+      formular: mitFolge(
+        { anmeldung: frei([...roh.formular.anmeldung, s2]), person: frei(roh.formular.person) },
+        [...ids.slice(0, 4), 's2', ...ids.slice(4)],
+      ),
+    };
+    render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
+    const dom = imDom();
+    // Auf beiden Seiten steht eine Frage zur Person.
+    expect(dom.some((k) => k.startsWith('personen.'))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(imDom().some((k) => k.startsWith('personen.'))).toBe(true);
+    expect(imDom().some((k) => dom.includes(k))).toBe(false);
+    expect([...dom, ...imDom()]).toEqual(soll(e));
+  });
+
+  it('ohne sichtbare Personenfrage und mit dem Preis oben bleibt der Hinweis auf Warteliste oder „kein Platz“', () => {
+    const roh = gemischt();
+    const e = {
+      ...roh,
+      formular: {
+        ...roh.formular,
+        person: roh.formular.person.map((f) =>
+          f.id === 'pname' ? f : { ...f, zustand: 'aus' as const },
+        ),
+      },
+    };
+    const mit = (warteliste: boolean) => ({ ...ansicht(e), freiePlaetze: 0, warteliste });
+    render(<AnmeldeFormular ansicht={mit(true)} heute={HEUTE} start={musterAntworten(e, HEUTE)} />);
+    expect(screen.getByText('Alle Plätze sind belegt.')).toBeTruthy();
+    cleanup();
+    render(
+      <AnmeldeFormular ansicht={mit(false)} heute={HEUTE} start={musterAntworten(e, HEUTE)} />,
+    );
+    expect(screen.getByText(/Für dich ist kein Platz mehr frei/)).toBeTruthy();
+  });
+
+  it('im Login bleiben die Abschnitte: erst die Fragen der Anmeldung, dann je Person', () => {
+    const e = gemischt();
+    render(
+      <AnmeldeFormular
+        ansicht={ansicht(e)}
+        heute={HEUTE}
+        login={{
+          personen: [{ vor: 'Anna', nach: 'Muster' }],
+          kontakt: { vor: 'Anna', nach: 'Muster', mail: 'anna@beispiel.test' },
+          weitereLink: 'https://anmeldung.example/',
+        }}
+      />,
+    );
+    const teil = imDom().map((k) => k.startsWith('personen.'));
+    // Die Personenfragen stehen am Stück.
+    expect(teil.lastIndexOf(true) - teil.indexOf(true) + 1).toBe(teil.filter(Boolean).length);
+    expect(teil).toContain(true);
   });
 });

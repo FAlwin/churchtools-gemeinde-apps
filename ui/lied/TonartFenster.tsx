@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
 import { Sheet } from '../fenster/Sheet';
-import { ALL_KEYS_MAJOR, ALL_KEYS_MINOR, gleicheTonart } from '@shared/lieder/transpose';
+import {
+  ALL_KEYS_MAJOR,
+  ALL_KEYS_MINOR,
+  GAENGIG_DUR,
+  GAENGIG_MOLL,
+  gleicheTonart,
+} from '@shared/lieder/transpose';
 import styles from './tonartKnoepfe.module.scss';
 
 /**
@@ -17,9 +23,21 @@ interface TonartFensterProps {
   zurueck?: () => void;
   /** Ein Knopf unter dem Raster (Zurücksetzen, Tonart entfernen). */
   unten?: ReactNode;
+  /**
+   * Die gängigen Namen (Eb, Ab, Bb …) statt nur Kreuze – beim Transponieren am Blatt. Die Tonart-Felder lassen es weg:
+   * Ihr Wert geht nach ChurchTools und soll dort heißen wie bisher.
+   */
+  gaengig?: boolean;
 }
 
-export function TonartFenster({ aktuell, onWaehle, onClose, zurueck, unten }: TonartFensterProps) {
+export function TonartFenster({
+  aktuell,
+  onWaehle,
+  onClose,
+  zurueck,
+  unten,
+  gaengig = false,
+}: TonartFensterProps) {
   const raster = (tonarten: readonly string[]) => (
     <div className={styles.grid}>
       {tonarten.map((k) => {
@@ -41,9 +59,9 @@ export function TonartFenster({ aktuell, onWaehle, onClose, zurueck, unten }: To
   return (
     <Sheet title="Tonart wählen" onClose={onClose} knoepfe={null} zurueck={zurueck}>
       <div className={styles.secLbl}>Dur</div>
-      {raster(ALL_KEYS_MAJOR)}
+      {raster(gaengig ? GAENGIG_DUR : ALL_KEYS_MAJOR)}
       <div className={`${styles.secLbl} ${styles.secLblAbstand}`}>Moll</div>
-      {raster(ALL_KEYS_MINOR)}
+      {raster(gaengig ? GAENGIG_MOLL : ALL_KEYS_MINOR)}
       {unten}
     </Sheet>
   );

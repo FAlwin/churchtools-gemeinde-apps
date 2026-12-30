@@ -12,7 +12,7 @@ import { useTempoSteuerung } from '../hooks/useTempoSteuerung';
 import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
 import { useWerkzeugSteuerung } from '../hooks/useWerkzeugSteuerung';
 import { TempoMenu } from '../components/TempoMenu';
-import { BlattBlitz, Zaehlbild } from '../components/KlickAnzeigen';
+import { BlattBlitz, PulsAmRand, Zaehlbild } from '../components/KlickAnzeigen';
 import { ImportPreviewBar, ViewingBanner } from '../components/ChartTeamNotesBars';
 import { Icon } from '@ui/icons/icons';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -46,6 +46,8 @@ import {
 } from '../utils/onboarding';
 import { SharersSheet } from '../components/SharersSheet';
 import type { FensterAnker } from '../components/WerkzeugFenster';
+import { AnhoerenFenster } from '../components/AnhoerenFenster';
+import { aufnahmenAus } from '../utils/anhoeren';
 import { useNachDemMalen } from '../hooks/useNachDemMalen';
 import { hatNotizenWahl } from '../utils/werkzeuge';
 import { Toast } from '../components/Toast';
@@ -59,7 +61,7 @@ import { useTeamNotesImport } from '../hooks/useTeamNotesImport';
 import { useChartNavigation } from '../hooks/useChartNavigation';
 import { useChartEditor } from '../hooks/useChartEditor';
 import { useAppLogo } from '../hooks/useAppLogo';
-import { useChartStream } from '../hooks/useChartStream';
+import { useHeftSeiten } from '../hooks/useHeftSeiten';
 import { useBlatt } from '../hooks/useBlatt';
 import { useChartSync, useResyncAfterEditor } from '../hooks/useChartSync';
 import {
@@ -84,10 +86,9 @@ import { aendertSich, festmachenVorStil } from '../utils/festmachenVor';
 import { anzeigeName } from '../utils/annotationLevelLabel';
 import { versionText } from '../utils/songVersions';
 import { useArrangementDateien } from '../hooks/useArrangementDateien';
-import { useSetlistPages } from '../hooks/useSetlistPages';
 import { useLiveBlatt, type LiveAngaben } from '../hooks/useLiveBlatt';
 import { LiveAblauf, LiveBandZeile, LiveMarke, LiveMeldungZeile } from '../components/LiveTeile';
-import { punktName, stelleFuer } from '../utils/liveBlatt';
+import { punktName } from '../utils/liveBlatt';
 import type { BlattAblauf } from '../utils/blattAblauf';
 import { AblaufMenue } from '../components/AblaufMenue';
 import { TextRad } from '@ui/bedienung/TextRad';
@@ -227,6 +228,7 @@ export function ChordChart({
     setPickerPerson,
     sharers,
     sharersStand,
+    unlesbareLieder,
     laedtPerson,
     personFehler,
     showSharers,
@@ -238,7 +240,7 @@ export function ChordChart({
     openPersonLevels,
     viewLevel,
     stopViewing,
-    mirrorGroups,
+    pickerGroups,
     groupKeyOf,
     importFrom,
     inIhrLayout,
@@ -290,30 +292,24 @@ export function ChordChart({
   const [scrollModus] = useState(() => getLiedansicht() === 'scrollen');
   // Dunkles Blatt (OS3) – je Gerät; „Wie die App“ zieht mit, wenn die App umschaltet.
   const { dunkel: blattDunkel } = useBlatt();
-  const stream = useChartStream({
-    songs,
-    songsSig,
-    settings: effSettings,
-    logo,
-    rolle: scrollModus,
-    dunkel: blattDunkel,
-  });
-
-  // Durchgehender Strom: Akkord- UND Dokument-Seiten in Setlist-Reihenfolge zu EINER Seiten-Liste
-  // (jedes Lied steuert je nach viewSource seine Akkorde ODER sein hochgeladenes Dokument bei).
+  // Durchgehender Strom: Akkord- UND Dokument-Seiten in Setlist-Reihenfolge zu EINER Seiten-Liste (jedes Lied steuert je
+  // nach viewSource seine Akkorde ODER sein hochgeladenes Dokument bei), samt den Ablaufpunkten, die zu ihr gehören.
   const {
     pages,
     owners,
+    punkteJeLied,
     publishedSettings,
     dunkel: seitenDunkel,
     loading: pagesLoading,
     error: pagesError,
-  } = useSetlistPages({
-    chordPdfData: stream?.data ?? null,
-    chordOwners: stream?.owners ?? [],
-    chordDunkel: stream?.dunkel ?? false,
+  } = useHeftSeiten({
     songs,
+    songsSig,
+    punkte: ablauf?.lieder ?? liveAngaben?.punkte,
     settings: effSettings,
+    logo,
+    rolle: scrollModus,
+    dunkel: blattDunkel,
     // Ein gewähltes Dokument, das nicht geladen werden konnte, fällt auf die Akkorde zurück – das
     // soll der Nutzer erfahren, statt sich zu fragen, warum sein PDF nicht kommt (#251).
     onDocError: (titel) =>
@@ -387,6 +383,7 @@ export function ChordChart({
 
   const activeSongIdx = owners[activeIdx]?.songIdx ?? 0;
   const song = songs[activeSongIdx] ?? songs[songs.length - 1];
+  const aufnahmen = aufnahmenAus(song);
 
   /**
    * Die Arrangements des AKTIVEN Lieds – nur geladen, wenn es überhaupt mehrere hat (#320).
@@ -779,6 +776,7 @@ export function ChordChart({
   const live = useLiveBlatt({
     live: liveErlaubt ? liveAngaben : undefined,
     owners,
+    punkteJeLied,
     pageIdx,
     activeIdx,
     maxLeft,
@@ -797,18 +795,6 @@ export function ChordChart({
   const einfacherAblauf = ablaufErlaubt && !live.an ? ablauf : undefined;
   // Das Menü von links: bei „Live“ nur beim Blättern (LK2), sonst auch beim Scrollen.
   const mitAblaufMenue = live.an ? !scrollModus : !!einfacherAblauf;
-  const gewaehlterAblaufPunkt = einfacherAblauf?.lieder[activeSongIdx] ?? null;
-  /** Ein Tipp im Ablauf: nur das Blatt dieses Punkts – Gebet, Predigt … haben keins, dann passiert nichts. */
-  const zeigeAblaufPunkt = (id: number) => {
-    if (!einfacherAblauf) return;
-    const punktJeSeite = owners.map((o) => einfacherAblauf.lieder[o.songIdx] ?? -1);
-    const s = stelleFuer(
-      { links: pageIdx, aktiv: activeIdx, maxLinks: maxLeft, punktJeSeite },
-      id,
-      scrollModus,
-    );
-    if (s && (s.links !== pageIdx || s.aktiv !== activeIdx)) zeigeStelle(s.links, s.aktiv);
-  };
   const [liveTour, setLiveTour] = useState(false);
   const liveUmschalten = () => {
     if (!live.an && !isTourDone(TOUR_LIVE)) setLiveTour(true);
@@ -828,8 +814,8 @@ export function ChordChart({
       <TextRad
         label="Ablauf"
         eintraege={einfacherAblauf.punkte.map((p) => ({ id: p.id, text: p.name }))}
-        aktuell={gewaehlterAblaufPunkt}
-        onTipp={zeigeAblaufPunkt}
+        aktuell={live.gewaehlterPunkt}
+        onTipp={live.zeige}
       />
     )
   ) : !live.an || scrollModus ? undefined : aufbau !== 'breit' ? (
@@ -895,6 +881,7 @@ export function ChordChart({
              */
             onAppearance={werkzeug.onAppearance}
             onTempo={werkzeug.onTempo}
+            onAnhoeren={aufnahmen.length > 0 ? werkzeug.onAnhoeren : undefined}
             onResetZoom={werkzeug.onResetZoom}
             onToggleTeamNotes={werkzeug.onToggleTeamNotes}
             onToggleDraw={werkzeug.onToggleDraw}
@@ -937,6 +924,14 @@ export function ChordChart({
             personName={viewing.name}
             levelText={beschreibeEbene(viewing, ebenenNamen).einzeilig}
             otherVersion={(settings[song.id]?.versionKey ?? 'original') !== viewing.versionKey}
+          />
+        )}
+
+        {overlay === 'anhoeren' && (
+          <AnhoerenFenster
+            titel={leistenLieder[activeSongIdx]?.titel ?? song.title}
+            aufnahmen={aufnahmen}
+            onClose={() => setOverlay(null)}
           />
         )}
 
@@ -1036,6 +1031,7 @@ export function ChordChart({
           {live.an && leistenAus && !live.band && live.verbunden && (
             <LiveMarke onTipp={leistenUmschalten} scrollen={scrollModus} />
           )}
+          {leistenAus && klick.laeuft && klick.soLaeuft.puls && <PulsAmRand />}
           {klick.soLaeuft.rand && <BlattBlitz />}
           {klick.soLaeuft.zahl && <Zaehlbild />}
           {songs.length > 0 && scrollModus ? (
@@ -1192,7 +1188,7 @@ export function ChordChart({
             // Im Scroll-Modus tun die Pfeile dasselbe wie das Pedal (ein Schritt). Ob oben/unten
             // Schluss ist, weiß nur die Scroll-Fläche – am Rand tut ein Schritt einfach nichts.
             atStart={scrollModus ? false : atStart && !live.zurueckNimmtMit}
-            atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde && !(weiterRechts && !live.an)}
+            atEnd={scrollModus ? false : atEnd && !live.weiterAmEnde && !weiterRechts}
             mitte={fussMitte}
             onPrev={scrollModus ? () => schrittRef.current?.(-1) : prev}
             onNext={scrollModus ? () => schrittRef.current?.(1) : next}
@@ -1219,11 +1215,12 @@ export function ChordChart({
             songTitle={song.title}
             sharers={songSharers}
             stand={sharersStand}
+            unvollstaendig={unlesbareLieder.has(song.id)}
             onErneut={refreshSharers}
             laedtPerson={laedtPerson}
             personFehler={personFehler}
             pickerPerson={pickerPerson}
-            levels={mirrorGroups()}
+            levels={pickerGroups()}
             versionName={ebenenNamen.versionName}
             arrangementName={ebenenNamen.arrangementName}
             levelKey={groupKeyOf}
@@ -1339,8 +1336,8 @@ export function ChordChart({
               punkte={einfacherAblauf.punkte}
               songs={songs}
               lieder={einfacherAblauf.lieder}
-              offen={gewaehlterAblaufPunkt}
-              onLied={zeigeAblaufPunkt}
+              offen={live.gewaehlterPunkt}
+              onLied={live.zeige}
               onClose={() => setAblaufOffen(false)}
             />
           ) : (

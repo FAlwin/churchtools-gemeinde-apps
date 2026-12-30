@@ -148,7 +148,7 @@ export async function teilende(
   cookie: string,
   userId: number,
   songIds: number[],
-): Promise<{ id: number; name: string; songs: number[] }[]> {
+): Promise<kern.Teilender[]> {
   const t = anschlussFuer(cookie, userId);
   const ausModul = (await modulIdOderNull(cookie)) === null ? [] : await kern.verzeichnis(t);
   const ausNas = (await listSharers()).map((s) => s.id);
@@ -156,12 +156,12 @@ export async function teilende(
   if (personen.length === 0) return [];
   // Wer nur auf dem Volume steht, hat keine Lieder im Verzeichnis – wird also gelesen wie bisher.
   const lieder = new Map(ausModul.map((e) => [e.personId, e.lieder]));
-  const out = await kern.teilende(t, personen, songIds, lieder);
+  let out = await kern.teilende(t, personen, songIds, lieder);
   // Wer auf dem Volume geteilt hat, aber noch nicht umgezogen ist (seitdem nicht angemeldet): weiter
   // vom Volume – sonst verschwänden seine Notizen für alle, bis er sich das nächste Mal anmeldet.
   const ids = new Set(songIds);
   for (const personId of ausNas) {
-    if (personId === userId || out.some((p) => p.id === personId)) continue;
+    if (personId === userId || out.some((p) => p.id === personId && !p.unlesbar)) continue;
     const alt = await nochNichtUmgezogenGeteilt(t, personId);
     if (!alt) continue;
     const songs = new Set<number>();
@@ -170,6 +170,8 @@ export async function teilende(
       if (song !== null && ids.has(song) && (seite.strokes || seite.texts?.length)) songs.add(song);
     }
     if (songs.size > 0) {
+      // Vom Volume zu lesen – dann ist die Person nicht mehr „unlesbar“.
+      out = out.filter((p) => p.id !== personId);
       out.push({ id: personId, name: alt.teilen?.name || `Person ${personId}`, songs: [...songs] });
     }
   }

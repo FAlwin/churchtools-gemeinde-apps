@@ -13,7 +13,7 @@ const DOMAINS: [LinkDienst, string[]][] = [
   ['youtube', ['youtube.com', 'youtu.be']],
 ];
 
-const DIENST_NAME: Record<LinkDienst, string> = {
+export const DIENST_NAME: Record<LinkDienst, string> = {
   spotify: 'Spotify',
   appleMusic: 'Apple Music',
   youtube: 'YouTube',

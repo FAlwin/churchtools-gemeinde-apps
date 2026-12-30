@@ -519,7 +519,7 @@ test.describe('Rolle', () => {
     await expect(malen).toBeVisible({ timeout: 30_000 });
     const b = (await malen.boundingBox())!;
     const fx = 130 / b.width;
-    // Auf dem Text von Vers 1 (in der Luft zwischen den Teilen ginge der Strich verloren, OS2).
+    // Auf dem Text von Vers 1 (in der Luft zwischen den Teilen rückte der Strich beim Speichern an den Teil).
     const y = b.y + 110;
     await zug(page, [
       [b.x + 80, y],
@@ -531,7 +531,7 @@ test.describe('Rolle', () => {
     await page.getByRole('button', { name: 'Lasso', exact: true }).click();
     await zug(page, umkreisen(b.x + 60, y - 15, b.x + 200, y + 15));
     await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
-    // 15 px nach oben – im selben Teil; 30 nach unten läge seit OS2 in der Luft darunter (dort sperrt das Ablegen).
+    // 15 px nach oben – im selben Teil; 30 nach unten läge seit OS2 in der Luft darunter.
     await zug(page, [
       [b.x + 130, y],
       [b.x + 130, y - 8],
@@ -719,7 +719,7 @@ test.describe('Rolle', () => {
     await expect.poll(() => strichZeile(page, fx), { timeout: 5_000 }).toBeGreaterThan(0);
 
     await page.getByRole('button', { name: 'Lasso', exact: true }).click();
-    // Die Form beginnt direkt unter dem Balken – in der Luft, wo nichts gespeichert werden kann.
+    // Die Form beginnt direkt unter dem Balken – in der Luft, die es auf A4 nicht gibt.
     await zug(page, umkreisen(b.x + 60, balken!.y + balken!.height + 3, b.x + 200, y + 8));
     await expect(page.getByTestId('lasso-auswahl')).toBeVisible();
     await zug(page, [

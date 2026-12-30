@@ -18,14 +18,16 @@ import { DEFAULT_SETTINGS, type SongSettings } from '../utils/chartSettings';
  */
 const getSharers = vi.fn();
 const getSettingsOf = vi.fn();
-const loadViewMirror = vi.fn();
+const getAnnotationsOf = vi.fn();
+const schreibeViewMirror = vi.fn();
 const clearViewMirror = vi.fn();
 const VIEW_NS = 'worship_teamview_';
 vi.mock('../services/teamNotes', () => ({
   VIEW_NS: 'worship_teamview_',
   getSharers: (...a: unknown[]) => getSharers(...a),
   getSettingsOf: (...a: unknown[]) => getSettingsOf(...a),
-  loadViewMirror: (...a: unknown[]) => loadViewMirror(...a),
+  getAnnotationsOf: (...a: unknown[]) => getAnnotationsOf(...a),
+  schreibeViewMirror: (...a: unknown[]) => schreibeViewMirror(...a),
   clearViewMirror: () => clearViewMirror(),
 }));
 // Der Import kopiert seit 21.12.2026 über `anmerkungenKopieren` – der echte Dienst, das Netz ist abgeklemmt
@@ -85,7 +87,7 @@ beforeEach(() => {
   localStorage.clear();
   getSharers.mockResolvedValue([]);
   getSettingsOf.mockResolvedValue({});
-  loadViewMirror.mockResolvedValue(undefined);
+  getAnnotationsOf.mockResolvedValue({});
   mergeStrokes.mockResolvedValue('data:vereint');
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 200 })));
 });
@@ -131,7 +133,7 @@ describe('useTeamNotesImport – effSettings gelten PRO LIED', () => {
 
 describe('useTeamNotesImport – Wähler', () => {
   it('bleibt bei den Personen stehen, wenn die Daten nicht geladen werden konnten', async () => {
-    loadViewMirror.mockRejectedValue(new Error('offline'));
+    getAnnotationsOf.mockRejectedValue(new Error('offline'));
     const { result } = starte();
     await act(async () => {
       await result.current.openPersonLevels({ id: 5, name: 'Anna' }, 12);
@@ -308,13 +310,13 @@ describe('useTeamNotesImport – Ebene wechseln, ohne die Person neu zu wählen'
     // Rate-Limit gelaufen.
     const { result } = starte();
     await anseheStufe(result, 12, 'original', false, 45);
-    loadViewMirror.mockClear();
+    getAnnotationsOf.mockClear();
     getSettingsOf.mockClear();
     getSharers.mockClear();
 
     act(() => result.current.openLevels());
 
-    expect(loadViewMirror).not.toHaveBeenCalled();
+    expect(getAnnotationsOf).not.toHaveBeenCalled();
     expect(getSettingsOf).not.toHaveBeenCalled();
     expect(getSharers).not.toHaveBeenCalled();
   });
@@ -558,17 +560,14 @@ describe('useTeamNotesImport – Laden und Fehler der Liste', () => {
 describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
   const ANNA = { id: 5, name: 'Anna' };
   const BEN = { id: 6, name: 'Ben' };
-  /** Der Spiegel-Ersatz: lädt, bis der Test `fertig` ruft, und merkt, wen er geschrieben hätte. */
-  function spiegel() {
-    const geschrieben: number[] = [];
+  /** Der Netz-Ersatz: lädt, bis der Test `fertig` ruft. */
+  function netz() {
     const fertig: Record<number, () => void> = {};
-    loadViewMirror.mockImplementation(
-      async (id: number, _lieder: number[], noch: () => Promise<boolean>) => {
-        await new Promise<void>((ja) => (fertig[id] = ja));
-        if (await noch()) geschrieben.push(id);
-      },
-    );
-    return { geschrieben, fertig };
+    getAnnotationsOf.mockImplementation(async (id: number) => {
+      await new Promise<void>((ja) => (fertig[id] = ja));
+      return {};
+    });
+    return { fertig };
   }
   type Hook = { current: ReturnType<typeof useTeamNotesImport> };
   function tippe(result: Hook, person: { id: number; name: string }) {
@@ -585,31 +584,31 @@ describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
     });
 
   it('merkt die ladende Person; doppeltes Antippen startet keinen zweiten Abruf', async () => {
-    const s = spiegel();
+    const s = netz();
     const { result } = starte();
     const lauf = tippe(result, ANNA);
     await tippe(result, ANNA);
     expect(result.current.laedtPerson).toBe(5);
-    expect(loadViewMirror).toHaveBeenCalledTimes(1);
+    expect(getAnnotationsOf).toHaveBeenCalledTimes(1);
     await loese(s.fertig[5], lauf);
     expect(result.current.laedtPerson).toBeNull();
-    expect(result.current.pickerPerson).toEqual(ANNA);
-    expect(s.geschrieben).toEqual([5]);
+    expect(result.current.pickerPerson).toMatchObject(ANNA);
+    // Geschrieben wird erst bei der Wahl einer Ebene.
+    expect(schreibeViewMirror).not.toHaveBeenCalled();
   });
 
   it('eine andere Person überholt: die späte Antwort schreibt und stellt nichts um', async () => {
-    const s = spiegel();
+    const s = netz();
     const { result } = starte();
     const anna = tippe(result, ANNA);
     const ben = tippe(result, BEN);
     await loese(s.fertig[6], ben);
     await loese(s.fertig[5], anna);
-    expect(result.current.pickerPerson).toEqual(BEN);
-    expect(s.geschrieben).toEqual([6]);
+    expect(result.current.pickerPerson).toMatchObject(BEN);
   });
 
   it('solange die neuere lädt, räumt die ältere ihre Ladeanzeige nicht weg', async () => {
-    const s = spiegel();
+    const s = netz();
     const { result } = starte();
     const anna = tippe(result, ANNA);
     void tippe(result, BEN);
@@ -619,7 +618,7 @@ describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
   });
 
   it('Fenster geschlossen: die Antwort stellt nichts mehr um', async () => {
-    const s = spiegel();
+    const s = netz();
     const { result } = starte();
     act(() => result.current.openSharers());
     const lauf = tippe(result, ANNA);
@@ -627,21 +626,21 @@ describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
     expect(result.current.laedtPerson).toBeNull();
     await loese(s.fertig[5], lauf);
     expect(result.current.pickerPerson).toBeNull();
-    expect(s.geschrieben).toEqual([]);
+    expect(schreibeViewMirror).not.toHaveBeenCalled();
   });
 
-  it('Blatt verlassen: die Antwort füllt den Spiegel nicht wieder', async () => {
-    const s = spiegel();
+  it('Blatt verlassen: die Antwort füllt den Spiegel nicht', async () => {
+    const s = netz();
     const { result, unmount } = starte();
     const lauf = tippe(result, ANNA);
     unmount();
     s.fertig[5]();
     await lauf;
-    expect(s.geschrieben).toEqual([]);
+    expect(schreibeViewMirror).not.toHaveBeenCalled();
   });
 
   it('gescheitert: nennt die Person; der nächste Versuch räumt den Satz weg', async () => {
-    loadViewMirror.mockRejectedValueOnce(new Error('offline'));
+    getAnnotationsOf.mockRejectedValueOnce(new Error('offline'));
     const { result } = starte();
     await act(async () => result.current.openPersonLevels(ANNA, 12));
     expect(result.current.personFehler).toEqual(ANNA);
@@ -649,21 +648,21 @@ describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
     expect(clearViewMirror).not.toHaveBeenCalled();
     await act(async () => result.current.openPersonLevels(ANNA, 12));
     expect(result.current.personFehler).toBeNull();
-    expect(result.current.pickerPerson).toEqual(ANNA);
+    expect(result.current.pickerPerson).toMatchObject(ANNA);
   });
 
-  it('scheitern nur die Einstellungen, wird der Spiegel nicht überschrieben', async () => {
-    const s = spiegel();
+  it('scheitern nur die Einstellungen, steht der Fehler da und nichts wird gespiegelt', async () => {
+    const s = netz();
     getSettingsOf.mockRejectedValueOnce(new Error('offline'));
     const { result } = starte();
     const lauf = tippe(result, ANNA);
     await loese(s.fertig[5], lauf);
     expect(result.current.personFehler).toEqual(ANNA);
-    expect(s.geschrieben).toEqual([]);
+    expect(schreibeViewMirror).not.toHaveBeenCalled();
   });
 
   it('eine überholte gescheiterte Anfrage zeigt keinen Fehler', async () => {
-    const s = spiegel();
+    const s = netz();
     getSettingsOf.mockRejectedValueOnce(new Error('offline'));
     const { result } = starte();
     const anna = tippe(result, ANNA);
@@ -671,6 +670,19 @@ describe('useTeamNotesImport – Laden und Fehler einer Person', () => {
     await loese(s.fertig[5], anna);
     expect(result.current.personFehler).toBeNull();
     await loese(s.fertig[6], ben);
-    expect(result.current.pickerPerson).toEqual(BEN);
+    expect(result.current.pickerPerson).toMatchObject(BEN);
+  });
+});
+
+describe('useTeamNotesImport – unlesbare Ablagen', () => {
+  it('sind keine Personen zum Antippen, nur Anlass für den Hinweis zu ihren Liedern', async () => {
+    getSharers.mockResolvedValueOnce([
+      { id: 5, name: 'Anna', songs: [12] },
+      { id: 6, name: '', songs: [], unlesbar: [34] },
+    ]);
+    const { result } = starte();
+    await act(async () => result.current.refreshSharers());
+    expect(result.current.sharers).toEqual([{ id: 5, name: 'Anna', songs: [12] }]);
+    expect([...result.current.unlesbareLieder]).toEqual([34]);
   });
 });

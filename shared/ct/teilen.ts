@@ -217,10 +217,32 @@ export async function verzeichnis(t: TeilenAnschluss): Promise<VerzeichnisEintra
   }
 }
 
+/** Ein Eintrag der Antwort „wer teilt“. */
+export interface Teilender {
+  id: number;
+  name: string;
+  songs: number[];
+  /**
+   * Gesetzt, wenn die Ablage dieser Person **vorübergehend** nicht zu lesen war: die Lieder, um die es ging. `songs`
+   * ist dann leer und `name` unbekannt – so übersehen ältere App-Stände den Eintrag (sie zeigen nur, wer zum Lied
+   * etwas in `songs` hat).
+   */
+  unlesbar?: number[];
+}
+
 /**
- * Wer aus `personen` teilt Anmerkungen zu diesen Liedern (außer mir)? Eine Person, deren Ablage gerade
- * nicht zu lesen ist, fehlt in dieser Liste – das ist nur eine Anzeige, sie kommt beim nächsten Öffnen
- * wieder.
+ * Lässt sich diese Ablage auf Dauer nicht lesen (kein Recht, nicht da)? Dann gibt es dort für uns nichts. ChurchTools
+ * meldet fehlende Rechte auch mit 401 – das bleibt still wie bisher; eine abgelaufene Sitzung fällt schon beim
+ * Verzeichnis auf. Alles andere (Drosselung, Zeitüberschreitung, 5xx, Netz) kann beim nächsten Versuch klappen.
+ */
+function dauerhaftUnlesbar(p: AblagePort, e: unknown): boolean {
+  const status = (e as { status?: unknown })?.status;
+  return status === 401 || status === 403 || p.istNichtGefunden(e);
+}
+
+/**
+ * Wer aus `personen` teilt Anmerkungen zu diesen Liedern (außer mir)? Ist eine Ablage vorübergehend nicht zu lesen,
+ * steht die Person mit `unlesbar` in der Liste – sonst hieße es fälschlich „teilt niemand“.
  *
  * `lieder` (aus dem Verzeichnis, #554): Nennt der Eintrag einer Person keines dieser Lieder, wird ihre
  * Ablage gar nicht erst gelesen. Gelesen – und damit bestätigt – wird nur, wer passt oder unbekannt ist.
@@ -230,10 +252,10 @@ export async function teilende(
   personen: number[],
   songIds: number[],
   lieder: ReadonlyMap<number, number[] | null> = new Map(),
-): Promise<{ id: number; name: string; songs: number[] }[]> {
+): Promise<Teilender[]> {
   const meineId = (await t.ich()).id;
   const ids = new Set(songIds);
-  const out: { id: number; name: string; songs: number[] }[] = [];
+  const out: Teilender[] = [];
   for (const personId of personen) {
     if (personId === meineId) continue;
     const bekannt = lieder.get(personId);
@@ -245,6 +267,9 @@ export async function teilende(
       if (songs.length > 0) out.push({ id: personId, name: a.name || `Person ${personId}`, songs });
     } catch (e) {
       console.warn(`[teilen] Ablage von Person ${personId} nicht lesbar:`, e);
+      if (dauerhaftUnlesbar(t.ablage, e)) continue;
+      const betroffen = bekannt ? songIds.filter((s) => bekannt.includes(s)) : songIds;
+      out.push({ id: personId, name: '', songs: [], unlesbar: betroffen });
     }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, 'de'));

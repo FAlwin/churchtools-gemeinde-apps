@@ -12,6 +12,7 @@ import {
   type StandZeile,
 } from '@shared/organigramm/einrichtungStand';
 import type { Einrichtung } from '@shared/organigramm/gruppenwechselEinrichtung';
+import type { GruppenStand } from '@shared/organigramm/gruppenwechselSicht';
 import { ladeEinrichtungStand } from './ladeEinrichtungStand';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { NachtragenFenster } from './NachtragenFenster';
@@ -36,12 +37,15 @@ export function EinrichtungSeite({
   einrichtung,
   regel,
   jahr,
+  gruppen,
   onGeschrieben,
 }: {
   start: Start;
   einrichtung: Einrichtung;
   regel: { art: 'laedt' } | RegelStandRoh;
   jahr: number;
+  /** Die Mitglieder der Stufen und Wechsel-Gruppen, wie der Reiter sie geladen hat (für „Leitungen der Wechsel-Gruppen“). */
+  gruppen?: ReadonlyMap<number, GruppenStand>;
   /** Es wurde (vielleicht) geschrieben: Einrichtung und Stand neu lesen. */
   onGeschrieben: () => void;
 }) {
@@ -51,9 +55,9 @@ export function EinrichtungSeite({
   const zeilen: StandZeile[] | null = useMemo(
     () =>
       stand.art === 'fertig' && regel.art !== 'laedt'
-        ? einrichtungStand(einrichtung, start, stand.daten, regel, jahr)
+        ? einrichtungStand(einrichtung, start, stand.daten, regel, jahr, gruppen)
         : null,
-    [stand, einrichtung, start, regel, jahr],
+    [stand, einrichtung, start, regel, jahr, gruppen],
   );
   const hinweis = zeilen ? sammelHinweis(zeilen) : null;
   const [aendern, setAendern] = useState(false);

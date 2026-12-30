@@ -1,4 +1,5 @@
 import type { SetlistSong } from '@shared/types/index';
+import { tonartFuersBlatt } from '@shared/lieder/transpose';
 import { pushSetting } from '../services/userSettings';
 import { lokalSchreiben } from './lokalSpeicher';
 
@@ -77,6 +78,18 @@ export function versionText(song: SetlistSong, key: string): string {
 export function notierteTonart(song: SetlistSong, versionKey: string): string {
   const version = song.versions.find((v) => v.key === versionKey);
   return version?.writtenKey || song.originalKey;
+}
+
+/**
+ * **Die klingende Tonart, wie das Blatt sie nennt:** die eigene Wahl (`key`), sonst die Ziel-Tonart – D# heißt Eb
+ * (`tonartFuersBlatt`). EINE Stelle für Blatt, Kopf und Menüs; leer, wenn beide fehlen.
+ */
+export function klingendeTonart(
+  song: SetlistSong,
+  versionKey: string,
+  key: string | null = null,
+): string {
+  return tonartFuersBlatt(key || song.targetKey || '', notierteTonart(song, versionKey));
 }
 
 /**

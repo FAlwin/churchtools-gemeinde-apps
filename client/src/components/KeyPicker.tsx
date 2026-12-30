@@ -40,6 +40,7 @@ export function KeyPicker({
       onWaehle={onPick}
       onClose={onClose}
       zurueck={zurueck}
+      gaengig
       unten={
         <>
           {isCustom && (

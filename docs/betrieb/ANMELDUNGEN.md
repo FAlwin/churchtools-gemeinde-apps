@@ -118,6 +118,29 @@ jemand, rückt in ChurchTools niemand von selbst nach, auch wenn ihr Plätze daz
 hinten an. Das zeigen seit U2-1 die blaue Kachel „Warteliste“ und der Reiter „Warteliste“ im Bereich „Anmeldungen“
 (dort mit „… nachrücken lassen“) – die Nachprüfung wiederholt es nicht mehr.
 
+**Höchstens … Anmeldungen:** Unter „Vorbereiten“, Karte „Anmeldung“, wählt ihr „Begrenzen nach: Personen | Anmeldungen“.
+„Anmeldungen“ passt, wenn Familien zusammen kommen und nicht die Zahl der Personen zählt, sondern die der Familien. Dazu
+könnt ihr eine Grenze für Personen setzen.
+
+- **So wird zugemacht:** ChurchTools kann nur Personen begrenzen. Darum zählt die Erweiterung. Ist die Zahl erreicht, macht
+  sie die Anmeldung in ChurchTools zu. Neue kommen auf die Warteliste oder werden nicht mehr angenommen, je nachdem, was bei
+  „Wenn alles belegt ist“ steht.
+- **Wann gezählt wird:** wenn jemand mit Bearbeiten-Recht „Anmeldungen“ oder die Veranstaltung öffnet, nach jeder Änderung
+  dort und alle zwei Minuten, solange die Veranstaltung offen ist. Dafür braucht es auch „Gruppenmitglieder sehen“ und
+  „Gruppenmitgliedsfelder sehen“ (siehe „Rechte je Team“). **Bis dahin können mehr ankommen.** Lasst die
+  Veranstaltung beim Anmeldestart also offen.
+- **Zu viele:** Dann steht „22 von 20 Anmeldungen, 2 zu viel“ auf der Startseite. Es wird niemand von selbst abgemeldet.
+- **Meldet sich jeder nur selbst an,** gilt die Grenze von Anfang an.
+- **Jemand sagt ab:** Eine einzelne Person aus einer Familie macht keinen Platz frei. Sagt eine ganze Familie ab, geht die
+  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken, bei einer Familie jede
+  Person einzeln. Nach der ersten ist die Kachel nicht mehr blau, die übrigen stehen im Reiter „Warteliste“.
+- **Trotzdem einen Platz geben** (nachrücken lassen oder von Hand) geht immer. Eure Grenze bleibt dabei stehen.
+- **In ChurchTools** steht dann bei „Maximale Teilnehmerzahl“ eine kleine Zahl, zum Beispiel 20 bei 62 Personen. Das ist die
+  Sperre. Ändert sie dort nicht von Hand: Beim nächsten Zählen wird sie wieder gesetzt.
+- **Gäste** sehen vorher keine Zahl. Ist es voll, steht dort „ausgebucht“. Die Mails nennen keinen Platz auf der Warteliste.
+- Meldet eine Familie später über das Formular noch jemanden an, zählt das als weitere Anmeldung. „Person dazu“ im Fenster
+  der Anmeldung zählt nicht.
+
 **Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
 (`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,
 Fragen und die Mail ans Team. Sperren lässt sich die Seite nicht, ohne auch das eigene Formular zu sperren (beide nutzen
@@ -332,6 +355,25 @@ angemeldet ist (sonst ohne Betrag, Nr. und Link). Der eigene Text steht in der *
 in ChurchTools (höchstens 1.000 Zeichen, das Fenster zählt mit). Ändert ihr Termin, Bezahlung, Kontakt, Preise oder
 den Namen, schreibt die Erweiterung die Mails beim nächsten Öffnen der Veranstaltung neu – mit eurem Text und Absender.
 Eine Kopie („Wie eine frühere Veranstaltung“) übernimmt beim Freigeben den eigenen Text der Vorlage.
+
+**Gestaltung der Mails:** Im selben Fenster wählt ihr unter **„Gestaltung“** eine E-Mail-Vorlage eurer Gemeinde, zum Beispiel mit Logo und
+Farben. Sie gilt für alle Mails der Veranstaltung an Gäste: Bestätigung, Warteliste, Erinnerungen und zweite Mail. Mails ans Team gehen
+ohne sie raus.
+
+- **Vorlage anlegen:** in ChurchTools unter **Personen → E-Mails → „Vorlagen verwalten“**, als Vorlage der Gemeinde. Persönliche Vorlagen
+  bietet die Erweiterung nicht an.
+- **Die Stelle für den Text:** In der Vorlage muss `{{body}}` stehen. Dort kommt unser Text hinein. Fehlt es, käme die Mail ohne Text an.
+  Solche Vorlagen lassen sich darum nicht wählen.
+- **Änderungen an der Vorlage gelten sofort,** auch für Veranstaltungen, die schon laufen.
+- **`{{body}}` nicht aus einer benutzten Vorlage entfernen.** Sonst bekommen Gäste Mails ohne unseren Text, also ohne Betrag und Link. Das
+  endet erst, wenn jemand die Veranstaltung öffnet, der die Mails bearbeiten und die Vorlagen der Gemeinde benutzen darf. Dann gehen die
+  Mails ohne Vorlage raus, und die Karte „Mails“ nennt den Grund.
+- **Vorlage gelöscht:** Auch dann nimmt die Erweiterung sie beim nächsten Öffnen von den Mails und sagt es auf der Karte. Eine Vorlage, mit
+  der schon eine Mail verschickt wurde, lässt ChurchTools nicht mehr löschen.
+- **Recht:** Zum Auswählen braucht ihr in ChurchTools das Recht, E-Mail-Vorlagen der Gemeinde zu benutzen (`use church html templates`).
+  Ohne das Recht bleibt eine gewählte Vorlage bestehen, ihr könnt sie nur nicht ändern.
+- **Bitte nur hier ändern:** Was ihr in ChurchTools an diesen Mails ändert, ersetzt die Erweiterung beim nächsten Öffnen. Einzige Ausnahme:
+  Ist hier noch nichts gewählt, übernimmt sie eine Vorlage, die dort schon an einer der Mails hängt, für alle Mails der Veranstaltung.
 
 **Check-in-Code** (A9-2b): Im Reiter **Bestätigung** schaltet „Check-in-Code (QR) mitschicken“ den Check-in der Gruppe
 in ChurchTools ein – und zugleich dessen eigene Mail „Dein Check-in-Code“ aus. Sonst bekäme jede Person zwei Mails, und
@@ -755,8 +797,17 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
     eine Antwort beim Entfernen nur **ausgeblendet**; die Antworten bleiben, und unter „Ausgeblendet“ lässt
     sich das Feld zurückholen. Überschrift, Hinweistext und Trennlinie sind nur Text, ohne Spalte.
   - Ziehen geht mit der Maus (es öffnet sich eine Lücke, wo der Baustein landet); auf dem Handy Bausteine
-    antippen und mit den Pfeilen verschieben. Alles lässt sich verschieben – nur Preisbereich und Datenschutz
-    stehen immer direkt vor „Verbindlich anmelden“.
+    antippen und mit den Pfeilen verschieben. **Meldet sich genau eine Person an** (weder „Weitere Personen“
+    noch „Kinder anmelden“ im Formular), lassen sich alle Felder beliebig mischen, auch Preis und Datenschutz: zum Beispiel
+    „Bemerkungen“ zwischen „Geburtsdatum“ und „Allergien“. Gäste sehen genau diese Reihenfolge. Nur eine Regel bleibt: Eine
+    Frage, von der eine Bedingung abhängt, steht vor der Frage mit der Bedingung. **Setzt du später „Weitere Personen“ oder
+    „Kinder anmelden“ ein, ordnen sich die Fragen wieder in Blöcke**; die gemischte Reihenfolge wird nicht gemerkt. **Bei „Weitere Personen“ und „Kinder anmelden“ bleiben die Fragen je Person zusammen**, weil sie
+    für jede Person wiederholt werden; der Preis bleibt dort unter den Personen. An dieser Grenze ist der Pfeil grau: Antippen nennt oben den Grund und, wenn es ihn
+    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen.
+  - **Reihenfolge beim Aktualisieren** (nur bei gemischten Feldern wichtig): zuerst das Formular auf dem Webspace und „Anmelden“
+    aktualisieren, dann „Anmeldungen“. Ein älteres Formular zeigt die Fragen in Blöcken, es geht nichts verloren. Ist
+    „Anmeldungen“ noch in einem alten Tab offen und wird dort gespeichert, fällt die gemischte Reihenfolge weg: Tab vorher neu
+    laden. Im Login („Anmelden“) und bei „Von Hand“ stehen die Fragen weiterhin in Blöcken.
   - **Fragetyp ändern** (unten im gewählten Feld) geht nur, solange niemand geantwortet hat: ChurchTools kann
     den Typ einer Spalte nicht ändern, die Erweiterung legt dafür eine neue an.
   - **Design:** Eine Vorlage (Klassisch, Foto, Einladung, Bunt, Zweigeteilt, Groß und deutlich) ist nur der
@@ -976,7 +1027,7 @@ verschieben, löschen“). Was wo gespeichert ist und wer es lesen kann: [DATENS
 | „ChurchTools antwortet gerade nicht“                                                                 | vorübergehend (Zeitgrenze, zu viele Anfragen, Störung); die Angaben bleiben stehen               | gleich noch einmal                                                        |
 | „Keine Verbindung zu ChurchTools“                                                                    | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 7 bei „Das Formular für Gäste“ prüfen                             |
 | „ChurchTools hat nicht rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen …“ | unklar, ob die Anmeldung ankam                                                                   | erst ins Postfach (Bestätigung) bzw. in die Liste schauen, dann erneut    |
-| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze voll, keine Warteliste                                                                    | Plätze erhöhen oder Warteliste einschalten                                |
+| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze oder Anmeldungen voll, keine Warteliste                                                   | Grenze erhöhen oder Warteliste einschalten                                |
 | „Dieser Link gilt nicht (mehr)“ (Deine Anmeldung)                                                    | der Link aus der Mail passt zu keiner Anmeldung mehr, z. B. schon abgesagt                       | nichts; bei Bedarf neu anmelden                                           |
 | „Leitung – hier nicht absagen“                                                                       | die Person leitet die Veranstaltung (R2-1)                                                       | Leitung in ChurchTools ändern                                             |
 

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { Schalter } from '@ui/bedienung/Schalter';
 import type { HandLage, HandPlatz } from '@shared/anmeldung/vonHand';
+import { anzahlText } from './anzeige';
 import a from './AnmeldungenReiter.module.scss';
 import k from './Baukasten.module.scss';
 
@@ -28,13 +29,19 @@ export function PlatzWahl({
   betrag: { titel: string; wert: string } | null;
   children?: ReactNode;
 }) {
+  // G3: Bei „höchstens … Anmeldungen“ zählt die Grenze des Teams; die Zahl in ChurchTools ist nur die Sperre.
+  const g = lage.grenze?.nach === 'anmeldungen' ? lage.grenze : null;
   return (
     <section className={a.teil}>
       <h3>Platz und Betrag</h3>
       <p className={a.summe}>
-        <span>Plätze</span>
+        <span>{g ? 'Anmeldungen' : 'Plätze'}</span>
         <span>
-          {lage.max === null ? lage.belegt : `${lage.belegt} von ${lage.max}`}
+          {g
+            ? `${g.anmeldungen} von ${g.grenze} · ${anzahlText(g.belegt, 'Person', 'Personen')}${g.personen === null ? '' : ` von ${g.personen}`}`
+            : lage.max === null
+              ? lage.belegt
+              : `${lage.belegt} von ${lage.max}`}
           {lage.wartende > 0 && ` · ${lage.wartende} ${lage.wartende === 1 ? 'wartet' : 'warten'}`}
         </span>
       </p>
@@ -42,7 +49,7 @@ export function PlatzWahl({
         <span>{vor} kommt auf</span>
         {platz.status === 'active' ? (
           <Etikett ton="gruen">
-            einen Platz{platz.neuesMax !== null ? ` (Plätze → ${platz.neuesMax})` : ''}
+            einen Platz{!g && platz.neuesMax !== null ? ` (Plätze → ${platz.neuesMax})` : ''}
           </Etikett>
         ) : (
           <Etikett ton="blau">Warteliste {platz.warteplatz}</Etikett>
@@ -57,15 +64,26 @@ export function PlatzWahl({
         >
           <Schalter an={trotzdem} />
           Trotzdem einen Platz geben
-          {lage.max !== null && lage.belegt >= lage.max
-            ? ` (Plätze auf ${lage.belegt + 1} erhöhen)`
-            : ''}
+          {g
+            ? platz.ueber
+              ? ` (dann ${platz.ueber})`
+              : ''
+            : lage.max !== null && lage.belegt >= lage.max
+              ? ` (Plätze auf ${lage.belegt + 1} erhöhen)`
+              : ''}
         </button>
       )}
       {platz.nurMitPlatz && (
         <p className={a.leise}>
           Kein Platz frei und keine Warteliste – {vor} bekommt einen Platz
-          {platz.neuesMax !== null ? `, die Plätze werden auf ${platz.neuesMax} erhöht` : ''}.
+          {g
+            ? platz.ueber
+              ? `, dann sind es ${platz.ueber}`
+              : ''
+            : platz.neuesMax !== null
+              ? `, die Plätze werden auf ${platz.neuesMax} erhöht`
+              : ''}
+          .
         </p>
       )}
       {betrag && (

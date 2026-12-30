@@ -40,18 +40,26 @@ function song(
 }
 
 const SONGS: SetlistSong[] = [
-  song(
-    999001,
-    'Großer Gott wir loben dich',
-    'G',
-    `{title: Großer Gott wir loben dich}
+  {
+    ...song(
+      999001,
+      'Großer Gott wir loben dich',
+      'G',
+      `{title: Großer Gott wir loben dich}
 {comment: Vers 1}
 [G]Großer Gott, wir [D]loben dich,
 [Em]Herr, wir [C]preisen deine [G]Stärke.
 {comment: Refrain}
 [C]Halleluja, [G]singt dem Herrn,
 [D]preist ihn, alle [Em]Welt.`,
-  ),
+    ),
+    // „Anhören“: ausgedachte Adressen – hier führt nichts zu einem echten Dienst.
+    links: [
+      { dienst: 'spotify', name: 'Spotify', url: 'https://example.org/spotify' },
+      { dienst: 'youtube', name: 'Mitschnitt vom Chor', url: 'https://example.org/youtube' },
+      { dienst: 'link', name: 'Klavierbegleitung zum Üben', url: 'https://example.org/klavier' },
+    ],
+  },
   song(
     999002,
     'Welch ein Freund ist unser Jesus',
@@ -219,12 +227,21 @@ Zweite Zeile vier`,
   ),
 ];
 
+/**
+ * `?demo=chart&lied=noten`: die ersten beiden Lieder haben ein hochgeladenes Notenblatt (PDF) – die Datei liefert der
+ * Test (`page.route`), gewählt wird sie über `worship_view_<Lied>`.
+ */
+const NOTEN: SetlistSong[] = SONGS.map((s) =>
+  s.id < 999003 ? { ...s, documents: [{ fileId: 77, name: 'Noten.pdf', type: 'pdf' }] } : s,
+);
+
 /** Die Lieder hinter `?demo=chart&lied=…` – ohne oder mit unbekanntem Wert die üblichen. */
 const LIEDER: Record<string, SetlistSong[] | undefined> = {
   lang: LANG,
   ablauf: ABLAUF,
   zwischenspiel: ZWISCHENSPIEL,
   ccli: CCLI,
+  noten: NOTEN,
 };
 
 /** `?live=…`: „Live mitschalten“ gegen einen nachgebauten Termin (`liveDemo.ts`) – hier wird nichts in ChurchTools geschaltet. */

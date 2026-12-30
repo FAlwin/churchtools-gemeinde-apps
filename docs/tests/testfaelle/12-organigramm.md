@@ -173,7 +173,12 @@ angelegten, leeren Gruppe bei „Rückgängig“. Niemand bekommt eine Mail.
 4. **Alle offenen nacheinander ausführen** → **Ausführen**: Am Ende „… von … erledigt“, nichts offen. In ChurchTools:
    „Übung A“ unter „Übung Neu“, „Übung B2“ heißt so, „Übung B1“ und „Übung B2“ haben den Status „archiviert“.
 5. ChurchTools-Protokoll und Postfach ansehen: keine Mail zu diesen Schritten.
-6. Aufräumen: Übungsgruppen in ChurchTools löschen, **Plan verwerfen**.
+6. **Rückgängig nur bei einer leeren Gruppe:** Im Plan „Übung C“ neu anlegen, **Ausführen**. In einem zweiten Fenster in
+   ChurchTools eine Test-Person in „Übung C“ aufnehmen, dann hier **Rückgängig**: Die Gruppe bleibt stehen, die Meldung
+   sagt, dass sie nicht mehr leer ist.
+7. **Zwei Fenster:** „Übung D“ im Plan neu anlegen, den Umbau in zwei Fenstern öffnen, im ersten **Ausführen**, danach im
+   zweiten auch: Es entsteht keine zweite Gruppe; es steht da, dass es schon jemand gemacht hat.
+8. Aufräumen: Übungsgruppen in ChurchTools löschen, **Plan verwerfen**.
 
 <details><summary>Technisches</summary>
 
@@ -689,8 +694,8 @@ es um die Einrichtung steht – und verwechselt „nicht eingerichtet“ nie mit
 2. **Einrichtung** öffnen: Karte „Stufen“ mit der Kette der Stufen („ab N Jahren“), „Wechsel-Gruppen unter …“, Ferienkalender,
    Stichtag („30.09.“) und Ankündigung („8 Wochen vor dem Wechseltag“). Darunter der Knopf „Stufen ändern …“
    (TF-ORG-21); „Rechte setzen …“ und „Nachtragen …“ stehen nur bei einem ⚠ in der Karte darunter (TF-ORG-22).
-3. Karte „Stand in ChurchTools“: sechs Zeilen (Gruppentyp, Rechte der Leitung, Wechsel-Gruppen, Wechseltage, Regeln,
-   Routinen). Nach „Einrichten“ in ChurchTools stehen alle auf „in Ordnung“, kein gelber Sammelhinweis.
+3. Karte „Stand in ChurchTools“: sieben Zeilen (Gruppentyp, Rechte der Leitung, Wechsel-Gruppen, Leitungen der
+   Wechsel-Gruppen, Wechseltage, Regeln, Routinen). Nach „Einrichten“ in ChurchTools stehen alle auf „in Ordnung“, kein gelber Sammelhinweis.
 4. In ChurchTools etwas verstellen (nur Test-Instanz, danach zurück): am Typ „Gruppenwechsel“ bei der Leiter-Rolle „Gruppeninfos
    sehen“ wegnehmen; eine Routine ausschalten; die Wartezeit einer Routine ändern; eine Regel in einer Kindergruppe von
    Hand dazuschreiben; eine Wechsel-Gruppe woanders hinhängen. Reiter neu laden: Die jeweilige Zeile zeigt „stimmt nicht“ mit

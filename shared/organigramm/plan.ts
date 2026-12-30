@@ -209,8 +209,27 @@ export type Schritt =
       gefunden: number | null;
       /** Der Plan kennt die echte ID schon (vom Umbau angelegt) – sonst ist eine gefundene „im Plan zu übernehmen“. */
       vermerkt: boolean;
+      zielFehlt?: true;
     }
-  | { art: 'um'; id: number; eltern: Ref | null; erledigt: boolean; wartetAuf: string | null }
+  | {
+      art: 'um';
+      id: number;
+      eltern: Ref | null;
+      erledigt: boolean;
+      wartetAuf: string | null;
+      /**
+       * Die Obergruppe aus dem Plan gibt es in ChurchTools nicht mehr (gelöscht, archiviert, nicht sichtbar). Der Schritt
+       * ist dann nicht ausführbar – sonst hinge „Alle nacheinander“ jedes Mal genau hier fest. Im Plan neu wählen.
+       */
+      zielFehlt?: true;
+      /** ALLE sichtbaren Obergruppen von heute – der Schritt löst von jeder (außer dem Ziel), also nennt der Text jede. */
+      vorher: number[];
+      /**
+       * Hängt auch unter einer Gruppe, die man nicht sehen darf (O10-4). Von ihr lösen geht nicht: ChurchTools nennt sie beim
+       * Umhängen nicht. Sie bleibt; der Schritt gilt trotzdem als erledigt, sonst stünde er für immer offen da.
+       */
+      verborgen?: true;
+    }
   | { art: 'name'; id: number; name: string; erledigt: boolean; wartetAuf: null }
   | {
       art: 'arch';
@@ -245,6 +264,12 @@ export function umbauSchritte(
     const r = aufgeloest(e);
     return typeof r === 'string' ? r : null;
   };
+  const sichtbar = new Set(h.gruppen.map((g) => g.id));
+  const fehlt = (e: Ref | null) => typeof e === 'number' && !sichtbar.has(e);
+  // Gleicher Name heißt noch nicht „gibt es schon“: Wird die Gruppe laut Plan archiviert oder umbenannt, ist sie die ALTE –
+  // die neue gleichen Namens entsteht erst („Jugend“ archivieren, neue „Jugend“ anlegen).
+  const bleibtSo = (g: OrgGruppe) =>
+    !a.archiv.includes(g.id) && (a.namen[schluessel(g.id)] ?? g.name) === g.name;
   const s: Schritt[] = [];
   // Vom Umbau angelegt: bleiben als erledigt stehen (solange es sie in ChurchTools gibt).
   for (const ctId of a.angelegt ?? []) {
@@ -269,6 +294,7 @@ export function umbauSchritte(
         ? null
         : (h.gruppen.find(
             (g) =>
+              bleibtSo(g) &&
               g.name.trim().toLowerCase() === n.name.toLowerCase() &&
               (oben === null
                 ? (h.eltern.get(g.id) ?? []).length === 0
@@ -285,15 +311,28 @@ export function umbauSchritte(
       wartetAuf: da !== null ? null : wartet(n.eltern),
       gefunden: da,
       vermerkt: false,
+      ...(fehlt(oben) ? { zielFehlt: true } : {}),
     });
   }
   for (const [k, roh] of Object.entries(a.eltern)) {
     const id = Number(k);
     if (!h.gruppen.some((g) => g.id === id)) continue;
     const e = aufgeloest(roh);
-    const jetzt = h.eltern.get(id) ?? [];
+    const alle = h.eltern.get(id) ?? [];
+    const vorher = alle.filter((x) => h.gruppen.some((g) => g.id === x));
+    // Was nicht zu sehen ist, zählt nur, wenn es selbst das Ziel ist.
+    const jetzt = alle.filter((x) => x === e || vorher.includes(x));
     const erledigt = e === null ? jetzt.length === 0 : jetzt.length === 1 && jetzt[0] === e;
-    s.push({ art: 'um', id, eltern: e, erledigt, wartetAuf: erledigt ? null : wartet(e) });
+    s.push({
+      art: 'um',
+      id,
+      eltern: e,
+      erledigt,
+      wartetAuf: erledigt ? null : wartet(e),
+      ...(!erledigt && fehlt(e) ? { zielFehlt: true } : {}),
+      vorher,
+      ...(alle.length > jetzt.length ? { verborgen: true } : {}),
+    });
   }
   for (const [k, name] of Object.entries(a.namen)) {
     const id = Number(k);
@@ -314,9 +353,10 @@ export function umbauSchritte(
   return s;
 }
 
-/** Kann der Schritt jetzt ausgeführt werden? (Nicht erledigt, wartet auf nichts, nichts hängt mehr darunter.) */
+/** Kann der Schritt jetzt ausgeführt werden? (Nicht erledigt, wartet auf nichts, Ziel da, nichts hängt mehr darunter.) */
 export function ausfuehrbar(x: Schritt): boolean {
   if (x.erledigt || x.wartetAuf !== null) return false;
+  if ((x.art === 'neu' || x.art === 'um') && x.zielFehlt) return false;
   return x.art !== 'arch' || x.untergruppen.length === 0;
 }
 

@@ -145,6 +145,27 @@ describe('Notizen von …', () => {
     expect(await teilende([8])).toEqual([]);
   });
 
+  it.each([500, 503, 429, 504])(
+    'ihre Ablage vorübergehend nicht zu lesen (%i): kein „teilt niemand“, sondern ein Eintrag „unlesbar“',
+    async (status) => {
+      await annaTeilt();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      ct.liefere(`/api/files/person/${ANNA}`, {}, status);
+      // `songs` leer: Ältere App-Stände zeigen den Eintrag nicht an.
+      expect(await teilende([LIED])).toEqual([{ id: ANNA, name: '', songs: [], unlesbar: [LIED] }]);
+    },
+  );
+
+  it.each([401, 403, 404])(
+    'auf Dauer nicht zu lesen (%i): wie bisher – niemand, ohne Hinweis',
+    async (status) => {
+      await annaTeilt();
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      ct.liefere(`/api/files/person/${ANNA}`, {}, status);
+      expect(await teilende([LIED])).toEqual([]);
+    },
+  );
+
   it('der Name kommt aus ihrer eigenen Datei – nicht aus dem Verzeichnis, das jeder ändern kann', async () => {
     await annaTeilt();
     const w = ct.werte[0];

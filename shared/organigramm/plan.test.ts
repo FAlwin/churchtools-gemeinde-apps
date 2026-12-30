@@ -205,7 +205,10 @@ describe('umbauSchritte', () => {
   it('Umhängen ersetzt ALLE heutigen Obergruppen: zwei Obergruppen → noch nicht erledigt', () => {
     const a = einhaengen(HEUTE, KEINE_AENDERUNGEN, 12, 10);
     const zwei: Heute = { ...HEUTE, eltern: new Map([...HEUTE.eltern, [12, [7, 10]]]) };
-    expect(umbauSchritte(zwei, a, KEINE_ARCHIVIERT)[0].erledigt).toBe(false);
+    expect(umbauSchritte(zwei, a, KEINE_ARCHIVIERT)[0]).toMatchObject({
+      erledigt: false,
+      vorher: [7, 10],
+    });
   });
 
   it('neue Gruppe schon da (gleicher Name, gleiche Obergruppe) → erledigt, mit gefundener ID', () => {
@@ -272,6 +275,49 @@ describe('umbauSchritte', () => {
     expect(ausfuehrbar(s)).toBe(false);
   });
 
+  it('die Obergruppe aus dem Plan gibt es nicht mehr → nicht ausführbar, statt immer wieder zu scheitern', () => {
+    const a: PlanAenderungen = {
+      ...KEINE_AENDERUNGEN,
+      neu: [{ id: 'n1', name: 'Kamera', typId: 2, eltern: 999 }],
+      eltern: { '47': 999 },
+    };
+    const s = umbauSchritte(HEUTE, a, KEINE_ARCHIVIERT);
+    expect(s.map((x) => 'zielFehlt' in x && x.zielFehlt)).toEqual([true, true]);
+    expect(s.map(ausfuehrbar)).toEqual([false, false]);
+    // Schon genau so in ChurchTools (die Obergruppe ist nur nicht sichtbar) → erledigt, nichts zu wählen
+    const dort: Heute = { ...HEUTE, eltern: new Map([...HEUTE.eltern, [47, [999]]]) };
+    expect(umbauSchritte(dort, a, KEINE_ARCHIVIERT)[1]).toEqual({
+      art: 'um',
+      id: 47,
+      eltern: 999,
+      erledigt: true,
+      wartetAuf: null,
+      vorher: [],
+    });
+  });
+
+  it('eine unsichtbare Obergruppe zusätzlich: bleibt, wird genannt – und hält den Schritt nicht für immer offen', () => {
+    const a = einhaengen(HEUTE, KEINE_AENDERUNGEN, 12, 10);
+    const mit = (oben: number[]) =>
+      umbauSchritte(
+        { ...HEUTE, eltern: new Map([...HEUTE.eltern, [12, oben]]) },
+        a,
+        KEINE_ARCHIVIERT,
+      )[0];
+    expect(mit([7, 999])).toMatchObject({ erledigt: false, vorher: [7], verborgen: true });
+    expect(mit([10, 999])).toMatchObject({ erledigt: true, verborgen: true });
+    expect(mit([7])).not.toHaveProperty('verborgen');
+  });
+
+  it('eine neue Gruppe heißt wie eine, die archiviert oder umbenannt wird → das ist die alte, nicht „gibt es schon“', () => {
+    const neu = [{ id: 'n1', name: 'Café Team', typId: 2, eltern: null }];
+    const alt = (mehr: Partial<PlanAenderungen>) =>
+      umbauSchritte(HEUTE, { ...KEINE_AENDERUNGEN, neu, ...mehr }, KEINE_ARCHIVIERT)[0];
+    expect(alt({})).toMatchObject({ erledigt: true, gefunden: 47 });
+    expect(alt({ archiv: [47] })).toMatchObject({ erledigt: false, gefunden: null });
+    expect(alt({ namen: { '47': 'Bistro' } })).toMatchObject({ erledigt: false, gefunden: null });
+  });
+
   it('planAus übernimmt die vom Umbau angelegten Gruppen (nur ganze Zahlen)', () => {
     expect(planAus({ ...KEINE_AENDERUNGEN, angelegt: [500, 'x', 1.5] })?.angelegt).toEqual([500]);
     expect(planAus(KEINE_AENDERUNGEN)).not.toHaveProperty('angelegt');
@@ -297,8 +343,8 @@ describe('umbauSchritte', () => {
     expect(s[0]).toMatchObject({ art: 'neu', id: 'n1', erledigt: true, gefunden: 500 });
     expect(s[1]).toMatchObject({ art: 'neu', name: 'Hauskreise', eltern: 500, wartetAuf: null });
     expect(s.filter((x) => x.art === 'um')).toEqual([
-      { art: 'um', id: 37, eltern: 500, erledigt: false, wartetAuf: null },
-      { art: 'um', id: 47, eltern: 500, erledigt: false, wartetAuf: null },
+      { art: 'um', id: 37, eltern: 500, erledigt: false, wartetAuf: null, vorher: [] },
+      { art: 'um', id: 47, eltern: 500, erledigt: false, wartetAuf: null, vorher: [] },
     ]);
     // …und eine darunter, die es auch schon gibt, wird über die gefundene Obergruppe erkannt
     const beide: Heute = {

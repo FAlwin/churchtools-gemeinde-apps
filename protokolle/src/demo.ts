@@ -4,6 +4,7 @@
  * damit die Seite ohne Instanz zu sehen ist. Fälle: `?demo` (Admin; versteckte, eingerichtete Gruppe + nicht
  * eingerichtete), `?demo=mitglied` (kein Admin, also keine Einstellungen), `?demo=leer` (in keiner Gruppe),
  * `?demo=ohne-modul` (Erweiterung nicht installiert), `?demo=fehler` (ChurchTools antwortet nicht),
+ * `?demo=pruefen` – Einstellungen → Gruppen → „Alle prüfen“ (ER-7b, `./demoPruefen`),
  * `?demo=einrichten-fehler` (Rechte setzen scheitert vorübergehend), `?demo=gesperrt` (am Entwurf schreibt gerade
  * Johann – Mitlesen und Übernehmen, S4-1). Wird nie mitgebaut (siehe `main.tsx`).
  *
@@ -12,7 +13,7 @@
  */
 import { kategorieName } from '@shared/protokolle/gruppen';
 import { kuerzelMitarbeit, kuerzelProtokolle, KUERZEL_VORLAGEN } from '@shared/protokolle/speicher';
-import { STANDARD_VORLAGEN, startDokument } from '@shared/protokolle/vorlagen';
+import { STANDARD_VORLAGEN, startDokument, type Vorlage } from '@shared/protokolle/vorlagen';
 import { BLOCKNOTE_DOKUMENT } from '@shared/protokolle/dokument.testdaten';
 import { teileBauen } from '@shared/protokolle/speicher';
 import {
@@ -34,6 +35,8 @@ import { praefix } from '@shared/protokolle/tabellenZeile';
 import { neuerToDoVorschlag, vorschlagAblehnen } from '@shared/protokolle/todoVorschlag';
 import { plusTage } from '@shared/ct/datum';
 import { gemeindeZeitzone, heuteImKalender, ortszeitAus } from '@shared/ct/zeit';
+import { pruefenAntwort, pruefenSeeden } from './demoPruefen';
+import { punktVertagen } from '@shared/protokolle/vertagen';
 import { ablehnen, NAECHSTE, neuerVorschlag, VORGEMERKT } from '@shared/protokolle/vorschlaege';
 import type { Block } from '@shared/protokolle/dokument';
 import { schnappschussWert } from '@shared/protokolle/anwesenheit';
@@ -146,6 +149,24 @@ function protokollWerte(
       },
       children: [],
     },
+    // V2 (Freigeben): ein Punkt ohne Notiz (laut Vorlage nicht jedes Mal) und einer nur mit Notizen vom letzten Mal.
+    ...(
+      [
+        ['d-bau', 'heading', 'Bauvorhaben'],
+        // Wörtlich aus der Vorlage – zählt nicht als Notiz.
+        ['d-bau-text', 'paragraph', 'Was gibt es Neues von der Baustelle?'],
+        ['vorschlag-demo-alt', 'heading', 'Schlüsselausgabe'],
+        ['vorschlag-demo-alt-notiz-1', 'paragraph', 'Die neue Liste liegt im Büro.'],
+      ] as const
+    ).map(
+      ([id, type, text]): Block => ({
+        id,
+        type,
+        ...(type === 'heading' ? { props: { level: 1 } } : {}),
+        content: [{ type: 'text', text, styles: {} }],
+        children: [],
+      }),
+    ),
   ];
   const t = (text: string) => [{ type: 'text', text, styles: {} }];
   const september: Block[] = [
@@ -181,6 +202,26 @@ function protokollWerte(
       type: 'termin',
       props: { datum: '2027-01-15' },
       content: t('Anmeldung zur Freizeit öffnet'),
+      children: [],
+    },
+    // V1a: „Technik“ und dieser Punkt wurden hier vertagt (die Vorschläge dazu stehen bei `DEMO_VERTAGT`).
+    {
+      id: 's-p5',
+      type: 'heading',
+      props: { level: 1 },
+      content: t('Neue Stühle für den Saal'),
+      children: [],
+    },
+    {
+      id: 's-n1',
+      type: 'bulletListItem',
+      content: t('Zwei Muster stehen im Foyer.'),
+      children: [],
+    },
+    {
+      id: 's-n2',
+      type: 'bulletListItem',
+      content: t('Das Angebot für 80 Stück steht noch aus.'),
       children: [],
     },
     // Ein freigegebenes Protokoll mit der Reihe: Die Reihe lässt sich trotzdem bearbeiten und übertragen (sie liegt in „Mitarbeit“).
@@ -918,6 +959,30 @@ const DEMO_VORSCHLAEGE = [
   },
 ];
 
+/**
+ * V1a: zwei im September vertagte Punkte, gesammelt (bei jeder späteren Sitzung im Angebot, auch im Entwurf) – „Neue
+ * Stühle für den Saal“ schon zum zweiten Mal.
+ */
+const DEMO_VERTAGT = (
+  [
+    ['s-p2', 'Technik', 1],
+    ['s-p5', 'Neue Stühle für den Saal', 2],
+  ] as const
+).map(([punkt, titel, mal]) => {
+  const v = punktVertagen(undefined, {
+    gruppe: 11,
+    sitzung: 'demo-sept',
+    sitzungTitel: 'Leitungssitzung',
+    beginn: '2026-09-09T17:00:00Z',
+    punkt,
+    titel,
+    vorschlaege: [],
+    ich: { person: 7, name: 'Johann Becker' },
+    am: '2026-09-09T19:00:00Z',
+  });
+  return { ...v, vertagt: { ...v.vertagt!, mal } };
+});
+
 /** Der Termin-Baustein, der in der Demo schon im Kalender steht (Reiter „Termine“, W14) – Gemeindeleitung, ganztägig. */
 const DEMO_TERMIN_DRIN = { sitzung: 'demo-entwurf', block: 'd-t4', kalenderTermin: 160 };
 
@@ -1103,6 +1168,28 @@ const DEMO_VORLAGEN: Record<string, unknown>[] = [
   },
 ];
 
+/** V2: Die Leitungssitzung hat hier einen Punkt, bei dem „Kommt jedes Mal“ ausgeschaltet ist. */
+const mitEinmaligem = (v: Vorlage): Vorlage => ({
+  ...v,
+  bloecke: [
+    ...v.bloecke,
+    {
+      id: 'l-bau',
+      type: 'heading',
+      props: { level: 1 },
+      content: [{ type: 'text', text: 'Bauvorhaben', styles: {} }],
+      children: [],
+    },
+    {
+      id: 'l-bau-text',
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'Was gibt es Neues von der Baustelle?', styles: {} }],
+      children: [],
+    },
+  ],
+  einmalig: ['l-bau'],
+});
+
 function speicherAnlegen(fall: string): Speicher {
   const k = (id: number, shorty: string, name: string) => ({
     id,
@@ -1137,6 +1224,7 @@ function speicherAnlegen(fall: string): Speicher {
                 JEDER_AUFGABE,
                 ...W8B_LEITUNG,
                 ...DEMO_VORSCHLAEGE,
+                ...DEMO_VERTAGT,
                 DEMO_REIHE,
                 // W14: „Bibel-Action-Tag“ steht schon im Gemeindeleitung-Kalender (ganztägig).
                 neuerTerminStand(
@@ -1184,7 +1272,7 @@ function speicherAnlegen(fall: string): Speicher {
               STANDARD_VORLAGEN.map((v, i) => ({
                 id: 500 + i,
                 dataCategoryId: 5,
-                value: JSON.stringify(v),
+                value: JSON.stringify(i === 0 ? mitEinmaligem(v) : v),
               })),
             ],
           ],
@@ -1260,6 +1348,8 @@ function antwort(
   abfrage = new URLSearchParams(),
 ): Antwort {
   if (fall === 'fehler' && pfad.endsWith('/customdatacategories')) return { status: 502 };
+  const eigene = fall === 'pruefen' && pruefenAntwort(methode, pfad, abfrage, RECHTE, DATEN);
+  if (eigene) return eigene;
   if (pfad === '/api/csrftoken') return { status: 200, data: 'demo' };
   if (pfad === '/api/whoami')
     return { status: 200, data: { id: 1, firstName: 'Alwin', lastName: 'Friesen' } };
@@ -1845,6 +1935,7 @@ export function demoStarten(fall: string): void {
   // das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
   const speicher = speicherAnlegen(fall);
+  if (fall === 'pruefen') pruefenSeeden(speicher, MODUL, RECHTE, DATEN);
   // Dateien (Feld „Bild“) lädt `ctHochladen` per `XMLHttpRequest` hoch – nicht über `fetch`. Die Demo nimmt sie an.
   class DemoUpload {
     status = 0;
@@ -1882,6 +1973,8 @@ export function demoStarten(fall: string): void {
       typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
     // Schreiben dauert in ChurchTools spürbar (Einrichten ~10 s) – etwas davon, damit „Wird eingerichtet …“ zu sehen ist.
     if (methode !== 'GET') await new Promise((r) => setTimeout(r, 40));
+    // „Alle prüfen“: so langsam, dass Fortschritt und „Anhalten“ zu sehen sind.
+    else if (fall === 'pruefen') await new Promise((r) => setTimeout(r, 120));
     const a = antwort(fall, speicher, methode, url.pathname, rumpf, url.searchParams);
     if (!a) return new Response('{"message":"Nicht im Demo"}', { status: 404 });
     // `/info` kommt von ChurchTools ohne die Hülle `{ data: … }` (gemessen, `shared/ct/info.ts`).

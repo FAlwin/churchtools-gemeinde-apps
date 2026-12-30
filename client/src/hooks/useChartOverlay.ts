@@ -8,7 +8,7 @@ import type { ChartOverlay } from '../components/ChartOverlays';
  * es nicht geben darf (zwei Fenster gleichzeitig offen). Mit einem Feld ist er nicht mehr ausdrückbar.
  *
  * **Die Namen kommen aus `ChartOverlay` und werden hier nicht abgeschrieben** (#321). Die Fenster, die
- * `ChartOverlays` gar nicht rendert (`tempo`, `files`, `stammdaten`, `notenblatt`, `ablauf`), stehen sichtbar
+ * `ChartOverlays` gar nicht rendert (`tempo`, `anhoeren`, `files`, `stammdaten`, `notenblatt`, `ablauf`), stehen sichtbar
  * daneben statt in einer Liste vermischt.
  *
  * ⚠️ Lehre vom 05.08.2026: Ein zusammengelegter Zustand macht die **Reihenfolge der Setter** bedeutsam.
@@ -18,6 +18,8 @@ import type { ChartOverlay } from '../components/ChartOverlays';
 export type ChartFenster =
   | ChartOverlay
   | 'tempo'
+  // Links zu den Aufnahmen (30.12.2026).
+  | 'anhoeren'
   | 'files'
   | 'stammdaten'
   // Original-Notenblatt direkt aus dem Lied-Menü (#1231, Entwurf A).
@@ -32,6 +34,7 @@ export function fensterAnsicht(overlay: ChartFenster) {
     /** Für `ChartOverlays`: nur seine eigenen Namen, die übrigen gelten dort als „keins offen". */
     chartOverlay:
       overlay === 'tempo' ||
+      overlay === 'anhoeren' ||
       overlay === 'files' ||
       overlay === 'stammdaten' ||
       overlay === 'notenblatt' ||
@@ -42,8 +45,8 @@ export function fensterAnsicht(overlay: ChartFenster) {
     offenesWerkzeug:
       overlay === 'appearance' || overlay === 'stil'
         ? ('aussehen' as const)
-        : overlay === 'tempo'
-          ? ('tempo' as const)
+        : overlay === 'tempo' || overlay === 'anhoeren'
+          ? overlay
           : null,
     liedFensterOffen:
       overlay === 'menu' ||

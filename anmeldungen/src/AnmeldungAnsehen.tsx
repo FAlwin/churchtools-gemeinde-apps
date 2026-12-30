@@ -7,7 +7,9 @@ import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import {
   absagePlan,
   bescheidMail,
+  familiePlan,
   nachrueckPlan,
+  wartendeVon,
   type AbsagePlan,
   type Mail,
   type NachrueckPlan,
@@ -17,6 +19,7 @@ import { personLink } from '@ui/ct/links';
 import { Sheet } from '@ui/fenster/Sheet';
 import { UnterschriftBild } from '@ui/anmeldeformular/Bausteine';
 import type { GrenzLage } from '@shared/anmeldung/begrenzung';
+import { aufzaehlung } from '@shared/anmeldung/fuerWen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { euroText } from '@shared/anmeldung/preis';
 import { zahlungTitel } from '@shared/anmeldung/zahlung';
@@ -48,6 +51,7 @@ import {
   zugangRelevant,
 } from '@shared/anmeldung/zugangStatus';
 import { mailAnbieten } from './anzeige';
+import { nachgeruecktCent, nachgeruecktText } from './nachgerueckt';
 import { AnmeldungZahlung } from './AnmeldungZahlung';
 import {
   AbsagenFrage,
@@ -58,7 +62,7 @@ import {
   NachrueckenFrage,
   type Kopiert,
 } from './AnmeldungAktion';
-import { absagenLassen, nachrueckenLassen } from './bewegung';
+import { absagenLassen, nachrueckenLassen, type Nachgerueckt } from './bewegung';
 import { zugangEinladen, type Eingeladen } from './zugangEinladen';
 import { useSpeichern } from './useSpeichern';
 import { RueckgaengigImFenster, type Aenderung } from './Rueckgaengig';
@@ -162,6 +166,8 @@ function ZugangEtikett({ p, sichtbarKein }: { p: ListenPerson; sichtbarKein: boo
 /** Was das Fenster gerade zeigt: die Anmeldung, eine Rückfrage oder die fertige Mail (A7-3). */
 export type FensterModus =
   | { art: 'nach'; personId: number }
+  /** „Alle nachrücken lassen“ – alle Wartenden dieser Anmeldung (Alwin, 30.12.2026). */
+  | { art: 'familie' }
   | { art: 'ab'; personId: number }
   | { art: 'einladen'; personId: number }
   | { art: 'mail'; mail: Mail }
@@ -254,12 +260,28 @@ export function AnmeldungAnsehen({
     p: ListenPerson,
     betragCent: number,
     rueckzahlungCent: number,
-  ) => bescheidMail(e, { art, veranstaltung, x, person: p, betragCent, rueckzahlungCent, heute });
+    weitere: ListenPerson[] = [],
+  ) =>
+    bescheidMail(e, {
+      art,
+      veranstaltung,
+      x,
+      person: p,
+      weitere,
+      betragCent,
+      rueckzahlungCent,
+      heute,
+    });
 
   const nachPlan =
     modus?.art === 'nach' && person(modus.personId)?.status === 'wartet'
       ? nachrueckPlan(e, x, modus.personId, lage, heute)
-      : null;
+      : modus?.art === 'familie' && wartendeVon(x).length > 0
+        ? familiePlan(e, x, lage, heute)
+        : null;
+  const nachNamen = nachPlan
+    ? aufzaehlung([nachPlan, ...nachPlan.weitere].map((s) => person(s.personId)!.vor))
+    : '';
   const abPlan =
     modus?.art === 'ab' && person(modus.personId) ? absagePlan(e, x, modus.personId, heute) : null;
 
@@ -269,7 +291,9 @@ export function AnmeldungAnsehen({
   const einladenFrage = einladen && einladen.art !== 'hatZugang' ? einladen : null;
 
   const titel = nachPlan
-    ? `${nachPlan.name} nachrücken lassen?`
+    ? nachPlan.weitere.length > 0
+      ? `Alle ${nachPlan.weitere.length + 1} nachrücken lassen?`
+      : `${nachPlan.name} nachrücken lassen?`
     : einladenFrage
       ? einladenFrage.art === 'kontaktFehlt'
         ? 'Zu ChurchTools einladen'
@@ -281,18 +305,26 @@ export function AnmeldungAnsehen({
           : x.wer;
 
   const nachJa = (plan: NachrueckPlan) => {
-    const p = person(plan.personId)!;
+    let r: Nachgerueckt = { fertig: [], abbruch: null };
     void speichern(
-      () => nachrueckenLassen(id, e, plan),
+      async () => {
+        r = await nachrueckenLassen(id, e, plan);
+      },
       () => {
         setModus(null);
+        const wer = r.fertig.map((s) => person(s.personId)!);
+        const { text, hinweis } = nachgeruecktText(plan, r);
         onGemeldet({
-          aenderung: { text: `${plan.name} ist nachgerückt.`, rueckgaengig: null },
-          mail: mailAnbieten(
-            'nachruecken',
-            mitBestaetigung,
-            mailFuer('nachgerueckt', p, plan.zahlung?.betragCent ?? 0, 0),
-          ),
+          aenderung: { text, rueckgaengig: null },
+          ...(hinweis ? { hinweis } : {}),
+          // Stimmt der Betrag womöglich nicht, gibt es keine fertige Mail damit.
+          mail: r.abbruch?.betragPruefen
+            ? null
+            : mailAnbieten(
+                'nachruecken',
+                mitBestaetigung,
+                mailFuer('nachgerueckt', wer[0], nachgeruecktCent(plan, r), 0, wer.slice(1)),
+              ),
         });
       },
     );
@@ -377,7 +409,7 @@ export function AnmeldungAnsehen({
   const inhalt = nachPlan ? (
     <NachrueckenFrage
       plan={nachPlan}
-      vor={person(nachPlan.personId)!.vor}
+      vor={nachNamen}
       mitBestaetigung={mitBestaetigung}
       fehler={fehler}
     />
@@ -398,7 +430,7 @@ export function AnmeldungAnsehen({
   const knoepfe = nachPlan ? (
     <FrageKnoepfe
       arbeitet={arbeitet}
-      ja={nachPlan.neuesMax !== null ? 'Plätze erhöhen und nachrücken' : 'Nachrücken lassen'}
+      ja={nachPlan.anheben ? 'Ja, anheben und nachrücken' : 'Nachrücken lassen'}
       onJa={() => nachJa(nachPlan)}
       onAbbrechen={zurAnmeldung}
     />
@@ -486,6 +518,14 @@ export function AnmeldungAnsehen({
 
           <section className={a.teil}>
             <h3>{x.personen.length === 1 ? 'Person' : 'Personen'}</h3>
+            {darf && wartendeVon(x).length > 1 && (
+              <p className={a.warteHinweis}>
+                <span>{wartendeVon(x).length} Personen aus dieser Anmeldung warten.</span>
+                <FensterKnopf art="hell" onClick={() => setModus({ art: 'familie' })}>
+                  Alle {wartendeVon(x).length} nachrücken lassen
+                </FensterKnopf>
+              </p>
+            )}
             {x.personen.map((p) => (
               <div key={p.personId} className={a.person}>
                 <div className={a.personOben}>

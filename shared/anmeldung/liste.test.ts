@@ -69,6 +69,7 @@ describe('Eine Anmeldung, zwei Kinder (wie das Formular sie schreibt)', () => {
     expect(listenZahlen(x, liste)).toEqual({
       belegt: 1,
       wartend: 1,
+      nachzuegler: 1,
       anmeldungen: 1,
       kostet: true,
       offenCent: 600,

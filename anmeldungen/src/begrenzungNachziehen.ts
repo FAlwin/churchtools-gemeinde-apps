@@ -48,7 +48,7 @@ export function nacheinander<T>(id: number, tun: () => Promise<T>): Promise<T> {
  * Frisch gezählt, ohne Leitung – dieselbe Zählung wie Startseite und Liste (`belegungAus`). **Wirft** bei jedem Lesefehler
  * und wenn man nicht alle Anmeldungen sieht: ChurchTools antwortet dann mit einer leeren Liste, nicht mit einem Fehler.
  */
-async function zaehlen(id: number, e: OeffentlicheEinstellungen): Promise<GrenzZahlen> {
+export async function zaehlen(id: number, e: OeffentlicheEinstellungen): Promise<GrenzZahlen> {
   const [mitglieder, leitung] = await Promise.all([
     ctAlleSeiten<Parameters<typeof belegungAus>[0][number]>(`/groups/${id}/members`, 200),
     leitungsRollen(),
@@ -62,7 +62,12 @@ async function zaehlen(id: number, e: OeffentlicheEinstellungen): Promise<GrenzZ
       'Du siehst hier nicht alle Anmeldungen. Zum Zählen brauchst du in ChurchTools „Gruppenmitglieder sehen“ und „Gruppenmitgliedsfelder sehen“.',
     );
   const b = belegungAus(mitglieder, e, leitung);
-  return { belegt: b.aktiv, wartend: b.wartend, anmeldungen: b.anmeldungen ?? 0 };
+  return {
+    belegt: b.aktiv,
+    wartend: b.wartend,
+    anmeldungen: b.anmeldungen ?? 0,
+    nachzuegler: b.nachzuegler ?? 0,
+  };
 }
 
 /** Was in ChurchTools steht – und ob dafür geschrieben wurde. `null`: nicht nach Anmeldungen begrenzt. */

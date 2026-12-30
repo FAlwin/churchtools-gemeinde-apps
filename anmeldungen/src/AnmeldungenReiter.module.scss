@@ -325,6 +325,15 @@
   background: var(--blue-soft);
 }
 
+// Die Frage nach der Grenze (30.12.2026) – im blauen Kasten über Nein/Ja.
+.platzFrage {
+  margin: 0 0 10px;
+}
+
+.platzOhne {
+  margin: 10px 0 0;
+}
+
 // F4c: „In ChurchTools steht …“ über dem Schalter „Adresse in ChurchTools ersetzen“.
 .adresseAlt {
   margin: 0 0 6px;

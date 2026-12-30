@@ -42,7 +42,8 @@ import {
   type AmpelFall,
 } from '@shared/anmeldung/nachweisAmpel';
 import { nachweisLageBauen } from '@shared/anmeldung/nachweisAmpelLage';
-import { freiText, grenzLage } from '@shared/anmeldung/begrenzung';
+import { grenzLage, nachrueckText } from '@shared/anmeldung/begrenzung';
+import { wartendeVon } from '@shared/anmeldung/bewegung';
 import {
   anmeldungenAus,
   listenZahlen,
@@ -525,6 +526,10 @@ export function AnmeldungenReiter({
         new Set([...liste.map((x) => x.schluessel), ...personZeilen(liste).map(personSchluessel)]),
       ),
     );
+  // Wer laut Hinweis nachrücken kann: die Nächste – sind die Anmeldungen voll, nur jemand aus einer mit Platz.
+  const naechste = grenze.voll
+    ? wartende.find(({ x }) => x.personen.some((p) => p.status === 'aktiv'))
+    : wartende[0];
   const lage: PlatzLage = {
     belegt: z.belegt,
     max: maxPlaetze,
@@ -888,29 +893,38 @@ export function AnmeldungenReiter({
         )}
 
         {/* „Platz frei – jemand wartet“ steht seit U2-1 nur noch hier und in der Kachel (Alwin, 29.10.2026). */}
-        {basis === 'warte' && grenze.wartenTrotzPlatz && wartende[0] && (
+        {basis === 'warte' && grenze.wartenTrotzPlatz && naechste && (
           <p className={a.warteHinweis}>
             <span>
               <b>
-                {freiText(grenze) ?? 'Es ist Platz frei'} –{' '}
+                {nachrueckText(grenze) ?? 'Es ist Platz frei'} –{' '}
                 {z.wartend === 1 ? '1 wartet' : `${z.wartend} warten`}.
               </b>{' '}
-              ChurchTools lässt niemanden von selbst nachrücken. Als Nächste wartet{' '}
-              {ganzerName(wartende[0].p)}
-              {wartende[0].x.angemeldetAm && ` (seit ${kurz(wartende[0].x.angemeldetAm)})`}.
+              ChurchTools lässt niemanden von selbst nachrücken.{' '}
+              {grenze.voll
+                ? `${ganzerName(naechste.p)} gehört zu einer Anmeldung, die schon einen Platz hat`
+                : `Als Nächste wartet ${ganzerName(naechste.p)}`}
+              {naechste.x.angemeldetAm && ` (seit ${kurz(naechste.x.angemeldetAm)})`}.
             </span>
             {darf && (
-              <FensterKnopf
-                art="hell"
-                onClick={() =>
-                  oeffnen(wartende[0].x.schluessel, {
-                    art: 'nach',
-                    personId: wartende[0].p.personId,
-                  })
-                }
-              >
-                {wartende[0].p.vor} nachrücken lassen
-              </FensterKnopf>
+              <span className={a.personAktionen}>
+                <FensterKnopf
+                  art="hell"
+                  onClick={() =>
+                    oeffnen(naechste.x.schluessel, { art: 'nach', personId: naechste.p.personId })
+                  }
+                >
+                  {naechste.p.vor} nachrücken lassen
+                </FensterKnopf>
+                {wartendeVon(naechste.x).length > 1 && (
+                  <FensterKnopf
+                    art="hell"
+                    onClick={() => oeffnen(naechste.x.schluessel, { art: 'familie' })}
+                  >
+                    Alle {wartendeVon(naechste.x).length} nachrücken lassen
+                  </FensterKnopf>
+                )}
+              </span>
             )}
           </p>
         )}

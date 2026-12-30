@@ -431,7 +431,7 @@ wieder. Leitungen ohne Vertrauensrolle sehen nichts davon.
 
 </details>
 
-### TF-ANM-14 · Baustein „Anrede“ landet im Personenprofil
+### TF-ANM-14 · Baustein „Anrede / Geschlecht“ landet im Personenprofil
 
 **Das brauchst du:** Das aktuelle Paket (Erweiterung **und** Formular-Paket) in der Test-Instanz, eine Wegwerf-Veranstaltung
 mit Recht zum Einrichten, den Link zum öffentlichen Formular und eine eigene Mail-Adresse mit `+` für eine neue Testperson.
@@ -439,7 +439,7 @@ mit Recht zum Einrichten, den Link zum öffentlichen Formular und eine eigene Ma
 **Das muss passieren:** Die Anrede ist ein Personenfeld: Gewählt wird „Frau“ oder „Herr“, gespeichert wird sie im Profil der
 Person (Geschlecht weiblich/männlich), nicht als Spalte der Gruppe. Ohne Wahl bleibt das Profil unberührt.
 
-1. Baukasten der Veranstaltung: unter **Empfohlen** die Kachel **Anrede** antippen – sie landet bei „Wer nimmt teil?“, die
+1. Baukasten der Veranstaltung: unter **Empfohlen** die Kachel **Anrede / Geschlecht** antippen – sie landet bei „Wer nimmt teil?“, die
    Vorschau zeigt „Frau · Herr“ und „Wird im Profil in ChurchTools gespeichert.“. In ChurchTools steht unter
    **Gruppe → Anmeldeformular** das Personenfeld „Geschlecht“, nicht Pflicht; eine neue Gruppenfeld-Spalte gibt es nicht.
 2. Im öffentlichen Formular eine neue Testperson anmelden und **Frau** wählen. In ChurchTools hat die neue Person im Profil
@@ -458,6 +458,32 @@ Person (Geschlecht weiblich/männlich), nicht als Spalte der Gruppe. Ohne Wahl b
 - **Betrifft:** `shared/anmeldung/anrede.ts`, `shared/anmeldung/senden.ts`, `shared/anmeldung/druckliste.ts`, `shared/anmeldung/vonHand.ts`, `anmeldungen/src/formularFelder.ts`, `anmeldungen/src/vonHand.ts`, `anmeldungen/src/VonHandFenster.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `ui/anmeldeformular/FeldEingabe.tsx`
 - **Automatisiert:** teilweise – `anrede.test.ts` (Werte, Pflicht, Absenden, Vorbelegen, Anzeige, Mail), `einrichten.test.ts` (Personenfeld ins Formular, Nummern, Freigeben, Fehler), `vonHand.test.ts` (Schreiben ins Profil, Fehler), `AnmeldungenReiter.test.tsx` (Fenster, Von Hand gesperrt/nachtragen), `AnmeldeFormular.test.tsx` (Eingabe); ob ChurchTools die Anrede bei einer bekannten Person mit der Bestätigung überschreibt, ist nicht gemessen
 - **Historie:** E77 (09.12.2026, Messung M18)
+
+</details>
+
+### TF-ANM-38 · Antworten „weiblich / männlich“ statt „Frau / Herr“
+
+**Das brauchst du:** Das aktuelle Paket (Erweiterung **und** Formular-Paket) in der Test-Instanz, eine Wegwerf-Veranstaltung
+mit dem Baustein **Anrede / Geschlecht** (siehe TF-ANM-14) und eine Testperson.
+
+**Das muss passieren:** Die Worte lassen sich je Veranstaltung umstellen und gelten dann überall; in ChurchTools steht
+weiter dasselbe Geschlecht.
+
+1. Im Baukasten die Frage antippen: Unter **Antworten** steht „Frau / Herr“ gewählt. **weiblich / männlich** wählen –
+   die Frage heißt jetzt „Geschlecht“, die Vorschau zeigt „weiblich · männlich“.
+2. Nach dem Speichern die Seite neu laden: Die Wahl ist geblieben.
+3. Im öffentlichen Formular die Testperson anmelden und **männlich** wählen – im ChurchTools-Profil steht männlich.
+4. Reiter **Anmeldungen**: Im Fenster der Anmeldung steht „Geschlecht: männlich“, ebenso in Tabelle und Druckliste.
+5. **Von Hand** eine Person mit Geschlecht im Profil wählen: „weiblich“ bzw. „männlich“ ist vorbelegt und gesperrt.
+6. Zurück auf **Frau / Herr**: Die Frage heißt wieder „Anrede“, dieselbe Anmeldung zeigt „Herr“.
+7. Die Frage selbst umschreiben (z. B. „Junge oder Mädchen?“) und umstellen: Dein Text bleibt stehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/anrede.ts`, `shared/anmeldung/formular.ts`, `anmeldungen/src/FeldBearbeiten.tsx`, `ui/anmeldeformular/FeldEingabe.tsx`
+- **Automatisiert:** teilweise – `anrede.test.ts` (Worte, Frage, Speichern, Absenden, Von Hand, Tabelle, Team-Mail), `Baukasten.test.tsx` (Umstellen), `AnmeldeFormular.test.tsx` (Eingabe), `AnmeldungenReiter.test.tsx` (Fenster)
+- **Historie:** Rückmeldung einer Gemeinde zum Sommerlager (30.12.2026)
 
 </details>
 

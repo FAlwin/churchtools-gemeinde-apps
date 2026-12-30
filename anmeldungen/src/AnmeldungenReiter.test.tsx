@@ -2778,32 +2778,43 @@ describe('Anrede (E77): im Fenster einer Anmeldung und von Hand', () => {
     x.formular.person.splice(1, 0, { ...EMPFOHLEN.find((y) => y.id === 'anrede')!.feld });
     return x;
   };
+  const mitWorte = (worte?: 'geschlecht') => {
+    const x = mitBaustein();
+    x.formular.person[1] = { ...x.formular.person[1], worte };
+    return x;
+  };
 
-  it('im Fenster: je Person „Frau“/„Herr“ aus dem Profil – ohne Angabe keine Zeile', () => {
-    const stand = mitgliederstandAus(
-      mitglieder('AAAAAA', [true, false], 10),
-      [dazu(10, '2026-10-17')],
-      FELDER,
-      new Set([35]),
-      new Map([
-        [10, { ...PERSONEN.get(10)!, sexId: 1 }],
-        [11, { ...PERSONEN.get(11)!, sexId: 3 }],
-      ]),
-    );
-    zeigen(
-      { art: 'fertig', stand: { ...stand, verlaufGekuerzt: false } },
-      10,
-      false,
-      true,
-      false,
-      false,
-      mitBaustein(),
-    );
-    fireEvent.click(screen.getByRole('button', { name: /Maria Beispiel/ }));
-    const fenster = within(screen.getByRole('dialog'));
-    expect(fenster.getAllByText('Anrede')).toHaveLength(1);
-    expect(fenster.getByText('Herr')).toBeTruthy();
-  });
+  it.each([
+    [undefined, 'Herr'],
+    ['geschlecht', 'männlich'],
+  ] as const)(
+    'im Fenster: je Person aus dem Profil, in den Worten des Felds (%s)',
+    (worte, wort) => {
+      const stand = mitgliederstandAus(
+        mitglieder('AAAAAA', [true, false], 10),
+        [dazu(10, '2026-10-17')],
+        FELDER,
+        new Set([35]),
+        new Map([
+          [10, { ...PERSONEN.get(10)!, sexId: 1 }],
+          [11, { ...PERSONEN.get(11)!, sexId: 3 }],
+        ]),
+      );
+      zeigen(
+        { art: 'fertig', stand: { ...stand, verlaufGekuerzt: false } },
+        10,
+        false,
+        true,
+        false,
+        false,
+        mitWorte(worte),
+      );
+      fireEvent.click(screen.getByRole('button', { name: /Maria Beispiel/ }));
+      const fenster = within(screen.getByRole('dialog'));
+      expect(fenster.getAllByText('Anrede')).toHaveLength(1);
+      expect(fenster.getByText(wort)).toBeTruthy();
+    },
+  );
 
   describe('von Hand', () => {
     beforeEach(() => {

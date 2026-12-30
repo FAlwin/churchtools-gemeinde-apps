@@ -2948,3 +2948,43 @@ describe('Baukasten (G2): eine Person – alle Felder frei mischen', () => {
     expect(screen.getByText(/wird für jedes Kind gefragt/)).toBeTruthy();
   });
 });
+
+describe('Baukasten: Anrede / Geschlecht', () => {
+  function mitAnrede(frage = 'Anrede') {
+    const e = einstellungen();
+    e.formular.person.push({ ...EMPFOHLEN.find((x) => x.id === 'anrede')!.feld, frage });
+    return e;
+  }
+
+  async function umstellen(frage?: string) {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const { huelle } = zeigen(mitAnrede(frage));
+    fireEvent.click(huelle('anrede'));
+    const wahl = screen.getByRole('group', { name: 'Antworten' });
+    fireEvent.click(within(wahl).getByRole('button', { name: 'weiblich / männlich' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PAUSE_FELD_MS);
+    });
+    expect(within(huelle('anrede') as HTMLElement).getByText(/weiblich · männlich/)).toBeTruthy();
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    return ff.feldSpeichern.mock.calls.at(-1)!;
+  }
+
+  it('„weiblich / männlich“ wählen: Frage zieht mit, beides wird gespeichert', async () => {
+    const aufruf = await umstellen();
+    expect(aufruf).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ typ: 'anrede', worte: 'geschlecht', frage: 'Geschlecht' }),
+      ]),
+    );
+  });
+
+  it('eine selbst geschriebene Frage bleibt', async () => {
+    const aufruf = await umstellen('Junge oder Mädchen?');
+    expect(aufruf).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ worte: 'geschlecht', frage: 'Junge oder Mädchen?' }),
+      ]),
+    );
+  });
+});

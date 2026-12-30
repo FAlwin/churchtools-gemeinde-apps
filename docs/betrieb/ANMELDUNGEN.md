@@ -248,7 +248,7 @@ nicht (sonst schickt ChurchTools „Du stehst auf der Warteliste“).
 Erst die Person in ChurchTools suchen; gibt es sie nicht, legt ihr sie neu an (mit Geburtsdatum, E-Mail und wer dem
 Datenschutz zugestimmt hat – die Person selbst oder ein Elternteil). Kennt ChurchTools den Namen schon, fragt die
 Erweiterung nach, ob es dieselbe Person ist. Dann dieselben Fragen wie im Formular; die E-Mail-Adresse ist hier
-freiwillig. Die **Anrede** (Baustein „Anrede“, seit E77) kommt ins Profil, wenn dort noch keine steht; steht schon
+freiwillig. Die **Anrede** (Baustein „Anrede / Geschlecht“) kommt ins Profil, wenn dort noch keine steht; steht schon
 eine (auch „divers“), ist sie gesperrt und wird nicht geändert. Unterschreiben kann nur die Familie selbst – liegt die Unterschrift auf Papier vor, schaltet ihr „liegt
 auf Papier vor“ ein, dann steht in ChurchTools „auf Papier – vermerkt von …“ mit eurem Namen und dem Tag. Platz wie im
 Formular: Wartet jemand oder ist alles voll, kommt die Person hinten auf die Warteliste – oder ihr gebt ihr trotzdem
@@ -790,6 +790,12 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
     Liste ausblenden kann). Als Bild zu sehen ist die Unterschrift im Fenster einer Anmeldung (Bereich
     „Anmeldungen“); auf der Druckliste steht sie lesbar („✓ Erna Muster, 15.10.2026“). Ein ChurchTools-Feld fasst höchstens 4.000 Zeichen (gemessen) – eine Unterschrift braucht meist
     einige hundert.
+  - **Anrede / Geschlecht** (empfohlener Baustein, je Person): Am Feld wählst du je Veranstaltung die Antworten
+    **„Frau / Herr“** (Vorgabe) oder **„weiblich / männlich“**. Beides wird im ChurchTools-Profil unter „Geschlecht“
+    gespeichert. Beim Umstellen wechselt die Frage mit („Anrede“ ↔ „Geschlecht“), solange du sie nicht selbst
+    geschrieben hast, und die neuen Worte gelten auch für schon eingegangene Anmeldungen. Nutzt du im eigenen Text an
+    das Team den Platzhalter `[Anrede]`, ändere ihn dort in `[Geschlecht]`. Das Formular für Gäste muss dafür aktuell
+    sein – ein älteres zeigt weiter „Frau / Herr“.
   - **Gespeichert wird von selbst**; oben steht, ob gerade gespeichert wird, und bei einem Fehler „Nochmal“.
     Nach jeder Änderung bietet die Leiste oben „Rückgängig“ an (nicht beim Titelbild).
   - Jedes Feld außer Name, E-Mail und Geburtsdatum wird in ChurchTools eine **Spalte der Mitgliederliste**

@@ -237,7 +237,7 @@ export function AnmeldungAnsehen({
   const handy = useMedienAbfrage(HANDY_BREITE);
   /** F4b: Fragt das Formular nach der Adresse? Dieselbe Regel wie Tabelle und Druckliste (`fragen`). */
   const adresse = fragen(e).find((f) => f.typ === 'adresse');
-  /** E77: dasselbe für die Anrede – aus dem Profil, nur „Frau“/„Herr“. */
+  /** E77: dasselbe für die Anrede – aus dem Profil, nur die zwei Worte des Felds. */
   const anrede = fragen(e).find((f) => f.typ === 'anrede');
   const [kopiert, setKopiert] = useState<Kopiert>(null);
   const { arbeitet, fehler, speichern } = useSpeichern(() => {});
@@ -498,7 +498,7 @@ export function AnmeldungAnsehen({
                 <Antworten
                   zeilen={[
                     ...(anrede
-                      ? [anredeVonPerson(p)].flatMap((t) =>
+                      ? [anredeVonPerson(p, anrede)].flatMap((t) =>
                           t ? [{ frage: anrede.frage, text: t }] : [],
                         )
                       : []),

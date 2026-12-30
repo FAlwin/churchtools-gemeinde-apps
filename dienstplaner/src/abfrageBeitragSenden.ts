@@ -10,7 +10,7 @@ import { abgelehnt } from '@ui/ct/abgelehnt';
 import { ctPortMit } from '@ui/ct/ctPort';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { ChurchToolsBremst } from '@ui/ct/verbindung';
-import { ctId } from '@shared/ct/ctId';
+import { ctId, idAusAntwort } from '@shared/ct/ctId';
 import type { CtPort } from '@shared/ct/gruppenart';
 import {
   beitragRechtAus,
@@ -56,7 +56,7 @@ export function beitragAnschluss(
           // Aus: Antworten gehören in den Dienstplaner – in Kommentaren sähe sie weder Planung noch Zauberstab.
           commentsActive: false,
         });
-        id = ctId((neu as { id?: unknown } | null | undefined)?.id);
+        id = idAusAntwort(neu);
       } catch (e) {
         if (e instanceof ChurchToolsBremst)
           return {

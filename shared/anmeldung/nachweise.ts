@@ -35,6 +35,9 @@ export const istNachweisArt = (name: unknown): boolean =>
 /** Stufe 1 („Niedrig“) für „Gruppeninfos sehen“ und „Gruppenmitglieder sehen“ – wie beim Gruppenwechsel (Organigramm). */
 const STUFE_SEHEN = 1;
 
+/** Ein Recht in der Gruppe, dazu sein Schlüssel in den Definitionen (gelesen 30.12.2026) – die Einrichtung findet es darüber. */
+export type NachweisGruppenRecht = SollRecht & { schluessel: string };
+
 /**
  * Die gruppeninternen Rechte der Leiter-Rolle (Alwin, 19.11.2026): die Vertrauenspersonen sehen die Gruppe und ihre
  * Mitglieder, sehen und ändern Gruppenmitgliedsfelder (Stufe `STUFE_NACHWEIS`; seit N5a liegen die Angaben nicht mehr dort, die Rechte bleiben unberührt – nur ergänzen, nie entziehen) und führen Follow-ups durch. Seit N3a (E19, Messung M10
@@ -46,16 +49,45 @@ const STUFE_SEHEN = 1;
  * sehen, 10133 Gruppenmitgliedsfelder bearbeiten, 10110 Follow-ups durchführen. Die Stufe steht in `dataId`; der PUT schickt
  * `dataId: [stufe]` (`rechteErgaenzen`).
  */
-export const NACHWEIS_LEITER_RECHTE: readonly SollRecht[] = [
-  { authId: 10102, name: 'Gruppeninfos sehen', dataId: STUFE_SEHEN },
-  { authId: 10101, name: 'Gruppenmitglieder sehen', dataId: STUFE_SEHEN },
-  { authId: 10126, name: 'Gruppenmitgliedsfelder sehen', dataId: STUFE_NACHWEIS },
-  { authId: 10133, name: 'Gruppenmitgliedsfelder bearbeiten', dataId: STUFE_NACHWEIS },
-  { authId: 10110, name: 'Follow-ups durchführen', dataId: null },
+export const NACHWEIS_LEITER_RECHTE: readonly NachweisGruppenRecht[] = [
+  {
+    authId: 10102,
+    schluessel: '+see group',
+    name: 'Gruppeninfos sehen',
+    dataId: STUFE_SEHEN,
+    stufe: true,
+  },
+  {
+    authId: 10101,
+    schluessel: '+see persons',
+    name: 'Gruppenmitglieder sehen',
+    dataId: STUFE_SEHEN,
+    stufe: true,
+  },
+  {
+    authId: 10126,
+    schluessel: '+see group member fields',
+    name: 'Gruppenmitgliedsfelder sehen',
+    dataId: STUFE_NACHWEIS,
+    stufe: true,
+  },
+  {
+    authId: 10133,
+    schluessel: '+edit group member fields',
+    name: 'Gruppenmitgliedsfelder bearbeiten',
+    dataId: STUFE_NACHWEIS,
+    stufe: true,
+  },
+  { authId: 10110, schluessel: '+do followup', name: 'Follow-ups durchführen', dataId: null },
   // M10: ohne Stufe gesetzt (`PUT … {authId: 10107}`) – Otto konnte danach eintragen.
-  { authId: 10107, name: 'Gruppenmitglieder hinzufügen', dataId: null },
+  { authId: 10107, schluessel: '+add person', name: 'Gruppenmitglieder hinzufügen', dataId: null },
   // N5b (E71, M16): Austragen nach § 72a – ohne 10118 antwortet `DELETE …/members/{p}` mit 403, mit ihm 204. Wie 10107 ohne Stufe.
-  { authId: 10118, name: 'Gruppenmitglieder entfernen', dataId: null },
+  {
+    authId: 10118,
+    schluessel: '+remove from group',
+    name: 'Gruppenmitglieder entfernen',
+    dataId: null,
+  },
 ];
 
 /**
@@ -101,8 +133,14 @@ export function nachweisAnmeldungenSehen(
  * es ist „Meine Gruppen“ leer, und die Person fände ihre Bescheinigung nicht (das PDF selbst braucht kein Recht). Folge:
  * Teilnehmer sehen die Gruppe und die Namen der anderen Mitglieder – keine Angaben, keine Ergebnisse. Sonst nichts.
  */
-export const NACHWEIS_TEILNEHMER_RECHTE: readonly SollRecht[] = [
-  { authId: 10102, name: 'Gruppeninfos sehen', dataId: STUFE_SEHEN },
+export const NACHWEIS_TEILNEHMER_RECHTE: readonly NachweisGruppenRecht[] = [
+  {
+    authId: 10102,
+    schluessel: '+see group',
+    name: 'Gruppeninfos sehen',
+    dataId: STUFE_SEHEN,
+    stufe: true,
+  },
 ];
 
 /**

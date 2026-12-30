@@ -27,6 +27,7 @@ import { heuteImKalender } from '@shared/ct/zeit';
 import { gruppenartRollen, gruppenartSuchen, type CtPort } from '@shared/ct/gruppenart';
 import {
   NACHWEIS_ABLAUF_NAME,
+  NACHWEIS_STAND_KATEGORIE,
   gleicheNachweisEinstellungen,
   gleicherGruppenName,
   istNachweisArt,
@@ -43,7 +44,7 @@ import {
   type NachweisEinstellungen,
   type NachweisSchrittRoh,
 } from '@shared/anmeldung/nachweise';
-import { NACHWEIS_ANGABEN_NAMEN } from '@shared/anmeldung/nachweisAngaben';
+import { NACHWEIS_ANGABEN_NAMEN, nachweisAngabenKuerzel } from '@shared/anmeldung/nachweisAngaben';
 import {
   antragBilderLesen,
   antragBlatt,
@@ -62,6 +63,7 @@ import {
   nachweisAngabenDerArt,
   nachweisAngabenEinrichten,
   nachweisAngabenKategorieDa,
+  nachweisKategorienDa,
 } from './nachweisAngaben';
 import { einsichtNachziehen } from './nachweisEinsicht';
 import { nachweisArtLesen, type NachweisArtMitPersonen } from './nachweisPersonen';
@@ -217,8 +219,11 @@ export interface NachweiseSeite {
   /** `typId` null: die Gruppenart gibt es noch nicht. */
   grundlage: Awaited<ReturnType<typeof nachweisGrundlageLesen>>;
   arten: NachweisArtMitPersonen[];
-  /** Was in ChurchTools bewusst entzogen ist und die App darum nicht einrichtet (nur für Admins). */
-  entzogen?: string[];
+  /**
+   * An Rechten oder Ablagen fehlt etwas (nur für Admins). Seit ER-6d ergänzt die Seite das nicht mehr selbst – sie führt zur
+   * Einrichtung.
+   */
+  luecke?: true;
 }
 
 /** Ein Entzug in ChurchTools hält nichts auf (er ist gewollt und bleibt): Der Satz geht an `melde`, jeder andere Fehler wirft. */
@@ -231,42 +236,25 @@ async function trotzEntzug(schritt: Promise<void>, melde: (text: string) => void
   }
 }
 
-/**
- * **Beim Öffnen durch einen Admin nachziehen** (N3a, E19/E22): fehlende Rechte der Leiter-Rolle (z. B. 10107 bei Arten von
- * vor N3a, „Gruppen eines Gruppentyps sehen“ seit N3c – auch beim Öffnen der Erweiterung, `nachweiseBeimOeffnen`), die Ablage „Nachweis-Stand“ und das Leserecht für neue Träger von „Anmeldungen sehen“, seit N5a je Art die Kategorie der Angaben mit den Rechten der Leitung dieser Art – nur ergänzen. Ein Fehler
- * stört die Seite nicht (er kommt beim nächsten Öffnen wieder dran); `true`, wenn alles steht. Ist etwas in ChurchTools bewusst
- * entzogen, bleibt es so und hält das Übrige nicht auf – `melde` bekommt den Satz dazu.
- */
-export async function adminNachziehen(melde: (text: string) => void = () => {}): Promise<boolean> {
-  let alles = true;
-  const weiter = (schritt: Promise<void>) =>
-    trotzEntzug(schritt, (text) => {
-      alles = false;
-      melde(text);
-    });
+/** Fehlt (oder verbirgt sich) die Ablage „Nachweis-Stand“ oder die einer fertigen Art? Nicht lesbar ist kein „fehlt“. */
+async function ablageFehlt(arten: readonly NachweisArt[]): Promise<boolean> {
   try {
-    const g = await nachweisGrundlageSichern();
-    await weiter(nachweisStandEinrichten(g.leiterRolle));
-    // N5a: je fertiger Art die Kategorie der Angaben samt Rechten der Leitung – nur, was fehlt (Arten von vor N5a).
-    const arten = (await gruppenDerArt(g.typId))
-      .filter((x) => nachweisEinstellungenLesen(x.information?.note) !== null)
-      .map((x) => ({ id: x.id, name: nachweisNameAus(x.name) }));
-    await weiter(nachweisAngabenEinrichten(arten, g.leiterRolle));
-    return alles;
+    const da = await nachweisKategorienDa([
+      NACHWEIS_STAND_KATEGORIE.kuerzel,
+      ...arten.filter((a) => a.einstellungen).map((a) => nachweisAngabenKuerzel(a.id)),
+    ]);
+    return !da;
   } catch (e) {
-    console.warn('Nachweise: Rechte oder Ablagen („Nachweis-Stand“, Angaben) nicht nachgezogen', e);
+    console.warn('Nachweise: Ablagen nicht lesbar', e);
     return false;
   }
 }
 
-/** Alles für die Seite „Nachweise“. */
+/** Alles für die Seite „Nachweise“. Richtet nichts ein (ER-6d) – das geschieht nur nach der Vorschau. */
 export async function nachweiseSeiteLaden(): Promise<NachweiseSeite> {
-  let grundlage = await nachweisGrundlageLesen();
+  const grundlage = await nachweisGrundlageLesen();
   const typId = grundlage.typId;
   if (typId === null) return { grundlage, arten: [] };
-  const entzogen: string[] = [];
-  if (grundlage.darfEinrichten && (await adminNachziehen((text) => entzogen.push(text))))
-    grundlage = { ...grundlage, rechtFehlt: false };
   // Wer nicht alles einrichten darf, sieht nur die Arten, die er leitet – samt Personen (Entwurf N2, abgenommen 20.11.2026).
   const ich = grundlage.darfEinrichten ? null : (await ichLaden()).personId;
   const meine = (a: NachweisArt) =>
@@ -289,7 +277,9 @@ export async function nachweiseSeiteLaden(): Promise<NachweiseSeite> {
   } catch (e) {
     console.warn('Nachweise: Stand für die Leitungen nicht geschrieben', e);
   }
-  return { grundlage, arten, entzogen };
+  const luecke =
+    grundlage.darfEinrichten && (grundlage.rechtFehlt === true || (await ablageFehlt(arten)));
+  return { grundlage, arten, ...(luecke && { luecke }) };
 }
 
 /** Was die Startseite von den Nachweisen braucht (N2a). */

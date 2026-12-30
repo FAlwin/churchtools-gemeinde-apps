@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLaden } from '@ui/ct/useLaden';
 import {
+  BEITRAG_WIRD_GEPRUEFT,
   beitragFehler,
   type BeitragGruppe,
   type BeitragInhalt,
@@ -64,7 +65,13 @@ export function useAbfrageBeitrag({
   const titel = eingabe.titel ?? vorschlag?.titel ?? '';
   const text = eingabe.text ?? vorschlag?.text ?? '';
   const an = eingabe.an && sofort && moeglich.length > 0;
-  const fehler = an && vorschlag ? beitragFehler({ titel, text, gruppen: gewaehlt }) : null;
+  // Haken gesetzt, aber die Rechte werden gerade neu gelesen: warten, sonst startete die Abfrage still ohne Beitrag.
+  const wirdGeprueft = eingabe.an && sofort && gruppen === null && stand.art === 'laedt';
+  const fehler = wirdGeprueft
+    ? BEITRAG_WIRD_GEPRUEFT
+    : an && vorschlag
+      ? beitragFehler({ titel, text, gruppen: gewaehlt })
+      : null;
   const setze = (teil: Partial<Eingabe>) => setZustand({ ...eingabe, ...teil });
 
   return {

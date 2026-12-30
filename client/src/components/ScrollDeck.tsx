@@ -29,7 +29,9 @@ import type { PedalRichtung } from '../utils/pedalTasten';
 import {
   nachUmbau,
   seiteInDerMitte,
+  seiteOben,
   versatzBei,
+  weitergescrollt,
   type ScrollPosition,
 } from '../utils/scrollPosition';
 import {
@@ -95,8 +97,8 @@ interface ScrollDeckProps {
   /** Die sichtbare Seite laut Navigation. Weicht sie von der gemeldeten ab (Tipp auf einen Lied-Punkt), wird sie nach oben geholt. */
   seite: number;
   /**
-   * Meldet, welche Seite gerade in der Bildmitte steht – und ob ein MENSCH dorthin gescrollt hat (Finger, Rad, Pedal,
-   * Sprungleiste) oder nur der Aufbau der Seiten, eine neue Größe oder das Drehen die Stelle verschoben hat.
+   * Meldet, welche Seite gerade gilt – die in der Bildmitte, nach einem Sprung die angesprungene (`fest`) – und ob ein
+   * MENSCH dorthin gescrollt hat (Finger, Rad, Pedal, Sprungleiste) oder nur Aufbau, neue Größe oder Drehen.
    */
   onSeite: (page: number, mensch: boolean) => void;
   /** Die Position wird hier mitgeschrieben – zum Zurückkehren nach dem Malen und nach Neuaufbau. */
@@ -229,6 +231,8 @@ export function ScrollDeck({
   const onSeiteRef = useLatestRef(onSeite);
   // Kommt die laufende Bewegung von einem Menschen? (`onSeite`)
   const vonHand = useRef(false);
+  // Wo der letzte Sprung endet (Lied-Tipp, Pedal, Sprungleiste): Solange man dort steht, gilt das angesprungene Lied.
+  const fest = useRef<number | null>(null);
   // Die Größe, für die das gilt – siehe `groessePruefen`.
   const groesse = useRef('');
   const inhaltRef = useRef<HTMLDivElement | null>(null);
@@ -259,6 +263,7 @@ export function ScrollDeck({
   /** Oberkante einer Seite im Scroll-Inhalt. */
   const oben = (p: number): number => seitenRefs.current[p]?.offsetTop ?? 0;
 
+  const oberkanten = (): number[] => seitenRefs.current.map((_, i) => oben(i));
   /** Lage und Höhe aller Seiten als Text – gleich heißt: dieselben Bildpunkte, dieselben Halte-Stellen. */
   const masse = (): string =>
     seitenRefs.current.map((b) => `${b?.offsetTop ?? -1}:${b?.offsetHeight ?? -1}`).join(',');
@@ -270,7 +275,8 @@ export function ScrollDeck({
   const groessePruefen = () => {
     const el = rootRef.current;
     const neu = `${el?.clientWidth}x${el?.clientHeight}x${inhaltHoehe()}`;
-    if (groesse.current !== '' && groesse.current !== neu) vonHand.current = false;
+    const andere = groesse.current !== '' && groesse.current !== neu;
+    if (andere) vonHand.current = false;
     groesse.current = neu;
     // Neue Breite: dieselbe Stelle bleibt oben. Hier, weil sonst das Mitlesen die verrutschte Stelle übernähme.
     const w = seitenRefs.current[0]?.offsetWidth ?? 0;
@@ -282,6 +288,10 @@ export function ScrollDeck({
         oben(pos.seite) + versatzBei(pos, seitenRefs.current[pos.seite]?.offsetHeight ?? 0);
     }
     if (w > 0) breite.current = w;
+    // Das angesprungene Lied bleibt gewählt, wenn es auch danach oben steht.
+    if (el && andere && fest.current !== null && !laufend.current)
+      fest.current =
+        seiteOben(oberkanten(), el.scrollTop) === gemeldet.current ? el.scrollTop : null;
   };
   const groessePruefenRef = useLatestRef(groessePruefen);
 
@@ -321,6 +331,12 @@ export function ScrollDeck({
     // damit ein kleiner Wisch es nicht gleich wieder verliert. Passt die Mitte noch, bleibt die Stelle unberührt.
     const el = rootRef.current;
     const box = seitenRefs.current[pos.mitte];
+    // Nach einem Sprung steht das gewählte Lied oben und bleibt es – die Bildmitte zählt dann nicht.
+    if (el && fest.current !== null && pos.seite === pos.mitte) {
+      fest.current = el.scrollTop;
+      return;
+    }
+    fest.current = null;
     if (el && box && box.offsetHeight > 0) {
       const halb = el.clientHeight / 2;
       const unten = inhaltHoehe() - el.clientHeight;
@@ -342,6 +358,7 @@ export function ScrollDeck({
     gemeldet.current = seite;
     positionRef.current = { seite, versatz: 0, mitte: seite };
     springeZu(positionRef.current);
+    fest.current = rootRef.current?.scrollTop ?? null;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- springeZu liest nur Refs
   }, [seite, loading, positionRef]);
 
@@ -356,14 +373,12 @@ export function ScrollDeck({
       const y = el.scrollTop;
       if (laufend.current && pedalAngekommen(y, laufend.current)) laufend.current = null;
       const kanten = seitenRefs.current.map((_, i) => oben(i));
-      let p = 0;
-      for (let i = 0; i < kanten.length; i++) {
-        if (kanten[i] <= y + 1) p = i;
-        else break;
-      }
+      const p = seiteOben(kanten, y);
+      if (!laufend.current && weitergescrollt(y, fest.current)) fest.current = null;
       // Gilt die Seite in der Bildmitte – am Rand die erste bzw. letzte (`seiteInDerMitte`, Scheibe B4).
       // „Ganz unten“ heißt: das Ende der Seiten ist zu sehen – der Platz darunter zählt nicht (OS1).
-      const m = seiteInDerMitte(kanten, y, el.clientHeight, inhaltHoehe());
+      const mitte = seiteInDerMitte(kanten, y, el.clientHeight, inhaltHoehe());
+      const m = fest.current === null ? mitte : gemeldet.current;
       const hoehe = seitenRefs.current[p]?.offsetHeight;
       positionRef.current = { seite: p, versatz: Math.max(0, y - oben(p)), mitte: m, hoehe };
       // Der aktuelle Teil (OS2): Ziel einer laufenden Bewegung zählt schon – sonst wanderte die Markierung durch
@@ -457,6 +472,12 @@ export function ScrollDeck({
     laufend.current = { von: el.scrollTop, ziel };
     vonHand.current = true;
     laufendMasse.current = masse();
+    fest.current = ziel;
+    const p = seiteOben(oberkanten(), ziel);
+    if (p !== gemeldet.current) {
+      gemeldet.current = p;
+      onSeite(p, true);
+    }
     const ruhig = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const sofort = ruhig || einstellungRef.current.weiterschalten === 'sofort';
     el.scrollTo({ top: ziel, behavior: sofort ? 'auto' : 'smooth' });

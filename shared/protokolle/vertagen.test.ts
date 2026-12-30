@@ -279,14 +279,37 @@ describe('Vertagen – gesammelt und bei jeder kommenden Sitzung angeboten', () 
   });
 
   it('beanspruchen: nur, solange offen – für dieses Protokoll schon vergeben bleibt, wie er ist', () => {
-    const an = beanspruchen(vertagt(), gebet, 's2', ICH, AM);
+    const an = beanspruchen(vertagt(), vertagt(), gebet, 's2', ICH, AM);
     expect(an).toMatchObject({ stand: 'angenommen', ziel: { sitzung: 's2' } });
-    expect(beanspruchen(an, gebet, 's2', ICH, AM)).toBe(an);
-    expect(() => beanspruchen(an, leitung, 's3', ICH, AM)).toThrow('inzwischen schon vergeben');
+    expect(beanspruchen(an, vertagt(), gebet, 's2', ICH, AM)).toBe(an);
+    expect(() => beanspruchen(an, vertagt(), leitung, 's3', ICH, AM)).toThrow(
+      'inzwischen schon vergeben',
+    );
     const drin = imProtokoll(an, 's2', ICH, AM);
-    expect(beanspruchen(drin, gebet, 's2', ICH, AM)).toBe(drin);
-    expect(() => beanspruchen(drin, leitung, 's3', ICH, AM)).toThrow('inzwischen schon vergeben');
-    expect(() => beanspruchen(ablehnen(vertagt(), '', ICH, AM), gebet, 's2', ICH, AM)).toThrow();
+    expect(beanspruchen(drin, vertagt(), gebet, 's2', ICH, AM)).toBe(drin);
+    expect(() => beanspruchen(drin, vertagt(), leitung, 's3', ICH, AM)).toThrow(
+      'inzwischen schon vergeben',
+    );
+    expect(() =>
+      beanspruchen(ablehnen(vertagt(), '', ICH, AM), vertagt(), gebet, 's2', ICH, AM),
+    ).toThrow();
+  });
+
+  it('beanspruchen: schon übernommen geht nur, wenn sich seitdem nichts geändert hat', () => {
+    // Übernommen, als es zur Sitzung noch kein Protokoll gab.
+    const an = annehmen(vertagt(), { ...gebet, kopf: null }, ICH, AM);
+    const meins = beanspruchen(an, an, gebet, 's2', ICH, AM);
+    expect(meins).toMatchObject({ stand: 'angenommen', ziel: { sitzung: 's2' } });
+    expect(meins.verlauf).toBe(an.verlauf);
+    // Inzwischen für ein anderes Protokoll nachgetragen, verschoben oder eingefügt: Konflikt.
+    for (const frisch of [
+      meins,
+      imProtokoll(meins, 's2', ICH, AM),
+      aufsNaechsteMal(an, gebet, ICH, AM),
+    ])
+      expect(() => beanspruchen(frisch, an, leitung, 's3', ICH, AM)).toThrow(
+        'inzwischen schon vergeben',
+      );
   });
 
   it('der Freigabe-Hinweis zählt Vertagte nicht mit', () => {

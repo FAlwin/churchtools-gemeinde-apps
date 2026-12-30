@@ -264,6 +264,21 @@ describe('Ein vertagter Punkt, den mehrere Sitzungen anbieten', () => {
     expect(dokument).toEqual([]);
   });
 
+  // In der Karte übernommen, als es zur Sitzung noch kein Protokoll gab (`ziel.sitzung` leer) – oder das Protokoll, für das
+  // übernommen wurde, gibt es nicht mehr: Beides ist kein Konflikt, niemand sonst hat den Punkt.
+  it.each([null, 's-weg'])(
+    'schon übernommen, Protokoll im Ziel „%s“: kommt beim Öffnen hinein',
+    async (alt) => {
+      const v = angenommen(vertagt('p1', 'Bau'));
+      const uebernommen = { ...v, ziel: { ...v.ziel, sitzung: alt } } as Vorschlag;
+      ablegen(uebernommen);
+      const h = hook();
+      await act(() => h.result.current.insProtokoll([uebernommen]));
+      expect(ids()).toContain(`vorschlag-${v.id}`);
+      expect(VS.stand.get(v.id)).toMatchObject({ stand: 'imProtokoll', sitzung: 's2' });
+    },
+  );
+
   it('vertagen merkt sich den Titel der Sitzung', async () => {
     dokument = ALT;
     const h = hook();

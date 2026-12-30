@@ -179,7 +179,7 @@ export function useProtokollVorschlaege({
         try {
           vorschlagNeu(
             await vorschlagSchreiben(mOrt, v.id, (x) =>
-              beanspruchen(x, sitzung, protokoll, ichV, new Date().toISOString()),
+              beanspruchen(x, v, sitzung, protokoll, ichV, new Date().toISOString()),
             ),
           );
           rein.push(v);

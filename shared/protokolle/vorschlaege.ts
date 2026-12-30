@@ -340,12 +340,14 @@ export function aufsNaechsteMal(
 }
 
 /**
- * **Einen offenen vertagten Punkt für diese Sitzung beanspruchen** – vor dem Einfügen, auf dem frisch gelesenen Stand.
- * Er wird bei jeder Sitzung angeboten: Ohne das stünde er in zwei Protokollen, wenn zwei Personen eins offen haben. Wer
- * zu spät kommt, bekommt einen Fehler; schon für dieses Protokoll beansprucht oder eingefügt bleibt, wie er ist.
+ * **Einen vertagten Punkt für dieses Protokoll beanspruchen** – vor dem Einfügen, auf dem frisch gelesenen Stand `v`.
+ * Er wird bei jeder Sitzung angeboten: Ohne das stünde er in zwei Protokollen, wenn zwei Personen eins offen haben.
+ * Konflikt ist nur, was sich gegenüber `gesehen` (dem Stand, mit dem eingefügt werden soll) geändert hat – dann gibt es
+ * einen Fehler. Schon für dieses Protokoll beansprucht oder eingefügt bleibt, wie er ist.
  */
 export function beanspruchen(
   v: Vorschlag,
+  gesehen: Pick<Vorschlag, 'stand' | 'ziel'>,
   s: Pick<Sitzung, 'beginn' | 'termin' | 'treffen'>,
   sitzung: string,
   ich: Vorschlagend,
@@ -353,20 +355,39 @@ export function beanspruchen(
 ): Vorschlag {
   if (v.stand === 'imProtokoll' && v.sitzung === sitzung) return v;
   if (v.stand === 'angenommen' && v.ziel.art === 'sitzung' && v.ziel.sitzung === sitzung) return v;
-  if (v.stand !== 'offen')
+  const ziel: VorschlagZiel = {
+    art: 'sitzung',
+    beginn: s.beginn,
+    termin: s.termin,
+    treffen: s.treffen,
+    sitzung,
+  };
+  // In der Karte schon übernommen, ohne Protokoll zur Sitzung (oder mit einem inzwischen gelöschten): nur nachtragen.
+  if (
+    v.stand === 'angenommen' &&
+    gesehen.stand === 'angenommen' &&
+    gleichesZiel(v.ziel, gesehen.ziel)
+  )
+    return { ...v, ziel };
+  if (v.stand !== 'offen' || gesehen.stand !== 'offen')
     throw new SchonEntschieden(`„${v.titel}“ ist inzwischen schon vergeben.`);
   return {
     ...v,
     stand: 'angenommen',
-    ziel: {
-      art: 'sitzung',
-      beginn: s.beginn,
-      termin: s.termin,
-      treffen: s.treffen,
-      sitzung,
-    },
+    ziel,
     verlauf: [...v.verlauf, eintrag('angenommen', ich, am)],
   };
+}
+
+function gleichesZiel(a: VorschlagZiel, b: VorschlagZiel): boolean {
+  return (
+    a.art === 'sitzung' &&
+    b.art === 'sitzung' &&
+    a.sitzung === b.sitzung &&
+    a.beginn === b.beginn &&
+    a.termin === b.termin &&
+    a.treffen === b.treffen
+  );
 }
 
 /** Steht im Protokoll `sitzung` (Kopf-ID). Schon vermerkt → bleibt, wie er ist (zweiter Versuch). */

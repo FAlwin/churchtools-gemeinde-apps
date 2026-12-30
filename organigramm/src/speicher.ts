@@ -8,7 +8,7 @@ import { merkeVersprechen } from '@shared/ct/versprechenMerker';
 import {
   dokumentLesen,
   type Dokumentart,
-  type LeseErgebnis,
+  type SpeicherErgebnis,
   type SpeicherGrund,
   type Versioniert,
 } from '@shared/ct/versionierterWert';
@@ -22,7 +22,7 @@ const modulSuche = merkeVersprechen<number>();
 export const modulId = () => modulSuche.hole('modul', () => modulSuchen(port, 'Das Organigramm'));
 
 /**
- * Was beim Lesen eines Dokuments herauskommt – mit der Unterscheidung, die `dokumentAusKategorie` verwischt:
+ * Was beim Lesen eines Dokuments herauskommt:
  * - `da`: gelesen und im erwarteten Format,
  * - `keine`: Es gibt keinen Wert (keine Kategorie – noch nie gespeichert oder ChurchTools zeigt sie einem nicht –
  *   oder eine Kategorie ohne Wert),
@@ -36,22 +36,15 @@ export type KategorieDokument<T> =
   | { art: 'unlesbar' }
   | { art: 'fehler'; grund: SpeicherGrund };
 
-/** Ein Dokument frisch lesen und dabei „keine“ von „unlesbar“ unterscheiden (Einrichtung des Gruppenwechsels, O9-5c). */
-export const dokumentGenau = <T>(
-  kuerzel: string,
-  art: Dokumentart,
-  aus: (roh: unknown) => T | null,
-): Promise<KategorieDokument<T>> => dokumentLesenAls(kuerzel, art, aus, true);
-
 /** Ein Fehler beim Lesen oder Schreiben als Grund – abgemeldet, kein Recht oder vorübergehend. */
 export const grundAus = (e: unknown): SpeicherGrund =>
   port.istAbgemeldet(e) ? 'abgemeldet' : port.istKeinRecht(e) ? 'kein-recht' : 'voruebergehend';
 
-async function dokumentLesenAls<T>(
+/** Ein Dokument frisch lesen und dabei „keine“ von „unlesbar“ unterscheiden. */
+export async function dokumentGenau<T>(
   kuerzel: string,
   art: Dokumentart,
   aus: (roh: unknown) => T | null,
-  genau: boolean,
 ): Promise<KategorieDokument<T>> {
   let modul: number;
   let kategorie: number | null;
@@ -65,7 +58,6 @@ async function dokumentLesenAls<T>(
   const l = await dokumentLesen<unknown>(port, modul, kategorie, art);
   if (!l.ok) return { art: 'fehler', grund: l.grund };
   if (l.daten === null) {
-    if (!genau) return { art: 'keine' };
     // Kein Wert „unserer“ Art – aber steht überhaupt etwas in der Kategorie (andere Fassung, kein JSON)? Dann ist sie
     // nicht leer, nur nicht lesbar: Wer sie für leer hielte und neu anlegte, legte einen zweiten Wert daneben.
     try {
@@ -80,21 +72,39 @@ async function dokumentLesenAls<T>(
   return inhalt === null ? { art: 'unlesbar' } : { art: 'da', daten: { ...l.daten, inhalt } };
 }
 
+/** Wie `LeseErgebnis` – dazu `unlesbar`: Es steht etwas da, aber diese Fassung der Erweiterung erkennt es nicht. */
+export type LeseGrund = SpeicherGrund | 'unlesbar';
+export type DokumentErgebnis<T> =
+  | { ok: true; daten: Versioniert<T> | null }
+  | { ok: false; grund: LeseGrund };
+
 /**
- * Ein Dokument frisch lesen. Keine Kategorie (noch nie gespeichert – oder ChurchTools zeigt sie einem nicht, weil das
- * Leserecht fehlt) = kein Dokument. Ein Wert, der nicht passt (`aus` liefert `null`), zählt ebenso wie keiner;
- * überschreiben darf ihn erst, wer ihn gesehen hat (Version). Wer „kein Wert“ und „Wert, der nicht passt“ trennen
- * muss, nimmt `dokumentGenau` (dort kostet das eine zweite Abfrage; hier bleibt es bei einer).
+ * Ein Dokument frisch lesen, für den Plan und „Was das Organigramm zeigt“. Keine Kategorie (noch nie gespeichert – oder
+ * ChurchTools zeigt sie einem nicht, weil das Leserecht fehlt) = kein Dokument. **„Unlesbar“ ist nicht „keins“**
+ * (30.12.2026): Die Seite sagt, was los ist, und bietet nichts Neues an, solange noch etwas dasteht.
  */
 export async function dokumentAusKategorie<T>(
   kuerzel: string,
   art: Dokumentart,
   aus: (roh: unknown) => T | null,
-): Promise<LeseErgebnis<T>> {
-  const r = await dokumentLesenAls(kuerzel, art, aus, false);
+): Promise<DokumentErgebnis<T>> {
+  const r = await dokumentGenau(kuerzel, art, aus);
   if (r.art === 'da') return { ok: true, daten: r.daten };
-  if (r.art === 'fehler') return { ok: false, grund: r.grund };
-  return { ok: true, daten: null };
+  if (r.art === 'keine') return { ok: true, daten: null };
+  return { ok: false, grund: r.art === 'unlesbar' ? 'unlesbar' : r.grund };
+}
+
+/**
+ * Was nach einem Konflikt dasteht (`jetzt`), kommt roh aus ChurchTools – durch denselben Leser wie beim Laden, `sonst`, wenn
+ * er es nicht erkennt. Die Version bleibt: Damit lässt sich danach bewusst überschreiben.
+ */
+export function jetztGeprueft<T>(
+  r: SpeicherErgebnis<T>,
+  aus: (roh: unknown) => T | null,
+  sonst: T,
+): SpeicherErgebnis<T> {
+  if (r.ok || !r.jetzt) return r;
+  return { ...r, jetzt: { ...r.jetzt, inhalt: aus(r.jetzt.inhalt) ?? sonst } };
 }
 
 /** Nur für Tests. */

@@ -95,19 +95,19 @@ describe('ladeEinrichtung – vier Fälle, die nie ineinander übergehen (O9-5c)
   });
 });
 
-describe('dokumentAusKategorie – Verhalten für die anderen Aufrufer unverändert', () => {
+describe('dokumentAusKategorie – Plan und „Was das Organigramm zeigt“', () => {
   const lesen = () =>
     dokumentAusKategorie(SICHT_ART.art, SICHT_ART, (r) => (r === 'passt' ? 'x' : null));
 
-  it('ein Wert, der nicht passt, zählt wie keiner (ok, daten null) – auch in der Kategorie mit fremdem Inhalt', async () => {
+  it('nichts da = kein Dokument; ein Wert, der nicht passt, ist „unlesbar“ – auch fremder Inhalt in der Kategorie', async () => {
     h.kategorie = null;
     expect(await lesen()).toEqual({ ok: true, daten: null });
     h.kategorie = KAT;
     expect(await lesen()).toEqual({ ok: true, daten: null });
     sp.s.werte.push({ id: 1, dataCategoryId: KAT, value: 'kein json' });
-    expect(await lesen()).toEqual({ ok: true, daten: null });
+    expect(await lesen()).toEqual({ ok: false, grund: 'unlesbar' });
     sp.s.werte[0].value = dokument('anders', SICHT_ART);
-    expect(await lesen()).toEqual({ ok: true, daten: null });
+    expect(await lesen()).toEqual({ ok: false, grund: 'unlesbar' });
   });
 
   it('ein Wert, der passt, kommt mit Version; ein Lesefehler als ok: false mit Grund', async () => {

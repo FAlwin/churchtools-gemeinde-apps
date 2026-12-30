@@ -212,6 +212,8 @@ aus, die das Organigramm öffnen – im Reiter, in der Präsentation und in der 
   Hinweis und **Erneut versuchen** – Personen aber vorsichtshalber **ohne Namen** (Stufe „Nur Zahlen“), außer in
   Gruppen, die man leitet; Gruppen-Admins sehen alles. Fehlt einer Person das Leserecht auf die Kategorie, gilt für sie
   nichts davon – sie sieht alles, ohne Hinweis (siehe unten). Davor warnt das Fenster, sobald eine Stufe gewählt ist.
+- Ist etwas gespeichert, das diese Fassung der Erweiterung nicht lesen kann (neueres Format, beschädigter Wert), gilt dasselbe –
+  der Hinweis sagt es aber genau so. Admins installieren die neueste Fassung oder legen es unter „Einstellungen“ neu fest.
 
 ### Personen für alle ohne Leitung (ab #915 Scheibe C)
 

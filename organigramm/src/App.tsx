@@ -103,7 +103,8 @@ const ansichtAusAdresse = (hash: string, reiter: readonly Reiter<Ansicht>[]): An
 type ZentralStand =
   | { art: 'laedt' }
   | { art: 'da'; stand: Versioniert<Sichtbarkeit> | null }
-  | { art: 'fehler' };
+  /** `unlesbar` = es steht etwas da, aber diese Fassung erkennt es nicht (30.12.2026). */
+  | { art: 'fehler'; unlesbar: boolean };
 
 /** Ein offenes Fenster des Organigramms – Gruppe oder Person (für den Verlauf von „‹“). */
 type OffenesFenster = { art: 'gruppe' | 'person'; id: number };
@@ -201,7 +202,7 @@ export function App() {
               : // Ohne Leserecht gilt für diese Person nichts davon – kein Hinweis, der bei allen ohne Recht leuchtet.
                 r.grund === 'kein-recht'
                 ? { art: 'da', stand: null }
-                : { art: 'fehler' },
+                : { art: 'fehler', unlesbar: r.grund === 'unlesbar' },
           ),
         ),
     [],
@@ -702,7 +703,7 @@ export function App() {
           einsaetze={einsaetze.art === 'fertig' ? einsaetze.einsaetze : null}
           lesbar={lesbar.mitglieder}
           fuerAlle={fuerAlle}
-          fuerAlleFehler={zentral.art === 'fehler'}
+          fuerAlleFehler={zentral.art === 'fehler' && (zentral.unlesbar ? 'unlesbar' : 'gerade')}
           grenze={grenze}
           onFuerAlleNochmal={() => void zentralLaden()}
           baum={sichtBaum}

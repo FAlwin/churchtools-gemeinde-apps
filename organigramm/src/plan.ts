@@ -11,18 +11,28 @@ import { kategorieSicherstellen, kategorieSuchen } from '@shared/ct/modulDaten';
 import {
   dokumentEntfernen,
   dokumentSpeichern,
-  type LeseErgebnis,
   type SpeicherErgebnis,
 } from '@shared/ct/versionierterWert';
 import { PLAN_KATEGORIE } from '@shared/organigramm/ablagen';
-import { PLAN_ART, planAus, type PlanAenderungen } from '@shared/organigramm/plan';
-import { dokumentAusKategorie, modulId, port } from './speicher';
+import {
+  KEINE_AENDERUNGEN,
+  PLAN_ART,
+  planAus,
+  type PlanAenderungen,
+} from '@shared/organigramm/plan';
+import {
+  dokumentAusKategorie,
+  jetztGeprueft,
+  modulId,
+  port,
+  type DokumentErgebnis,
+} from './speicher';
 
 export { _vergissModul } from './speicher';
 
 const NUR_ADMIN =
   'Den Plan dürfen nur Gruppen-Admins ändern – und wer in ChurchTools die Kategorie „Plan“ bearbeiten darf.';
-export type PlanStand = LeseErgebnis<PlanAenderungen>;
+export type PlanStand = DokumentErgebnis<PlanAenderungen>;
 
 /** Den Plan frisch lesen. Keine Kategorie (noch nie gespeichert) = kein Plan. */
 export function ladePlan(): Promise<PlanStand> {
@@ -37,7 +47,20 @@ export async function speicherePlan(
 ): Promise<SpeicherErgebnis<PlanAenderungen>> {
   const modul = await modulId();
   const kategorie = await kategorieSicherstellen(port, modul, PLAN_KATEGORIE, NUR_ADMIN);
-  return dokumentSpeichern(port, modul, kategorie, PLAN_ART, aenderungen, von, erwartet, NUR_ADMIN);
+  return jetztGeprueft(
+    await dokumentSpeichern(
+      port,
+      modul,
+      kategorie,
+      PLAN_ART,
+      aenderungen,
+      von,
+      erwartet,
+      NUR_ADMIN,
+    ),
+    planAus,
+    KEINE_AENDERUNGEN,
+  );
 }
 
 /** Den Plan verwerfen – nur, wenn noch die gesehene Version dasteht. ChurchTools selbst bleibt, wie es ist. */
@@ -45,5 +68,9 @@ export async function verwerfePlan(erwartet: number): Promise<SpeicherErgebnis<P
   const modul = await modulId();
   const kategorie = await kategorieSuchen(port, modul, PLAN_KATEGORIE.kuerzel);
   if (kategorie === null) return { ok: true, daten: null };
-  return dokumentEntfernen(port, modul, kategorie, PLAN_ART, erwartet, NUR_ADMIN);
+  return jetztGeprueft(
+    await dokumentEntfernen(port, modul, kategorie, PLAN_ART, erwartet, NUR_ADMIN),
+    planAus,
+    KEINE_AENDERUNGEN,
+  );
 }

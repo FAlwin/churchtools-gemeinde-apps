@@ -1817,6 +1817,20 @@ describe('O7b-7: Was das Organigramm für alle zeigt', () => {
     expect(screen.queryByText(/ließ sich gerade nicht laden/)).toBeNull();
   });
 
+  it('gespeichert, aber nicht lesbar: sagt genau das – und Personen bleiben für andere ohne Namen', async () => {
+    sichtbarkeitLaden.mockResolvedValue({ ok: false, grund: 'unlesbar' });
+    const { unmount } = render(<App />);
+    await screen.findByRole('region', { name: 'Infos' });
+    expect(
+      screen.getByText(/ist gespeichert, aber diese Fassung der Erweiterung kann es nicht lesen/)
+        .textContent,
+    ).toContain('unter „Einstellungen“ neu festlegen');
+    unmount();
+    laden.mockResolvedValue(start({ rechte: rechte() }));
+    render(<App />);
+    expect(await screen.findByText(/Personen vorsichtshalber ohne Namen/)).toBeTruthy();
+  });
+
   it('„Einstellungen“ gibt es nur für Gruppen-Admins', async () => {
     laden.mockResolvedValue(start({ rechte: rechte() }));
     render(<App />);

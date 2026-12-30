@@ -46,14 +46,20 @@ describe('Plan im Speicher der Erweiterung (O7-1)', () => {
     });
   });
 
-  it('ein Wert, der kein Plan ist, zählt wie „kein Plan“', async () => {
+  it('ein Wert, der kein Plan ist, heißt „unlesbar“ – nicht „kein Plan“ (sonst böte die Seite „Plan anlegen“ an)', async () => {
     h.kategorie = KAT;
     sp.s.werte.push({
       id: 1,
       dataCategoryId: KAT,
       value: JSON.stringify({ ...PLAN_ART, version: 1, zeit: 'z', von: ALEX, inhalt: 'Unsinn' }),
     });
-    expect(await ladePlan()).toEqual({ ok: true, daten: null });
+    expect(await ladePlan()).toEqual({ ok: false, grund: 'unlesbar' });
+    // Ein Konflikt meldet den Stand von jetzt – auch der geht durch den Leser, sonst rechnete die Seite mit „Unsinn“.
+    expect(await speicherePlan(KEINE_AENDERUNGEN, ALEX, null)).toMatchObject({
+      ok: false,
+      grund: 'konflikt',
+      jetzt: { version: 1, inhalt: KEINE_AENDERUNGEN },
+    });
   });
 
   it('verwerfen mit der gesehenen Version; danach kein Plan', async () => {

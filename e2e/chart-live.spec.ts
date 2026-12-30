@@ -109,6 +109,31 @@ test.describe('iPad quer', () => {
     await expect.poll(() => stelle(page)).toBe(2);
   });
 
+  test('letztes Paar, das Gebet läuft: „Weiter“ wählt das rechte Lied, ohne zu schalten', async ({
+    page,
+  }) => {
+    await oeffnen(page, '/?demo=chart&live=1');
+    await weiter(page).click();
+    await expect.poll(() => stelle(page)).toBe(3);
+    await expect(page.getByTestId(BAND)).toContainText('Jetzt: Gebet');
+    await expect(gewaehlt(page)).toContainText('Welch ein Freund');
+    await weiter(page).click();
+    await expect(gewaehlt(page)).toContainText('Treu');
+    await expect(weiter(page)).toBeDisabled();
+    expect(await geschaltet(page)).toEqual([3]);
+  });
+
+  test('es geht nicht durch: „Nochmal“ steht da, bis weitergeblättert wird', async ({ page }) => {
+    await oeffnen(page, '/?demo=chart&live=1');
+    await page.evaluate(() => (window.liveDemo!.kaputt = true));
+    await weiter(page).click();
+    const nochmal = page.getByRole('button', { name: 'Nochmal' });
+    await expect(nochmal).toBeVisible();
+    await page.getByRole('navigation', { name: 'Lieder im Ablauf' }).getByText('Treu').click();
+    await expect(nochmal).toBeHidden();
+    expect(await geschaltet(page)).toEqual([]);
+  });
+
   test('schaltet jemand anderes, bleibt mein Blatt stehen', async ({ page }) => {
     await oeffnen(page, '/?demo=chart&live=1');
     await page.evaluate(() => window.liveDemo!.fremd(5));

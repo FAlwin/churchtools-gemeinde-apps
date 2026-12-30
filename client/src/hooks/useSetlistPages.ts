@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SetlistSong } from '@shared/types/index';
 import type { SetlistPageOwner } from '@ui/lied/chordPdf';
 import { ladeDokument } from '../services/fileDownload';
 import { renderPdfToCanvases } from '@ui/teilen/pdfSeiten';
@@ -13,6 +12,7 @@ import {
 } from '../utils/streamCompose';
 import { useLatestRef } from './useLatestRef';
 import { dunkleKopie } from '../utils/dunkelAnzeige';
+import type { Heft } from '../utils/heft';
 
 interface Args {
   /** Kombinierte ChordPro-PDF (alle Lieder) – Quelle der Akkord-Seiten. */
@@ -24,7 +24,8 @@ interface Args {
    * Kopie, der Vorrat bleibt hell (zurück auf „Hell“ zeigt sofort wieder das Original).
    */
   chordDunkel?: boolean;
-  songs: SetlistSong[];
+  /** Die Lieder, zu denen `chordPdfData` gehört, samt ihren Ablaufpunkten (`useHeftSeiten`). */
+  heft: Heft;
   settings: Record<number, SongSettings>;
   /**
    * Ein gewähltes Dokument konnte nicht geladen werden (#251). Ohne diese Meldung fiel das Lied
@@ -62,7 +63,7 @@ export function useSetlistPages({
   chordPdfData,
   chordOwners,
   chordDunkel = false,
-  songs,
+  heft,
   settings,
   onDocError,
 }: Args) {
@@ -76,6 +77,8 @@ export function useSetlistPages({
   // Dunkel oder hell – GEMEINSAM mit den Seiten veröffentlicht, damit Fläche und Filter der Anmerkungen nicht vor den
   // Seiten umspringen (der Neuaufbau läuft asynchron).
   const [dunkel, setDunkel] = useState(false);
+  // Das Heft DIESER Seiten – ebenfalls gemeinsam veröffentlicht, sonst nennt eine alte Seite den Punkt des Nachbarlieds.
+  const [publishedHeft, setPublishedHeft] = useState<Heft>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -85,18 +88,21 @@ export function useSetlistPages({
   const firstDone = useRef(false);
   // Die Eingaben, die sich JEDES Render neu ergeben, über Refs lesen statt als Abhängigkeit führen
   // (Muster aus #193). Dadurch braucht der Effekt unten kein abgeschaltetes `exhaustive-deps` mehr.
-  const liveRef = useLatestRef({ chordOwners, chordDunkel, songs, settings, onDocError });
+  const liveRef = useLatestRef({ chordOwners, chordDunkel, heft, settings, onDocError });
 
   // Neu bauen, wenn sich die Akkord-PDF (Transponieren/Text/Reihenfolge) oder die Quellwahl
   // (Akkorde ↔ Dokument) je Lied ändert.
-  const viewSig = songs.map((s) => `${s.id}:${settings[s.id]?.viewSource ?? 'chords'}`).join(',');
+  const viewSig = heft.songs
+    .map((s) => `${s.id}:${settings[s.id]?.viewSource ?? 'chords'}`)
+    .join(',');
 
   useEffect(() => {
     let cancelled = false;
-    if (!chordPdfData || liveRef.current.songs.length === 0) {
+    if (!chordPdfData || liveRef.current.heft.songs.length === 0) {
       setPages([]);
       setOwners([]);
       setPublishedSettings({});
+      setPublishedHeft(undefined);
       setLoading(false);
       return;
     }
@@ -124,7 +130,8 @@ export function useSetlistPages({
       });
 
       // 2) Für Lieder mit gewähltem Dokument dessen Seiten rendern (je Datei-ID gecacht).
-      const { songs: curSongs, settings: curSettings } = liveRef.current;
+      const { heft: curHeft, settings: curSettings } = liveRef.current;
+      const curSongs = curHeft.songs;
       // Vorrat auf die aktuell gewählten Dokumente eingrenzen (#251) – vorher wuchs er unbegrenzt:
       // jedes einmal angesehene Dokument blieb bis zum Neuladen der Seite im Speicher.
       const keep = docPagesToKeep(curSongs, curSettings);
@@ -173,6 +180,7 @@ export function useSetlistPages({
       setDunkel(liveRef.current.chordDunkel);
       // Schnappschuss GEMEINSAM mit den Seiten veröffentlichen (siehe Kommentar am State).
       setPublishedSettings(curSettings);
+      setPublishedHeft(curHeft);
       firstDone.current = true;
       setLoading(false);
     })().catch((e) => {
@@ -191,5 +199,5 @@ export function useSetlistPages({
     // Auslöser zusammen mit `viewSig`.
   }, [chordPdfData, viewSig, liveRef]);
 
-  return { pages, owners, publishedSettings, dunkel, loading, error };
+  return { pages, owners, publishedSettings, heft: publishedHeft, dunkel, loading, error };
 }

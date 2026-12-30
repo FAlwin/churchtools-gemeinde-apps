@@ -385,8 +385,8 @@ function gleichesZiel(a: VorschlagZiel, b: VorschlagZiel): boolean {
     b.art === 'sitzung' &&
     a.sitzung === b.sitzung &&
     a.beginn === b.beginn &&
-    a.termin === b.termin &&
-    a.treffen === b.treffen
+    // Objekte: nach Inhalt – „gesehen“ und der frische Stand sind getrennt gelesen.
+    JSON.stringify([a.termin, a.treffen]) === JSON.stringify([b.termin, b.treffen])
   );
 }
 

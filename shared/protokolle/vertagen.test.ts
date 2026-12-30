@@ -297,10 +297,16 @@ describe('Vertagen – gesammelt und bei jeder kommenden Sitzung angeboten', () 
 
   it('beanspruchen: schon übernommen geht nur, wenn sich seitdem nichts geändert hat', () => {
     // Übernommen, als es zur Sitzung noch kein Protokoll gab.
-    const an = annehmen(vertagt(), { ...gebet, kopf: null }, ICH, AM);
-    const meins = beanspruchen(an, an, gebet, 's2', ICH, AM);
+    const an = annehmen(
+      vertagt(),
+      { ...gebet, kopf: null, termin: { kalender: 4, id: 141 } },
+      ICH,
+      AM,
+    );
+    // Frisch gelesen ist es ein anderes Objekt mit demselben Inhalt.
+    const meins = beanspruchen(structuredClone(an), an, gebet, 's2', ICH, AM);
     expect(meins).toMatchObject({ stand: 'angenommen', ziel: { sitzung: 's2' } });
-    expect(meins.verlauf).toBe(an.verlauf);
+    expect(meins.verlauf).toEqual(an.verlauf);
     // Inzwischen für ein anderes Protokoll nachgetragen, verschoben oder eingefügt: Konflikt.
     for (const frisch of [
       meins,

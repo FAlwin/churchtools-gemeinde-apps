@@ -1134,7 +1134,8 @@ sieht nur, wer die Dienstgruppe planen darf.
 
 - **Datei:** CSV in UTF-8, eine Spalte je Termin oder eine Zeile je Person und Termin. Sie bleibt auf dem Gerät. Beschädigt,
   zu groß, nicht UTF-8 oder in einer Zeile mehr, als die Überschrift Spalten benennt: Es wird nichts eingelesen. Erkennt das Fenster die Spalten nicht, wählt man sie selbst.
-- **Prüfen:** Neu, Ändert sich, Nicht übernehmbar (mit Grund), Schon so. Leere Felder ändern nichts. Unklare Namen und
+- **Prüfen:** Neu, Ändert sich, Nicht übernehmbar (mit Grund), Schon so. Leere Felder löschen nichts; ist dort etwas eingetragen, sagt es ein Hinweis, und
+  „Leer in der Datei“ nennt, was bleibt. Entfernen kann es die Person selbst unter „Verfügbarkeit“. Unklare Namen und
   Termine sucht man aus oder lässt sie weg; Gleichnamige stehen mit ihren Diensten da. Haben sie dieselben Dienste, lassen sie
   sich nicht unterscheiden und müssen selbst antworten. Verglichen wird mit den Terminen, die in „Planen“ geladen sind:
   Für spätere dort zuerst einen weiteren Zeitraum wählen.

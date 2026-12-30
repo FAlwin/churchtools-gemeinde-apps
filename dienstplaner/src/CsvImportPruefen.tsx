@@ -34,7 +34,7 @@ export function CsvImportPruefen({
   abwesenheitenFehlen: boolean;
 }) {
   const [alleFragen, setAlleFragen] = useState(false);
-  const { eintraege, fragen, ignorierteSpalten } = pruefung;
+  const { eintraege, leer, fragen, ignorierteSpalten } = pruefung;
   const von = <A extends ImportEintrag['art']>(art: A) =>
     eintraege.filter((e): e is ImportEintrag & { art: A } => e.art === art);
   const neu = von('neu');
@@ -44,7 +44,7 @@ export function CsvImportPruefen({
   const zahl = neu.length + aendert.length;
   const abwesend = [...neu, ...aendert].filter((e) => e.neu === 'nein').length;
   const ohneRecht = nicht.filter((e) => e.grund === 'kein-recht').length;
-  const wer = (e: ImportEintrag) => werUndWann(e, angaben);
+  const wer = (e: Parameters<typeof werUndWann>[0]) => werUndWann(e, angaben);
 
   const setze = (f: Frage, wert: string) => {
     const feld = f.art === 'name' ? 'namen' : 'termine';
@@ -69,9 +69,16 @@ export function CsvImportPruefen({
               {abwesend}× „Kann nicht“ wird als <b>Abwesenheit in ChurchTools</b> eingetragen.{' '}
             </>
           )}
-          Leere Felder ändern nichts.
+          {leer.length === 0 && 'Leere Felder ändern nichts.'}
         </p>
       </div>
+      {leer.length > 0 && (
+        <p className={styles.hinweis}>
+          {leer.length === 1 ? '1 Feld ist leer' : `${leer.length} Felder sind leer`}, obwohl dort
+          etwas eingetragen ist. Das bleibt so: Leere Felder löschen nichts. Entfernen kann es die
+          Person selbst unter „Verfügbarkeit“.
+        </p>
+      )}
       {ohneRecht > 0 && (
         <p className={styles.hinweis}>
           {ohneRecht} {ohneRecht === 1 ? 'Feld heißt' : 'Felder heißen'} „Kann nicht“. Das wäre eine
@@ -127,7 +134,7 @@ export function CsvImportPruefen({
         </div>
       )}
 
-      {eintraege.length > 0 && (
+      {eintraege.length + leer.length > 0 && (
         <div className={styles.karte}>
           <CsvImportGruppe
             titel="Neu"
@@ -168,6 +175,20 @@ export function CsvImportPruefen({
                 liste={nicht.map((e) => ({ ...grundText(e, pruefung, zeitraum), wer: wer(e) }))}
               />
             )}
+          </CsvImportGruppe>
+          <CsvImportGruppe
+            titel="Leer in der Datei"
+            klein="Bleibt, wie es ist."
+            zahl={leer.length}
+            ton="neutral"
+          >
+            {() =>
+              leer.map((e, i) => (
+                <p key={i}>
+                  {wer(e)}: {CSV_ANTWORT[e.wert]}
+                </p>
+              ))
+            }
           </CsvImportGruppe>
           <CsvImportGruppe
             titel="Schon so"

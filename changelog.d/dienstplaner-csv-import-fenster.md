@@ -5,6 +5,7 @@
   Termine wählst du aus.
 - „Kann nicht“ wird dabei als Abwesenheit in ChurchTools eingetragen, wenn du das Recht dafür hast. Vorhandene Abwesenheiten
   löscht der Import nie.
+- Leere Felder löschen nichts. Ist dort schon etwas eingetragen, weist die Prüfung darauf hin.
 - Was jemand selbst geantwortet hat, bleibt gespeichert: Der Import legt seine Antworten nur darüber. Speichert die Person
   danach selbst, gilt wieder ihr Stand.
 - Der CSV-Export zeigt ein „Ja“ nicht mehr, das nur für Dienste einer anderen Gruppe gilt.

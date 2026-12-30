@@ -8,4 +8,4 @@
 - **„Nochmal“ schaltet nicht mehr auf ein Lied, das schon vorbei ist:** Beim Weiterblättern verschwindet die Meldung.
 - **iPad quer mit „Live“:** Läuft gerade Gebet oder Predigt, wählt „Weiter“ am letzten Seitenpaar jetzt auch das rechte Lied.
 - **„Live“ und Drehen:** Zurückblättern gleich nach einem Schritt nimmt Live auch dann mit zurück, wenn das iPad dazwischen
-  gedreht wurde.
+  gedreht wurde – und führt hochkant zum vorher gewählten Lied, nicht zu dem links daneben.

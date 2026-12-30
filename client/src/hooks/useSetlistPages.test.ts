@@ -44,7 +44,7 @@ describe('useSetlistPages – dunkles Blatt (OS3)', () => {
           chordPdfData: data,
           chordOwners: owners,
           chordDunkel: dunkel,
-          heft,
+          heft: { ...heft, settings },
           settings,
         }),
       { initialProps: { data: new ArrayBuffer(1), dunkel: true } },
@@ -74,7 +74,7 @@ describe('useSetlistPages – Satzplan je Seite (OSN N2)', () => {
         chordPdfData: new ArrayBuffer(1),
         chordOwners: [{ ...owners[0], satz, lage: 'L7' }],
         chordDunkel: false,
-        heft,
+        heft: { ...heft, settings },
         settings,
       }),
     );

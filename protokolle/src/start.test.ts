@@ -91,6 +91,14 @@ describe('ladeStart', () => {
     expect((await ladeStart()).ablaufAendern).toEqual([]);
   });
 
+  it.each([null, {}])(
+    'leere Rechte-Antwort (%j): Fehler zum Wiederholen, nie „keine Rechte“',
+    async (leer) => {
+      daten.mockResolvedValue(leer);
+      await expect(ladeStart()).rejects.toMatchObject({ status: 502 });
+    },
+  );
+
   it('wirft, wenn die Kategorien nicht lesbar sind – keine leere Liste', async () => {
     kategorien.mockRejectedValue(new Error('502'));
     await expect(ladeStart()).rejects.toThrow('502');
@@ -128,6 +136,14 @@ describe('ladeStart', () => {
       antworten({}, { churchcore: { 'administer persons': true } });
       expect(await pflegen()).toEqual({ 11: true, 194: true });
     });
+
+    it.each([null, {}])(
+      'leere Liste (%j) ist „nicht bekannt“, nicht „in keiner Gruppe“',
+      async (leer) => {
+        antworten(leer);
+        expect(await pflegen()).toEqual({ 11: null, 194: null });
+      },
+    );
 
     it('Liste nicht lesbar (502): Start lädt trotzdem, `null` = nicht bekannt', async () => {
       antworten(new Error('502'));

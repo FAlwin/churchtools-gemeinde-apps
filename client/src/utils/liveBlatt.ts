@@ -14,6 +14,24 @@ export interface BlattStelle {
 }
 
 /**
+ * **Zu jeder Seite die ID ihres Ablaufpunkts** (−1: keiner) – die eine Stelle dafür. `punkteJeLied` muss zu DIESEN Seiten
+ * gehören (`useHeftSeiten`), nicht zum gerade geänderten Ablauf.
+ */
+export const punkteDerSeiten = (
+  owners: readonly SeitenHerkunft[],
+  punkteJeLied: readonly number[] | undefined,
+): number[] => owners.map((o) => punkteJeLied?.[o.songIdx] ?? -1);
+
+/**
+ * **Eine gemerkte Stelle, wie sie jetzt aussieht** – nach dem Drehen: Quer steht nie eine Seite allein (die linke ist
+ * höchstens die vorletzte), hochkant gibt es nur eine. Gemerkt bleibt die Stelle, wie sie war: Zurückgedreht stimmt sie wieder.
+ */
+export function stelleImFormat(s: BlattStelle, seiten: number, maxLinks: number): BlattStelle {
+  const links = Math.min(s.links, maxLinks);
+  return { links, aktiv: maxLinks < seiten - 1 ? s.aktiv : links };
+}
+
+/**
  * **Wo das Blatt eines Ablaufpunkts steht** – ist es schon zu sehen, bleibt das Blatt stehen und es wird nur gewählt. Über die
  * Punkt-ID, nie über das Lied: Dasselbe Lied kann zweimal im Ablauf stehen. `null`: Der Punkt hat keine Seite.
  */

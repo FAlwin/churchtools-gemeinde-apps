@@ -39,7 +39,7 @@ import {
   REGELN,
 } from './gruppenwechsel';
 import { wechselGruppeAb, type Einrichtung } from './gruppenwechselEinrichtung';
-import { teilnehmerRolleAus } from './gruppenwechselSicht';
+import { teilnehmerRolleAus, type GruppenStand } from './gruppenwechselSicht';
 import type { OrgGruppe } from './gruppen';
 import { wechseltageStand, type JahrStand } from './wechseltage';
 
@@ -105,7 +105,14 @@ export type ZeilenStand =
   | { art: 'warn'; text: string; liste?: readonly string[] }
   | { art: 'nichtPruefbar'; text: string };
 
-export type ZeilenId = 'typ' | 'rechte' | 'wechselGruppen' | 'wechseltage' | 'regeln' | 'routinen';
+export type ZeilenId =
+  | 'typ'
+  | 'rechte'
+  | 'wechselGruppen'
+  | 'leitungen'
+  | 'wechseltage'
+  | 'regeln'
+  | 'routinen';
 
 export interface StandZeile {
   id: ZeilenId;
@@ -346,6 +353,52 @@ function wechselGruppenZeile(e: Einrichtung, q: StandQuelle, daten: EinrichtungD
               `nicht prüfbar – ${nichtGelesen === 1 ? 'die Sichtbarkeit einer Gruppe' : 'die Sichtbarkeit von ' + nichtGelesen + ' Gruppen'} ließ sich gerade nicht lesen`,
             )
           : ok(`unter „${bereich}“: ${wege.map(wechselGruppenName).join(', ')}`),
+  };
+}
+
+// ── Zeile: Leitungen der Wechsel-Gruppen ───────────────────────────────────────────────────────────────────────
+
+/**
+ * **Leitungen einer Wechsel-Gruppe, die keine der beiden Gruppen (mehr) leiten** (30.12.2026): Die Regel nimmt Leitungen auf,
+ * trägt aber niemanden aus – das macht ein Mensch. Lässt sich eine der drei Gruppen nicht lesen, wird nichts behauptet.
+ */
+function leitungenZeile(e: Einrichtung, gruppen: ReadonlyMap<number, GruppenStand>): StandZeile {
+  const titel = 'Leitungen der Wechsel-Gruppen';
+  const leitung = (id: number) => {
+    const g = gruppen.get(id);
+    return g?.art === 'sichtbar'
+      ? g.mitglieder.filter((m) => m.leitung && m.status === 'active')
+      : null;
+  };
+  const probleme: string[] = [];
+  let nichtGelesen = 0;
+  for (const u of uebergaenge(e.einstellung)) {
+    const w = wechselGruppeAb(e, u.von.gruppeId);
+    if (!w) continue;
+    const [hier, von, nach] = [w.gruppeId, u.von.gruppeId, u.nach.gruppeId].map(leitung);
+    if (!hier || !von || !nach) {
+      nichtGelesen += 1;
+      continue;
+    }
+    const erlaubt = new Set([...von, ...nach].map((m) => m.personId));
+    const uebrig = hier.filter((m) => !erlaubt.has(m.personId)).map((m) => m.name);
+    if (uebrig.length > 0)
+      probleme.push(
+        `${wechselGruppenName(u)}: ${listeAuf(uebrig)} ${uebrig.length === 1 ? 'leitet' : 'leiten'} keine der beiden Gruppen – bitte prüfen und in ChurchTools austragen`,
+      );
+  }
+  return {
+    id: 'leitungen',
+    titel,
+    stand:
+      probleme.length > 0
+        ? warnListe(
+            probleme,
+            `${anzahl(probleme.length, 'Wechsel-Gruppe', 'Wechsel-Gruppen')} prüfen`,
+          )
+        : nichtGelesen > 0
+          ? nichtPruefbar()
+          : ok('nur, wer eine der beiden Gruppen leitet'),
   };
 }
 
@@ -605,11 +658,14 @@ export function einrichtungStand(
   daten: EinrichtungDaten,
   regel: RegelStandRoh,
   naechstesJahr: number,
+  /** Mitglieder der Stufen und Wechsel-Gruppen, wie der Reiter sie geladen hat – ohne sie fehlt die Zeile „Leitungen“. */
+  gruppen?: ReadonlyMap<number, GruppenStand>,
 ): StandZeile[] {
   return [
     typZeile(e, quelle, daten),
     rechteZeile(daten),
     wechselGruppenZeile(e, quelle, daten),
+    ...(gruppen ? [leitungenZeile(e, gruppen)] : []),
     wechseltageZeile(regel, naechstesJahr),
     regelnZeile(e, quelle, daten),
     routinenZeile(e, daten),

@@ -144,6 +144,11 @@ export interface Feld {
    * Datenschutz unten (Lese-Übergang, `teilnehmende.ts`: `mitKastenMarken`). Gespeichert wird nur `true`.
    */
   unterKasten?: true;
+  /**
+   * **Stelle in der gemischten Reihenfolge** (G2) – nur wenn sich jede Person selbst anmeldet (`wer: 'einzeln'`) und
+   * Anmeldungs- und Personenfragen wirklich gemischt sind. Gelesen und geschrieben nur über `mischen.ts`.
+   */
+  rang?: number;
 }
 
 /** Die freie Antwort einer Auswahlfrage (F3, Klick-Runde 9). */
@@ -1021,6 +1026,8 @@ const feldSchema = z.object({
   // strippt Unbekanntes) und zeigt das alte Layout – Paket und Erweiterung deshalb zusammen hochladen.
   nurErste: z.literal(true).optional(),
   unterKasten: z.literal(true).optional(),
+  // Seit G2. Dasselbe: Ein älteres Formular-Paket zeigt die Fragen in Blöcken (`mischen.ts`).
+  rang: z.number().int().min(0).max(999).optional(),
 });
 // Farben nur in Hex-Schreibweise – sie landen in einem style-Attribut.
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);

@@ -1,5 +1,6 @@
 import { EMPFOHLEN, type Bereich, type Empfohlen } from '@shared/anmeldung/baukasten';
 import { BAUSTEINE, type Feld, type Feldtyp, type Formular } from '@shared/anmeldung/formular';
+import { folge } from '@shared/anmeldung/mischen';
 import type { BausteinIcon } from './bausteinIcons';
 
 /**
@@ -92,15 +93,14 @@ export interface ImFormular {
 
 /**
  * **„Schon im Formular“** – die Bausteine, die das Formular gerade zeigt: die empfohlenen (Geburtsdatum, Telefon …)
- * und alle eigenen Fragen und Gestaltungs-Bausteine, in der Reihenfolge des Formulars (erst „einmal je Anmeldung“,
- * dann „je Person“). Nicht dabei: die festen Felder (Name, E-Mail, Datenschutz, Preis) – sie sind keine Bausteine –
+ * und alle eigenen Fragen und Gestaltungs-Bausteine, in der Reihenfolge des Formulars (`folge`). Nicht dabei: die festen Felder (Name, E-Mail, Datenschutz, Preis) – sie sind keine Bausteine –
  * und ausgeblendete.
  */
 export function schonImFormular(formular: Formular): ImFormular[] {
   const empfohlen = new Map(EMPFOHLEN.map((x) => [x.id, x.name]));
   const typName = new Map(BAUSTEINE.map((x) => [x.typ, x.name]));
   const zeilen: ImFormular[] = [];
-  for (const f of [...formular.anmeldung, ...formular.person]) {
+  for (const f of folge(formular)) {
     if (f.zustand === 'aus') continue;
     const name = empfohlen.get(f.id);
     if (name !== undefined) {

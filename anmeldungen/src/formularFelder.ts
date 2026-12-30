@@ -34,23 +34,28 @@ import {
 import {
   bereichVon,
   darf,
-  einordnen,
   kastenAnwenden,
   kastenSperre,
-  standardStelle,
   type Bereich,
 } from '@shared/anmeldung/baukasten';
 import { kastenVon, type Kasten } from '@shared/anmeldung/teilnehmende';
 import {
   bedingungenNachziehen,
   festeAntworten,
-  regelSetzen,
   umbenannteAntworten,
-  verschiebenSperre,
   type AntwortBedingung,
   type Bedingung,
   type RegelZiel,
 } from '@shared/anmeldung/bedingungen';
+import {
+  darfVerlegen,
+  freiSortierbar,
+  regelAnwenden,
+  standardStelleIn,
+  verlegen,
+  verlegenSperre,
+  zuPersonenfragen,
+} from '@shared/anmeldung/sortieren';
 import { freiName } from '@shared/anmeldung/freieAntwort';
 import { ersetzeFeld } from './baukastenEntwurf';
 import { mitNachweisenUmbenannt } from '@shared/anmeldung/nachweisBedarf';
@@ -130,33 +135,49 @@ export async function antwortenZaehlen(id: number): Promise<Map<number, Beantwor
   return m;
 }
 
+type Aufbau = Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>;
+
 /**
- * Das Feld ins Formular übernehmen: ein vorhandenes an Ort und Stelle ersetzen, ein neues einordnen (`einordnen`,
- * dieselbe Regel wie beim Ziehen im Baukasten – dasselbe `darf`, ein Verbot wird zum Fehler mit dem Grund statt zu
+ * Das Feld ins Formular übernehmen: ein vorhandenes an Ort und Stelle ersetzen, ein neues einordnen (`verlegen`,
+ * dieselbe Regel wie beim Ziehen im Baukasten – dasselbe `darfVerlegen`, ein Verbot wird zum Fehler mit dem Grund statt zu
  * einem stillen „nichts passiert“). Mit `vorId` (`null` = wirklich ganz unten) wird zusätzlich dorthin verschoben –
- * auch in den anderen Bereich; ohne Angabe kommt ein neues Feld an die Standardstelle (`standardStelle`). Danach
+ * auch in den anderen Bereich; ohne Angabe kommt ein neues Feld an die Standardstelle (`standardStelleIn`). Danach
  * ziehen die Bedingungen nach (F1c): umbenannte Antworten mit, entfernte fallen weg (`bedingungenNachziehen` –
- * dieselbe Stelle wie der Zwischenstand im Baukasten).
+ * dieselbe Stelle wie der Zwischenstand im Baukasten). Frei sortiert (G2) wird eine Frage, die jetzt auf eine
+ * Personenfrage schaut, selbst zur Personenfrage – und eine Quelle steht nie neu hinter ihrer Bedingung. Ob frei sortiert
+ * ist, entscheidet `e.wer` – der frisch gelesene Stand.
  */
 function ersetzen(
-  formular: Formular,
+  e: Aufbau,
   bereich: Bereich,
   feld: Feld,
   vorId: string | null | undefined,
   umbenannt: Record<string, string>,
 ): Formular {
+  const { wer, formular } = e;
   const da = bereichVon(formular, feld.id);
-  const stelle = vorId === undefined && !da ? standardStelle(formular, bereich, feld.id) : vorId;
+  const stelle = vorId === undefined && !da ? standardStelleIn(e, bereich, feld.id) : vorId;
   if (stelle !== undefined) {
-    const grund = darf({ formular }, feld, { bereich, vorId: stelle });
+    const grund = darfVerlegen(e, feld, { bereich, vorId: stelle });
     if (grund) throw new ApiError(422, `Nicht hier: ${grund}`);
   }
-  const ersetzt = !da
-    ? einordnen(formular, feld.id, bereich, stelle ?? null, feld)
-    : stelle === undefined
-      ? ersetzeFeld(formular, feld)
-      : einordnen(ersetzeFeld(formular, feld), feld.id, bereich, stelle);
-  return bedingungenNachziehen(ersetzt, { feldId: feld.id, antworten: umbenannt }).formular;
+  const mitFeld = ersetzeFeld(formular, feld);
+  const ersetzt =
+    stelle === undefined
+      ? mitFeld
+      : verlegen({ wer, formular: mitFeld }, feld.id, { bereich, vorId: stelle }, feld);
+  const neu = zuPersonenfragen({
+    wer,
+    formular: bedingungenNachziehen(ersetzt, { feldId: feld.id, antworten: umbenannt }).formular,
+  });
+  quellenPruefen(e, neu);
+  return neu;
+}
+
+/** Frei sortiert (G2): Steht eine Frage jetzt neu vor der, von der sie abhängt, wird nicht gespeichert. */
+function quellenPruefen(e: Aufbau, neu: Formular): void {
+  const sperre = freiSortierbar(e.wer) ? verlegenSperre(e, neu) : null;
+  if (sperre) throw new ApiError(409, sperre);
 }
 
 /**
@@ -177,7 +198,7 @@ export async function feldSpeichern(
   /** Das Feld, wie es zuletzt gespeichert war – für die umbenannte freie Antwort (F3c). */
   const zuletzt = [...e.formular.anmeldung, ...e.formular.person].find((x) => x.id === feld.id);
   const umbenannt = umbenannteAntworten(antworten, zuletzt, feld);
-  const geplant = ersetzen(e.formular, bereich, feld, vorId, umbenannt);
+  const geplant = ersetzen(e, bereich, feld, vorId, umbenannt);
   const fehler = pruefeFormular(geplant);
   if (fehler.length) throw new ApiError(422, fehler.join(' '));
 
@@ -270,7 +291,7 @@ export async function feldSpeichern(
   return aendereEinstellungen(id, (frisch) => ({
     // N3b: „Nur wenn …“ bei den Nachweisen zieht umbenannte Antworten mit – wie die Bedingungen im Formular.
     ...mitNachweisenUmbenannt(frisch, feld.id, umbenannt),
-    formular: ersetzen(frisch.formular, bereich, gespeichert, vorId, umbenannt),
+    formular: ersetzen(frisch, bereich, gespeichert, vorId, umbenannt),
     ctFelder: {
       ...frisch.ctFelder,
       ...(ctId !== undefined ? { [feld.id]: ctId } : {}),
@@ -515,26 +536,27 @@ export async function feldTypAendern(id: number, feld: Feld): Promise<Oeffentlic
 }
 
 /**
- * **Ein Feld verschieben** – vor `vorId` in `bereich` (`null` = ganz unten), auch in den anderen Bereich. Nur die
+ * **Ein Feld verschieben** – vor `vorId` in `bereich` (`null` = ganz unten), auch in den anderen Bereich; frei sortiert
+ * (G2) wechselt der Bereich nur ohne `vorId`, die Stelle bleibt dann (`verlegen`). Nur die
  * Einstellungen: ChurchTools kennt keine Formular-Reihenfolge, und die Spalte gehört zur Gruppe, nicht zum Bereich.
- * Stünde danach eine Quelle hinter ihrer Bedingung, wird nicht verschoben (`verschiebenSperre`, F1c) – der Baukasten
+ * Stünde danach eine Quelle hinter ihrer Bedingung, wird nicht verschoben (`verlegenSperre`, F1c) – der Baukasten
  * prüft das schon vorher, hier zählt der frisch gelesene Stand.
  */
 export async function feldEinordnen(
   id: number,
   feldId: string,
   bereich: Bereich,
-  vorId: string | null,
+  vorId: string | null | undefined,
 ): Promise<void> {
   await aendereEinstellungen(id, (frisch) => {
     const feld = [...frisch.formular.anmeldung, ...frisch.formular.person].find(
       (f) => f.id === feldId,
     );
-    // Dieselbe Regel wie beim Ziehen (`darf`) – ohne die beantworteten Fragen, die kennt nur der Baukasten.
-    const grund = feld ? darf({ formular: frisch.formular }, feld, { bereich, vorId }) : null;
+    // Dieselbe Regel wie beim Ziehen (`darfVerlegen`) – ohne die beantworteten Fragen, die kennt nur der Baukasten.
+    const grund = feld ? darfVerlegen(frisch, feld, { bereich, vorId }) : null;
     if (grund) throw new ApiError(409, `Nicht hier: ${grund}`);
-    const formular = einordnen(frisch.formular, feldId, bereich, vorId);
-    const sperre = verschiebenSperre(frisch.formular, formular);
+    const formular = verlegen(frisch, feldId, { bereich, vorId });
+    const sperre = verlegenSperre(frisch, formular);
     if (sperre) throw new ApiError(409, sperre);
     return { ...frisch, formular };
   });
@@ -578,9 +600,10 @@ export async function regelSpeichern(
   bed: Bedingung | AntwortBedingung | null,
 ): Promise<void> {
   await aendereEinstellungen(id, (frisch) => {
-    const formular = regelSetzen(frisch.formular, alt, ziele, bed);
+    const formular = regelAnwenden(frisch, alt, ziele, bed);
     const fehler = pruefeFormular(formular);
     if (fehler.length) throw new ApiError(422, fehler.join(' '));
+    quellenPruefen(frisch, formular);
     return { ...frisch, formular };
   });
 }

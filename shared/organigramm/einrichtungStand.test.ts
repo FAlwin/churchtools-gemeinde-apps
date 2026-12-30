@@ -12,6 +12,7 @@ import {
   wechseljahre,
 } from './gruppenwechsel';
 import { einrichtungAus, type Einrichtung } from './gruppenwechselEinrichtung';
+import type { GruppenStand, KjMitglied } from './gruppenwechselSicht';
 import { jahrStaende, regelnReichenBis } from './wechseltage';
 import {
   einrichtungStand,
@@ -825,5 +826,57 @@ describe('fehlendeLeiterRechte und routineBefund (eine Stelle für Zeile und Pla
       art: 'unlesbar',
     });
     expect(routineBefund(E.einstellung, U1, 99, d)).toEqual({ art: 'unlesbar' });
+  });
+});
+
+describe('Leitungen der Wechsel-Gruppen (30.12.2026)', () => {
+  const m = (personId: number, name: string, leitung = true): KjMitglied => ({
+    personId,
+    name,
+    leitung,
+    status: 'active',
+    statusGeaendert: null,
+  });
+  const da = (...mitglieder: KjMitglied[]): GruppenStand => ({ art: 'sichtbar', mitglieder });
+  const zeile = (gruppen: Map<number, GruppenStand>) =>
+    einrichtungStand(E, QUELLE, gut(), { art: 'nichtPruefbar' }, 2027, gruppen).find(
+      (z) => z.id === 'leitungen',
+    )!.stand;
+  const basis = (): Map<number, GruppenStand> =>
+    new Map([
+      [1, da(m(1, 'Anna Alt'), m(50, 'Kind', false))],
+      [2, da(m(2, 'Bernd Berg'))],
+      [3, da(m(3, 'Clara Clemens'))],
+      [11, da(m(1, 'Anna Alt'), m(2, 'Bernd Berg'), m(50, 'Kind', false))],
+      [12, da(m(2, 'Bernd Berg'), m(3, 'Clara Clemens'))],
+    ]);
+
+  it('nur Leitungen der beiden Gruppen → ok; Kinder zählen nicht', () => {
+    expect(zeile(basis()).art).toBe('ok');
+  });
+
+  it('wer seine Kindergruppe abgegeben hat, steht mit Namen da – nur an der betroffenen Wechsel-Gruppe', () => {
+    const g = basis();
+    g.set(1, da(m(50, 'Kind', false)));
+    const s = zeile(g);
+    expect(s.art).toBe('warn');
+    expect(s.text).toContain('Schäfchen → Fische: Anna Alt leitet keine der beiden Gruppen');
+    expect(s.text).not.toContain('Bernd');
+  });
+
+  it('eine der Gruppen nicht lesbar → „nicht prüfbar“, nie ein Verdacht', () => {
+    for (const id of [1, 2, 11]) {
+      const g = basis();
+      g.set(id, { art: 'verborgen' });
+      expect(zeile(g).art).toBe('nichtPruefbar');
+    }
+  });
+
+  it('ohne geladene Mitglieder fehlt die Zeile', () => {
+    expect(
+      einrichtungStand(E, QUELLE, gut(), { art: 'nichtPruefbar' }, 2027).some(
+        (z) => z.id === 'leitungen',
+      ),
+    ).toBe(false);
   });
 });

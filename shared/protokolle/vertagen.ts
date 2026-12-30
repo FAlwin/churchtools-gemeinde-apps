@@ -26,6 +26,9 @@ import {
 export const vertagId = (sitzung: string, punkt: string): string =>
   `vertagt-${sitzung}-${pruefsumme(punkt)}`;
 
+/** „2‑mal“ mit geschütztem Bindestrich – am Handy brach es sonst dahinter um. (Im PDF ein normaler, `pdfSatz.ts`.) */
+export const malText = (n: number): string => `${n}\u2011mal`;
+
 /**
  * **Wie oft vertagt** – `mal` beim Anlegen, dazu jedes spätere „Nächstes Mal“ (`verschoben`). Zurückgezogene Runden zählen
  * nicht: gezählt wird erst ab dem letzten Vertagen. Kein vertagter Punkt: 0.
@@ -275,7 +278,7 @@ export function vertagtBloecke(
     },
     zeile(
       `${id}-von`,
-      `vertagt aus der Sitzung vom ${vom} ${tag.slice(0, 4)}${mal > 1 ? ` · ${mal}-mal vertagt` : ''}`,
+      `vertagt aus der Sitzung vom ${vom} ${tag.slice(0, 4)}${mal > 1 ? ` · ${malText(mal)} vertagt` : ''}`,
       { italic: true },
     ),
     ...notizen,

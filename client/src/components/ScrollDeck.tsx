@@ -27,8 +27,10 @@ import {
 import { texteAendern } from '../utils/texteSchreiben';
 import type { PedalRichtung } from '../utils/pedalTasten';
 import {
+  nachUmbau,
   seiteInDerMitte,
   seiteOben,
+  versatzBei,
   weitergescrollt,
   type ScrollPosition,
 } from '../utils/scrollPosition';
@@ -250,9 +252,10 @@ export function ScrollDeck({
   // Die Sprungleiste hält rechts Platz frei – sobald es im Ablauf überhaupt einen Lied-Teil gibt, damit die Breite
   // beim Scrollen von einem Dokument in ein Lied nicht springt. Ausgeblendet: kein Platz (Bauplan OS2).
   const mitRand = teilFuerTeil.sprungleiste && bereiche.length > 0;
-  // Wo im Bild die Seite oben stand, als Anteil ihrer Höhe – damit eine neue Breite (Sprungleiste an/aus) dieselbe
-  // Stelle zeigt. In Bildpunkten wäre sie nach dem Umrechnen verrutscht.
-  const anteilRef = useRef<{ seite: number; anteil: number } | null>(null);
+  // Breite der Seiten beim letzten Messen – eine neue (Drehen, Sprungleiste an/aus) macht alle höher oder niedriger.
+  const breite = useRef(0);
+  // Die zuletzt gezeigten Seiten, zum Wiedererkennen nach einem Neuaufbau (`nachUmbau`).
+  const vorigeSeiten = useRef(pages);
 
   /** Höhe aller Seiten – ohne den Platz darunter. */
   const inhaltHoehe = (): number => inhaltRef.current?.offsetHeight ?? 0;
@@ -275,6 +278,16 @@ export function ScrollDeck({
     const andere = groesse.current !== '' && groesse.current !== neu;
     if (andere) vonHand.current = false;
     groesse.current = neu;
+    // Neue Breite: dieselbe Stelle bleibt oben. Hier, weil sonst das Mitlesen die verrutschte Stelle übernähme.
+    const w = seitenRefs.current[0]?.offsetWidth ?? 0;
+    if (el && w > 0 && breite.current > 0 && w !== breite.current) {
+      laufend.current = null;
+      vonHand.current = false;
+      const pos = positionRef.current;
+      el.scrollTop =
+        oben(pos.seite) + versatzBei(pos, seitenRefs.current[pos.seite]?.offsetHeight ?? 0);
+    }
+    if (w > 0) breite.current = w;
     // Das angesprungene Lied bleibt gewählt, wenn es auch danach oben steht.
     if (el && andere && fest.current !== null && !laufend.current)
       fest.current =
@@ -298,6 +311,17 @@ export function ScrollDeck({
     // `scrollTop` beendet die weiche Bewegung mittendrin. So geschehen beim Übergang ins nächste Lied – dort
     // kommen die Einstellungen neu, und der Strom baut mit gleichem Ergebnis neu auf.
     if (laufend.current && masse() === laufendMasse.current) return;
+    // Dieselbe Seite hat eine neue Nummer (`useChartNavigation` zieht `seite` im selben Zug nach): mitgehen statt – wie
+    // bei einem Tipp auf ein Lied – an ihren Anfang zu springen.
+    const vorher = vorigeSeiten.current[gemeldet.current];
+    vorigeSeiten.current = pages;
+    if (seite !== gemeldet.current) {
+      const neu = nachUmbau(positionRef.current, seite, vorher, pages[seite]);
+      if (neu) {
+        gemeldet.current = seite;
+        positionRef.current = neu;
+      }
+    }
     // Neue Seiten, neue Maße: ein gemerktes Ziel in Bildpunkten gilt nicht mehr.
     laufend.current = null;
     const pos = positionRef.current;
@@ -355,9 +379,8 @@ export function ScrollDeck({
       // „Ganz unten“ heißt: das Ende der Seiten ist zu sehen – der Platz darunter zählt nicht (OS1).
       const mitte = seiteInDerMitte(kanten, y, el.clientHeight, inhaltHoehe());
       const m = fest.current === null ? mitte : gemeldet.current;
-      positionRef.current = { seite: p, versatz: Math.max(0, y - oben(p)), mitte: m };
-      const h = seitenRefs.current[p]?.offsetHeight ?? 0;
-      anteilRef.current = h > 0 ? { seite: p, anteil: Math.max(0, y - oben(p)) / h } : null;
+      const hoehe = seitenRefs.current[p]?.offsetHeight;
+      positionRef.current = { seite: p, versatz: Math.max(0, y - oben(p)), mitte: m, hoehe };
       // Der aktuelle Teil (OS2): Ziel einer laufenden Bewegung zählt schon – sonst wanderte die Markierung durch
       // jeden Teil, an dem das Gleiten vorbeikommt.
       setJetzt(bereichAn(bereicheRef.current, laufend.current ? laufend.current.ziel : y));
@@ -440,20 +463,6 @@ export function ScrollDeck({
     ro.observe(inhalt);
     return () => ro.disconnect();
   }, [halteRef, bereicheMessenRef, loading, pages, groessePruefenRef]);
-
-  // Sprungleiste an oder aus: Das Blatt wird schmaler bzw. breiter, die Seiten niedriger bzw. höher. Dieselbe Stelle
-  // bleibt oben – VOR dem Zeichnen, damit nichts sichtbar springt.
-  const warMitRand = useRef(mitRand);
-  useLayoutEffect(() => {
-    if (warMitRand.current === mitRand) return;
-    warMitRand.current = mitRand;
-    const el = rootRef.current;
-    const a = anteilRef.current;
-    if (!el || !a) return;
-    laufend.current = null;
-    vonHand.current = false;
-    el.scrollTop = oben(a.seite) + a.anteil * (seitenRefs.current[a.seite]?.offsetHeight ?? 0);
-  }, [mitRand]);
 
   /**
    * Weiterschalten zu einer Stelle (OS2): gleitend oder sofort (Einstellung je Gerät; `prefers-reduced-motion` immer

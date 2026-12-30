@@ -189,19 +189,19 @@ function protokollWerte(
       id: 's-p5',
       type: 'heading',
       props: { level: 1 },
-      content: t('Saal streichen'),
+      content: t('Neue Stühle für den Saal'),
       children: [],
     },
     {
       id: 's-n1',
       type: 'bulletListItem',
-      content: t('Farbmuster hängen im Foyer.'),
+      content: t('Zwei Muster stehen im Foyer.'),
       children: [],
     },
     {
       id: 's-n2',
       type: 'bulletListItem',
-      content: t('Angebot vom Maler steht noch aus.'),
+      content: t('Das Angebot für 80 Stück steht noch aus.'),
       children: [],
     },
     // Ein freigegebenes Protokoll mit der Reihe: Die Reihe lässt sich trotzdem bearbeiten und übertragen (sie liegt in „Mitarbeit“).
@@ -940,13 +940,13 @@ const DEMO_VORSCHLAEGE = [
 ];
 
 /**
- * V1a: zwei im September vertagte Punkte, offen für den Entwurf – „Saal streichen“ schon zum zweiten Mal. Das Ziel ist
+ * V1a: zwei im September vertagte Punkte, offen für den Entwurf – „Neue Stühle für den Saal“ schon zum zweiten Mal. Das Ziel ist
  * ausdrücklich der Entwurf: „nächste Sitzung“ fände ihn nicht, sein Tag liegt je nach Heute schon zurück.
  */
 const DEMO_VERTAGT = (
   [
     ['s-p2', 'Technik', 1],
-    ['s-p5', 'Saal streichen', 2],
+    ['s-p5', 'Neue Stühle für den Saal', 2],
   ] as const
 ).map(([punkt, titel, mal]) => {
   const v = punktVertagen(undefined, {

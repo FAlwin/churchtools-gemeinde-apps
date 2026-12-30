@@ -11,6 +11,7 @@
  * gedrosselt gelesen (vier Gruppen gleichzeitig, sonst antwortet ChurchTools mit 429).
  */
 import { ctDaten } from '@ui/ct/verbindung';
+import { ctId } from '@shared/ct/ctId';
 import { mapLimit } from '@shared/ct/mapLimit';
 import type { Gelesen, RegelRoh } from '@shared/organigramm/einrichtungStand';
 import { istWechselTyp } from '@shared/organigramm/einrichtungPlan';
@@ -35,15 +36,27 @@ export async function ladeKalenderNamen(holen: Holen = ctDaten): Promise<Gelesen
   }
 }
 
-/** Gibt es einen Gruppentyp „Gruppenwechsel“? (Feld `name`, nicht die Übersetzung.) */
-export async function ladeTypVorhanden(holen: Holen = ctDaten): Promise<Gelesen<boolean>> {
+/** Die Nummern aller Gruppentypen, die „Gruppenwechsel“ heißen (nach Namen) – leer: Es gibt keinen. */
+export async function ladeWechselTypen(
+  holen: Holen = ctDaten,
+): Promise<Gelesen<ReadonlySet<number>>> {
   try {
     const roh = await holen<unknown>('/group/grouptypes');
     if (!Array.isArray(roh)) return NICHT;
-    return { ok: true, wert: (roh as { name?: unknown }[]).some((t) => istWechselTyp(t.name)) };
+    const ids = (roh as { id?: unknown; name?: unknown }[])
+      .filter((t) => istWechselTyp(t.name))
+      .map((t) => ctId(t.id))
+      .filter((id) => id !== null);
+    return { ok: true, wert: new Set(ids) };
   } catch {
     return NICHT;
   }
+}
+
+/** Gibt es einen Gruppentyp „Gruppenwechsel“? (Feld `name`, nicht die Übersetzung.) */
+export async function ladeTypVorhanden(holen: Holen = ctDaten): Promise<Gelesen<boolean>> {
+  const typen = await ladeWechselTypen(holen);
+  return typen.ok ? { ok: true, wert: typen.wert.size > 0 } : NICHT;
 }
 
 /** Die Regeln der gewählten Stufen-Gruppen. */

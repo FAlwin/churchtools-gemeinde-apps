@@ -51,10 +51,42 @@ function grundAus(e: unknown): LiveGrund {
   return 'voruebergehend';
 }
 
+/**
+ * **Zeitgrenzen auf dem Weg zu unserem Server** (die Erweiterung hat ihre eigenen, `ui/ct/verbindung`). Ohne sie blieb „Live“
+ * bei hängendem WLAN stehen: keine Abfrage, keine Meldung, Aus- und Einschalten half nicht.
+ *
+ * - **Stand:** eine, höchstens zwei Anfragen an ChurchTools, alle 5 s neu. Nach 8 s ist die nächste Frage besser.
+ * - **Schalten, Termin:** bis zu 14 bzw. 8 Anfragen nacheinander (Recht, Ablauf, Stand, schreiben, nachlesen, Verlauf) –
+ *   normal wenige Sekunden. 20 s reichen auch, wenn eine davon in die Grenze des Servers läuft (15 s): Dann antwortet er
+ *   selbst. Die alte Schnittstelle (Stand lesen und schreiben) darf dort 60 s brauchen; so lange wartet am Blatt niemand.
+ *
+ * Abgelaufen heißt **nicht** „nicht geschaltet“: Der Server arbeitet weiter. Die Steuerung sieht deshalb gleich nach und danach
+ * im Takt; wiederholt wird nichts von selbst.
+ */
+export const LIVE_STAND_GRENZE_MS = 8_000;
+export const LIVE_SCHALTEN_GRENZE_MS = 20_000;
+
+/** Wie `apiFetch`, aber nach `ms` ist Schluss – auch wenn erst die Antwort oder das Erneuern der Sitzung hängt. */
+async function mitGrenze<T>(ms: number, pfad: string, init: RequestInit = {}): Promise<T> {
+  const abbruch = new AbortController();
+  let uhr: ReturnType<typeof setTimeout> | undefined;
+  const grenze = new Promise<never>((_, nein) => {
+    uhr = setTimeout(() => {
+      nein(new ApiError(504, 'Der Server antwortet nicht (Zeitüberschreitung).'));
+      abbruch.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([apiFetch<T>(pfad, { ...init, signal: abbruch.signal }), grenze]);
+  } finally {
+    clearTimeout(uhr);
+  }
+}
+
 /** Darf ich hier schalten, und welche Punkte hat der Ablauf? **Wirft** bei einem Aussetzer – das ist kein „darf nicht“. */
 export function liveTermin(eventId: number): Promise<LiveTermin> {
   if (istExtension) return liveTerminLaden(port(), eventId);
-  return apiFetch<LiveTermin>(`/api/services/${eventId}/live`);
+  return mitGrenze(LIVE_SCHALTEN_GRENZE_MS, `/api/services/${eventId}/live`);
 }
 
 /** Der Live-Stand. Wirft nie. */
@@ -64,7 +96,10 @@ export async function liveStand(
 ): Promise<{ ok: true; stand: LiveStand } | { ok: false; grund: LiveGrund }> {
   if (istExtension) return liveStandLaden(port(), eventId, agendaId);
   try {
-    return await apiFetch(`/api/services/${eventId}/live/stand?agenda=${agendaId}`);
+    return await mitGrenze(
+      LIVE_STAND_GRENZE_MS,
+      `/api/services/${eventId}/live/stand?agenda=${agendaId}`,
+    );
   } catch (e) {
     return { ok: false, grund: grundAus(e) };
   }
@@ -77,7 +112,7 @@ export async function liveSchalten(
 ): Promise<MitschaltErgebnis> {
   if (istExtension) return mitschalten(port(), eventId, auftrag);
   try {
-    return await apiFetch<MitschaltErgebnis>(`/api/services/${eventId}/live`, {
+    return await mitGrenze(LIVE_SCHALTEN_GRENZE_MS, `/api/services/${eventId}/live`, {
       method: 'POST',
       body: JSON.stringify(auftrag),
     });

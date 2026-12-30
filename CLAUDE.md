@@ -713,7 +713,9 @@ ersten Stelle aus `kopieVersatz`, die auf der Seite und `ablegbar` ist. Text-Kop
 neue ganzzahlige Kennung, ohne `quelle` und Anker – den rechnet `aenderungen` neu, „bei jedem Chorus“ geht nicht mit.
 „Malt Striche?“ ist EINE Regel
 (`utils/malwerkzeug.ts`). Demo mit langem Lied: `?demo=chart&lied=lang`. Die Position (`ScrollPosition`
-in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
+in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten – auch wenn die gewählte Seite dabei eine neue Nummer
+bekommt (`nachUmbau`) – und eine neue Breite (Drehen, Sprungleiste): `groessePruefen` stellt dann dieselbe Stelle her
+(`versatzBei`; Safari verankert beim Umbruch nicht selbst).
 Ein Tipp aufs Blatt = Leisten aus/ein. **Doppeltipp in die Mitte schließt das Blatt** (#1419, 21.12.2026, je Gerät
 `worship:doppeltipp-schliesst`, Vorgabe aus; Einstellungen › Blättern und Tippen, Vorschlag nach 3× „← Ablauf“ in 10 Min.,
 `utils/zurueckVorschlag.ts`): Zonen und Erkennung EINMAL in `utils/doppeltipp.ts` für Blättern UND Scrollen, Zeitfenster

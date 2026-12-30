@@ -3,6 +3,7 @@ import { _bremseLoesen, _vergissCsrf } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { mitSpaltenWahl, spalteZeigen, vorgabeWahl } from '@shared/anmeldung/tabelle';
 import { mitNeuerAnsicht } from '@shared/anmeldung/ansichten';
+import { folge, istGemischt } from '@shared/anmeldung/mischen';
 import {
   EINSTELLUNGEN_KENNUNG,
   SYSTEMFELDER,
@@ -1740,6 +1741,112 @@ describe('Formularfelder in ChurchTools (A5)', () => {
       status: 409,
       message: expect.stringMatching(/^Nicht hier: „Telefon“ gehört zu den Fragen der Anmeldung/),
     });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+  });
+
+  // ── G2: Meldet sich jede Person selbst an, lassen sich alle Felder mischen ──
+  const formularVon = (id: number) => einstellungenLesen(gruppen.get(id)!.note)!.formular;
+  const reihenfolge = (id: number) => folge(formularVon(id)).map((f) => f.id);
+
+  it('G2: verschieben zwischen Personenfragen, Text ändern lässt die Stelle stehen, ein Baustein stellt die Blöcke wieder her', async () => {
+    const id = await neu();
+    await kastenSpeichern(id, null);
+    // Zwei Personenfragen mit Anmeldungsfragen dazwischen – das geht nur gemischt.
+    await feldSpeichern(id, 'person', feld(), undefined, null);
+    await feldEinordnen(id, 'allergy', 'person', 'tel');
+    expect(istGemischt(formularVon(id))).toBe(true);
+    const gemischt = reihenfolge(id);
+    expect(gemischt.indexOf('allergy')).toBe(gemischt.indexOf('tel') - 1);
+    expect(gemischt.at(-1)).toBe('f1');
+    expect(ids(id).person).toContain('allergy');
+    const f1 = formularVon(id).person.find((f) => f.id === 'f1')!;
+    // Ein Entwurf ohne `rang` (älterer Stand) verschiebt nichts.
+    const { rang: _r, ...alt } = f1;
+    await feldSpeichern(id, 'person', { ...alt, frage: 'Größe?' });
+    expect(reihenfolge(id)).toEqual(gemischt);
+    expect(formularVon(id).person.find((f) => f.id === 'f1')!.frage).toBe('Größe?');
+    await kastenSpeichern(id, 'weitere');
+    expect(istGemischt(formularVon(id))).toBe(false);
+  });
+
+  it('G2: passt die Mischung nicht mehr in die Beschreibung → 413 mit Zahl, der alte Stand bleibt', async () => {
+    const id = await neu();
+    await kastenSpeichern(id, null);
+    // Auffüllen, bis ungemischt gerade noch alles hineinpasst.
+    const fuellen = (i: number, n: number) =>
+      aendereEinstellungen(id, (x) => ({
+        ...x,
+        formular: {
+          ...x.formular,
+          person: [
+            ...x.formular.person.filter((f) => f.id !== `l${i}`),
+            { ...feld(), id: `l${i}`, hilfe: unpackbar(n, i) },
+          ],
+        },
+      })).then(
+        () => true,
+        () => false,
+      );
+    let i = 0;
+    while (i < 40 && (await fuellen(i, 200))) i++;
+    for (let n = 1; n < 200 && (await fuellen(i, n)); n += 2);
+    const vorher = gruppen.get(id)!.note;
+    expect(istGemischt(formularVon(id))).toBe(false);
+    await expect(feldEinordnen(id, 'allergy', 'person', 'tel')).rejects.toMatchObject({
+      status: 413,
+      message: expect.stringContaining('erlaubt sind 5000'),
+    });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+  });
+
+  it('G2: inzwischen „Weitere Personen“ eingesetzt → Verschieben und Einfügen in den anderen Block scheitern, nichts geändert', async () => {
+    const id = await neu();
+    const vorher = gruppen.get(id)!.note;
+    const spalten = gruppen.get(id)!.felder.length;
+    await expect(feldEinordnen(id, 'note', 'anmeldung', 'allergy')).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/inzwischen umgestellt/),
+    });
+    await expect(
+      feldSpeichern(id, 'anmeldung', feld(), undefined, 'allergy'),
+    ).rejects.toMatchObject({ message: expect.stringMatching(/inzwischen umgestellt/) });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+    expect(gruppen.get(id)!.felder).toHaveLength(spalten);
+  });
+
+  it('G2: eine Bedingung auf eine Personenfrage macht die Frage zur Personenfrage – am Feld und im Reiter „Bedingungen“', async () => {
+    const id = await neu();
+    await kastenSpeichern(id, null);
+    const bed = {
+      modus: 'eine' as const,
+      regeln: [{ feld: 'allergy', op: 'ausgefuellt' as const }],
+    };
+    const text = (x: string) => feld({ id: x, typ: 'text', frage: x, antworten: [] });
+    await feldSpeichern(id, 'anmeldung', text('f1'));
+    await feldSpeichern(id, 'anmeldung', text('f2'));
+    const vorher = reihenfolge(id);
+    await feldSpeichern(id, 'anmeldung', { ...text('f1'), bed });
+    await regelSpeichern(id, [], [{ id: 'f2' }], bed);
+    expect(ids(id).person).toEqual(expect.arrayContaining(['f1', 'f2']));
+    expect(reihenfolge(id)).toEqual(vorher);
+    // Danach steht die Quelle nicht mehr dahinter.
+    await expect(feldEinordnen(id, 'allergy', 'person', null)).rejects.toMatchObject({
+      status: 409,
+      message: expect.stringMatching(/muss vor .* bleiben/),
+    });
+  });
+
+  it('G2: eine Regel, deren Quelle inzwischen dahinter steht → 409, nichts geändert', async () => {
+    const id = await neu();
+    await kastenSpeichern(id, null);
+    await feldEinordnen(id, 'tel', 'anmeldung', null);
+    const vorher = gruppen.get(id)!.note;
+    await expect(
+      regelSpeichern(id, [], [{ id: 'allergy' }], {
+        modus: 'eine',
+        regeln: [{ feld: 'tel', op: 'ausgefuellt' }],
+      }),
+    ).rejects.toMatchObject({ status: 409 });
     expect(gruppen.get(id)!.note).toBe(vorher);
   });
 

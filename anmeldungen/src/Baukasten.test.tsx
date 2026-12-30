@@ -2302,7 +2302,9 @@ describe('Baukasten (F1d): Reiter „Bedingungen“', () => {
   it('„Neue Regel“ am Handy (R3): das schwebende Plus statt des grünen Quadrats – am Rechner der grüne Knopf', () => {
     const fo = { anmeldung: [], person: [] };
     const auf = vi.fn();
-    const r = render(<RegelListe formular={fo} darf onBearbeiten={auf} />);
+    const r = render(
+      <RegelListe formular={fo} lage={{ wer: 'einzeln' }} darf onBearbeiten={auf} />,
+    );
     expect(screen.getByRole('button', { name: 'Neue Regel' }).className).toMatch(
       /(^|[\s_])neu([\s_]|$)/,
     );
@@ -2314,7 +2316,7 @@ describe('Baukasten (F1d): Reiter „Bedingungen“', () => {
         addEventListener: () => {},
         removeEventListener: () => {},
       }));
-      render(<RegelListe formular={fo} darf onBearbeiten={auf} />);
+      render(<RegelListe formular={fo} lage={{ wer: 'einzeln' }} darf onBearbeiten={auf} />);
       const plus = screen.getByRole('button', { name: 'Neue Regel' });
       expect(plus.className).toMatch(/plus/);
       expect(plus.className).not.toMatch(/(^|[\s_])neu([\s_]|$)/);
@@ -2325,7 +2327,7 @@ describe('Baukasten (F1d): Reiter „Bedingungen“', () => {
 
   it('ohne mögliche Quelle lässt sich keine neue Regel anlegen', () => {
     const fo = { anmeldung: [], person: [] };
-    render(<RegelListe formular={fo} darf onBearbeiten={vi.fn()} />);
+    render(<RegelListe formular={fo} lage={{ wer: 'einzeln' }} darf onBearbeiten={vi.fn()} />);
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Neue Regel' }).disabled).toBe(
       true,
     );
@@ -2824,5 +2826,125 @@ describe('Baukasten (F6a): Liste mit Zeilen', () => {
       await vi.advanceTimersByTimeAsync(PAUSE_FELD_MS);
     });
     expect(ff.feldSpeichern).not.toHaveBeenCalled();
+  });
+});
+
+describe('Baukasten (G2): eine Person – alle Felder frei mischen', () => {
+  function eine() {
+    const e = einstellungen();
+    e.wer = 'einzeln';
+    return e;
+  }
+  const reihenfolge = (container: HTMLElement) =>
+    [...container.querySelectorAll('[data-feld]')].map((x) => x.getAttribute('data-feld'));
+
+  it('Anmeldungsfrage zwischen Personenfragen ziehen: steht dort, bleibt „einmal je Anmeldung“', async () => {
+    const { huelle, container } = zeigen(eine());
+    const y = lage(container);
+    fireEvent.dragStart(huelle('note'), { dataTransfer: dt() });
+    mitY('dragOver', huelle('allergy'), y('allergy', 'oben'));
+    expect(screen.queryByText(/^Nicht hier/)).toBeNull();
+    mitY('drop', huelle('allergy'), y('allergy', 'oben'));
+    await waitFor(() => expect(ff.feldEinordnen).toHaveBeenCalled());
+    expect(ff.feldEinordnen.mock.calls[0]).toEqual([91, 'note', 'anmeldung', 'allergy']);
+    const r = reihenfolge(container);
+    expect(r.indexOf('note')).toBe(r.indexOf('allergy') - 1);
+    expect(huelle('note').getAttribute('data-bereich')).toBe('anmeldung');
+  });
+
+  it('„Geburtsdatum“ aus der Leiste zwischen Kontaktfragen ziehen – auch wenn es noch nie im Formular stand', async () => {
+    const e = eine();
+    e.formular.person = e.formular.person.filter((f) => f.id !== 'birth');
+    const { huelle, container } = zeigen(e);
+    const y = lage(container);
+    fireEvent.dragStart(screen.getByRole('button', { name: 'Geburtsdatum' }), {
+      dataTransfer: dt(),
+    });
+    mitY('dragOver', huelle('tel'), y('tel', 'oben'));
+    mitY('drop', huelle('tel'), y('tel', 'oben'));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    const [, bereich, feld, , vorId] = ff.feldSpeichern.mock.calls[0];
+    expect([bereich, feld.id, vorId]).toEqual(['person', 'birth', 'tel']);
+    const r = reihenfolge(container);
+    expect(r.indexOf('birth')).toBe(r.indexOf('tel') - 1);
+  });
+
+  it('Antippen setzt unter das gewählte Feld, auch in den Personenfragen', async () => {
+    const { huelle, container } = zeigen(eine());
+    fireEvent.click(huelle('birth'));
+    fireEvent.click(screen.getByRole('button', { name: 'Zahl' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    const [, bereich, feld] = ff.feldSpeichern.mock.calls.at(-1)!;
+    expect(bereich).toBe('anmeldung');
+    const r = reihenfolge(container);
+    expect(r.indexOf(feld.id)).toBe(r.indexOf('birth') + 1);
+  });
+
+  it('Pfeile gehen über die frühere Grenze; nur ganz oben und ganz unten ist Schluss', async () => {
+    const { huelle, container } = zeigen(eine());
+    const davor = reihenfolge(container);
+    const i = davor.indexOf('birth');
+    fireEvent.click(huelle('birth'));
+    fireEvent.click(screen.getByRole('button', { name: /nach oben/i }));
+    await waitFor(() => expect(ff.feldEinordnen).toHaveBeenCalled());
+    expect(reihenfolge(container).indexOf('birth')).toBe(i - 1);
+    expect(screen.queryByText(/^Nicht hier/)).toBeNull();
+  });
+
+  it('Personenfrage zwischen Kontaktfragen ziehen: gespeichert wird sie weiter als Personenfrage', async () => {
+    const { huelle, container } = zeigen(eine());
+    const y = lage(container);
+    fireEvent.dragStart(huelle('f1'), { dataTransfer: dt() });
+    mitY('drop', huelle('tel'), y('tel', 'oben'));
+    await waitFor(() => expect(ff.feldEinordnen).toHaveBeenCalled());
+    expect(ff.feldEinordnen.mock.calls[0]).toEqual([91, 'f1', 'person', 'tel']);
+  });
+
+  it('eine Quelle lässt sich nicht hinter ihre Bedingung ziehen – der Grund steht da', () => {
+    const e = eine();
+    const allergy = e.formular.person.find((f) => f.id === 'allergy')!;
+    allergy.bed = { modus: 'eine', regeln: [{ feld: 'tel', op: 'ausgefuellt' }] };
+    const { huelle, container } = zeigen(e);
+    const y = lage(container);
+    const vorher = reihenfolge(container);
+    fireEvent.dragStart(huelle('tel'), { dataTransfer: dt() });
+    mitY('drop', huelle('allergy'), y('allergy', 'unten'));
+    expect(screen.getByText(/„Telefon“ muss vor .* bleiben/)).toBeTruthy();
+    expect(ff.feldEinordnen).not.toHaveBeenCalled();
+    expect(reihenfolge(container)).toEqual(vorher);
+  });
+
+  it('eine Bedingung auf „Allergien“ macht die eigene Frage zur Personenfrage – Zwischenstand und Speichern gleich, die Stelle bleibt', async () => {
+    const e = eine();
+    e.formular.anmeldung.push({
+      ...e.formular.person.find((f) => f.id === 'f1')!,
+      id: 'f9',
+      typ: 'text',
+      frage: 'Welche genau?',
+      antworten: [],
+    });
+    // Hinter den Personenfragen, vor Preis und Datenschutz.
+    for (const f of e.formular.anmeldung)
+      if (['price', 'priv', 'f9'].includes(f.id)) f.unterKasten = true;
+    const { huelle, container } = zeigen(e);
+    const vorher = reihenfolge(container);
+    expect(huelle('f9').getAttribute('data-bereich')).toBe('anmeldung');
+    fireEvent.click(huelle('f9'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nur zeigen, wenn …' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Frage 1'), { target: { value: 'allergy' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    expect(ff.feldSpeichern.mock.calls[0][1]).toBe('person');
+    expect(huelle('f9').getAttribute('data-bereich')).toBe('person');
+    expect(reihenfolge(container)).toEqual(vorher);
+  });
+
+  it('mit Kasten: eine Personenfrage über den Block gezogen nennt denselben Grund wie der Pfeil', () => {
+    const { huelle, container } = zeigen();
+    const y = lage(container);
+    fireEvent.dragStart(huelle('birth'), { dataTransfer: dt() });
+    mitY('dragOver', huelle('tel'), y('tel', 'oben'));
+    expect(screen.getByText(/wird für jedes Kind gefragt/)).toBeTruthy();
   });
 });

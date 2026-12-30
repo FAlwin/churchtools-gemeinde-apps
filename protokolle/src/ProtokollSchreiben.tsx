@@ -45,6 +45,7 @@ import { aufgabenAusRoh, derArt, mitarbeitRoh } from './mitarbeitWerte';
 import { termineAbgleichen } from './terminStandSchreiben';
 import { vorschlagSchreiben } from './vorschlaegeSchreiben';
 import { useProtokollVorschlaege } from './useProtokollVorschlaege';
+import { usePunktVertagen } from './usePunktVertagen';
 import { VorschlaegeKasten } from './Vorschlaege';
 import { VorschlagAblehnen } from './VorschlagFenster';
 import vorschlagStil from './Vorschlaege.module.scss';
@@ -197,7 +198,7 @@ export function ProtokollSchreiben({
   const [kiOffen, setKiOffen] = useState(false);
   // „Löschen“ (W6): die Rückfrage.
   const [loeschenOffen, setLoeschenOffen] = useState(false);
-  const { toast, showToast } = useToast();
+  const { toast, aktion, showToast } = useToast();
   const [dok, setDok] = useState<Block[]>([]);
   const [frage, setFrage] = useState<'uebernehmen' | 'verlassen' | null>(null);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
@@ -228,6 +229,8 @@ export function ProtokollSchreiben({
   const {
     vorschlaege,
     vertagt,
+    vertage,
+    holeZurueck,
     vorschlaegeNeu,
     vorschlaegeGelesen,
     vorschlagNeu,
@@ -561,6 +564,13 @@ export function ProtokollSchreiben({
 
   const zone = gemeindeZeitzone();
   const vertagtIds = useMemo(() => new Set(vertagt.keys()), [vertagt]);
+  const vertagen = usePunktVertagen({
+    moeglich: !!mOrt,
+    vertagt: vertagtIds,
+    vertage,
+    holeZurueck,
+    showToast,
+  });
 
   // Freigeben (S6-1): Hinweise im Fenster – die Anwesenheit kommt frisch aus ChurchTools nach. Ob ein Beitrag in der
   // Gruppe geht (S6-2), ebenso; bis beides da ist, wartet „Freigeben“.
@@ -779,7 +789,7 @@ export function ProtokollSchreiben({
         )}
       </header>
       <ZurueckVermerk kopf={laden.art === 'bereit' ? laden.kopf : null} zeitzone={zeitzone} />
-      {toast && <Toast message={toast} />}
+      {toast && <Toast message={toast} aktion={aktion} />}
       {loeschenOffen && onGeloescht && (
         <ProtokollLoeschen
           sitzung={sitzung}
@@ -1041,6 +1051,7 @@ export function ProtokollSchreiben({
                   bearbeitbar={bearbeitbar}
                   griff={editor}
                   fremdeAufgabe={fremdeAufgabe}
+                  vertagen={vertagen}
                   onAenderung={(d) => {
                     // Nur ein Schnappschuss der Anwesenheit (W16): keine Eingabe – kein Speichern, keine Sperre. Er fährt mit
                     // dem nächsten Speichern mit.

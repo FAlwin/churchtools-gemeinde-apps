@@ -11,17 +11,21 @@
  *    Die Kategorie „Vorlagen“ bekommt beim Anlegen die drei Standard-Vorlagen (Alwin, 22.10.2026; `./vorlagen`).
  *
  * Erneut aufrufen ist gefahrlos (Soll gegen Ist) – auch nach einem Abbruch mittendrin. Ein Fehler wird
- * geworfen; es wird nichts gelöscht, was schon da war (vorübergehend ist nicht ungültig).
+ * geworfen; es wird nichts gelöscht, was schon da war (vorübergehend ist nicht ungültig). Eine leere oder unlesbare
+ * **Rechte-Antwort** ist so ein Fehler – nie „keine Rechte“ (ER-7a).
  */
 import {
-  inhaltAus,
   kategorieSicherstellen,
   kategorieSuchen,
   kategorienLesen,
   werteLesen,
   wertAendern,
   wertAnlegen,
+  type KategorieAngabe,
+  type ModulPort,
 } from '@shared/ct/modulDaten';
+import { rechteAntwortPruefen } from '@shared/ct/rechte';
+import { rechteFehler, rechteLesen } from './rechteLesen';
 import {
   darfVerwalten,
   gruppenRollenAus,
@@ -32,7 +36,7 @@ import {
   type GruppenRolle,
 } from '@shared/ct/rollenRechte';
 import {
-  istEinstellung,
+  einstellungAus,
   rechteNummernAus,
   rollenMitTyp,
   sollRechte,
@@ -43,15 +47,29 @@ import {
   type PunkteVonMitgliedern,
   type Stufe,
 } from '@shared/protokolle/einrichten';
-import { kategorieName } from '@shared/protokolle/gruppen';
-import { kuerzelLesen, kuerzelMitarbeit, kuerzelProtokolle } from '@shared/protokolle/speicher';
+import { gruppenAblagen } from '@shared/protokolle/einrichtungSoll';
+import { kuerzelLesen, kuerzelProtokolle } from '@shared/protokolle/speicher';
 import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import { NUR_ADMIN, vorlagenKategorie } from './vorlagen';
 import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
 
 /** Kürzel des Moduls – danach heißen die Rechte in `/permissions/definitions`. */
-const MODUL_KUERZEL = 'protokolle';
+export const MODUL_KUERZEL = 'protokolle';
+
+/**
+ * Derselbe Anschluss, der bei Rechte-Zeilen (`/permissions/group_role/{rolle}`) eine Antwort verlangt, die eine Liste
+ * ist. `[]` heißt „keine Rechte“, alles andere ist ein Aussetzer – sonst setzte das Ausrichten auf einem leeren Ist auf.
+ */
+const rechtePort: ModulPort = {
+  ...modulPort,
+  async daten<T>(pfad: string): Promise<T> {
+    const roh = await modulPort.daten<T>(pfad);
+    if (pfad.startsWith('/permissions/') && !Array.isArray(roh))
+      rechteAntwortPruefen(null, rechteFehler);
+    return roh;
+  },
+};
 
 export interface VerwaltungsGruppe {
   id: number;
@@ -83,7 +101,7 @@ interface GruppeRoh {
  * Kalender. Wer nicht verwalten darf, bekommt `darf: false` und sonst nichts.
  */
 export async function ladeVerwaltung(modul: number): Promise<Verwaltung> {
-  if (!darfVerwalten(await ctDaten('/permissions/global')))
+  if (!darfVerwalten(await rechteLesen('/permissions/global')))
     return { darf: false, gruppen: [], kalender: [] };
   const [gruppen, kalender, kategorien] = await Promise.all([
     ctAlleSeiten<GruppeRoh>('/groups'),
@@ -130,11 +148,8 @@ async function einstellungLesen(
 ): Promise<{ id: number; kategorie: number; inhalt: GruppenEinstellung } | null> {
   const kategorie = await kategorieSuchen(modulPort, modul, kuerzelProtokolle(gruppe));
   if (kategorie === null) return null;
-  for (const w of await werteLesen(modulPort, modul, kategorie)) {
-    const inhalt = inhaltAus<unknown>(w, 'einstellung', 1);
-    if (istEinstellung(inhalt) && inhalt.gruppe === gruppe) return { id: w.id, kategorie, inhalt };
-  }
-  return null;
+  const da = einstellungAus(await werteLesen(modulPort, modul, kategorie), gruppe);
+  return da && { ...da, kategorie };
 }
 
 export interface Wahl {
@@ -166,7 +181,14 @@ export async function gruppeEinrichten(
   wahl: Wahl,
 ): Promise<GruppenEinstellung> {
   // 1. Rechte-Nummern – fehlt eine, ist das Modul nicht richtig installiert: nichts setzen.
-  const nummern = rechteNummernAus(await ctDaten('/permissions/definitions'), MODUL_KUERZEL);
+  const definitionen = await ctDaten<{ modules?: unknown }>('/permissions/definitions');
+  const module = definitionen?.modules;
+  // Ohne ein einziges Modul ist es ein Aussetzer und nicht „die Erweiterung fehlt“.
+  rechteAntwortPruefen(
+    Array.isArray(module) && module.length ? { definitionen: {} } : null,
+    rechteFehler,
+  );
+  const nummern = rechteNummernAus(definitionen, MODUL_KUERZEL);
   if (!nummern)
     throw new ApiError(
       404,
@@ -174,22 +196,12 @@ export async function gruppeEinrichten(
     );
 
   // 2. Kategorien (finden oder anlegen, danach nachgesehen – `kategorieSicherstellen`).
-  const kategorie = (kuerzel: string, name: string): Promise<number> =>
-    kategorieSicherstellen(
-      modulPort,
-      modul,
-      { kuerzel, name, beschreibung: 'Angelegt von der Erweiterung „Protokolle“.' },
-      NUR_ADMIN,
-    );
+  const ablagen = gruppenAblagen(gruppe);
+  const kategorie = (angabe: KategorieAngabe): Promise<number> =>
+    kategorieSicherstellen(modulPort, modul, angabe, NUR_ADMIN);
   const kategorien = {
-    protokolle: await kategorie(
-      kuerzelProtokolle(gruppe.id),
-      kategorieName('Protokolle', gruppe.name),
-    ),
-    mitarbeit: await kategorie(
-      kuerzelMitarbeit(gruppe.id),
-      kategorieName('Mitarbeit', gruppe.name),
-    ),
+    protokolle: await kategorie(ablagen.protokolle),
+    mitarbeit: await kategorie(ablagen.mitarbeit),
     // „Vorlagen“: beim ersten Mal mit den drei Standard-Vorlagen (eine Stelle, `./vorlagen`).
     vorlagen: await vorlagenKategorie(modul),
   };
@@ -221,7 +233,7 @@ export async function gruppeEinrichten(
   ];
   const soll = sollRechte(einrichtung, nummern);
   // Ist lesen → setzen → entziehen → nachschieben → nachlesen: der gemeinsame Ablauf (`@shared/ct/rollenRechte`).
-  const ausgerichtet = await rechteAusrichten(modulPort, {
+  const ausgerichtet = await rechteAusrichten(rechtePort, {
     rollen: rollenIds,
     soll,
     verwaltet: verwaltetVon(einrichtung, nummern, vergeben),

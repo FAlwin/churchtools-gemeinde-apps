@@ -4,7 +4,8 @@
  * gelesen.
  *
  * Ein Fehler beim Lesen wird **geworfen**, nicht zu „keine Gruppen“ gemacht – vorübergehend ist nicht leer
- * (die Seite zeigt dann „Erneut versuchen“).
+ * (die Seite zeigt dann „Erneut versuchen“). Eine **leere Rechte-Antwort** ist so ein Aussetzer, nicht „keine
+ * Rechte“ (`rechteAntwortPruefen`, ER-7a).
  */
 import { ladeIch } from '@ui/ct/ich';
 import { modulId, modulPort } from '@ui/ct/modulPort';
@@ -25,7 +26,7 @@ import {
 import { gruppenTypenAnlegen } from '@shared/ct/gruppenTypRechte';
 import { buchbareRessourcen, verwaltbareRessourcen } from '@shared/ct/ressourcenRechte';
 import { gruppenMitRecht } from '@shared/ct/gruppenRechteListe';
-import { ctDaten } from '@ui/ct/verbindung';
+import { rechteLesen } from './rechteLesen';
 
 export interface Start {
   id: number;
@@ -66,13 +67,14 @@ export async function ladeStart(): Promise<Start> {
   const [ich, modul, rechte] = await Promise.all([
     ladeIch(),
     modulId('Die Erweiterung „Protokolle“'),
-    ctDaten('/permissions/global'),
+    rechteLesen('/permissions/global'),
   ]);
   const [kategorien, intern] = await Promise.all([
     kategorienLesen(modulPort, modul),
     // Nur für „Rolle unbekannt + Schreibt mit“ (`istLeitungIn`, v1.6.1). Scheitert es, lädt der Start trotzdem – `null`
     // heißt dort „keine Leitungsknöpfe“, beim nächsten Laden stimmt es wieder (vorübergehend ist nicht ungültig).
-    ctDaten('/permissions/internal/groups').then(
+    // Eine leere Antwort ist ebenso „nicht lesbar“ (`null`), nicht „in keiner Gruppe“.
+    rechteLesen('/permissions/internal/groups').then(
       (roh) => gruppenMitRecht(roh, 'churchdb', '+admin meetings'),
       () => null,
     ),
@@ -89,9 +91,7 @@ export async function ladeStart(): Promise<Start> {
       treffenPflegen: admin || (intern === null ? null : intern.has(g.id)),
     })),
     darfVerwalten: admin,
-    schreibbar: modulRechteAus(
-      (rechte as Record<string, unknown> | null)?.[modulPort.kuerzel() ?? 'protokolle'],
-    ).aendern,
+    schreibbar: modulRechteAus(rechte[modulPort.kuerzel() ?? 'protokolle']).aendern,
     kalenderSchreiben: [...schreibbareKalender(rechte)],
     vorlagenSchreiben: [...vorlagenKalender(rechte)],
     tagsVerwalten: darfTagsVerwalten(rechte),

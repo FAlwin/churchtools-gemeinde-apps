@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { GRUPPENTREFFEN_DURCHFUEHREN, GRUPPENTREFFEN_PFLEGEN } from '@shared/protokolle/einrichten';
 import { STANDARD_VORLAGEN } from '@shared/protokolle/vorlagen';
@@ -237,7 +237,8 @@ describe('gruppeEinrichten', () => {
   });
 
   it('Modul ohne Rechte-Definitionen: 404, es wird nichts angelegt', async () => {
-    ct.definitionen = { modules: [] };
+    // Andere Module stehen da – eine ganz leere Liste ist dagegen ein Aussetzer (ER-7a).
+    ct.definitionen = { modules: [{ key: 'churchcal', permissions: [] }] };
     await expect(gruppeEinrichten(MODUL, GRUPPE, WAHL)).rejects.toMatchObject({ status: 404 });
     expect(ct.aufrufe.filter((a) => !a.startsWith('GET'))).toEqual([]);
   });
@@ -270,5 +271,44 @@ describe('ladeVerwaltung / ladeGruppe', () => {
       { id: TEILNEHMER, name: 'Teilnehmer', leitung: false },
     ]);
     expect(g.einstellung).toEqual(e);
+  });
+});
+
+/** ER-7a: ChurchTools liefert auf Rechte-Abfragen gelegentlich eine leere Antwort – das ist ein Aussetzer. */
+describe('leere Rechte-Antwort', () => {
+  const leer = (ziel: string, data: unknown): void => {
+    const echt = vi.mocked(globalThis.fetch).getMockImplementation()!;
+    vi.mocked(globalThis.fetch).mockImplementation((input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      return new URL(url).pathname === `/api${ziel}` && (init?.method ?? 'GET') === 'GET'
+        ? Promise.resolve(
+            new Response(JSON.stringify({ data }), {
+              headers: { 'content-type': 'application/json' },
+            }),
+          )
+        : echt(input, init);
+    });
+  };
+  const geschrieben = (): string[] => ct.aufrufe.filter((a) => !a.startsWith('GET '));
+
+  it.each([null, {}])('globale Rechte %j: Fehler, nicht „darf nicht“', async (data) => {
+    leer('/permissions/global', data);
+    await expect(ladeVerwaltung(MODUL)).rejects.toMatchObject({ status: 502 });
+  });
+
+  it.each([null, {}, { modules: [] }])(
+    'Definitionen %j: Fehler zum Wiederholen (nicht „installiert?“), nichts geschrieben',
+    async (data) => {
+      leer('/permissions/definitions', data);
+      await expect(gruppeEinrichten(MODUL, GRUPPE, WAHL)).rejects.toMatchObject({ status: 502 });
+      expect(geschrieben()).toEqual([]);
+    },
+  );
+
+  it.each([null, {}])('Rechte einer Rolle %j: Fehler, kein Recht gesetzt', async (data) => {
+    leer(`/permissions/group_role/${LEITER}`, data);
+    await expect(gruppeEinrichten(MODUL, GRUPPE, WAHL)).rejects.toMatchObject({ status: 502 });
+    expect(geschrieben().filter((a) => a.includes('/permissions/'))).toEqual([]);
+    expect(einstellungen()).toEqual([]);
   });
 });

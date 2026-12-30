@@ -15,6 +15,7 @@ import {
   wertAnlegen,
   wertLoeschen,
 } from '@shared/ct/modulDaten';
+import { VORLAGEN_ABLAGE } from '@shared/protokolle/einrichtungSoll';
 import { KUERZEL_VORLAGEN } from '@shared/protokolle/speicher';
 import {
   ausFormular,
@@ -45,16 +46,7 @@ const neueId = (): string => crypto.randomUUID();
 export async function vorlagenKategorie(modul: number): Promise<number> {
   const da = await kategorieSuchen(modulPort, modul, KUERZEL_VORLAGEN);
   if (da !== null) return da;
-  const kategorie = await kategorieSicherstellen(
-    modulPort,
-    modul,
-    {
-      kuerzel: KUERZEL_VORLAGEN,
-      name: 'Vorlagen',
-      beschreibung: 'Angelegt von der Erweiterung „Protokolle“.',
-    },
-    NUR_ADMIN,
-  );
+  const kategorie = await kategorieSicherstellen(modulPort, modul, VORLAGEN_ABLAGE, NUR_ADMIN);
   for (const v of STANDARD_VORLAGEN)
     await wertAnlegen(modulPort, modul, kategorie, JSON.stringify(v), NUR_ADMIN);
   const gezaehlt = (await ladeVorlagen(modul)).vorlagen.length;

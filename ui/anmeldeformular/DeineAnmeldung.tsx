@@ -4,7 +4,7 @@ import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { istLeitung, mailGueltig } from '@shared/anmeldung/formular';
 import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
 import { heuteImKalender } from '@shared/ct/zeit';
-import { ueberweisenSatz } from '@shared/anmeldung/zahlungsziel';
+import { ueberweisenNachBestaetigung, ueberweisenSatz } from '@shared/anmeldung/zahlungsziel';
 import { FormularFuss } from './FormularFuss';
 import { FormularRahmen, type Ansicht } from './FormularRahmen';
 import s from './AnmeldeFormular.module.scss';
@@ -18,6 +18,8 @@ import s from './AnmeldeFormular.module.scss';
  * - **Angemeldet:** jede Person mit „Absagen“ – mit Rückfrage direkt darunter; danach grau „abgesagt“. Die **Leitung** der
  *   Veranstaltung (`istLeitung`, R2-1) bekommt keinen Knopf, sondern „Leitung – hier nicht absagen“.
  * - **Bezahlung:** nur wenn die Veranstaltung etwas kostet und ein Konto hat – Bankdaten und Verwendungszweck.
+ * - **Bestätigt die Leitung jede Anmeldung** (H3), verrät ChurchTools dieser Seite nicht, ob das schon geschehen ist
+ *   (gemessen 30.12.2026). Sie sagt darum für alle, woran man es erkennt, und bittet nie ohne Bedingung ums Überweisen.
  * - **Etwas ändern?** an wen man schreibt (Kontakt der Veranstaltung) und „Noch jemanden anmelden“ – das ist eine
  *   **neue, eigene** Anmeldung; ohne Login lässt ChurchTools an der bestehenden nichts ändern (Fund 20 im Nutzertest).
  */
@@ -41,6 +43,8 @@ export function DeineAnmeldung({
   const [arbeitet, setArbeitet] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const b = e.bezahlung;
+  const anfrage = !!daten.anfrage;
+  const titel = anfrage ? 'Anfrage oder Anmeldung' : 'Angemeldet';
   const bankZeigen = kannEtwasKosten(e.preis) && !!b.iban;
 
   async function absagen(p: { id: number; name: string }) {
@@ -73,11 +77,11 @@ export function DeineAnmeldung({
       }
     >
       <div className={s.formstack}>
-        <section className={s.sec} aria-label="Angemeldet">
-          <h2>Angemeldet</h2>
+        <section className={s.sec} aria-label={titel}>
+          <h2>{titel}</h2>
           {daten.mail && (
             <p className={s.help}>
-              Angemeldet über <b>{daten.mail}</b>.
+              {anfrage ? 'Gesendet' : 'Angemeldet'} über <b>{daten.mail}</b>.
             </p>
           )}
           {personen.map((p) => (
@@ -85,7 +89,9 @@ export function DeineAnmeldung({
               <div className={s['person-top']}>
                 <span>
                   <b>{p.name}</b>
-                  {!leitung(p.id) && <span className={s.angemeldet}> ✓ angemeldet</span>}
+                  {!leitung(p.id) && !anfrage && (
+                    <span className={s.angemeldet}> ✓ angemeldet</span>
+                  )}
                 </span>
                 {/* R2-1: ChurchTools zählt die Leitung als „in der Gruppe“ – ein Absagen nähme sie aus dem Team. */}
                 {leitung(p.id) && <span className={s.help}>Leitung – hier nicht absagen</span>}
@@ -98,15 +104,24 @@ export function DeineAnmeldung({
                       setFehler(null);
                     }}
                   >
-                    Absagen
+                    {anfrage ? 'Zurückziehen' : 'Absagen'}
                   </button>
                 )}
               </div>
               {rueckfrage === p.id && !leitung(p.id) && (
-                <div className={s.rueckfrage} role="group" aria-label={`${p.name} absagen?`}>
+                <div
+                  className={s.rueckfrage}
+                  role="group"
+                  aria-label={`${p.name} ${anfrage ? 'zurückziehen' : 'absagen'}?`}
+                >
                   <p>
-                    <b>{vorname(p.name)} wirklich absagen?</b> Wieder anmelden geht nur mit einer
-                    neuen Anmeldung – falls dann noch Plätze frei sind.
+                    <b>
+                      {anfrage
+                        ? `Für ${vorname(p.name)} wirklich zurückziehen?`
+                        : `${vorname(p.name)} wirklich absagen?`}
+                    </b>{' '}
+                    Wieder anmelden geht nur mit einer neuen Anmeldung – falls dann noch Plätze frei
+                    sind.
                   </p>
                   {fehler && (
                     <p className={s.err} role="alert">
@@ -119,7 +134,13 @@ export function DeineAnmeldung({
                     disabled={arbeitet}
                     onClick={() => void absagen(p)}
                   >
-                    {arbeitet ? 'Wird abgesagt …' : 'Ja, absagen'}
+                    {anfrage
+                      ? arbeitet
+                        ? 'Wird zurückgezogen …'
+                        : 'Ja, zurückziehen'
+                      : arbeitet
+                        ? 'Wird abgesagt …'
+                        : 'Ja, absagen'}
                   </button>
                   <button
                     type="button"
@@ -127,7 +148,7 @@ export function DeineAnmeldung({
                     disabled={arbeitet}
                     onClick={() => setRueckfrage(null)}
                   >
-                    Nein, angemeldet bleiben
+                    {anfrage ? 'Nein, nicht zurückziehen' : 'Nein, angemeldet bleiben'}
                   </button>
                 </div>
               )}
@@ -136,7 +157,7 @@ export function DeineAnmeldung({
           {abgesagt.map((p) => (
             <div key={`weg-${p.id}`} className={`${s.person} ${s.abgesagt}`}>
               <span>
-                <b>{p.name}</b> – abgesagt
+                <b>{p.name}</b> – {anfrage ? 'zurückgezogen' : 'abgesagt'}
               </span>
             </div>
           ))}
@@ -145,12 +166,21 @@ export function DeineAnmeldung({
               Über diesen Link ist niemand mehr angemeldet – die Anmeldung wurde schon abgesagt.
             </p>
           )}
+          {anfrage && personen.some((p) => !leitung(p.id)) && (
+            <p className={s.platzHinweis}>
+              Die Leitung bestätigt jede Anmeldung.{' '}
+              <b>Fest ist dein Platz mit der Mail „Anmeldung bestätigt“.</b> Hast du sie noch nicht,
+              ist deine Anfrage noch offen.
+            </p>
+          )}
         </section>
 
         {bankZeigen && (
           <section className={s.sec} aria-label="Bezahlung">
             <h2>Bezahlung</h2>
-            <p className={s.help}>{ueberweisenSatz(b, heuteImKalender())}</p>
+            <p className={s.help}>
+              {(anfrage ? ueberweisenNachBestaetigung : ueberweisenSatz)(b, heuteImKalender())}
+            </p>
             <dl className={s.bank}>
               {b.kontoinhaber && (
                 <>

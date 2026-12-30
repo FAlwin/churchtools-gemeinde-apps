@@ -232,6 +232,62 @@ describe('Deine Anmeldung (A6-4)', () => {
   });
 });
 
+describe('Leitung bestätigt jede Anmeldung (H3)', () => {
+  const angefragt = (d: typeof BEIDE) => ({
+    ...d,
+    body: { data: { ...d.body.data, groupHasAutoAccept: false } },
+  });
+  const seite = () => document.body.textContent ?? '';
+
+  it('sagt nicht „angemeldet“, sondern woran man die Zusage erkennt – und bittet erst danach ums Überweisen', async () => {
+    antworten['GET /api/publicgroups/66/signoutdata'] = [angefragt(BEIDE)];
+    render(<App />);
+    const teil = await screen.findByRole('region', { name: 'Anfrage oder Anmeldung' });
+    expect(teil.textContent).toMatch(/Gesendet über erna@beispiel\.test/);
+    expect(teil.textContent).toMatch(/Fest ist dein Platz mit der Mail „Anmeldung bestätigt“/);
+    expect(seite()).not.toMatch(/✓ angemeldet|Angemeldet über/);
+    const bank = screen.getByRole('region', { name: 'Bezahlung' }).textContent;
+    expect(bank).toMatch(/^BezahlungBitte überweise erst, wenn die Bestätigung da ist/);
+    expect(bank).toMatch(/DE89 3704/);
+  });
+
+  it('Zurückziehen mit Rückfrage – derselbe Weg wie Absagen, danach „zurückgezogen“', async () => {
+    antworten['GET /api/publicgroups/66/signoutdata'] = [angefragt(BEIDE), angefragt(NUR_KIRA)];
+    render(<App />);
+    const kalle = (await screen.findByText('Kalle Muster')).closest('div')!.parentElement!;
+    fireEvent.click(within(kalle).getByRole('button', { name: 'Zurückziehen' }));
+    expect(screen.getByText('Für Kalle wirklich zurückziehen?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, zurückziehen' }));
+    expect(await screen.findByText(/– zurückgezogen/)).toBeTruthy();
+    expect(signouts().map((a) => a.body)).toEqual([
+      { token: 'ltmB5wFTNw2N8Izw1bJ3', personIds: [84] },
+    ]);
+  });
+
+  it('steht nur die Leitung da, fehlt der Satz zum festen Platz – sie wartet auf keine Bestätigung', async () => {
+    const e = { ...einstellungen(), leitung: [85] };
+    antworten['GET /api/publicgroups/66'] = [
+      {
+        status: 200,
+        body: {
+          data: { ...GRUPPE, information: { note: einstellungenAlsText(e), imageUrl: null } },
+        },
+      },
+    ];
+    antworten['GET /api/publicgroups/66/signoutdata'] = [angefragt(NUR_KIRA)];
+    render(<App />);
+    expect(await screen.findByText('Leitung – hier nicht absagen')).toBeTruthy();
+    expect(seite()).not.toMatch(/Fest ist dein Platz/);
+  });
+
+  it('auch wenn die Veranstaltung selbst nicht mehr lesbar ist', async () => {
+    antworten['GET /api/publicgroups/66/signoutdata'] = [angefragt(BEIDE)];
+    antworten['GET /api/publicgroups/66'] = [{ status: 403 }];
+    render(<App />);
+    expect(await screen.findByRole('region', { name: 'Anfrage oder Anmeldung' })).toBeTruthy();
+  });
+});
+
 describe('Die Leitung sagt hier nicht ab (R2-1)', () => {
   /** ChurchTools zählt Leiter als „in der Gruppe“ – die Veranstaltung nennt sie in ihren Einstellungen. */
   const mitLeitung = (leitung: number[]) => {

@@ -156,6 +156,15 @@ Erweiterung gibt es den Schalter dafür noch nicht. Steht eine Veranstaltung in 
   nachrücken, absagen, dazunehmen oder zurückholen, weil der Betrag noch nicht feststeht. Wird nur ein Teil bestätigt, meldet die
   Nachprüfung, dass der Betrag noch für alle gilt.
 - Wer über den Link in der Mail absagt, steht sofort unter „Abgesagt“, auch wenn ChurchTools die Person noch zum Löschen vorgemerkt führt.
+- **Formular und „Anmelden“** sagen dann, dass es erst eine Anfrage ist: „Anfrage abschicken“, danach „angefragt“, und überwiesen wird erst nach der
+  Bestätigung. Hält eine Anfrage keinen Platz frei, steht statt der freien Plätze die Gesamtzahl da („40 Plätze. Die Leitung entscheidet, wer dabei ist.“).
+  Ist alles belegt, kommt man wie sonst auf die Warteliste. Eine Mail „Anfrage eingegangen“ gibt es noch nicht.
+- **„Deine Anmeldung“** erfährt von ChurchTools nicht, ob jemand schon bestätigt ist. Die Seite nennt darum für alle, woran man es erkennt: an der Mail
+  „Anmeldung bestätigt“.
+- Kostet die Veranstaltung etwas, steht in der Aufschlüsselung eine Zeile „Anmeldung vom …“. Bitte stehen lassen: Nach diesem Tag richtet sich der
+  Frühbucherpreis, wenn der Betrag später neu gerechnet wird und jemand den Verlauf in ChurchTools nicht lesen darf.
+- **Dafür müssen das öffentliche Formular und „Anmelden“ neu hochgeladen sein,** bevor eine Veranstaltung so eingestellt wird. Ein älterer Stand sagt weiter
+  „angemeldet“ und bittet ums Überweisen.
 
 **Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
 (`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,

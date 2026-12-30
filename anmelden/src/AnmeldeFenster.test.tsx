@@ -233,6 +233,24 @@ describe('Fenster „Anmelden“: Fragen und Abschicken', () => {
     expect(a.formularBasis).toBe('https://anmeldung.example/');
   });
 
+  it('bestätigt die Leitung jede Anmeldung (H3), ist es auch hier eine Anfrage', async () => {
+    sender.mockResolvedValue({
+      personen: [{ index: 0, name: 'Anna Muster', ergebnis: 'angefragt' }],
+      mail: 'anna@beispiel.test',
+      anfrage: true,
+    });
+    const v = veranstaltung(['NOT_CLICKED', 'NOT_CLICKED', 'NOT_CLICKED']);
+    zeigen({
+      ...v,
+      veranstaltung: { ...v.veranstaltung, anfrage: { haelt: true, grenze: null } },
+    });
+    fireEvent.click(weiter());
+    expect(screen.queryByRole('button', { name: 'Verbindlich anmelden' })).toBeNull();
+    fireEvent.click(screen.getByRole('checkbox', { name: /einverstanden/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Anfrage abschicken' }));
+    expect(await screen.findByText('Deine Anfrage ist angekommen')).toBeTruthy();
+  });
+
   it('nach dem Abschicken lädt „Schließen“ die Liste neu (onClose(true)); ohne Abschicken nicht', async () => {
     sender.mockResolvedValue({
       personen: [{ index: 0, name: 'Anna Muster', ergebnis: 'angemeldet' }],

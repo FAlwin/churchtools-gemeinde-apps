@@ -69,6 +69,21 @@ export function ueberweisenSatz(b: Frist, heute: string): string {
 }
 
 /**
+ * **Derselbe Satz, wenn die Leitung jede Anmeldung bestätigt** (H3) – die Seite weiß nicht, ob das schon geschehen ist.
+ * Darum nie „bitte überweise“ ohne die Bedingung.
+ */
+export function ueberweisenNachBestaetigung(b: Frist, heute: string): string {
+  const frist = b.fristAm
+    ? vorbei(b, heute)
+      ? 'gleich'
+      : `bis zum ${tagPunkt(b.fristAm)}`
+    : b.fristTage > 0
+      ? `innerhalb von ${b.fristTage} Tagen`
+      : '';
+  return `Bitte überweise erst, wenn die Bestätigung da ist${frist && `, dann ${frist}`}.`;
+}
+
+/**
  * **Für die automatische Bestätigung** – sie steht fest in ChurchTools und kennt keinen heutigen Tag; Bedingungen gibt es
  * dort nur für „Feld gefüllt“. Wer nach dem Datum nachrückt, liest darum den zweiten Satz. `§bank§` ersetzt `ablaufMails`.
  */

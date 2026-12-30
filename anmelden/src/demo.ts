@@ -8,6 +8,8 @@
  *  - `?demo=leer` – nichts offen: „Gerade ist nichts offen …“.
  *  - `?demo=fehler` – ChurchTools antwortet nicht (502): Meldung mit „Erneut versuchen“ (ein neuer Versuch scheitert
  *    in der Demo wieder).
+ *  - `?demo=anfragen` / `?demo=anfragen-nein` (H3) – in allen Veranstaltungen bestätigt die Leitung jede Anmeldung: Eine
+ *    Anfrage hält ihren Platz (ja) oder nicht (nein). Wo keine Grenze steht, sind es 40 Plätze, 38 belegt.
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  *
  * **L2 – Anmelden im Fenster:** Die Veranstaltungen haben Fragen und Preise, damit das Fenster durchzuspielbar ist:
@@ -149,35 +151,48 @@ const GRUPPEN: DemoGruppe[] = [
   },
 ];
 
-/** Der Sender der Demo: kein Netz – nach einem Moment hat jede gewählte Person einen Platz oder steht auf der Warteliste. */
-function demoSenden(a: Auftrag): Promise<Abgeschickt> {
-  const g = GRUPPEN.find((x) => x.id === a.gruppeId);
-  const stand = platzStandAus({
-    maxMemberCount: g?.plaetze?.max,
-    currentMemberCount: g?.plaetze?.belegt,
+/** Plätze und Anfragen einer Gruppe, wie `/publicgroups/{id}` sie meldet – je Fall der Demo. */
+function plaetzeRoh(g: DemoGruppe | undefined, fall: string) {
+  const anfragen = fall.startsWith('anfragen');
+  const plaetze = g?.plaetze ?? (anfragen ? { max: 40, belegt: 38 } : undefined);
+  return {
+    maxMemberCount: plaetze?.max ?? null,
+    currentMemberCount: plaetze?.belegt ?? null,
     allowWaitinglist: true,
-  });
-  const plan = platzPlan(stand, a.antworten.personen.length);
-  const namen = personenNamen(a.e, a.antworten);
-  const reihe = a.nur ?? a.antworten.personen.map((_, i) => i);
-  return new Promise((fertig) =>
-    setTimeout(
-      () =>
-        fertig({
-          mail: 'anna.muster@beispiel.example',
-          personen: reihe.map((i) => ({
-            index: i,
-            name: namen[i],
-            ergebnis: plan[i] === 'platz' ? 'angemeldet' : 'warteliste',
-          })),
-        }),
-      600,
-    ),
-  );
+    autoAccept: !anfragen,
+    signUpCountsTowardsSeats: fall !== 'anfragen-nein',
+  };
 }
 
+/** Der Sender der Demo: kein Netz – nach einem Moment hat jede gewählte Person einen Platz oder steht auf der Warteliste. */
+const demoSenden =
+  (fall: string) =>
+  (a: Auftrag): Promise<Abgeschickt> => {
+    const g = GRUPPEN.find((x) => x.id === a.gruppeId);
+    const stand = platzStandAus(plaetzeRoh(g, fall));
+    const plan = platzPlan(stand, a.antworten.personen.length);
+    const namen = personenNamen(a.e, a.antworten);
+    const reihe = a.nur ?? a.antworten.personen.map((_, i) => i);
+    return new Promise((fertig) =>
+      setTimeout(
+        () =>
+          fertig({
+            mail: 'anna.muster@beispiel.example',
+            personen: reihe.map((i) => ({
+              index: i,
+              name: namen[i],
+              ergebnis:
+                plan[i] !== 'platz' ? 'warteliste' : stand.anfrage ? 'angefragt' : 'angemeldet',
+            })),
+            ...(stand.anfrage ? { anfrage: true as const } : {}),
+          }),
+        600,
+      ),
+    );
+  };
+
 export function demoStarten(fall: string): void {
-  senderSetzen(demoSenden);
+  senderSetzen(demoSenden(fall));
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
   document.body.style.cssText = 'margin: 0; height: 100vh;';
@@ -222,9 +237,7 @@ export function demoStarten(fall: string): void {
         name: g.name,
         information: { note: g.note, ...g.fuerWen },
         canSignUp: true,
-        maxMemberCount: g.plaetze?.max ?? null,
-        currentMemberCount: g.plaetze?.belegt ?? null,
-        allowWaitinglist: true,
+        ...plaetzeRoh(g, fall),
         signUpPersons: signUpPersons(g.staende),
       });
     }

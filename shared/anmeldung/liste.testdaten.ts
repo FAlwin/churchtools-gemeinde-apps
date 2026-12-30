@@ -61,7 +61,8 @@ export function mitglieder(
   nr: string | undefined,
   mitPlatz: boolean[],
   ersteId: number,
-  extra: { bezahlt?: boolean; antworten?: Antworten } = {},
+  /** `anfrage`: Die Leitung bestätigt jede Anmeldung (H3) – das Formular schreibt den Tag dazu. */
+  extra: { bezahlt?: boolean; antworten?: Antworten; anfrage?: boolean } = {},
 ): MitgliedRoh[] {
   const a = anmeldungAufbauen(
     e(),
@@ -72,6 +73,7 @@ export function mitglieder(
     {
       nr,
       mitPlatz,
+      anfrage: extra.anfrage,
     },
   );
   return a.forms.map((f, i) => ({

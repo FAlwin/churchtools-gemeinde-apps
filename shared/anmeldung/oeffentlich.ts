@@ -118,6 +118,8 @@ export interface AbmeldeDaten {
   mail: string;
   /** Wen man mit diesem Link abmelden darf. Leer, wenn schon abgesagt. */
   personen: { id: number; name: string }[];
+  /** Die Leitung bestätigt jede Anmeldung (H3) – ob sie es schon getan hat, sagt ChurchTools hier nicht. */
+  anfrage?: true;
 }
 
 /** Die Antwort von `GET /publicgroups/{id}/signoutdata?token=` lesen. `null`, wenn sie anders aussieht. */
@@ -143,6 +145,7 @@ export function abmeldeDatenAus(json: unknown): AbmeldeDaten | null {
     nachname: text(requester?.domainAttributes?.lastName),
     mail: typeof d.requesterEmail === 'string' ? d.requesterEmail : '',
     personen: liste.map(person).filter((p): p is { id: number; name: string } => p !== null),
+    ...(d.groupHasAutoAccept === false ? { anfrage: true as const } : {}),
   };
 }
 
@@ -205,6 +208,10 @@ export interface OeffentlicheGruppeRoh {
   /** Wie viele auf der Warteliste stehen (#619). */
   requestedWaitinglistSeatsCount?: number | null;
   canSignUp?: boolean;
+  /** `false`: Die Leitung bestätigt jede Anmeldung (H3) – anonym lesbar (gemessen 30.12.2026). */
+  autoAccept?: boolean;
+  /** Belegt eine neue Anmeldung einen Platz? Bei `autoAccept: false` nur dann `true`, wenn Anfragen mitzählen (gemessen). */
+  signUpCountsTowardsSeats?: boolean;
 }
 
 /** Alles, was die Seite zum Zeigen braucht. */
@@ -237,12 +244,25 @@ export interface PlatzStand {
   /** `null` ohne Platzgrenze. Nie unter 0. */
   freiePlaetze: number | null;
   warteliste: boolean;
+  /** „Leitung bestätigt jede Anmeldung“ (H3) – fehlt, wenn man sofort dabei ist. */
+  anfrage?: AnfrageStand;
+}
+
+/** **Neue Anmeldungen sind zuerst angefragt** (H3) – was Formular und „Deine Anmeldung“ dafür wissen müssen. */
+export interface AnfrageStand {
+  /** Eine Anfrage hält ihren Platz frei. */
+  haelt: boolean;
+  /** Plätze insgesamt – ohne Platzgrenze `null`. */
+  grenze: number | null;
 }
 
 /**
  * **Freie Plätze für Gäste** – gemessen 17.10.2026 (#619): Wartet jemand, stellt ChurchTools jede neue Anmeldung
  * hinten an, auch wenn Plätze frei sind (mehr Plätze lassen niemanden nachrücken). Für Gäste gibt es dann 0 freie
  * Plätze. Die EINE Stelle – Anzeige, Hinweis beim Hinzufügen, Betrag und Ergebnis lesen sie.
+ *
+ * Ob eine Anfrage einen Platz hält (H3), steht öffentlich nur in `signUpCountsTowardsSeats`. `requestedSeatsCount` taugt
+ * nicht als Zahl der Anfragen: Wartende sind darin mitgezählt (gemessen 30.12.2026).
  */
 export function platzStandAus(g: OeffentlicheGruppeRoh): PlatzStand {
   const frei = freiePlaetzeAus(g.maxMemberCount, g.currentMemberCount);
@@ -250,6 +270,14 @@ export function platzStandAus(g: OeffentlicheGruppeRoh): PlatzStand {
   return {
     freiePlaetze: wartet && frei !== null ? 0 : frei,
     warteliste: g.allowWaitinglist === true,
+    ...(g.autoAccept === false
+      ? {
+          anfrage: {
+            haelt: g.signUpCountsTowardsSeats !== false,
+            grenze: g.maxMemberCount && g.maxMemberCount > 0 ? g.maxMemberCount : null,
+          },
+        }
+      : {}),
   };
 }
 
@@ -260,10 +288,14 @@ export type Platz = 'platz' | 'warteliste' | 'kein';
  * **Wer bekommt was** (#602) – in der Reihenfolge des Formulars: die ersten bekommen die freien Plätze, der Rest die
  * Warteliste (oder nichts). Gemessen 16.10.2026: Genau so vergibt ChurchTools bei Einzel-Anmeldungen nacheinander.
  * Die EINE Regel für den Hinweis beim Hinzufügen und das Ergebnis nach dem Absenden.
+ *
+ * H3: Hält eine Anfrage keinen Platz, nimmt sie auch keinen weg – solange einer frei ist, sind alle angefragt (gemessen
+ * 30.12.2026: Anfragen sind dann unbegrenzt, bis genug bestätigt sind).
  */
 export function platzPlan(stand: PlatzStand, anzahl: number): Platz[] {
+  const belegtVorher = (i: number) => (stand.anfrage?.haelt === false ? 0 : i);
   return Array.from({ length: anzahl }, (_, i) =>
-    stand.freiePlaetze === null || i < stand.freiePlaetze
+    stand.freiePlaetze === null || belegtVorher(i) < stand.freiePlaetze
       ? 'platz'
       : stand.warteliste
         ? 'warteliste'

@@ -297,3 +297,52 @@ describe('erlaubteInstanzenAus (#843)', () => {
     expect(LADE_FEHLER_TEXT['nicht-eingerichtet'].nochmal).toBe(false);
   });
 });
+
+/** H3 – „Leitung bestätigt jede Anmeldung“, so wie `GET /publicgroups/{id}` es am 30.12.2026 gemeldet hat. */
+describe('Leitung bestätigt jede Anmeldung', () => {
+  const gruppe = (mehr: Parameters<typeof platzStandAus>[0]) =>
+    platzStandAus({
+      maxMemberCount: 40,
+      currentMemberCount: 38,
+      allowWaitinglist: true,
+      autoAccept: false,
+      signUpCountsTowardsSeats: true,
+      ...mehr,
+    });
+
+  it('nur `autoAccept: false` macht aus der Anmeldung eine Anfrage; fehlt es, bleibt alles wie bisher', () => {
+    expect(gruppe({}).anfrage).toEqual({ haelt: true, grenze: 40 });
+    expect(gruppe({ autoAccept: true })).toEqual({ freiePlaetze: 2, warteliste: true });
+    expect(gruppe({ autoAccept: undefined })).not.toHaveProperty('anfrage');
+  });
+
+  it('hält einen Platz, außer ChurchTools sagt ausdrücklich nein; ohne Platzgrenze keine Grenze', () => {
+    expect(gruppe({ signUpCountsTowardsSeats: false }).anfrage?.haelt).toBe(false);
+    expect(gruppe({ signUpCountsTowardsSeats: undefined }).anfrage?.haelt).toBe(true);
+    expect(gruppe({ maxMemberCount: null }).anfrage?.grenze).toBeNull();
+    expect(gruppe({ maxMemberCount: 0 }).anfrage?.grenze).toBeNull();
+  });
+
+  it('Anfragen, die einen Platz halten: Wer keinen mehr bekommt, wartet', () => {
+    expect(platzPlan(gruppe({}), 3)).toEqual(['platz', 'platz', 'warteliste']);
+  });
+
+  it('Anfragen ohne Platz nehmen auch keinen weg: alle angefragt, solange einer frei ist – sonst alle auf die Warteliste', () => {
+    const nein = { signUpCountsTowardsSeats: false };
+    expect(platzPlan(gruppe(nein), 3)).toEqual(['platz', 'platz', 'platz']);
+    expect(platzPlan(gruppe({ ...nein, currentMemberCount: 40 }), 2)).toEqual([
+      'warteliste',
+      'warteliste',
+    ]);
+    expect(platzPlan(gruppe({ ...nein, requestedWaitinglistSeatsCount: 1 }), 1)).toEqual([
+      'warteliste',
+    ]);
+  });
+
+  it('„Deine Anmeldung“: nur `groupHasAutoAccept: false` heißt, dass die Leitung bestätigt', () => {
+    const lies = (x: object) => abmeldeDatenAus({ data: { requester: null, ...x } });
+    expect(lies({ groupHasAutoAccept: false })?.anfrage).toBe(true);
+    expect(lies({ groupHasAutoAccept: true })).not.toHaveProperty('anfrage');
+    expect(lies({})).not.toHaveProperty('anfrage');
+  });
+});

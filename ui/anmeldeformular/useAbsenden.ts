@@ -52,7 +52,11 @@ export function usePlaetze({
   const [platz, setPlatz] = useState<PlatzStand | null>(() =>
     ansicht.freiePlaetze === undefined
       ? null
-      : { freiePlaetze: ansicht.freiePlaetze, warteliste: ansicht.warteliste === true },
+      : {
+          freiePlaetze: ansicht.freiePlaetze,
+          warteliste: ansicht.warteliste === true,
+          anfrage: ansicht.anfrage,
+        },
   );
   const [fragtNach, setFragtNach] = useState(false);
 
@@ -93,6 +97,7 @@ export function useAbsenden({
   onAbsenden,
   spamschutz = true,
   einladen = false,
+  anfrage = false,
 }: {
   e: OeffentlicheEinstellungen;
   antworten: Antworten;
@@ -106,6 +111,8 @@ export function useAbsenden({
   spamschutz?: boolean;
   /** L4: Der Haken „Zugang zu ChurchTools“ ist gesetzt (nur öffentliches Formular mit Einladungsgruppe). */
   einladen?: boolean;
+  /** Die Leitung bestätigt jede Anmeldung (H3) – Vorschau und Probelauf zeigen dann „angefragt“. */
+  anfrage?: boolean;
 }) {
   const [fehler, setFehler] = useState<string[]>([]);
   const [fertig, setFertig] = useState<Abgeschickt | null>(null);
@@ -152,7 +159,7 @@ export function useAbsenden({
         personen: personenNamen(e, antworten).map((name, index) => ({
           index,
           name,
-          ergebnis: 'angemeldet',
+          ergebnis: anfrage ? 'angefragt' : 'angemeldet',
         })),
         mail: kontaktVon(e, antworten).mail,
         ...(einladen ? { einladung: 'eingeladen' as const } : {}),

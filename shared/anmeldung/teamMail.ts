@@ -88,11 +88,12 @@ export interface TeamPerson {
 
 const STAND: Partial<Record<PersonErgebnis, string>> = {
   angemeldet: 'angemeldet',
+  angefragt: 'angefragt',
   warteliste: 'Warteliste',
   bestaetigen: 'muss die Anmeldung noch per Mail bestätigen',
 };
 
-/** Personen, die in die Team-Mail gehören: angemeldet, auf der Warteliste oder noch zu bestätigen. */
+/** Personen, die in die Team-Mail gehören: angemeldet, angefragt, auf der Warteliste oder noch zu bestätigen. */
 export const teamPersonen = (personen: readonly TeamPerson[]): TeamPerson[] =>
   personen.filter((p) => STAND[p.ergebnis] !== undefined);
 
@@ -167,7 +168,7 @@ export function teamMailTeile(
     teile.push({
       art: 'absatz',
       zeilen: [
-        'Die Person muss ihre Anmeldung noch per Mail bestätigen – erst dann ist sie angemeldet.',
+        'Die Person muss ihre Anmeldung noch per Mail bestätigen – erst dann kommt sie bei euch an.',
       ],
     });
   return teile;

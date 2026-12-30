@@ -629,3 +629,86 @@ describe('Einladung in die Einladungsgruppe (L6, F2/F6b, E121)', () => {
     expect(await einladungAnmelden(fehler, EG, KONTAKT)).toBe('gescheitert');
   });
 });
+
+describe('Leitung bestätigt jede Anmeldung (H3)', () => {
+  const an = { autoAccept: false, signUpCountsTowardsSeats: true, allowWaitinglist: true };
+  const stand = (a: string, b: string) => [
+    { person: { domainIdentifier: '100', title: 'Jonas' }, status: a },
+    { person: { domainIdentifier: '101', title: 'Lena' }, status: b },
+  ];
+  const auf = (a: Aufruf[]) =>
+    signups(a).map((x) =>
+      formWert((x.body!.forms as { form: { id: unknown; value?: unknown }[] }[])[0], 588),
+    );
+
+  it('mit Platz angefragt statt angemeldet, ohne Platz auf der Warteliste – die Antwort von ChurchTools ist dieselbe', async () => {
+    const { netz, aufrufe } = ct({
+      gruppeFolge: [
+        { ...an, maxMemberCount: 10, currentMemberCount: 9 },
+        { ...an, maxMemberCount: 10, currentMemberCount: 10 },
+      ],
+    });
+    const r = await schicken(netz, ANONYM);
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['angefragt', 'warteliste']);
+    expect(r.anfrage).toBe(true);
+    // Die Team-Mail sagt es genauso.
+    const mail = aufrufe.find((a) => a.pfad.endsWith('/mailToLeaders'))!.body!.message;
+    expect(mail).toContain('**Jonas Beispiel** (angefragt)');
+    expect(mail).toContain('**Lena Beispiel** (Warteliste)');
+  });
+
+  it('hält eine Anfrage keinen Platz, zählen alle im Betrag – auch bei nur einem freien Platz', async () => {
+    const { netz, aufrufe } = ct({
+      gruppe: { ...an, signUpCountsTowardsSeats: false, maxMemberCount: 10, currentMemberCount: 9 },
+    });
+    const r = await schicken(netz, ANONYM);
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['angefragt', 'angefragt']);
+    expect(auf(aufrufe)[0]).toMatch(/Gesamt: 12,00/);
+    expect(auf(aufrufe)[0]).not.toMatch(/Warteliste/);
+  });
+
+  it('der Tag der Anmeldung steht in der Aufschlüsselung der ersten Person – ohne H3 nie', async () => {
+    const mit = ct({ gruppe: an });
+    await schicken(mit.netz, ANONYM);
+    expect(auf(mit.aufrufe)).toEqual([
+      expect.stringMatching(/\nAnmeldung vom 14\.10\.2026$/),
+      undefined,
+    ]);
+    const ohne = ct({ gruppe: { ...an, autoAccept: true } });
+    const r = await schicken(ohne.netz, ANONYM);
+    expect(auf(ohne.aufrufe)[0]).not.toMatch(/Anmeldung vom/);
+    expect(r).not.toHaveProperty('anfrage');
+  });
+
+  it('kostet es nichts, gibt es keine Aufschlüsselung und keinen Tag', async () => {
+    const { netz, aufrufe } = ct({ gruppe: an });
+    const gratis = einstellungen();
+    gratis.preis.grundpreis.betragCent = 0;
+    await abschickenMit(netz, ANONYM, ORT, gratis, antworten(), WAHL, HEUTE, null);
+    expect(auf(aufrufe)).toEqual([undefined, undefined]);
+  });
+
+  it('schon bekannt: erst per Mail bestätigen – und danach nur angefragt', async () => {
+    const { netz } = ct({ gruppe: an, signup: () => ({ verificationNotice: true }) });
+    const r = await schicken(netz, ANONYM);
+    expect(r.personen.map((p) => p.ergebnis)).toEqual(['bestaetigen', 'bestaetigen']);
+    expect(r.anfrage).toBe(true);
+  });
+
+  it('Login, unklarer Fehler: REQUESTED heißt mit Platz angefragt, ohne Platz Warteliste', async () => {
+    const lauf = async (voll: boolean) => {
+      const g = { ...an, maxMemberCount: 10, currentMemberCount: voll ? 10 : 5 };
+      const { netz } = ct({
+        gruppeFolge: [
+          { ...g, signUpPersons: stand('NOT_CLICKED', 'NOT_CLICKED') },
+          { ...g, signUpPersons: stand('REQUESTED', 'NOT_CLICKED') },
+        ],
+        signup: (n) =>
+          n === 1 ? new SendeProblem(VORUEBERGEHEND, true) : { verificationNotice: false },
+      });
+      return (await schicken(netz, login([100, 101]))).personen.map((p) => p.ergebnis);
+    };
+    expect(await lauf(false)).toEqual(['angefragt', 'angefragt']);
+    expect(await lauf(true)).toEqual(['warteliste', 'warteliste']);
+  });
+});

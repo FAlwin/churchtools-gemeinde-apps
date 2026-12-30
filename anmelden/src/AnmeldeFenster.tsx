@@ -129,6 +129,7 @@ export function AnmeldeFenster({
             bildUrl: v.veranstaltung.bildUrl,
             freiePlaetze: v.veranstaltung.freiePlaetze,
             warteliste: v.veranstaltung.warteliste,
+            anfrage: v.veranstaltung.anfrage,
           }}
           heute={heute}
           login={login}

@@ -219,12 +219,21 @@ Zweite Zeile vier`,
   ),
 ];
 
+/**
+ * `?demo=chart&lied=noten`: die ersten beiden Lieder haben ein hochgeladenes Notenblatt (PDF) – die Datei liefert der
+ * Test (`page.route`), gewählt wird sie über `worship_view_<Lied>`.
+ */
+const NOTEN: SetlistSong[] = SONGS.map((s) =>
+  s.id < 999003 ? { ...s, documents: [{ fileId: 77, name: 'Noten.pdf', type: 'pdf' }] } : s,
+);
+
 /** Die Lieder hinter `?demo=chart&lied=…` – ohne oder mit unbekanntem Wert die üblichen. */
 const LIEDER: Record<string, SetlistSong[] | undefined> = {
   lang: LANG,
   ablauf: ABLAUF,
   zwischenspiel: ZWISCHENSPIEL,
   ccli: CCLI,
+  noten: NOTEN,
 };
 
 /** `?live=…`: „Live mitschalten“ gegen einen nachgebauten Termin (`liveDemo.ts`) – hier wird nichts in ChurchTools geschaltet. */

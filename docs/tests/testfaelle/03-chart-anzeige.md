@@ -489,7 +489,8 @@ Einstellung gilt nur auf diesem Gerät.
    Strich bricht dabei ab, wie beim Zoomen). Marker, Radierer, Text (iPhone-Tastatur: das Lied springt dabei
    NICHT an den Anfang), Rückgängig, „Alles löschen" ausprobieren. Stift aus → das Gemalte bleibt. Auf
    **Blättern** umstellen → es steht dort am selben Teil, auch auf Seite 2.
-8. Das iPad drehen: Hoch- und Querformat zeigen jeweils eine Seite in voller Breite.
+8. Das iPad drehen: Hoch- und Querformat zeigen jeweils eine Seite in voller Breite. Oben steht danach dieselbe Stelle wie
+   vorher – besonders in einem **mehrseitigen Notenblatt (PDF)**, z. B. mitten auf Seite 3.
 9. **Liedansicht: Blättern** wählen → alles wie bisher. Auf einem zweiten Gerät bleibt die eigene Wahl.
 
 <details><summary>Technisches</summary>
@@ -501,8 +502,9 @@ Einstellung gilt nur auf diesem Gerät.
   Kopfzeile folgt der Mitte, Tipp, Lied in der Leiste, Fußpfeil, `blatt-leiste.spec.ts` (Leiste folgt und scrollt mit,
   Ende = letztes Lied), `scrollPosition.test.ts` (Rand-Regel), Malen einzeln und zurück an dieselbe Stelle, quer
   eine Seite, je Lied eine Rolle), `chordPdf.test.ts` (Rolle), `pedalTasten.test.ts`, `pedalSchritt.test.ts`, `ScrollDeck.test.tsx`,
-  `useChartNavigation.test.ts`. Von Hand bleiben
-  ein echtes Pedal, das Wischen mit dem Finger und das Drehen
+  `useChartNavigation.test.ts`, `e2e/chart-scrollen-noten.spec.ts` (Stelle im mehrseitigen PDF nach dem Drehen und wenn
+  ein Lied davor mehr Seiten bekommt). Von Hand bleiben
+  ein echtes Pedal, das Wischen mit dem Finger und das Drehen am Gerät
 - **Historie:** #551 (ChurchTools-Dev-Stammtisch, 14.10.2026), #607 (eine lange Seite je Lied, 17.10.2026),
   #614 (gemeinsame Anmerkungen), #608 (Malen auf der langen Seite), #609 (Pedal Teil für Teil)
 

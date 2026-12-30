@@ -295,7 +295,8 @@ ChurchTools:
   Bedienung – sie bricht bei Bedarf um, der Name wird nicht mehr von ihr verdrängt.
 - Es gilt dasselbe wie im Baum: Was Gruppen-Admins für alle ausgeblendet haben, fehlt auch hier.
 - Wer nicht alle Mitglieder sehen darf, sieht dort „Mitglieder nicht sichtbar“ – „gesucht“ steht nur, wo wirklich
-  niemand eingetragen ist.
+  niemand eingetragen ist. Antwortet ChurchTools für eine Gruppe gerade nicht, heißt es „Mitglieder gerade nicht geladen“ und
+  bei den Zahlen „(nicht alle geladen)“.
 - **Neue Gliederung | Heute** (ab O7-4, nur Gruppen-Admins mit einem Plan): Oben in der Präsentation umschalten. Sie
   beginnt mit der **neuen Gliederung** – neue Gruppen und neue Namen aus dem Plan, Gruppen, die archiviert werden,
   fehlen. Neue Gruppen haben noch niemanden („Mitarbeitende gesucht“). Wer kein Gruppen-Admin ist oder wenn es keinen

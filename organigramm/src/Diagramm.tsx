@@ -143,6 +143,8 @@ export function Diagramm({
     return Math.hypot(a.x - b.x, a.y - b.y);
   };
   const runter = (e: PointerEvent<SVGSVGElement>) => {
+    // Rechte Maustaste: Das Kontextmenü verschluckt das Loslassen – das Diagramm „klebte“ danach an der Maus.
+    if (e.button > 0) return;
     zeiger.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (zeiger.current.size === 1) {
       bewegt.current = false;
@@ -150,9 +152,15 @@ export function Diagramm({
     }
     if (zeiger.current.size === 2) abstand.current = zweiAbstand();
   };
+  const hoch = (e: PointerEvent<SVGSVGElement>) => {
+    zeiger.current.delete(e.pointerId);
+    if (!zeiger.current.size) setZieht(false);
+  };
   const bewegen = (e: PointerEvent<SVGSVGElement>) => {
     const alt = zeiger.current.get(e.pointerId);
     if (!alt) return;
+    // Außerhalb losgelassen (bevor das Festhalten griff): Die Maus kommt ohne gedrückte Taste zurück → fertig gezogen.
+    if (e.pointerType === 'mouse' && e.buttons === 0) return hoch(e);
     zeiger.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (zeiger.current.size === 1 && start.current) {
       if (
@@ -184,10 +192,6 @@ export function Diagramm({
       abstand.current = d;
       setBlick((bl) => zoomen(bl, faktor, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top));
     }
-  };
-  const hoch = (e: PointerEvent<SVGSVGElement>) => {
-    zeiger.current.delete(e.pointerId);
-    if (!zeiger.current.size) setZieht(false);
   };
 
   const knopf = (z: 'aus' | 'ein' | 'ganz') => {
@@ -249,7 +253,11 @@ export function Diagramm({
                       if (!bewegt.current && k.id !== null) onGruppe(k.id, k.schluessel);
                     },
                     onKeyDown: (e) => taste(e, () => k.id !== null && onGruppe(k.id, k.schluessel)),
-                    onFocus: () => sichtbarMachen(x, y, w, h),
+                    // Nur für die Tastatur: Mit der Maus kommt der Fokus schon beim Drücken – schöbe sich das Diagramm dann,
+                    // läge beim Loslassen etwas anderes unter der Maus, und der Klick ginge ins Leere.
+                    onFocus: () => {
+                      if (zeiger.current.size === 0) sichtbarMachen(x, y, w, h);
+                    },
                   }
             }
             schalter={({ knoten: k }) => ({

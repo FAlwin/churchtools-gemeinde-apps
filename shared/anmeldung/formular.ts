@@ -826,6 +826,11 @@ export interface OeffentlicheEinstellungen extends RechtsLinkAngaben {
    * eingeschaltet sind (hält die Einstellungen kurz). Die Routine dazu baut `erinnerungen` in `ablaeufe.ts`.
    */
   erinnerungTage?: number[];
+  /**
+   * **E-Mail-Vorlage der Gemeinde** um die Mails an Gäste (G3) – Nummer der Vorlage in ChurchTools, `null` = ausdrücklich ohne.
+   * Fehlt = noch nie gewählt; dann gilt eine von Hand angehängte (`gewollteVorlage` in `mailVorlage.ts`).
+   */
+  mailVorlage?: number | null;
   /** F7c: die Team-Mail – fehlt = an, ohne eigenen Text, alle Antworten (`TeamMailEinstellung`). */
   teamMail?: TeamMailEinstellung;
   /**
@@ -1162,6 +1167,8 @@ const einstellungenSchema = z.object({
   loeschfristMonate: z.number().int().min(1).max(36).default(3),
   // Seit A9-3b: nur, wenn Erinnerungen eingeschaltet sind.
   erinnerungTage: z.array(z.number().int().min(1).max(30)).max(3).optional(),
+  // Seit G3: eine kaputte Nummer zählt als „nicht gewählt“, die Einstellungen bleiben gültig.
+  mailVorlage: z.number().int().positive().nullable().optional().catch(undefined),
   // Seit F7c: nur, wenn die Leitung die Team-Mail angepasst hat.
   teamMail: z
     .object({

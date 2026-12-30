@@ -1133,7 +1133,7 @@ eigenen Excel-Liste. Drei Schritte: Datei, Prüfen, Fertig. Geschrieben wird ers
 sieht nur, wer die Dienstgruppe planen darf.
 
 - **Datei:** CSV in UTF-8, eine Spalte je Termin oder eine Zeile je Person und Termin. Sie bleibt auf dem Gerät. Beschädigt,
-  zu groß, nicht UTF-8 oder eine Zeile mit mehr Spalten als die Überschrift: Es wird nichts eingelesen. Erkennt das Fenster die Spalten nicht, wählt man sie selbst.
+  zu groß, nicht UTF-8 oder in einer Zeile mehr, als die Überschrift Spalten benennt: Es wird nichts eingelesen. Erkennt das Fenster die Spalten nicht, wählt man sie selbst.
 - **Prüfen:** Neu, Ändert sich, Nicht übernehmbar (mit Grund), Schon so. Leere Felder ändern nichts. Unklare Namen und
   Termine sucht man aus oder lässt sie weg; Gleichnamige stehen mit ihren Diensten da. Haben sie dieselben Dienste, lassen sie
   sich nicht unterscheiden und müssen selbst antworten. Verglichen wird mit den Terminen, die in „Planen“ geladen sind:
@@ -1156,7 +1156,8 @@ sieht nur, wer die Dienstgruppe planen darf.
     weiter ihren eigenen Stand. Darf die **Person** diese Ablage nicht sehen, sieht sie den Nachtrag nicht. Darf sie dort nicht
     speichern, kann er nach dem Zurückziehen für Planer, die nur diese Ablage lesen, wieder gelten.
   - Hat die Person „Verfügbarkeit“ schon vor dem Import offen und speichert danach, gilt ihr Stand als Ganzes: Der Nachtrag
-    ist dann überholt. Dasselbe gilt für Seiten, die noch mit v2.11.0 oder älter offen sind; sie zeigen Nachträge nicht.
+    ist dann überholt. Seiten, die noch mit v2.11.0 oder älter offen sind,
+    zeigen Nachträge nicht. Zieht die Person dort **alles** zurück, löscht die alte Fassung ihren Wert, und der Nachtrag gilt wieder.
   - Lesen zwei Planer im selben Moment für dieselbe Person ein, kann ein Eintrag fehlen. Das Fenster meldet ihn als nicht
     übernommen, wenn er beim Nachlesen schon weg ist.
   - Je Person und Dienstgruppe passen gut 100 kommende Termine in einen Nachtrag. Mehr wird gemeldet, nicht gekürzt.

@@ -64,6 +64,7 @@ describe('csvLesen', () => {
   it.each([
     ['ein leeres Feld mehr als die Überschrift', 'Name;A;B\nAnna;Ja;Nein\nBen;;Ja;'],
     ['ein Wert hinter der letzten benannten Spalte', 'Name;A;B;\nAnna;Ja;Nein;\nBen;;Ja;Nein'],
+    ['auch bei einer Überschrift mit Zeilenumbruch', 'Name;"A\n09:00";B;\nBen;;Ja;Nein'],
   ])('verrutschte Spalten kommen nie durch: %s', (_, text) => {
     expect(csvLesen(text)).toMatchObject({ ok: false });
   });

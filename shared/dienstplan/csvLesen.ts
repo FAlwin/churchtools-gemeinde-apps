@@ -43,7 +43,7 @@ export const CSV_FEHLER_TEXT: Record<CsvFehler, string> = {
   'zu-gross': 'Die Datei ist zu groß.',
   anfuehrung: 'Die Datei ist beschädigt: Ein Anführungszeichen passt nicht.',
   'keine-spalten': 'Das ist keine Tabelle mit Spalten. Bitte als CSV speichern.',
-  spalten: 'Eine Zeile hat mehr Spalten als die Überschrift.',
+  spalten: 'In einer Zeile steht mehr, als die Überschrift Spalten benennt.',
   'kein-text': 'Das ist keine CSV-Textdatei. Bitte als „CSV UTF-8“ speichern.',
 };
 
@@ -134,11 +134,7 @@ export function csvLesen(roh: string): CsvGelesen {
   const breite = ueberschrift.felder.length;
   if (breite > CSV_MAX_SPALTEN || beste.saetze.length > CSV_MAX_ZEILEN) return fehler('zu-gross');
   // Hinter der letzten benannten Spalte darf nichts stehen.
-  const benannt = ueberschrift.felder
-    .map((f) => f.trim())
-    .join('\n')
-    .trimEnd()
-    .split('\n').length;
+  const benannt = breite - [...ueberschrift.felder].reverse().findIndex((x) => x.trim() !== '');
   const zeilen: CsvZeile[] = [];
   for (const s of rest) {
     // Auch wenn das Überzählige leer ist: Dann sind die Antworten davor vielleicht verrutscht. Excel und Numbers hängen Trennzeichen

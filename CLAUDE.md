@@ -515,7 +515,7 @@ dem Blatt; sichtbare grau, gewähltes unterstrichen mit Tonart · Fassung · Tem
 `leistenTipp` sagt (gewähltes → Lied-Menü, beim Ansehen fremder Notizen nichts; anderes sichtbares → wählen ohne
 Sprung; sonst → `goToSong`); waagerecht scrollbar, scrollt beim Blättern mit (Effekt-Rumpf in `{ }`, Chrome 152).
 **Knöpfe** wirken auf das GEWÄHLTE Lied (die eigenen Knöpfe je Hälfte aus #421 sind weg), welche es gibt regelt
-`verfuegbareWerkzeuge`; Klick läuft/Zeichnen/Ansehen = `aktiv` (der Puls schlägt im Tempo-Knopf, `KlickPunkt`), offenes Fenster = `offen`; beim Zeichnen „Anmerken
+`verfuegbareWerkzeuge`; Klick läuft/Zeichnen/Ansehen = `aktiv` (der Puls schlägt im Tempo-Knopf, `KlickPunkt`; ohne Leisten links oben im Blattrand, `PulsAmRand`), offenes Fenster = `offen`; beim Zeichnen „Anmerken
 beenden“, beim Ansehen nur „Zurück zu den eigenen Notizen“. Jeder Knopf setzt das Overlay-Feld genau EINMAL.
 **Fenster darunter** (Aussehen, Tempo, Hinweis „Ablauf geändert“) hängen an der GEMESSENEN Unterkante
 (`--blatt-kopf-unten` im Blatt, `--blatt-kopf-unten-fix` für `fixed`; `--chart-kopf-unten` nur noch Vorgabe) und

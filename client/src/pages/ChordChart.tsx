@@ -12,7 +12,7 @@ import { useTempoSteuerung } from '../hooks/useTempoSteuerung';
 import { useLokaleUmzuege } from '../hooks/useLokaleUmzuege';
 import { useWerkzeugSteuerung } from '../hooks/useWerkzeugSteuerung';
 import { TempoMenu } from '../components/TempoMenu';
-import { BlattBlitz, Zaehlbild } from '../components/KlickAnzeigen';
+import { BlattBlitz, PulsAmRand, Zaehlbild } from '../components/KlickAnzeigen';
 import { ImportPreviewBar, ViewingBanner } from '../components/ChartTeamNotesBars';
 import { Icon } from '@ui/icons/icons';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
@@ -1031,6 +1031,7 @@ export function ChordChart({
           {live.an && leistenAus && !live.band && live.verbunden && (
             <LiveMarke onTipp={leistenUmschalten} scrollen={scrollModus} />
           )}
+          {leistenAus && klick.laeuft && klick.soLaeuft.puls && <PulsAmRand />}
           {klick.soLaeuft.rand && <BlattBlitz />}
           {klick.soLaeuft.zahl && <Zaehlbild />}
           {songs.length > 0 && scrollModus ? (

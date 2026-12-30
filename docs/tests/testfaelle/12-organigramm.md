@@ -694,8 +694,8 @@ es um die Einrichtung steht – und verwechselt „nicht eingerichtet“ nie mit
 2. **Einrichtung** öffnen: Karte „Stufen“ mit der Kette der Stufen („ab N Jahren“), „Wechsel-Gruppen unter …“, Ferienkalender,
    Stichtag („30.09.“) und Ankündigung („8 Wochen vor dem Wechseltag“). Darunter der Knopf „Stufen ändern …“
    (TF-ORG-21); „Rechte setzen …“ und „Nachtragen …“ stehen nur bei einem ⚠ in der Karte darunter (TF-ORG-22).
-3. Karte „Stand in ChurchTools“: sechs Zeilen (Gruppentyp, Rechte der Leitung, Wechsel-Gruppen, Wechseltage, Regeln,
-   Routinen). Nach „Einrichten“ in ChurchTools stehen alle auf „in Ordnung“, kein gelber Sammelhinweis.
+3. Karte „Stand in ChurchTools“: sieben Zeilen (Gruppentyp, Rechte der Leitung, Wechsel-Gruppen, Leitungen der
+   Wechsel-Gruppen, Wechseltage, Regeln, Routinen). Nach „Einrichten“ in ChurchTools stehen alle auf „in Ordnung“, kein gelber Sammelhinweis.
 4. In ChurchTools etwas verstellen (nur Test-Instanz, danach zurück): am Typ „Gruppenwechsel“ bei der Leiter-Rolle „Gruppeninfos
    sehen“ wegnehmen; eine Routine ausschalten; die Wartezeit einer Routine ändern; eine Regel in einer Kindergruppe von
    Hand dazuschreiben; eine Wechsel-Gruppe woanders hinhängen. Reiter neu laden: Die jeweilige Zeile zeigt „stimmt nicht“ mit

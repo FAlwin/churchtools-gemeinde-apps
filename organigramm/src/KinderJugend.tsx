@@ -92,11 +92,11 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
     setDaten({ art: 'laedt' });
     // Beide werfen nur, wenn man abgemeldet ist; alles andere kommt als `fehler` zurück.
     ladeFerien(einrichtung.einstellung, heute).then(setFerien, onAbgemeldet);
-    ladeKjDaten(einrichtung, (rolleId) => istLeitung(start.rollen, rolleId)).then(
+    ladeKjDaten(einrichtung, zugang, (rolleId) => istLeitung(start.rollen, rolleId)).then(
       setDaten,
       onAbgemeldet,
     );
-  }, [einrichtung, heute, start.rollen, onAbgemeldet]);
+  }, [einrichtung, zugang, heute, start.rollen, onAbgemeldet]);
   useEffect(laden, [laden]);
 
   /**
@@ -105,7 +105,9 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
    */
   const neuLesen = useCallback(async (): Promise<boolean> => {
     try {
-      const neu = await ladeKjDaten(einrichtung, (rolleId) => istLeitung(start.rollen, rolleId));
+      const neu = await ladeKjDaten(einrichtung, zugang, (rolleId) =>
+        istLeitung(start.rollen, rolleId),
+      );
       if (neu.art === 'fehler') return false;
       setDaten(neu);
       return true;
@@ -113,7 +115,7 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
       onAbgemeldet(e);
       return false;
     }
-  }, [einrichtung, start.rollen, onAbgemeldet]);
+  }, [einrichtung, zugang, start.rollen, onAbgemeldet]);
 
   const jahr = ferien.art === 'da' ? aktuellesWechseljahr(ferien.jahre, heute) : null;
   // Welche Wechseltage in den Regeln von ChurchTools stehen – nur für Leute mit „Berechtigungen verwalten“ (O9-F8):
@@ -286,6 +288,7 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
           einrichtung={einrichtung}
           regel={regel}
           jahr={jahr.jahr}
+          gruppen={daten.daten.gruppen}
           onGeschrieben={onGeschrieben}
         />
       )}

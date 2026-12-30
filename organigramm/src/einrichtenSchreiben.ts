@@ -77,6 +77,7 @@ import {
 import { teilnehmerRolleAus } from '@shared/organigramm/gruppenwechselSicht';
 import { elternAus, type OrgGruppe, type RohHierarchie } from '@shared/organigramm/gruppen';
 import { ctId, idAusAntwort } from '@shared/ct/ctId';
+import { ladeWechselTypen } from './ladeEinrichten';
 import { regelnLesen, statusAus } from './ladeEinrichtungStand';
 import type { EinrichtungVersioniert } from './gruppenwechselSpeicher';
 
@@ -285,6 +286,22 @@ export async function schreibeEinrichtung(e: Eingabe, a: Anschluss): Promise<Lau
     return gestoppt(`Die Einstellungen stimmen noch nicht: ${fehlerSoll[0]}`);
   if (!lage.gruppen)
     return gestoppt('Die Gruppen ließen sich gerade nicht lesen. Es wurde nichts verändert.', true);
+  // Die Nummern der Wechsel-Gruppen kommen aus dem Speicher der Erweiterung. Beschrieben wird nur, was in ChurchTools auch
+  // wirklich eine Wechsel-Gruppe ist – sonst bekäme eine fremde Gruppe unsere Regeln und Rechte (30.12.2026).
+  const eingetragen = lage.gruppen.gruppen.filter((x) =>
+    bisher?.wechselGruppen.some((w) => w.gruppeId === x.id),
+  );
+  const typen = eingetragen.length > 0 ? await ladeWechselTypen((p) => a.port.holen(p)) : null;
+  if (typen && !typen.ok)
+    return gestoppt(
+      'Die Gruppentypen ließen sich gerade nicht lesen. Es wurde nichts verändert.',
+      true,
+    );
+  const keine = eingetragen.filter((x) => x.typId === null || !typen?.wert.has(x.typId));
+  if (keine.length > 0)
+    return gestoppt(
+      `${keine.map((x) => `„${x.name}“`).join(', ')} ${keine.length === 1 ? 'ist als Wechsel-Gruppe eingetragen, hat' : 'sind als Wechsel-Gruppen eingetragen, haben'} in ChurchTools aber nicht den Gruppentyp „${WECHSEL_TYP_NAME}“. Es wurde nichts verändert. Bitte den Gruppentyp dort prüfen.`,
+    );
   const regelnSchreiben = e.art !== 'rechte';
   if (regelnSchreiben) {
     if (!lage.jahre)
@@ -296,7 +313,14 @@ export async function schreibeEinrichtung(e: Eingabe, a: Anschluss): Promise<Lau
       return gestoppt(
         'Der Ferienkalender nennt keine künftigen Sommerferien – es gäbe keine Wechseltage.',
       );
-    const fremd = fremdeRegeln(soll.einstellung.stufen, lage.regeln);
+    // Auch die Regeln der Wechsel-Gruppen werden ganz ersetzt – eine dort von Hand ergänzte ginge still verloren.
+    const regeln = new Map(lage.regeln);
+    for (const x of eingetragen)
+      regeln.set(x.id, lage.stand?.gruppen.get(x.id)?.regeln ?? { ok: false });
+    const fremd = fremdeRegeln(
+      [...soll.einstellung.stufen, ...eingetragen.map((x) => ({ gruppeId: x.id, name: x.name }))],
+      regeln,
+    );
     if (fremd.art === 'fremd')
       return gestoppt(
         `${fremd.gruppen.map((x) => `„${x.name}“`).join(', ')} ${fremd.gruppen.length === 1 ? 'hat' : 'haben'} schon eigene Regeln in ChurchTools – sie würden ersetzt. Bitte die Regeln dort ansehen.`,

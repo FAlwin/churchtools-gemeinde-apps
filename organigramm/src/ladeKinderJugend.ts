@@ -29,6 +29,7 @@ import {
   kjMitgliederAus,
   type GruppenStand,
   type KjDaten,
+  type KjZugang,
 } from '@shared/organigramm/gruppenwechselSicht';
 import type { RohMitglied } from '@shared/organigramm/mitglieder';
 import type { GruppenRechte } from '@shared/organigramm/rechte';
@@ -94,7 +95,7 @@ export type KjLadeStand =
  * einfach aus der Antwort fallen.
  */
 export async function ladeWechselRechte(
-  e: Einrichtung,
+  e: Pick<Einrichtung, 'wechselGruppen'>,
   holen: (gruppeId: number) => Promise<GruppenRechte> = ladeGruppenRechte,
 ): Promise<Map<number, GruppenRechte>> {
   const rechte = new Map<number, GruppenRechte>();
@@ -111,17 +112,19 @@ export async function ladeWechselRechte(
 }
 
 /**
- * Mitglieder aller Stufen und Wechsel-Gruppen, dann die Geburtstage der Kinder darin. Scheitern die Geburtstage
+ * Mitglieder der Stufen und Wechsel-Gruppen, die `zugang` braucht (`kjGruppen`), dann die Geburtstage der Kinder darin. Scheitern die Geburtstage
  * vorübergehend, scheitert alles – sonst stünden alle Kinder unter „Geburtstag fehlt“.
  */
 export async function ladeKjDaten(
   e: Einrichtung,
+  zugang: KjZugang,
   istLeitung: (rolleId: number | null) => boolean,
   holen?: (pfad: string) => Promise<RohMitglied[]>,
   personen: (ids: number[]) => Promise<PersonRoh[]> = personenRoh,
   rechteHolen?: (gruppeId: number) => Promise<GruppenRechte>,
 ): Promise<KjLadeStand> {
-  const je = await jeGruppeLaden(kjGruppen(e), (rows) => kjMitgliederAus(rows, istLeitung), holen);
+  const ids = kjGruppen(e, zugang);
+  const je = await jeGruppeLaden(ids, (rows) => kjMitgliederAus(rows, istLeitung), holen);
   const gruppen = new Map<number, GruppenStand>(
     [...je].map(([id, s]) => [
       id,
@@ -134,7 +137,10 @@ export async function ladeKjDaten(
   try {
     const [roh, rechte] = await Promise.all([
       kinder.size > 0 ? personen([...kinder]) : Promise.resolve([]),
-      ladeWechselRechte(e, rechteHolen),
+      ladeWechselRechte(
+        { wechselGruppen: e.wechselGruppen.filter((w) => ids.includes(w.gruppeId)) },
+        rechteHolen,
+      ),
     ]);
     return {
       art: 'da',

@@ -365,9 +365,11 @@ ohne sie raus.
 - **Die Stelle für den Text:** In der Vorlage muss `{{body}}` stehen. Dort kommt unser Text hinein. Fehlt es, käme die Mail ohne Text an.
   Solche Vorlagen lassen sich darum nicht wählen.
 - **Änderungen an der Vorlage gelten sofort,** auch für Veranstaltungen, die schon laufen.
-- **Vorlage gelöscht oder `{{body}}` entfernt:** Die Mails gehen weiter raus, dann ohne Vorlage. Das passiert, sobald jemand aus der Leitung
-  die Veranstaltung öffnet. Die Karte „Mails“ sagt es. Eine Vorlage, mit der schon eine Mail verschickt wurde, lässt ChurchTools nicht
-  mehr löschen.
+- **`{{body}}` nicht aus einer benutzten Vorlage entfernen.** Sonst bekommen Gäste Mails ohne unseren Text, also ohne Betrag und Link. Das
+  endet erst, wenn jemand die Veranstaltung öffnet, der die Mails bearbeiten und die Vorlagen der Gemeinde benutzen darf. Dann gehen die
+  Mails ohne Vorlage raus, und die Karte „Mails“ nennt den Grund.
+- **Vorlage gelöscht:** Auch dann nimmt die Erweiterung sie beim nächsten Öffnen von den Mails und sagt es auf der Karte. Eine Vorlage, mit
+  der schon eine Mail verschickt wurde, lässt ChurchTools nicht mehr löschen.
 - **Recht:** Zum Auswählen braucht ihr in ChurchTools das Recht, E-Mail-Vorlagen der Gemeinde zu benutzen (`use church html templates`).
   Ohne das Recht bleibt eine gewählte Vorlage bestehen, ihr könnt sie nur nicht ändern.
 - **Bitte nur hier ändern:** Was ihr in ChurchTools an diesen Mails ändert, ersetzt die Erweiterung beim nächsten Öffnen. Einzige Ausnahme:

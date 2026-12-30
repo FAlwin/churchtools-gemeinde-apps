@@ -992,7 +992,7 @@ aber keine E-Mail-Vorlagen der Gemeinde benutzen darf, und eine eigene Adresse z
    Vorlage raus. `{{body}}` wieder einsetzen, neu öffnen: Die Vorlage hängt wieder dran.
 9. Eine zweite Veranstaltung ohne Wahl: In ChurchTools eine Vorlage an die Bestätigung hängen, die Veranstaltung öffnen: Sie hängt nun an
    allen Mails, und im Fenster steht sie als gewählt.
-10. Eine neue Veranstaltung **wie eine frühere** anlegen und freigeben: Sie hat dieselbe Vorlage.
+10. Eine neue Veranstaltung **wie eine frühere** anlegen und freigeben: Sie hat dieselbe Vorlage. Ebenso eine aus **„Als Vorlage speichern“**.
 
 <details><summary>Technisches</summary>
 

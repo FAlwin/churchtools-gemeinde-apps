@@ -6,6 +6,7 @@ import * as R from './rundmail';
 import { SYSTEMFELDER, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { OHNE_EIGENEN_TEXT, type ZweiteMail, type ZweiteWann } from '@shared/anmeldung/ablaeufe';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { alsVorlage } from '@shared/anmeldung/vorlagenAblage';
 import {
   LoeschdatumVorbei,
   ablaeufeAbgleichen,
@@ -130,6 +131,8 @@ let gruppenStatus: number;
 let vorlagen: Map<number, string | 403 | 502>;
 /** ChurchTools übernimmt die Mail, aber nicht die Vorlage. */
 let vorlageSchlucken: boolean;
+/** Nicht gemessen, darum nachgestellt: ChurchTools lehnt jedes Schreiben mit Vorlage ab (Person ohne das Recht). */
+let vorlageVerboten: boolean;
 /** F7a: die Spalten der Gruppe (`/groups/{id}/memberfields`) – Nummer und Name in ChurchTools. */
 let spalten: { id: number; name: string }[];
 
@@ -190,6 +193,7 @@ beforeEach(() => {
   spalten = [];
   vorlagen = new Map();
   vorlageSchlucken = false;
+  vorlageVerboten = false;
   ct.ctAlleSeiten.mockImplementation(async (pfad: string) => {
     const m = /^\/routines\/(\d+)\/runs(\?with_potential_domain_objects=true)?$/.exec(pfad);
     if (!m) throw new Error(`unerwartet: ${pfad}`);
@@ -292,6 +296,7 @@ beforeEach(() => {
       }));
       for (const s of neu) {
         const nr = s.actionData?.templateId as number | undefined;
+        if (nr && vorlageVerboten) throw new ApiError(403, 'Forbidden');
         if (nr && !vorlagen.has(nr)) throw new ApiError(404, `HtmlTemplate ${nr} not found`);
         if (s.actionKey === 'send-member-email')
           s.actionData = { ...s.actionData, templateId: vorlageSchlucken ? null : (nr ?? null) };
@@ -1891,6 +1896,32 @@ describe('E-Mail-Vorlage der Gemeinde (G3)', () => {
     expect((await abgleichen()).vorlagenHinweis).toBe('unsichtbar');
     expect(geschrieben()).toEqual([]);
     expect(mails()[0].actionData.templateId).toBe(29);
+  });
+
+  it('lehnt ChurchTools das Schreiben mit Vorlage ab, fällt keine Mail aus: alles bleibt an und unverändert', async () => {
+    vorlagen.set(29, MIT);
+    einst({ mailVorlage: 29 });
+    await einrichten(zweite);
+    laeufe = [{ routine: routine('active').id, person: 'Lena', status: 'finished', schritt: null }];
+    const vorher = structuredClone([...routinen.values()]);
+    vorlagen.set(29, 403);
+    vorlageVerboten = true;
+    // Nur nachstarten (nichts anderes geändert), Text geändert, zweite Mail weg (Durchlass) – jeder Weg wirft.
+    await expect(einrichten()).rejects.toMatchObject({ status: 403 });
+    einst({ mailVorlage: 29, kontakt: 'neu@x.de' });
+    await expect(abgleichen()).rejects.toMatchObject({ status: 403 });
+    await expect(einrichten(null)).rejects.toMatchObject({ status: 403 });
+    expect([...routinen.values()]).toEqual(vorher);
+    expect(mails().every((s) => s.isEnabled && s.actionData.templateId === 29)).toBe(true);
+  });
+
+  it('eigene Vorlage („Als Vorlage speichern“): Die Wahl kommt in der neuen Veranstaltung bei den Mails an', async () => {
+    vorlagen.set(29, MIT);
+    const alt = einst({ mailVorlage: 29 });
+    const abzug = alsVorlage(alt);
+    ei.systemfelderNachziehen.mockResolvedValue({ ...abzug, termin: alt.termin });
+    await einrichten();
+    expect(new Set(haengt())).toEqual(new Set([29]));
   });
 
   it('ein Aussetzer beim Lesen der Vorlage ändert nichts', async () => {

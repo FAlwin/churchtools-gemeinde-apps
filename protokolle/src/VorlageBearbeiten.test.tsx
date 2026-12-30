@@ -83,6 +83,22 @@ describe('Fenster „Vorlage“', () => {
     await waitFor(() => expect(hinweis).toHaveBeenCalledWith('Vorlage gespeichert'));
   });
 
+  it('„Kommt jedes Mal“: an je normalem Punkt, nicht am festen; das Ausschalten geht ans Speichern', async () => {
+    await oeffnen('Teamtreffen');
+    const haken = () => screen.getAllByRole('checkbox', { name: /kommt jedes Mal/ });
+    expect(haken()).toHaveLength(3); // „Offene To-Dos“ ist fest
+    expect(screen.getByText(/Ausgeschaltete Punkte bietet das Freigeben/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Punkt 1 kommt jedes Mal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(m.vorlageSpeichern).toHaveBeenCalled());
+    expect(m.vorlageSpeichern.mock.calls[0][1].punkte.map((p) => p.jedesMal)).toEqual([
+      false,
+      true,
+      true,
+      true,
+    ]);
+  });
+
   it('während des Speicherns: X und „Abbrechen“ gesperrt (E6-O F5)', async () => {
     m.vorlageSpeichern.mockReturnValue(new Promise(() => {}));
     await oeffnen('Klausur');

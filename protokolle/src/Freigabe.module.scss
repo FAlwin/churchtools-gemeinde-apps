@@ -77,6 +77,25 @@
   font-size: 13.5px;
 }
 
+// Punkte ohne Notiz zum Vertagen (V2).
+.vertagen {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 14px;
+  overflow-wrap: anywhere;
+
+  h3 {
+    margin: 0;
+    font-size: 14.5px;
+  }
+
+  // Der Abschnitt hat seinen eigenen Abstand.
+  label {
+    margin-bottom: 0;
+  }
+}
+
 // Beitrag in der Gruppe (S6-2): Vorschau unter dem Häkchen – wie ein Beitrag, eingerückt unter den Haken.
 .vorschau {
   display: flex;

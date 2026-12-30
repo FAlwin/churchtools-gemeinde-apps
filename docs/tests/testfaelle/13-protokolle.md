@@ -1551,3 +1551,35 @@ nirgends doppelt.
 - **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt).
 
 </details>
+
+---
+
+### TF-PROT-43 · Freigeben: Punkte ohne Notiz vertagen, „Kommt jedes Mal“ in der Vorlage
+
+**Das brauchst du:** Ein Konto mit **Leitung** und Admin-Rechten und einen Entwurf, in dem ein Punkt leer ist. In der
+**Demo** ist das der Entwurf vom 21.10. mit „Bauvorhaben“ (in der Vorlage „Leitungssitzung“ ausgeschaltet, darunter
+steht nur der Satz aus der Vorlage – der zählt nicht als Notiz),
+„Schlüsselausgabe“ (nur mitgebrachte Notiz) und „Andacht & Gebet“ (kommt jedes Mal).
+
+**Das muss passieren:** Nur angehakte Punkte werden vertagt; angehakt ist von selbst nichts.
+
+1. Den Entwurf öffnen, **Freigeben**: Im Fenster steht „3 Punkte haben keine Notiz“ mit dem beim Öffnen
+   eingefügten Vorschlag „Gemeindefreizeit 2027 – Haus anfragen“, **Bauvorhaben** und
+   **Schlüsselausgabe** (darunter „nur Notizen vom letzten Mal“), alle **nicht angehakt**. „Andacht & Gebet“ fehlt.
+2. **Bauvorhaben** anhaken, **Freigeben**: Das Protokoll ist frei, hinter „Bauvorhaben“ steht **vertagt**, hinter
+   „Schlüsselausgabe“ nicht. In der nächsten Sitzung steht „Bauvorhaben“ unter den Vorschlägen.
+3. **Freigabe zurücknehmen**: Der Vermerk **vertagt** bleibt. Beim erneuten **Freigeben** steht unten „Schon vertagt:
+   Bauvorhaben“.
+4. **Einstellungen → Vorlagen → Leitungssitzung**: Je normalem Punkt steht „Kommt jedes Mal“, bei den festen Punkten
+   nicht. Bei „Andacht & Gebet“ ausschalten, **Speichern**, neu öffnen: Der Haken ist noch aus. Ein Entwurf mit leerem
+   „Andacht & Gebet“ bietet den Punkt jetzt beim Freigeben an. Danach wieder einschalten.
+5. Am **iPhone**: Fenster „Protokoll freigeben?“ und „Vorlage“ sind ganz zu sehen und lassen sich bis unten schieben.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `protokolle/src/useFreigabe.ts`, `protokolle/src/FreigabeFenster.tsx`, `protokolle/src/VorlageBearbeiten.tsx`, `shared/protokolle/vorlagen.ts`, `shared/protokolle/vertagen.ts`
+- **Automatisiert:** Fenster und Reihenfolge `protokolle/src/ProtokollSchreiben.test.tsx`, Regel „jedes Mal“ `shared/protokolle/vorlagen.test.ts`, Schalter `protokolle/src/VorlageBearbeiten.test.tsx`; **nur von Hand:** Aussehen, echtes ChurchTools
+- **Historie:** 30.12.2026 neu (Scheibe V2).
+
+</details>

@@ -353,7 +353,8 @@ describe('Nie eine Antwort verlieren', () => {
   it('ihre Uhr geht vor: Der Import gilt trotzdem, und ihr nächstes Speichern gewinnt wieder', async () => {
     const t = aufbau();
     const jetzt = t.port.jetzt;
-    t.port.jetzt = () => '2026-11-18T23:00:00.000Z';
+    // Ohne Millisekunden: als Text verglichen gälte 23:00:00.001Z als älter.
+    t.port.jetzt = () => '2026-11-18T23:00:00Z';
     await t.vorher(MUSIK, ANNA, antwort(1, 'ja'));
     t.port.jetzt = jetzt;
     expect(kurz(await t.los(auftrag(ANNA, 1, 'vielleicht', 'ja')))).toEqual(['ok']);
@@ -488,6 +489,8 @@ describe('Reihenfolge und Abbruch', () => {
       'ok',
       'angehalten',
     ]);
+    // Für die nächste Person wird nicht einmal mehr gelesen.
+    expect(t.ab.aufrufe.filter((x) => x.includes(String(BEN)))).toEqual([]);
   });
 
   it('angehalten beim Eintragen: Die begonnene Abwesenheit wird nachgelesen, danach kommt nichts mehr', async () => {

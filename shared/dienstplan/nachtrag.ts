@@ -57,12 +57,16 @@ function eintraegeAus(roh: unknown): Nachtraege {
   return aus;
 }
 
+/** Als Zeitpunkte verglichen, nicht als Text: `…00.001Z` steht im Text **vor** `…00Z`. Leer = nie. */
+export const istNeuer = (a: string, b: string): boolean =>
+  (Date.parse(a) || 0) > (Date.parse(b) || 0);
+
 /** Je Termin der neueste Eintrag; bei Gleichstand gilt die frühere Liste. */
 export function neuesteNachtraege(listen: readonly Nachtraege[]): Nachtraege {
   const aus: Nachtraege = {};
   for (const liste of listen)
     for (const [termin, e] of Object.entries(liste))
-      if (!aus[termin] || e.zeit > aus[termin].zeit) aus[termin] = e;
+      if (!aus[termin] || istNeuer(e.zeit, aus[termin].zeit)) aus[termin] = e;
   return aus;
 }
 
@@ -90,7 +94,7 @@ export function mitNachtraegen(
 ): Antworten {
   const aus = { ...grundlage.antworten };
   for (const [termin, { a, tag, zeit }] of Object.entries(nachtraege)) {
-    if (zeit <= grundlage.stand) continue;
+    if (!istNeuer(zeit, grundlage.stand)) continue;
     if (a === null) delete aus[termin];
     else aus[termin] = { ...aus[termin], a, tag };
   }
@@ -99,9 +103,8 @@ export function mitNachtraegen(
 
 /** `jetzt` – oder knapp nach dem spätesten der anderen Zeitpunkte: Die Uhr eines anderen Geräts kann vorgehen. */
 export function zeitNach(jetzt: string, andere: readonly string[]): string {
-  const letzter = andere.reduce((a, b) => (b > a ? b : a), '');
-  const ms = Date.parse(letzter);
-  return letzter < jetzt || Number.isNaN(ms) ? jetzt : new Date(ms + 1).toISOString();
+  const letzter = andere.reduce((a, b) => (istNeuer(b, a) ? b : a), '');
+  return istNeuer(jetzt, letzter) ? jetzt : new Date(Date.parse(letzter) + 1).toISOString();
 }
 
 const VERWEIGERT = 'ChurchTools erlaubt dir nicht, die Antworten dieser Dienstgruppe zu ändern.';
@@ -123,7 +126,7 @@ export async function nachtragSchreiben(
     const da = nachtraegeJePerson(await werteLesen(p, modul, kategorie)).get(person);
     const antworten = Object.fromEntries(
       Object.entries(neuesteNachtraege([neu, da?.eintraege ?? {}])).filter(
-        ([, e]) => e.tag >= o.heute && e.zeit > o.stand,
+        ([, e]) => e.tag >= o.heute && istNeuer(e.zeit, o.stand),
       ),
     );
     const text = JSON.stringify({ art: ART, fassung: FASSUNG, person, antworten } satisfies Ablage);

@@ -30,7 +30,7 @@ import type { Absence } from '../types/index';
 import { Angehalten, type Lauf } from '../ct/lauf';
 import type { CsvWert } from './csvImportWerte';
 import { grundAus, type EntwurfPort } from './entwuerfe';
-import { nachtragSchreiben, zeitNach, type Nachtraege } from './nachtrag';
+import { istNeuer, nachtragSchreiben, zeitNach, type Nachtraege } from './nachtrag';
 import {
   alleAntwortenLesen,
   geltenderStand,
@@ -295,7 +295,7 @@ async function personSchreiben(
     const andere = [gilt?.stand ?? '', gilt?.nachtraege?.[id]?.zeit ?? ''];
     if (gilt?.antworten[id]?.a === x.neu) ergebnis.set(x, { ok: true });
     // Die Person (oder ein anderer Planer) war inzwischen selbst da.
-    else if (andere.some((t) => t > zeit)) ergebnis.set(x, nein('geaendert'));
+    else if (andere.some((t) => istNeuer(t, zeit))) ergebnis.set(x, nein('geaendert'));
     else ergebnis.set(x, nein(fehler ?? 'nicht-angekommen'));
   }
   return true;

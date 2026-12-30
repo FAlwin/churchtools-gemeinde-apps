@@ -125,7 +125,12 @@ export function csvImportDemo(
       return e ? { status: 200, data: e } : null;
     }
     if (methode === 'GET') {
-      const fest = (antworten[url.pathname] as { data: unknown[] } | undefined)?.data ?? [];
+      // Dieselben wie in den Gruppen – der Import liest je Person, die Vorschau je Gruppe.
+      const fest = ['7', '9'].flatMap((g) =>
+        daten<{ person: { domainIdentifier: string } }[]>(`/api/groups/${g}/absences`).filter(
+          (x) => Number(x.person.domainIdentifier) === personId,
+        ),
+      );
       return { status: 200, data: [...fest, ...eigene] };
     }
     if (methode !== 'POST') return null;

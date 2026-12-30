@@ -219,6 +219,13 @@ export function AbsagenFrage({
           {h ? '; steht danach in der Aufschlüsselung' : ''}).
         </p>
       )}
+      {h?.zusammen && h.zusammen.teilbezahltCent > 0 && (
+        <p className={a.leise}>
+          Davon sind <b>{euroText(h.zusammen.teilbezahltCent)}</b> schon bezahlt, offen sind noch{' '}
+          <b>{euroText(h.betragCent - h.zusammen.teilbezahltCent)}</b>. Die Zahlung steht danach als
+          „offen“ da, der bezahlte Teil in der Aufschlüsselung.
+        </p>
+      )}
       {uebergabeAn && (
         <p className={a.leise}>
           Kontakt, Unterschrift und Zahlung stehen bisher bei {vor} – sie gehen an {uebergabeAn}.

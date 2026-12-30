@@ -68,8 +68,9 @@ async function nachruecken(
   if (plan.zahlung && f.betrag !== undefined && f.aufschluesselung !== undefined) {
     felder[f.betrag] = euroText(plan.zahlung.betragCent);
     felder[f.aufschluesselung] = plan.zahlung.aufschluesselung;
-    // Eine eigene Zahlung beginnt offen – wie bei einer neuen Anmeldung.
-    if (plan.zahlung.art === 'eigene') {
+    // Sie beginnt offen – wie bei einer neuen Anmeldung. Auch die der Anmeldung, wenn dort noch 0 € stand: Geerbt von
+    // einer bezahlten Absage wäre „bezahlt“ sonst schon angekreuzt.
+    if (plan.zahlung.beginntOffen) {
       if (f.bezahlt !== undefined) felder[f.bezahlt] = false;
       if (f.bezahltAm !== undefined) felder[f.bezahltAm] = null;
       if (f.zahlart !== undefined) felder[f.zahlart] = null;
@@ -84,14 +85,23 @@ async function nachruecken(
     if ((await mitglied(id, plan.personId)).groupMemberStatus !== 'active')
       throw new NichtUebernommen('das Nachrücken');
   } catch (x) {
-    await zuruecksetzen(id, new Map([[plan.personId, alteWerte(felder, vorher)]]));
+    await zuruecksetzen(id, new Map([[plan.personId, alteWerte(f, felder, vorher)]]));
     throw x;
   }
 }
 
-/** Was in den Feldern stand, bevor `felder` geschrieben wurden. */
-function alteWerte(felder: Feldwerte, vorher: Map<number, string | string[] | null>): Feldwerte {
-  return Object.fromEntries(Object.keys(felder).map((k) => [k, vorher.get(Number(k)) ?? null]));
+/** Was in den Feldern stand, bevor `felder` geschrieben wurden – „Bezahlt“ als `true`/`false`, wie gemessen. */
+function alteWerte(
+  f: OeffentlicheEinstellungen['ctFelder'],
+  felder: Feldwerte,
+  vorher: Map<number, string | string[] | null>,
+): Feldwerte {
+  return Object.fromEntries(
+    Object.keys(felder).map((k) => {
+      const w = vorher.get(Number(k)) ?? null;
+      return [k, Number(k) === f.bezahlt ? w === '1' : w];
+    }),
+  );
 }
 
 /** Felder zurückschreiben, so gut es geht – nach einem Fehler; der ursprüngliche Fehler wird danach gemeldet. */
@@ -126,7 +136,7 @@ async function absagen(
   const vorher = new Map<number, Feldwerte>();
 
   const schreiben = async (personId: number, felder: Feldwerte) => {
-    vorher.set(personId, alteWerte(felder, rohWerte(await mitglied(id, personId))));
+    vorher.set(personId, alteWerte(f, felder, rohWerte(await mitglied(id, personId))));
     await felderSchreiben(id, personId, felder, 'die Übergabe der Anmeldung');
   };
 
@@ -141,6 +151,13 @@ async function absagen(
     if (plan.haupt && f.betrag !== undefined && f.aufschluesselung !== undefined) {
       felder[f.betrag] = euroText(plan.haupt.betragCent);
       felder[f.aufschluesselung] = plan.haupt.aufschluesselung;
+    }
+    // Hatte sie schon eine eigene Zahlung, gilt der gemeinsame Stand – nicht der der Absagenden.
+    const z = plan.haupt?.zusammen;
+    if (z) {
+      if (f.bezahlt !== undefined) felder[f.bezahlt] = z.bezahlt;
+      if (f.bezahltAm !== undefined) felder[f.bezahltAm] = z.bezahltAm;
+      if (f.zahlart !== undefined) felder[f.zahlart] = z.zahlart;
     }
     await schreiben(plan.uebergabeAn, felder);
   } else if (plan.haupt && f.betrag !== undefined && f.aufschluesselung !== undefined) {

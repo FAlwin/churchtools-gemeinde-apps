@@ -669,8 +669,8 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
     „Bemerkungen“ zwischen „Geburtsdatum“ und „Allergien“. Gäste sehen genau diese Reihenfolge. Nur eine Regel bleibt: Eine
     Frage, von der eine Bedingung abhängt, steht vor der Frage mit der Bedingung. **Setzt du später „Weitere Personen“ oder
     „Kinder anmelden“ ein, ordnen sich die Fragen wieder in Blöcke**; die gemischte Reihenfolge wird nicht gemerkt. **Bei „Weitere Personen“ und „Kinder anmelden“ bleiben die Fragen je Person zusammen**, weil sie
-    für jede Person wiederholt werden. An dieser Grenze ist der Pfeil grau: Antippen nennt oben den Grund und, wenn es ihn
-    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen. Der Preis steht dann unter den Personen.
+    für jede Person wiederholt werden; der Preis bleibt dort unter den Personen. An dieser Grenze ist der Pfeil grau: Antippen nennt oben den Grund und, wenn es ihn
+    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen.
   - **Reihenfolge beim Aktualisieren** (nur bei gemischten Feldern wichtig): zuerst das Formular auf dem Webspace und „Anmelden“
     aktualisieren, dann „Anmeldungen“. Ein älteres Formular zeigt die Fragen in Blöcken, es geht nichts verloren. Ist
     „Anmeldungen“ noch in einem alten Tab offen und wird dort gespeichert, fällt die gemischte Reihenfolge weg: Tab vorher neu

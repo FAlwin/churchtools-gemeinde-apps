@@ -1,11 +1,7 @@
 import type { Reiter } from '@ui/bedienung/ReiterLeiste';
 import { buehnenWahlAus, type BuehnenWahl } from '@ui/buehne/buehnenWahl';
 import { erweiterungsLink } from '@ui/erweiterung/kuerzel';
-import {
-  ABLAUF_VORGABE,
-  type AblaufWahl,
-  type Fassung,
-} from '@shared/propresenter/buehne';
+import { ABLAUF_VORGABE, type AblaufWahl, type Fassung } from '@shared/propresenter/buehne';
 import {
   adresseFuer as adresseVon,
   reiterAusAdresse as ausAdresse,

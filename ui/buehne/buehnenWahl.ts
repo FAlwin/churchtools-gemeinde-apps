@@ -3,11 +3,7 @@
  * (`#/buehne?…`, `dienstplaner/src/reiter.ts`) und die Brücke (`/buehne?…`, `brueckenSeite.tsx`). Unbekannte Werte gelten wie
  * keine Angabe.
  */
-import {
-  ABLAUF_VORGABE,
-  type AblaufWahl,
-  type BuehnenInfos,
-} from '@shared/propresenter/buehne';
+import { ABLAUF_VORGABE, type AblaufWahl, type BuehnenInfos } from '@shared/propresenter/buehne';
 
 export interface BuehnenWahl extends AblaufWahl {
   /** Die feste Fassung; `null` = nach der Größe der Form. */

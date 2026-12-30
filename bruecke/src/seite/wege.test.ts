@@ -135,7 +135,8 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
       },
     },
     ppSuchen: () => Promise.resolve(null),
-    buehneDateien: () => Promise.resolve(Object.fromEntries(BUEHNEN_DATEIEN.map((n) => [n, btoa(n)]))),
+    buehneDateien: () =>
+      Promise.resolve(Object.fromEntries(BUEHNEN_DATEIEN.map((n) => [n, btoa(n)]))),
   };
   const routen = wege(u);
   const rufe = async (pfad: string, rumpf: unknown = {}): Promise<Antwort> => {

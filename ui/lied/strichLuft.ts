@@ -38,7 +38,7 @@ export interface Umzug {
 }
 
 /** So weit (mm) darf etwas über einen Block ragen, ohne zu rücken – das Umrechnen auf A4 und zurück verwischt den Rand. */
-const SPIEL = 0.4;
+const SPIEL = 0.25;
 /** So weit (mm) innerhalb des Rands kommt an, was rückt. */
 const INNEN = 0.5;
 
@@ -107,18 +107,18 @@ const blockBei = (b: readonly Block[], x: number, y: number) =>
   b.findIndex((k) => x >= k.x0 && x < k.x1 && y >= k.y0 && y < k.y1);
 
 /** Alles, was in keinem Block liegt (Bildpunkte) – steht dort nichts, ist beim Speichern nichts zu rücken. */
-export function nebenBloecken(
-  b: readonly Block[],
-  mm: number,
-  breite: number,
-  hoehe: number,
-): Rechteck[] {
-  const gross = mitSpiel(b, mm, breite, hoehe);
-  const { xs, ys } = raster(gross, breite, hoehe);
+export function nebenBloecken(b: readonly Block[], breite: number, hoehe: number): Rechteck[] {
+  const genau = b.map((k) => ({
+    x0: Math.floor(k.x0),
+    y0: Math.floor(k.y0),
+    x1: Math.min(breite, Math.ceil(k.x1)),
+    y1: Math.min(hoehe, Math.ceil(k.y1)),
+  }));
+  const { xs, ys } = raster(genau, breite, hoehe);
   const out: Rechteck[] = [];
   for (let j = 0; j + 1 < ys.length; j++)
     for (let i = 0; i + 1 < xs.length; i++)
-      if (blockBei(gross, xs[i], ys[j]) < 0)
+      if (blockBei(genau, xs[i], ys[j]) < 0)
         out.push({ x: xs[i], y: ys[j], w: xs[i + 1] - xs[i], h: ys[j + 1] - ys[j] });
   return out;
 }
@@ -168,23 +168,44 @@ function ausschnitt(bild: StrichBild, rechtecke: readonly Rechteck[], zelle: num
   return { x: g.x0, y: g.y0, bild: { width, height: g.y1 - g.y0, data } };
 }
 
-/** Der kürzeste Weg ganz in einen dieser Blöcke – erst nach der Höhe, dann seitlich (wie `rolleNachA4` für Texte). */
-function wegIn(r: Rahmen, ziele: readonly Block[], innen: number, breite: number) {
+/**
+ * Der kürzeste Weg ganz in einen dieser Blöcke – erst nach der Höhe, dann seitlich (wie `rolleNachA4` für Texte). Was so
+ * hoch oder breit ist wie der Block selbst, darf ihn ausfüllen (`spiel`).
+ */
+function wegIn(
+  r: Rahmen,
+  ziele: readonly Block[],
+  innen: number,
+  spiel: number,
+  /** Auch, was nicht passt: Es beginnt dann am Rand des Blocks und wird an dessen Ende beschnitten. */
+  zwang = false,
+) {
+  const achse = (von: number, bis: number, lo: number, hi: number, amRand: boolean) => {
+    // Am linken und oberen Rand der Rolle kein Abstand – ein Strich über die ganze Breite passte sonst nirgends.
+    const eng: [number, number] = [Math.ceil(amRand ? lo : lo + innen), Math.floor(hi - innen)];
+    const weit: [number, number] = [Math.floor(lo - spiel), Math.ceil(hi + spiel)];
+    const [a, e] = bis - von <= eng[1] - eng[0] ? eng : weit;
+    if (bis - von > e - a) return zwang ? Math.ceil(lo) - von : null;
+    return von < a ? a - von : bis > e ? e - bis : 0;
+  };
   let best: { dx: number; dy: number } | null = null;
   const kosten = (w: { dx: number; dy: number }) => Math.abs(w.dy) * 10_000 + Math.abs(w.dx);
   for (const k of ziele) {
-    // Am Seitenrand kein Abstand – ein Strich über die ganze Breite passte sonst nirgends.
-    const x0 = Math.ceil(k.x0 > 0 ? k.x0 + innen : 0);
-    const x1 = Math.floor(k.x1 < breite - 1 ? k.x1 - innen : breite);
-    const y0 = Math.ceil(k.y0 > 0 ? k.y0 + innen : 0);
-    const y1 = Math.floor(k.y1 - innen);
-    if (r.x1 - r.x0 > x1 - x0 || r.y1 - r.y0 > y1 - y0) continue;
-    const klemme = (von: number, bis: number, lo: number, hi: number) =>
-      von < lo ? lo - von : bis > hi ? hi - bis : 0;
-    const w = { dx: klemme(r.x0, r.x1, x0, x1), dy: klemme(r.y0, r.y1, y0, y1) };
-    if (!best || kosten(w) < kosten(best)) best = w;
+    const dx = achse(r.x0, r.x1, k.x0, k.x1, k.x0 <= 0);
+    const dy = achse(r.y0, r.y1, k.y0, k.y1, k.y0 <= 0);
+    if (dx === null || dy === null) continue;
+    if (!best || kosten({ dx, dy }) < kosten(best)) best = { dx, dy };
   }
   return best;
+}
+
+/** Die Blöcke auf dieser Höhe, sonst die nächsten darüber und darunter – damit nichts quer durchs Lied springt. */
+function nachbarn(b: readonly Block[], r: Rahmen): Block[] {
+  const daneben = b.filter((k) => k.y0 < r.y1 && k.y1 > r.y0);
+  if (daneben.length > 0) return daneben;
+  const oben = b.filter((k) => k.y1 <= r.y0).sort((p, q) => q.y1 - p.y1);
+  const unten = b.filter((k) => k.y0 >= r.y1).sort((p, q) => p.y0 - q.y0);
+  return [...oben.slice(0, 1), ...unten.slice(0, 1)];
 }
 
 /**
@@ -196,6 +217,7 @@ export function stricheAusDerLuft(bild: StrichBild, b: readonly Block[], mm: num
   const gross = mitSpiel(b, mm, bild.width, bild.height);
   const { xs, ys } = raster(gross, bild.width, bild.height);
   const innen = INNEN * mm;
+  const spiel = Math.max(2, SPIEL * mm);
   const out: Umzug[] = [];
 
   const zerlegt = (rechtecke: readonly Rechteck[]): Teil[] => {
@@ -231,7 +253,7 @@ export function stricheAusDerLuft(bild: StrichBild, b: readonly Block[], mm: num
 
   /** Als Ganzes in einen der Blöcke rücken; `false`, wenn es in keinen passt. */
   const ganz = (teile: readonly Teil[], ziele: readonly Block[]): boolean => {
-    const w = wegIn(vereint(teile.map((t) => t.rahmen)), ziele, innen, bild.width);
+    const w = wegIn(vereint(teile.map((t) => t.rahmen)), ziele, innen, spiel);
     if (w) out.push({ rechtecke: rechteckeVon(teile), ...w });
     return !!w;
   };
@@ -246,14 +268,11 @@ export function stricheAusDerLuft(bild: StrichBild, b: readonly Block[], mm: num
         daneben.some((k) => k.y1 <= t.rahmen.y0 + innen) &&
         daneben.some((k) => k.y0 >= t.rahmen.y1 - innen);
       if (quer && dazwischen) continue;
-      if (ganz([t], beruehrt) || ganz([t], b)) continue;
-      // Passt nirgends (kommt kaum vor): bündig in den größten Block, lieber am Rand beschnitten als weg.
-      const groesster = [...b].sort((p, q) => q.y1 - q.y0 - (p.y1 - p.y0))[0];
-      out.push({
-        rechtecke: t.rechtecke,
-        dx: Math.round(groesster.x0) - t.rahmen.x0,
-        dy: Math.round(groesster.y0) - t.rahmen.y0,
-      });
+      const nah = nachbarn(b, t.rahmen);
+      if (ganz([t], beruehrt) || ganz([t], nah) || ganz([t], b)) continue;
+      // Passt nirgends (kommt kaum vor): lieber am Ende des Nachbarn beschnitten als weg.
+      const w = wegIn(t.rahmen, nah, innen, spiel, true);
+      if (w) out.push({ rechtecke: t.rechtecke, ...w });
     }
   };
   const gruppen = (rechtecke: readonly Rechteck[], abstand: number): Rechteck[][] => {
@@ -271,7 +290,8 @@ export function stricheAusDerLuft(bild: StrichBild, b: readonly Block[], mm: num
     if (draussen.length === 0) return;
     if (beruehrt.length === 0) {
       if (teile.length > 1) {
-        if (!ganz(teile, b)) nurUeberstand(teile, false);
+        if (!ganz(teile, nachbarn(b, vereint(teile.map((t) => t.rahmen)))))
+          nurUeberstand(teile, false);
         return;
       }
       const [t] = teile;
@@ -310,9 +330,20 @@ export function stricheAusDerLuft(bild: StrichBild, b: readonly Block[], mm: num
 
   for (const g of strichGruppen(bild, mm)) {
     const { x0, y0, x1, y1 } = g.rahmen;
-    if (gross.some((k) => x0 >= k.x0 && x1 <= k.x1 && y0 >= k.y0 && y1 <= k.y1)) continue;
-    gruppe(zerlegt(g.rechtecke), false);
+    if (b.some((k) => x0 >= k.x0 && x1 <= k.x1 && y0 >= k.y0 && y1 <= k.y1)) continue;
+    const teile = zerlegt(g.rechtecke);
+    if (teile.length === 1 && teile[0].block >= 0) {
+      // Höchstens im Spiel über den Rand: Das ist verwischter Rand – außer das meiste steht dort (ein dünner Strich
+      // haarscharf neben dem Teil), das ginge beim Speichern verloren.
+      const k = b[teile[0].block];
+      const r = teile[0].rahmen;
+      const drin = (von: number, bis: number, lo: number, hi: number) =>
+        (Math.min(bis, hi) - Math.max(von, lo)) * 2 >= bis - von;
+      if (!drin(r.x0, r.x1, k.x0, k.x1) || !drin(r.y0, r.y1, k.y0, k.y1)) ganz(teile, [k]);
+      continue;
+    }
+    gruppe(teile, false);
   }
-  for (const t of frei.values()) if (!ganz([t], b)) nurUeberstand([t], false);
+  for (const t of frei.values()) if (!ganz([t], nachbarn(b, t.rahmen))) nurUeberstand([t], false);
   return out;
 }

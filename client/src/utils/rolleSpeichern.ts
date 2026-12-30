@@ -67,7 +67,13 @@ function a4Leinwand(breite: number): HTMLCanvasElement {
 
 type RollenBild = CanvasImageSource & { width: number; height: number };
 
-function leinwandAus(bild: RollenBild, x = 0, y = 0, w = bild.width, h = bild.height) {
+/** iOS gibt den Speicher von Leinwänden spät frei und deckelt ihn – darum gleich leeren. */
+function freigeben(c: HTMLCanvasElement) {
+  c.width = 0;
+  c.height = 0;
+}
+
+function leinwandAus(bild: RollenBild, x: number, y: number, w: number, h: number) {
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
@@ -76,17 +82,23 @@ function leinwandAus(bild: RollenBild, x = 0, y = 0, w = bild.width, h = bild.he
 }
 
 /**
- * Die Rolle, wie sie gespeichert wird: Was in der Luft steht, ist an seinen Teil gerückt. Steht dort nichts – der
- * Normalfall –, kommt `rolle` selbst zurück; nur die Luft wird dafür angesehen, nicht das ganze (große) Bild.
+ * Die Rolle, wie sie gespeichert wird, wenn etwas in der Luft steht: an seinen Teil gerückt, auf einer eigenen Leinwand
+ * (danach `freigeben`). `null` = dort steht nichts, der Normalfall – dafür wird nur die Luft angesehen, nicht das große Bild.
  */
-function ausDerLuft(rolle: RollenBild, liste: Streifen[]): RollenBild {
+function ausDerLuft(rolle: RollenBild, liste: Streifen[]): HTMLCanvasElement | null {
   const { width, height } = rolle;
   const mm = width / PAGE_W;
   const b = bloecke(liste, height, mm);
-  const luft = nebenBloecken(b, mm, width, height);
-  if (!luft.some((r) => hatInhalt(leinwandAus(rolle, r.x, r.y, r.w, r.h)))) return rolle;
-  const c = leinwandAus(rolle);
-  const ctx = c.getContext('2d')!;
+  const steht = nebenBloecken(b, width, height).some((r) => {
+    const probe = leinwandAus(rolle, r.x, r.y, r.w, r.h);
+    const etwas = hatInhalt(probe);
+    freigeben(probe);
+    return etwas;
+  });
+  if (!steht) return null;
+  const c = leinwandAus(rolle, 0, 0, width, height);
+  const ctx = c.getContext('2d');
+  if (!ctx) return null;
   const umzuege = stricheAusDerLuft(ctx.getImageData(0, 0, width, height), b, mm);
   // Erst alles wegnehmen, dann aus dem Original an die neue Stelle – ein Umzug darf keinen anderen überschreiben.
   for (const u of umzuege) for (const r of u.rechtecke) ctx.clearRect(r.x, r.y, r.w, r.h);
@@ -116,7 +128,8 @@ export async function stricheZurueck(
 ): Promise<void> {
   let quelle: RollenBild;
   const bild = await bildLaden(rolle);
-  if (bild) quelle = ausDerLuft(bild, liste);
+  const gerueckt = bild && ausDerLuft(bild, liste);
+  if (bild) quelle = gerueckt ?? bild;
   else {
     // Leere Rolle in derselben Größe – die Kerne werden dann einfach geleert.
     const leer = document.createElement('canvas');
@@ -135,6 +148,7 @@ export async function stricheZurueck(
     kerneAufSeite(ctx, quelle, liste, seite, c.width);
     stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz);
   });
+  if (gerueckt) freigeben(gerueckt);
 }
 
 /**

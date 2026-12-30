@@ -218,17 +218,40 @@ describe('stricheAusDerLuft', () => {
     // Auf derselben Höhe, nur nach links.
     expect(daneben.umzuege).toHaveLength(1);
     expect(daneben.umzuege[0].dy).toBe(0);
-    // Eine Linie über die ganze Breite passt in keinen Streifen: Sie steht danach trotzdem am Teil.
-    const linie = speichern(zwei, [5, v1.y1 + 3, 200, 1]);
-    expect(hoehen(linie.nachher)).not.toBeNull();
+  });
+
+  it('zwei Spalten: breiter als der Streifen – bleibt an den Nachbarteilen, springt nie quer durchs Lied', () => {
+    const zwei = rolle(2);
+    const [vor, letzter] = zwei.mm.slice(-2);
+    const luft = letzter.y0 - vor.y1;
+    for (const form of [
+      [5, vor.y1 + 3, 200, 1],
+      [5, letzter.y0 - 4, 200, 3],
+      // Rechts daneben, den ganzen Teil entlang.
+      [150, vor.y0 - 2, 1, vor.y1 - vor.y0 + 4],
+    ] as R[]) {
+      const { umzuege, nachher } = speichern(zwei, form);
+      expect(umzuege.length).toBeGreaterThan(0);
+      for (const u of umzuege) expect(Math.abs(u.dy) / MM).toBeLessThan(luft + 5);
+      const [y0, y1] = hoehen(nachher)!;
+      expect(y1 - y0).toBeGreaterThan(form[3] - 6);
+    }
+  });
+
+  it('ein dünner Strich haarscharf neben dem Teil verschwindet nicht im Spiel', () => {
+    for (const y of [V1.y1 + 0.05, V2.y0 - 0.5]) {
+      const { vorher, nachher } = speichern(eine, [80, y, 20, 0.5]);
+      expect(flaeche(vorher)).toBeGreaterThan(0);
+      expect(flaeche(nachher)).toBe(flaeche(vorher));
+    }
   });
 });
 
 describe('nebenBloecken', () => {
-  it('deckt genau das ab, was nicht in einem Block (samt Spiel) liegt', () => {
+  it('deckt genau das ab, was nicht in einem Block liegt', () => {
     const { px, hoehe } = rolle(2);
-    const felder = nebenBloecken(px, MM, PAGE_W * MM, hoehe * MM);
-    for (let y = 2; y < hoehe * MM; y += 7)
+    const felder = nebenBloecken(px, PAGE_W * MM, hoehe * MM);
+    for (let y = 2; y < hoehe * MM; y++)
       for (let x = 2; x < PAGE_W * MM; x += 13) {
         const tief = px.some((k) => x >= k.x0 && x < k.x1 && y >= k.y0 && y < k.y1);
         const n = felder.filter(
@@ -237,7 +260,7 @@ describe('nebenBloecken', () => {
         if (tief) expect(n).toBe(0);
         else {
           const nah = px.some(
-            (k) => x >= k.x0 - 4 && x < k.x1 + 4 && y >= k.y0 - 4 && y < k.y1 + 4,
+            (k) => x >= k.x0 - 1 && x < k.x1 + 1 && y >= k.y0 - 1 && y < k.y1 + 1,
           );
           if (!nah) expect(n).toBe(1);
         }

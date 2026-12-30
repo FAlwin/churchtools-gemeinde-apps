@@ -87,8 +87,9 @@ export function mehrPunkte(
           .map((k) => recht(schluessel, `${text}: ${k.name}`, k.id));
 
   return lagen.flatMap((l): Punkt[] => {
-    const rolle = namen.rolle(l.gruppe, l.rolle);
-    if (l.planer.length === 0 || rolle === null) return [];
+    if (l.planer.length === 0) return [];
+    // Ohne Namen ist die Rolle nur gerade nicht lesbar – Gelöschte hat die App vorher herausgenommen. Der Punkt bleibt sichtbar.
+    const rolle = namen.rolle(l.gruppe, l.rolle)?.name ?? `Rolle ${l.rolle}`;
     const punkt = (art: MehrArt, was: string, zweck: string, rechte: FremdesRecht[]): Punkt[] =>
       // Ohne ein einziges Recht wäre der Punkt immer „in Ordnung“.
       rechte.length === 0
@@ -97,7 +98,7 @@ export function mehrPunkte(
             {
               art: 'rechte',
               id: `${art}:${l.rolle}`,
-              titel: `${was}: „${rolle.name}“ in „${namen.gruppe(l.gruppe)}“`,
+              titel: `${was}: „${rolle}“ in „${namen.gruppe(l.gruppe)}“`,
               zweck,
               ziel: { art: 'group_role', id: l.rolle },
               gruppe: l.gruppe,

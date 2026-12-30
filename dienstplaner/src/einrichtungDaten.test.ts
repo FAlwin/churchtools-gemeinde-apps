@@ -433,6 +433,19 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     expect((await gespeichert()).mehr).toEqual(ABLAUF);
   });
 
+  it('eine Rolle ist gelöscht: kein Punkt; ihre Rollen sind nur nicht lesbar: Der Punkt bleibt', async () => {
+    await demo('einrichten');
+    await lauf(mitMehr(ABLAUF), [], true, true);
+    const ids = async () => (await ladePruefung(start)).befunde.map((b) => b.punkt.id);
+    anders = {
+      '/api/groups/7/roles': (d) => (d as { id: number }[]).filter((r) => r.id !== 719),
+    };
+    expect(await ids()).toContain('ablauf:716');
+    expect(await ids()).not.toContain('abwesenheiten:719');
+    anders = { '/api/groups/7/roles': () => new Response('{}', { status: 403 }) };
+    expect(await ids()).toEqual(expect.arrayContaining(['ablauf:716', 'abwesenheiten:719']));
+  });
+
   it('Demo „einrichtenmehr“: gespeichert, und genau die Ablaufvorlagen fehlen', async () => {
     await demo('einrichtenmehr');
     expect(await ladePruefung(start)).toMatchObject({ ohneAuswahl: false, neu: false });

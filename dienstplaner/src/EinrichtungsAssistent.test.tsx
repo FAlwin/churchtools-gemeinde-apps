@@ -121,6 +121,19 @@ describe('„Wer darf noch mehr?“', () => {
     });
   });
 
+  it('Rollen gerade nicht lesbar: Die gespeicherte Wahl geht beim Speichern nicht verloren', async () => {
+    const mehr = { abwesenheiten: { rollen: [71] } };
+    const s = stand({ mehr });
+    s.gruppen.get(7)!.rollen = [];
+    await oeffnen(s);
+    expect(
+      teil(ABWESEND).getByRole<HTMLInputElement>('checkbox', { name: 'Rolle 71' }).checked,
+    ).toBe(true);
+    await klick(weiter());
+    await klick(screen.getByRole('button', { name: 'Fertig' }));
+    expect(vi.mocked(einrichten).mock.calls[0][0].auswahl.mehr).toEqual(mehr);
+  });
+
   it('niemand gewählt: speichert „niemand“ und prüft trotzdem alle Punkte', async () => {
     await oeffnen(stand());
     await klick(weiter());

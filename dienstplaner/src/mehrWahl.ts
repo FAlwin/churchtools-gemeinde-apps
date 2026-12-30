@@ -15,10 +15,12 @@ export function planendeGruppen(s: EinrichtungsStand): PlanendeGruppe[] {
   const namen = namenAus(s);
   const je = new Map<number, PlanendeGruppe>();
   for (const l of rollenLagen(s.auswahl, namen)) {
-    const rolle = namen.rolle(l.gruppe, l.rolle);
-    if (l.planer.length === 0 || rolle === null) continue;
+    if (l.planer.length === 0) continue;
     const g = je.get(l.gruppe) ?? { id: l.gruppe, name: namen.gruppe(l.gruppe), rollen: [] };
-    g.rollen.push(rolle);
+    // Ohne Namen ist die Rolle nur gerade nicht lesbar: Sie bleibt stehen, sonst ginge die Wahl beim Speichern verloren.
+    g.rollen.push(
+      namen.rolle(l.gruppe, l.rolle) ?? { id: l.rolle, name: `Rolle ${l.rolle}`, leitung: false },
+    );
     je.set(l.gruppe, g);
   }
   return [...je.values()];

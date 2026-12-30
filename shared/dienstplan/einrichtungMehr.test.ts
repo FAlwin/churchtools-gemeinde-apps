@@ -108,9 +108,6 @@ describe('Punkte', () => {
   it('eine Rolle, die nicht (mehr) plant, bekommt keinen', () => {
     expect(punkte({ abwesenheiten: { rollen: [72] } })).toEqual([]);
   });
-  it('eine Rolle, die es nicht mehr gibt, bekommt keinen', () => {
-    expect(punkte(ALLES, KALENDER, { ...NAMEN, rolle: () => null })).toEqual([]);
-  });
   it('gelöschter Kalender: nur der Rest; ist keiner übrig, kein Punkt ohne Rechte', () => {
     const infos = (kalender: number[]) => punkte({ infos: { rollen: [71], kalender } });
     expect(infos([2, 9]).flatMap(fremde)).toMatchObject([{ dataId: 2 }]);

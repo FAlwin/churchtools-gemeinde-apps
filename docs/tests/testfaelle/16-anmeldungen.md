@@ -1223,6 +1223,35 @@ Erweiterung ändert an den Feldern nichts.
 
 </details>
 
+### TF-ANM-41 · Listen als Excel-Datei
+
+**Das brauchst du:** Eine Veranstaltung (**nie live**), die etwas kostet, mit mehreren Anmeldungen, eine davon auf der Warteliste. Eine Person
+hat als Bemerkung `=1+1` eingetragen und eine Telefonnummer mit führender Null. Excel am Rechner, dazu ein iPhone oder iPad.
+
+**Das muss passieren:** Die Datei öffnet sich ohne Warnung und zeigt dasselbe wie die Liste. Zahlen lassen sich summieren, Texte bleiben
+genau so, wie sie eingegeben wurden.
+
+1. **⋯ → Druckliste**, Spalten „Alter“, „Geburtsdatum“, „Telefon“ und „Bemerkungen“ anhaken, unter „Datei“ **Excel**, **Herunterladen**.
+2. In Excel öffnen: keine Reparatur-Meldung. Die Kopfzeile ist fett, bleibt beim Scrollen stehen und hat Filterknöpfe.
+3. Die Telefonnummer beginnt mit 0. Bei der Bemerkung steht `=1+1`, nicht 2 – auch nach Doppelklick in die Zelle und Enter.
+4. Alter und Geburtsdatum stehen rechts in der Zelle; nach Geburtsdatum sortieren geht. Summe und Stand bleiben dabei unten.
+5. Zurück in der Druckliste **Auch Warteliste** wählen und noch einmal herunterladen: Es gibt die Spalte „Abschnitt“ mit „Warteliste“.
+6. Die Liste „Zahlungen“ als Excel: Die Beträge lassen sich mit SUMME zusammenzählen.
+7. In der Tabelle **Je Person** wählen, eine Spalte ausblenden, filtern und sortieren, dann **⋯ → Als Excel herunterladen**: Spalten, Zeilen und
+   Reihenfolge sind dieselben, unten steht der Filter.
+8. Dasselbe in den Reitern „Warteliste“ und „Abgesagt“.
+9. Am iPhone oder iPad: Druckliste → Excel → **Teilen …** öffnet das Teilen-Menü mit der Datei, **Herunterladen** legt sie in „Dateien“ ab. Sie
+   lässt sich in Numbers öffnen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/dateien/excel.ts`, `shared/anmeldung/excelListe.ts`, `shared/anmeldung/zellTexte.ts`, `ui/teilen/excel.ts`, `anmeldungen/src/DrucklisteFenster.tsx`, `anmeldungen/src/AnmeldungenReiter.tsx`
+- **Automatisiert:** ja für Inhalt und Aufbau der Datei – `excel.test.ts` (beide), `excelListe.test.ts`, `AnmeldungenReiter.excel.test.tsx`. Von Hand bleiben das Öffnen in Excel und Numbers und das Teilen am iPhone und iPad
+- **Historie:** neu am 30.12.2026 (H2)
+
+</details>
+
 ### TF-ANM-42 · Zahlungen beim Nachrücken und Absagen
 
 **Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**), eine Wegwerf-Veranstaltung mit Warteliste und einem festen Preis je Person,

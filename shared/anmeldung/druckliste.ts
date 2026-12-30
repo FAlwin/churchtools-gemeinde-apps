@@ -25,13 +25,21 @@ import { euroText, kannEtwasKosten } from './preis';
 import { zahlungTitel } from './zahlung';
 import { EINVERSTANDEN_ZEILE } from './senden';
 
-/** Eine Zeile der Tabelle – oder eine Zwischenüberschrift (z. B. „Warteliste“). */
-export type DruckZeile = { zellen: string[] } | { abschnitt: string };
+/**
+ * Eine Zeile der Tabelle – oder eine Zwischenüberschrift (z. B. „Warteliste“). `tage`: je Zelle der Tag, wie er gespeichert
+ * ist (`tagRoh`), für die Excel-Datei; fehlt, wo keine Spalte einen Tag zeigt.
+ */
+export type DruckZeile = { zellen: string[]; tage?: (string | null)[] } | { abschnitt: string };
 
 export interface DruckTabelle {
   /** Über der Tabelle, fett – z. B. die Zahlen für die Küche. */
   oben?: string;
   kopf: string[];
+  /**
+   * Je Spalte ihr Schlüssel im Katalog, leer = nur Text – daran erkennt die Excel-Datei Zahlen und Beträge
+   * (`excelListe.ts`). Ohne: alles Text.
+   */
+  schluessel?: string[];
   zeilen: DruckZeile[];
   /** Unter der Tabelle, z. B. „8 mit Platz · 2 auf der Warteliste“. */
   summe: string;
@@ -208,6 +216,28 @@ export function frageWert<T>(
   return lesen(f, jePerson && p ? p.werte : x.einmal, e.ctFelder);
 }
 
+/** **Der Tag hinter einer Zelle**, wie er gespeichert ist (`YYYY-MM-DD`) – `null`, wenn die Spalte keinen Tag zeigt. */
+export function tagRoh(
+  e: OeffentlicheEinstellungen,
+  s: string,
+  x: ListenAnmeldung,
+  p: ListenPerson | null,
+): string | null {
+  const f = listenFragen(e).find((y) => frageSchluessel(y) === s);
+  const roh =
+    s === 'geburtstag'
+      ? p?.geburtstag
+      : s === 'am'
+        ? x.angemeldetAm
+        : f?.typ === 'date'
+          ? frageAntwortRoh(e, f, x, p)
+          : null;
+  return /^\d{4}-\d{2}-\d{2}/.exec(roh ?? '')?.[0] ?? null;
+}
+
+/** Steht in der Summe, wenn die Warteliste fehlt – die Excel-Datei sagt es anders (`excelListe.ts`). */
+export const NICHT_GEDRUCKT = '(nicht gedruckt)';
+
 const deutsch = new Intl.Collator('de', { sensitivity: 'base' });
 const vergleich = (x: string, y: string) => deutsch.compare(x, y);
 
@@ -228,6 +258,7 @@ function personenZeilen(
   reihe: (u: Eintrag, w: Eintrag) => number,
   zellen: (x: ListenAnmeldung, p: ListenPerson) => string[],
   nur: (x: ListenAnmeldung, p: ListenPerson) => boolean = () => true,
+  tage: (x: ListenAnmeldung, p: ListenPerson) => (string | null)[] = () => [],
 ): { zeilen: DruckZeile[]; mitPlatz: number; wartend: number; summe: string } {
   // Reihenfolge der Liste = Reihenfolge der Anmeldungen.
   const alle = liste.flatMap((x, i) => x.personen.map((p) => ({ x, p, i })));
@@ -235,17 +266,21 @@ function personenZeilen(
   const wartend = alle
     .filter((y) => y.p.status === 'wartet')
     .sort((u, w) => (u.p.warteplatz ?? 999) - (w.p.warteplatz ?? 999));
+  const zeile = (y: Eintrag) => {
+    const t = tage(y.x, y.p);
+    return { zellen: zellen(y.x, y.p), ...(t.some(Boolean) ? { tage: t } : {}) };
+  };
   const zeilen: DruckZeile[] = [...mitPlatz]
     .sort(reihe)
     .filter((y) => nur(y.x, y.p))
-    .map((y) => ({ zellen: zellen(y.x, y.p) }));
+    .map(zeile);
   const gedruckteWartende = wartend.filter((y) => nur(y.x, y.p));
   if (mitWarteliste && gedruckteWartende.length > 0) {
     zeilen.push({ abschnitt: 'Warteliste' });
     for (const y of gedruckteWartende) {
-      const z = zellen(y.x, y.p);
-      if (y.p.warteplatz) z[0] = `${y.p.warteplatz}. ${z[0]}`;
-      zeilen.push({ zellen: z });
+      const z = zeile(y);
+      if (y.p.warteplatz) z.zellen[0] = `${y.p.warteplatz}. ${z.zellen[0]}`;
+      zeilen.push(z);
     }
   }
   const teile = [`${mitPlatz.length} mit Platz`];
@@ -253,7 +288,7 @@ function personenZeilen(
     teile.push(
       mitWarteliste
         ? `${wartend.length} auf der Warteliste`
-        : `${wartend.length} auf der Warteliste (nicht gedruckt)`,
+        : `${wartend.length} auf der Warteliste ${NICHT_GEDRUCKT}`,
     );
   return {
     zeilen,
@@ -279,12 +314,17 @@ export function teilnehmerTabelle(
     } else if (wahl.sortierung === 'anmeldung') return u.i - w.i;
     return nachName(u, w);
   };
-  const { zeilen, summe } = personenZeilen(liste, mitWarteliste, reihe, (x, p) => [
-    nameVon(p),
-    ...spalten.map((s) => teilnehmerZelle(e, s.schluessel, x, p)),
-  ]);
+  const { zeilen, summe } = personenZeilen(
+    liste,
+    mitWarteliste,
+    reihe,
+    (x, p) => [nameVon(p), ...spalten.map((s) => teilnehmerZelle(e, s.schluessel, x, p))],
+    undefined,
+    (x, p) => [null, ...spalten.map((s) => tagRoh(e, s.schluessel, x, p))],
+  );
   return {
     kopf: ['Name', ...spalten.map((s) => s.titel)],
+    schluessel: ['', ...spalten.map((s) => s.schluessel)],
     zeilen,
     summe,
     ...(zaehlen ? { zaehlung: antwortZaehlung(e, liste, wahl.spalten, mitWarteliste) } : {}),
@@ -449,6 +489,7 @@ export function kuecheTabelle(
   return {
     oben: zahlen.join(' · '),
     kopf: ['Name', ...(mitAlter ? ['Alter'] : []), 'Hinweis'],
+    schluessel: ['', ...(mitAlter ? ['alter'] : []), ''],
     // Eine leere Tabelle sähe auf Papier nach einem Fehler aus (echter Test 23.10.2026: niemand hatte etwas angegeben).
     zeilen:
       f && mitHinweis === 0
@@ -567,6 +608,7 @@ export function zahlungenTabelle(
   const z = listenZahlen(e, gedruckt);
   return {
     kopf: ['Anmeldung', 'Wofür', 'Betrag', 'Bezahlt'],
+    schluessel: ['', '', 'betrag', ''],
     zeilen,
     summe: [
       `${euroText(z.eingegangenCent + z.offenCent)} zusammen`,

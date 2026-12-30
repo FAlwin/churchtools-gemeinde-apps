@@ -275,7 +275,7 @@ describe('„⋯“-Menü der Liste (B7, E24)', () => {
 
   it('„Von Hand“ ist der eine grüne Knopf, kein Eintrag im Menü; die Leiste hat keinen blauen Knopf', () => {
     zeigen(fertig());
-    expect(punkte()).toEqual(['Spalten', 'Druckliste', 'Rundmail']);
+    expect(punkte()).toEqual(['Spalten', 'Druckliste', 'Als Excel herunterladen', 'Rundmail']);
     expect(screen.getByRole('button', { name: 'Von Hand' })).toBeTruthy();
   });
 
@@ -316,7 +316,7 @@ describe('„⋯“-Menü der Liste (B7, E24)', () => {
   it('ohne Recht: kein „Von Hand“, kein „Rundmail“ – Spalten und Druckliste bleiben', () => {
     zeigen(fertig(), 10, false, false);
     expect(screen.queryByRole('button', { name: 'Von Hand' })).toBeNull();
-    expect(punkte()).toEqual(['Spalten', 'Druckliste']);
+    expect(punkte()).toEqual(['Spalten', 'Druckliste', 'Als Excel herunterladen']);
   });
 
   it('ohne Anmeldungen: kein Menü, wo nichts zu tun ist', () => {
@@ -351,7 +351,7 @@ describe('Tabelle (U2-1)', () => {
     for (const k of spaltenKoepfe()) expect(k.getAttribute('title')).toBe(k.textContent);
     // Druckliste und Rundmail liegen im „⋯“-Menü (B7), jeder Eintrag mit Linien-Symbol und Wort.
     fireEvent.click(screen.getByRole('button', { name: 'Mehr zur Liste' }));
-    for (const name of ['Spalten', 'Druckliste', 'Rundmail'])
+    for (const name of ['Spalten', 'Druckliste', 'Als Excel herunterladen', 'Rundmail'])
       expect(screen.getByRole('menuitem', { name }).querySelector('svg')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mehr zur Liste' }));
     const summe = screen.getAllByRole('row').at(-1)!.textContent;
@@ -1924,6 +1924,7 @@ describe('Filter über die Spaltenüberschrift (R2)', () => {
       expect(screen.getAllByRole('menuitem').map((m) => m.textContent)).toEqual([
         'Spalten dieser Ansicht',
         'Druckliste (nur diese 3)',
+        'Als Excel herunterladen',
       ]);
       // Spalten umstellen geht – nur hier, bis die Seite neu lädt.
       fireEvent.click(screen.getByRole('menuitem', { name: 'Spalten dieser Ansicht' }));

@@ -32,15 +32,7 @@ import {
 import { euroText } from '@shared/anmeldung/preis';
 import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 import { aufGelesenen, mitEigenenFeldern } from '@shared/anmeldung/eigeneFelder';
-import { tagPunkt } from '@shared/ct/datum';
-import {
-  ampelDerAnmeldung,
-  ampelDerPerson,
-  ampelTon,
-  ampelZelle,
-  nachweisArtVon,
-  type AmpelFall,
-} from '@shared/anmeldung/nachweisAmpel';
+import { ampelDerAnmeldung, ampelDerPerson, nachweisArtVon } from '@shared/anmeldung/nachweisAmpel';
 import { nachweisLageBauen } from '@shared/anmeldung/nachweisAmpelLage';
 import { grenzLage, nachrueckText } from '@shared/anmeldung/begrenzung';
 import { wartendeVon } from '@shared/anmeldung/bewegung';
@@ -50,12 +42,6 @@ import {
   type Absage,
   type ListenAnmeldung,
 } from '@shared/anmeldung/liste';
-import {
-  ZUGANG_ERKLAERUNG,
-  ZUGANG_TEXT,
-  ZUGANG_TON,
-  type ZugangZustand,
-} from '@shared/anmeldung/zugangStatus';
 import type { GeladenerStand } from './mitglieder';
 import { spaltenInGruppen } from './spaltenGruppen';
 import {
@@ -92,6 +78,7 @@ import {
 import { FilterChips } from '@ui/bedienung/SpaltenFilter';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { AnmeldungenTabelle } from './AnmeldungenTabelle';
+import { AmpelZelle, ZahlungPille, ZugangZelle } from './TabellenZellen';
 import { SpaltenFilterFenster } from './SpaltenFilterFenster';
 import { AnsichtFenster, type AnsichtFensterArt, type SpaltenAuswahl } from './AnsichtFenster';
 import { SpaltenFenster } from './SpaltenFenster';
@@ -107,6 +94,11 @@ import { VonHandFenster } from './VonHandFenster';
 import { ZurueckFenster } from './ZurueckFenster';
 import { RundmailFenster } from './RundmailFenster';
 import { DrucklisteFenster } from './DrucklisteFenster';
+import { druckDateiname } from '@shared/anmeldung/druckliste';
+import { datumUhrText } from '@shared/ct/zeit';
+import { downloadExcel } from '@ui/teilen/excel';
+import { tabelleExcel } from '@shared/anmeldung/excelListe';
+import { erstBeimNachruecken, personText, warteText } from '@shared/anmeldung/zellTexte';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
@@ -125,55 +117,6 @@ export type MitgliederZustand =
   | { art: 'fehler'; text: string }
   | { art: 'verboten' }
   | { art: 'fertig'; stand: GeladenerStand };
-
-/**
- * **Eine Zelle der Nachweis-Spalte** (N3d): Etikett in der Farbe des Werts, „nicht nötig“ leise ohne Etikett, ein Wert, der noch
- * nicht feststeht (der Stand lädt), als „…“. „Läuft vor Ende ab“ nennt beim Darüberfahren den Tag. Nie das Ergebnis.
- */
-function AmpelZelle({ fall, leise }: { fall: AmpelFall | null; leise: string }) {
-  if (!fall) return <small className={leise}>…</small>;
-  const ton = ampelTon(fall.wert);
-  if (ton === null) return <small className={leise}>{ampelZelle(fall)}</small>;
-  const tag = fall.bis ? tagPunkt(fall.bis) : null;
-  const title = !tag
-    ? undefined
-    : fall.wert === 'abgelaufen'
-      ? `abgelaufen seit ${tag}`
-      : fall.wert === 'laeuftAb'
-        ? `gültig bis ${tag}`
-        : undefined;
-  return (
-    <Etikett ton={ton} title={title}>
-      {ampelZelle(fall)}
-    </Etikett>
-  );
-}
-
-/** **Eine Zelle der Spalte „Zugang zu ChurchTools“** (L5): je Zustand ein Etikett, ohne Zustand „–“. */
-function ZugangZelle({ zustaende, leise }: { zustaende: ZugangZustand[]; leise: string }) {
-  if (zustaende.length === 0) return <small className={leise}>–</small>;
-  return (
-    <>
-      {zustaende.map((z) => (
-        <Etikett key={z} ton={ZUGANG_TON[z]} title={ZUGANG_ERKLAERUNG[z]}>
-          {ZUGANG_TEXT[z]}
-        </Etikett>
-      ))}
-    </>
-  );
-}
-
-function ZahlungPille({ x, kostet }: { x: ListenAnmeldung; kostet: boolean }) {
-  if (!kostet || x.betragCent === null || x.betragCent <= 0) return null;
-  if (x.bezahlt)
-    return (
-      <Etikett ton="gruen">
-        ✓ {x.zahlart ?? 'bezahlt'}
-        {x.bezahltAm ? ` ${kurz(x.bezahltAm)}` : ''}
-      </Etikett>
-    );
-  return x.zahlungOffen ? <Etikett ton="rot">offen</Etikett> : null;
-}
 
 /**
  * **Bereich „Anmeldungen“** (A7-1, seit U2-1 als Tabelle, Entwurf `u2-tabelle-v1`) – Reiter Alle / Zahlung offen /
@@ -433,6 +376,45 @@ export function AnmeldungenReiter({
     ? imReiter.filter((x) => passtAnmeldung(e, filterAktiv, x))
     : liste;
   const fuerDruck = gefiltert ? gefilterteListe(e, imReiter, filterAktiv) : liste;
+  const zeilenGezeigt = (basis === 'abgesagt' ? absageZeilen : jePerson ? personenGezeigt : zeilen)
+    .length;
+  /** Die Tabelle, wie sie gerade zu sehen ist (H2) – Reiter, Spalten, Filter, Suche und Sortierung. */
+  const alsExcel = () => {
+    const name =
+      aktiveAnsicht?.name ??
+      {
+        alle: jePerson ? 'Personen' : 'Anmeldungen',
+        offen: 'Zahlung offen',
+        warte: 'Warteliste',
+        abgesagt: 'Abgesagt',
+      }[basis];
+    const notizen = [
+      ...(filterBeschreibung ? [`Gefiltert: ${filterBeschreibung}`] : []),
+      ...(suche.trim() ? [`Gesucht: „${suche.trim()}“`] : []),
+      veranstaltung,
+      `Stand ${datumUhrText(new Date())}`,
+    ];
+    const absage = absageSpalten.filter((x) => x.schluessel !== 'zurueck');
+    downloadExcel(
+      basis === 'abgesagt'
+        ? {
+            name,
+            kopf: absage.map((x) => x.titel),
+            zeilen: absageZeilen.map((b) => absage.map((x) => absageWert(x.schluessel, b))),
+            notizen,
+          }
+        : tabelleExcel(
+            e,
+            spalten,
+            jePerson ? personenGezeigt : zeilen.map((x) => ({ x, p: null })),
+            {
+              name,
+              notizen,
+            },
+          ),
+      druckDateiname(veranstaltung, name),
+    );
+  };
   // Das „⋯“-Menü der Liste (R6, B7): was vorher drei Knöpfe nebeneinander waren.
   const stelle = aktiveAnsicht ? ansichten.indexOf(aktiveAnsicht) : -1;
   // In einer eigenen Ansicht oben „Diese Ansicht“ (Entwurf): umbenennen, Spalten, verschieben, löschen – mit Recht.
@@ -503,6 +485,15 @@ export function AnmeldungenReiter({
             symbol: <Icon name="drucker" size={16} />,
             onClick: () => setDruck(true),
             trenner: dieseAnsicht.length > 0,
+          },
+        ]
+      : []),
+    ...(zeilenGezeigt > 0
+      ? [
+          {
+            label: 'Als Excel herunterladen',
+            symbol: <Icon name="download" size={16} />,
+            onClick: () => alsExcel(),
           },
         ]
       : []),
@@ -727,18 +718,14 @@ export function AnmeldungenReiter({
           <span className={a.personen}>
             {x.personen.map((p) => (
               <span key={p.personId} className={a.p}>
-                {p.vor}
-                {p.alter !== null && ` ${p.alter}`}
-                {p.status === 'wartet' && (
-                  <Etikett ton="blau">Warteliste{p.warteplatz ? ` ${p.warteplatz}` : ''}</Etikett>
-                )}
+                {personText(p)}
+                {p.status === 'wartet' && <Etikett ton="blau">{warteText(p)}</Etikett>}
               </span>
             ))}
           </span>
         );
       case 'betrag':
-        // Alle warten: Das Formular schreibt „0,00 €“ – gezahlt wird erst beim Nachrücken (22.10.2026).
-        return x.personen.every((p) => p.status === 'wartet') && !x.betragCent ? (
+        return erstBeimNachruecken(x) ? (
           <small className={a.leise}>beim Nachrücken</small>
         ) : x.betragCent !== null ? (
           euroText(x.betragCent)
@@ -776,11 +763,7 @@ export function AnmeldungenReiter({
   const personZelle = (k: string, y: PersonZeile): ReactNode => {
     switch (k) {
       case 'status':
-        return y.p.status === 'wartet' ? (
-          <Etikett ton="blau">Warteliste{y.p.warteplatz ? ` ${y.p.warteplatz}` : ''}</Etikett>
-        ) : (
-          'Platz'
-        );
+        return y.p.status === 'wartet' ? <Etikett ton="blau">{warteText(y.p)}</Etikett> : 'Platz';
       case 'nr':
       case 'betrag':
       case 'bezahlt':
@@ -808,21 +791,22 @@ export function AnmeldungenReiter({
     // Wer ändern darf, sieht wie bisher, was ein Klick tut.
     ...(darf ? [{ schluessel: 'zurueck', titel: '', zahl: true }] : []),
   ];
-  const absageZelle = (k: string, b: Absage): ReactNode => {
+  const absageWert = (k: string, b: Absage): string => {
     switch (k) {
       case 'name':
         return b.name;
-      case 'nr': {
-        const nr = nrFeld === undefined ? undefined : b.werte[nrFeld];
-        return nr ? <span className={v.nr}>{nr}</span> : strich;
-      }
+      case 'nr':
+        return (nrFeld === undefined ? undefined : b.werte[nrFeld]) ?? '';
       case 'abgesagt':
         return `${absageText(b)}${b.warVorher === 'wartet' ? ' · stand auf der Warteliste' : ''}`;
-      case 'zurueck':
-        return <small className={a.leise}>Zurückholen</small>;
       default:
-        return gehoertZu(b)?.wer ?? strich;
+        return gehoertZu(b)?.wer ?? '';
     }
+  };
+  const absageZelle = (k: string, b: Absage): ReactNode => {
+    if (k === 'zurueck') return <small className={a.leise}>Zurückholen</small>;
+    const text = absageWert(k, b);
+    return text ? k === 'nr' ? <span className={v.nr}>{text}</span> : text : strich;
   };
 
   const leer = (text: string) =>

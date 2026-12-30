@@ -73,7 +73,7 @@ Organigramm öffnen, bekommen dieselben:
 
 | Recht                                               | Was das Organigramm zeigt |
 | --------------------------------------------------- | :-----------------------: |
-| Die Erweiterung sehen (`view`) – gilt für die ganze |             ✓             |
+| Die ganze Erweiterung sehen (`view`)                |             ✓             |
 | Kategorien sehen (`view custom category`)           |             ✓             |
 | Daten in Kategorie sehen (`view custom data`)       |             ✓             |
 | Daten in Kategorie erstellen (`create custom data`) |             –             |
@@ -89,17 +89,20 @@ Organigramm zeigt“, nie an „-- Alle --“.
 Die Erweiterung kann nichts, was die Person in ChurchTools nicht auch selbst dürfte – sie arbeitet mit deren
 Sitzung. **Ein eigenes Rechte-System gibt es nicht.** Gemessen an der Test-Instanz (19. und 22.10.2026):
 
-| Wer                             | Sieht / darf                                                                                | Woher (ChurchTools)                           |
-| ------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------------- |
-| alle mit Zugang zur Erweiterung | die Gruppen, die ChurchTools ihnen zeigt, und den Baum                                      | Erweiterung „Organigramm“ sehen               |
-| wer einrichten darf             | „Einstellungen“ → „Einrichtung“, sonst nichts zusätzlich (ab v1.1.0)                        | „Berechtigungen verwalten“                    |
-| Mitglied einer Gruppe           | deren Mitglieder **und die aller Untergruppen** – nicht die der Obergruppe                  | Mitgliedschaft (Rechte wirken nur nach unten) |
-| Leitung einer Gruppe            | Personen aufnehmen, Rollen ändern (O6) – **nicht** austragen, umhängen oder Gruppen anlegen | Rolle mit Leitung                             |
-| Leitung einer Gruppe            | Reiter Personen und Hinweise für diese Gruppe **samt Untergruppen** (O3)                    | Rolle mit Leitung                             |
-| Gruppen-Admin                   | alle Personen und Hinweise (O3); umhängen und anlegen (O5); alles an Mitgliedern (O6)       | „Gruppen verwalten“ / „Gruppen bearbeiten“    |
-| Gruppen-Admin                   | „Einstellungen“: was das Organigramm für alle zeigt (O7b-7)                                 | „Gruppen verwalten“ + Rechte der Kategorie    |
-| Leitung einer Kindergruppe      | Reiter „Kinder & Jugend“ → „Meine Gruppe“ (O9-2)                                            | Rolle mit Leitung + Rechte am Gruppentyp      |
-| Bereichsleitung Kinder & Jugend | Reiter „Kinder & Jugend“ → „Übersicht“ über alle Stufen (O9-2); Admins ebenso               | Leitung der Bereichsgruppe der Einrichtung    |
+| Wer                                       | Sieht / darf                                                                                                                     | Woher (ChurchTools)                                                           |
+| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| alle mit Zugang zur Erweiterung           | die Gruppen, die ChurchTools ihnen zeigt, und den Baum                                                                           | Erweiterung „Organigramm“ sehen                                               |
+| wer einrichten darf                       | „Einstellungen“ → „Einrichtung“ (ab v1.1.0) und den Reiter „Kinder & Jugend“ samt „Einrichtung“ (O9-5c), sonst nichts zusätzlich | „Berechtigungen verwalten“                                                    |
+| Mitglied einer Gruppe                     | deren Mitglieder **und die aller Untergruppen** – nicht die der Obergruppe                                                       | Mitgliedschaft (Rechte wirken nur nach unten)                                 |
+| Leitung einer Gruppe                      | Personen aufnehmen, Rollen ändern (O6) – **nicht** austragen, umhängen oder Gruppen anlegen                                      | Rolle mit Leitung                                                             |
+| Leitung einer Gruppe                      | Reiter Personen und Hinweise für diese Gruppe **samt Untergruppen** (O3)                                                         | Rolle mit Leitung                                                             |
+| Gruppen-Admin                             | alle Personen und Hinweise (O3); umhängen und anlegen (O5); alles an Mitgliedern (O6)                                            | „Gruppen verwalten“ (`administer groups`)                                     |
+| wer nur bestimmte Gruppen bearbeiten darf | genau diese umhängen und lösen                                                                                                   | „Gruppen bearbeiten“ (`edit group`, je Gruppentyp `edit groups of grouptype`) |
+| wer Gruppen eines Typs anlegen darf       | Untergruppen dieser Typen – unter Gruppen, die man auch bearbeiten darf                                                          | `create groups of grouptype`                                                  |
+| wer Mitgliedschaften bearbeiten darf      | Mitglieder aufnehmen, Rolle ändern, austragen                                                                                    | `edit group memberships`                                                      |
+| Gruppen-Admin                             | „Einstellungen“: was das Organigramm für alle zeigt (O7b-7)                                                                      | „Gruppen verwalten“ + Rechte der Kategorie                                    |
+| Leitung einer Kindergruppe                | Reiter „Kinder & Jugend“ → „Meine Gruppe“ (O9-2)                                                                                 | Rolle mit Leitung + die Rechte unter „Rechte am Gruppentyp der Kindergruppen“ |
+| Bereichsleitung Kinder & Jugend           | Reiter „Kinder & Jugend“ → „Übersicht“ über alle Stufen (O9-2); Admins ebenso                                                    | Leitung der Bereichsgruppe der Einrichtung                                    |
 
 Seit #915 Scheibe C können Gruppen-Admins zusätzlich begrenzen, wie viel **Personen ohne Leitung** von den Personen
 sehen (Abschnitt „Was das Organigramm für alle zeigt“). Das ist **nur eine Anzeige-Regel**: Die Tabelle oben bleibt
@@ -295,7 +298,8 @@ ChurchTools:
   Bedienung – sie bricht bei Bedarf um, der Name wird nicht mehr von ihr verdrängt.
 - Es gilt dasselbe wie im Baum: Was Gruppen-Admins für alle ausgeblendet haben, fehlt auch hier.
 - Wer nicht alle Mitglieder sehen darf, sieht dort „Mitglieder nicht sichtbar“ – „gesucht“ steht nur, wo wirklich
-  niemand eingetragen ist.
+  niemand eingetragen ist. Antwortet ChurchTools für eine Gruppe gerade nicht, heißt es „Mitglieder gerade nicht geladen“ und
+  bei den Zahlen „(nicht alle geladen)“.
 - **Neue Gliederung | Heute** (ab O7-4, nur Gruppen-Admins mit einem Plan): Oben in der Präsentation umschalten. Sie
   beginnt mit der **neuen Gliederung** – neue Gruppen und neue Namen aus dem Plan, Gruppen, die archiviert werden,
   fehlen. Neue Gruppen haben noch niemanden („Mitarbeitende gesucht“). Wer kein Gruppen-Admin ist oder wenn es keinen
@@ -671,10 +675,10 @@ bis jemand sie aufhebt. Der Schalter speichert sofort und liest nach; **„Rück
 - **Ab dem Wechseltag** gibt es keinen Schalter mehr: Dann kommt die Ausnahme zu spät, das Kind ist schon in der neuen
   Gruppe. Den Schalter gibt es nur für Kinder, die in diesem Jahr dran wären.
 - **Ausnahme vom letzten Jahr:** Wurde der Status **vor dem Wechseltag des Vorjahres** gesetzt (Tag in der Zeit der
-  Gemeinde), zeigt der Reiter einen gelben Chip „Ausnahme vom letzten Jahr“, die Gruppenseite einen gelben Hinweis,
+  Gemeinde), zeigt der Reiter einen Chip „Ausnahme vom letzten Jahr“, die Gruppenseite einen gelben Hinweis,
   und das Fenster nennt den Wechseltag, falls man sie aufhebt. Eine Ausnahme, die die Bereichsleitung in diesem Jahr
   schon vor der Ankündigung einträgt, gehört zu diesem Jahr. Den Wechseltag des Vorjahres liest der Reiter aus dem
-  Ferienkalender (geladen ab 1. Januar des Vorjahres); fehlt er dort, wird nichts gelb.
+  Ferienkalender (geladen ab 1. Januar des Vorjahres); fehlt er dort, gibt es keinen Hinweis.
 - **Fehler:** Es wird nie etwas von selbst wiederholt. Fehlt das Recht, steht ChurchTools' Meldung im Fenster;
   antwortet ChurchTools nicht, steht „Gerade nicht gespeichert“, und der Stand bleibt wie er war.
 
@@ -686,8 +690,9 @@ Erweiterung beim ersten Speichern anlegt. Darin stehen nur die Änderungen gegen
 Umbenennen, Archivieren) und wer zuletzt gespeichert hat. Alles andere liegt in ChurchTools.
 
 > **Rechte der Kategorie** (wie beim Dienstplaner gemessen): Wer die Kategorie anlegt, bekommt sofort alle Rechte
-> darauf. Danach in ChurchTools den **anderen Gruppen-Admins** die Rechte auf die Kategorie „Plan“ geben: **Daten
-> sehen** und **Daten anlegen, ändern, löschen** – sonst niemandem.
+> darauf. Danach in ChurchTools den **anderen Gruppen-Admins** die Rechte auf die Kategorie „Plan“ geben: **Kategorien
+> sehen**, **Daten sehen** und **Daten anlegen, ändern, löschen** – sonst niemandem. Ohne „Kategorien sehen“ steht dort „Noch
+> kein Plan“, obwohl es einen gibt.
 >
 > **Vorsicht:** ChurchTools nimmt dasselbe Kürzel zweimal an. Sieht ein Admin die Kategorie nur nicht, weil ihm das
 > Sehrecht fehlt, legt sein erstes Speichern eine zweite an. Deshalb zuerst die Rechte geben. Gibt es doch zwei, nimmt
@@ -729,5 +734,5 @@ Wechsel-Gruppe und die Fristen (Ankündigung, Aufnahme). Die Wechseltage selbst 
 jedes Mal aus dem Ferienkalender. Lesen: ob er fehlt, nicht lesbar ist oder gerade nicht gelesen werden konnte, siehe „Einrichtung (O9-5c)“. Geschrieben wird er von
 „Einrichten“ und „Stufen ändern“ (O9-5d, siehe „Schreiben (O9-5d)“): mit der gelesenen Version, nie über den Wert eines anderen.
 
-> **Rechte dieser Kategorie:** **Daten sehen** brauchen alle Kinder-Leitungen und die Bereichsleitung (am Gruppentyp,
+> **Rechte dieser Kategorie:** **Kategorien sehen** und **Daten sehen** brauchen alle Kinder-Leitungen und die Bereichsleitung (am Gruppentyp,
 > siehe oben); ändern nur Admins.

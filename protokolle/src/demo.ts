@@ -34,6 +34,7 @@ import { praefix } from '@shared/protokolle/tabellenZeile';
 import { neuerToDoVorschlag, vorschlagAblehnen } from '@shared/protokolle/todoVorschlag';
 import { plusTage } from '@shared/ct/datum';
 import { gemeindeZeitzone, heuteImKalender, ortszeitAus } from '@shared/ct/zeit';
+import { punktVertagen } from '@shared/protokolle/vertagen';
 import { ablehnen, NAECHSTE, neuerVorschlag, VORGEMERKT } from '@shared/protokolle/vorschlaege';
 import type { Block } from '@shared/protokolle/dokument';
 import { schnappschussWert } from '@shared/protokolle/anwesenheit';
@@ -181,6 +182,26 @@ function protokollWerte(
       type: 'termin',
       props: { datum: '2027-01-15' },
       content: t('Anmeldung zur Freizeit öffnet'),
+      children: [],
+    },
+    // V1a: „Technik“ und dieser Punkt wurden hier vertagt (die Vorschläge dazu stehen bei `DEMO_VERTAGT`).
+    {
+      id: 's-p5',
+      type: 'heading',
+      props: { level: 1 },
+      content: t('Saal streichen'),
+      children: [],
+    },
+    {
+      id: 's-n1',
+      type: 'bulletListItem',
+      content: t('Farbmuster hängen im Foyer.'),
+      children: [],
+    },
+    {
+      id: 's-n2',
+      type: 'bulletListItem',
+      content: t('Angebot vom Maler steht noch aus.'),
       children: [],
     },
     // Ein freigegebenes Protokoll mit der Reihe: Die Reihe lässt sich trotzdem bearbeiten und übertragen (sie liegt in „Mitarbeit“).
@@ -918,6 +939,29 @@ const DEMO_VORSCHLAEGE = [
   },
 ];
 
+/**
+ * V1a: zwei im September vertagte Punkte, offen für den Entwurf – „Saal streichen“ schon zum zweiten Mal. Das Ziel ist
+ * ausdrücklich der Entwurf: „nächste Sitzung“ fände ihn nicht, sein Tag liegt je nach Heute schon zurück.
+ */
+const DEMO_VERTAGT = (
+  [
+    ['s-p2', 'Technik', 1],
+    ['s-p5', 'Saal streichen', 2],
+  ] as const
+).map(([punkt, titel, mal]) => {
+  const v = punktVertagen(undefined, {
+    gruppe: 11,
+    sitzung: 'demo-sept',
+    beginn: '2026-09-09T17:00:00Z',
+    punkt,
+    titel,
+    vorschlaege: [],
+    ich: { person: 7, name: 'Johann Becker' },
+    am: '2026-09-09T19:00:00Z',
+  });
+  return { ...v, ziel: ENTWURF_ZIEL, vertagt: { ...v.vertagt!, mal } };
+});
+
 /** Der Termin-Baustein, der in der Demo schon im Kalender steht (Reiter „Termine“, W14) – Gemeindeleitung, ganztägig. */
 const DEMO_TERMIN_DRIN = { sitzung: 'demo-entwurf', block: 'd-t4', kalenderTermin: 160 };
 
@@ -1137,6 +1181,7 @@ function speicherAnlegen(fall: string): Speicher {
                 JEDER_AUFGABE,
                 ...W8B_LEITUNG,
                 ...DEMO_VORSCHLAEGE,
+                ...DEMO_VERTAGT,
                 DEMO_REIHE,
                 // W14: „Bibel-Action-Tag“ steht schon im Gemeindeleitung-Kalender (ganztägig).
                 neuerTerminStand(

@@ -115,6 +115,7 @@ export function ProtokollNeu({
       : null;
   const { laden, anfang, auswahl } = useAnfangWahl({
     modul,
+    mitarbeit: gruppe?.mitarbeit ?? null,
     protokolle: d.protokolle,
     teile: d.teile,
     beginn: z?.beginn ?? (jetzt ?? new Date()).toISOString(),

@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Fragment, StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from '@shared/types/index';
 import { speicherFehler } from '../utils/speicherFehler';
 
@@ -91,29 +92,33 @@ function zeige(
     siteGeladen?: boolean;
     /** Zusätzliche Eigenschaften, die die Seite NICHT mehr kennt (alte Aufrufer) – sie müssen wirkungslos bleiben. */
     alt?: object;
+    streng?: boolean;
   } = {},
 ) {
   const onToggleWake = vi.fn();
   const onLogout = vi.fn();
   const onReplayIntro = vi.fn();
+  const Huelle = p.streng ? StrictMode : Fragment;
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MitSeite
-        site={SITE}
-        siteGeladen={p.siteGeladen ?? true}
-        theme="light"
-        themePref="system"
-        setThemePref={vi.fn()}
-        wakePref={false}
-        onToggleWake={onToggleWake}
-        isAdmin={p.isAdmin ?? false}
-        canUseGlobalNotes={p.canUseGlobalNotes ?? false}
-        userName="Alwin Friesen"
-        onLogout={onLogout}
-        onReplayIntro={onReplayIntro}
-        {...p.alt}
-      />
-    </QueryClientProvider>,
+    <Huelle>
+      <QueryClientProvider client={new QueryClient()}>
+        <MitSeite
+          site={SITE}
+          siteGeladen={p.siteGeladen ?? true}
+          theme="light"
+          themePref="system"
+          setThemePref={vi.fn()}
+          wakePref={false}
+          onToggleWake={onToggleWake}
+          isAdmin={p.isAdmin ?? false}
+          canUseGlobalNotes={p.canUseGlobalNotes ?? false}
+          userName="Alwin Friesen"
+          onLogout={onLogout}
+          onReplayIntro={onReplayIntro}
+          {...p.alt}
+        />
+      </QueryClientProvider>
+    </Huelle>,
   );
   return { onToggleWake, onLogout, onReplayIntro };
 }
@@ -127,6 +132,12 @@ afterEach(() => vi.unstubAllGlobals());
 describe('Einstellungen – Aufbau', () => {
   it('zeigt Überschrift, Gemeinde, Konto, die Bereiche und am iPad „Aussehen“', () => {
     zeige();
+    expect(screen.getByRole('button', { name: /^Aussehen/ }).getAttribute('aria-current')).toBe(
+      'true',
+    );
+    expect(
+      screen.getByRole('button', { name: /^Liedblatt/ }).getAttribute('aria-current'),
+    ).toBeNull();
     expect(screen.getByRole('heading', { name: 'Einstellungen' })).toBeTruthy();
     expect(screen.getByText('ECG Donrath')).toBeTruthy();
     expect(screen.getByText('Angemeldet als Alwin Friesen')).toBeTruthy();
@@ -486,5 +497,41 @@ describe('Einstellungen – Live mitschalten (LK2)', () => {
     expect(schalter.getAttribute('aria-pressed')).toBe('true');
     expect(localStorage.getItem('worship:live-mitschalten')).toBe('1');
     localStorage.removeItem('worship:live-mitschalten');
+  });
+});
+
+describe('Einstellungen – vom breiten Fenster auf Handybreite gedreht', () => {
+  /** `matchMedia`, das sich während des Tests umstellen lässt. */
+  function drehbar() {
+    let schmal = false;
+    const hoerer = new Set<() => void>();
+    vi.stubGlobal('matchMedia', () => ({
+      get matches() {
+        return schmal;
+      },
+      addEventListener: (_: string, f: () => void) => hoerer.add(f),
+      removeEventListener: (_: string, f: () => void) => hoerer.delete(f),
+    }));
+    return (s: boolean) => {
+      schmal = s;
+      act(() => hoerer.forEach((f) => f()));
+    };
+  }
+
+  it('holt den Verlaufseintrag genau einmal nach, „Zurück“ führt zur Übersicht (StrictMode)', async () => {
+    const drehe = drehbar();
+    const push = vi.spyOn(window.history, 'pushState');
+    zeige({ streng: true });
+    bereich('Liedblatt');
+    expect(push).not.toHaveBeenCalled();
+    drehe(true);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(window.history.state).toEqual({ einstellungenBereich: 'liedblatt' });
+    drehe(false);
+    drehe(true);
+    expect(push).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /^Aussehen/ })).toBeNull();
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Aussehen/ })).toBeTruthy());
   });
 });

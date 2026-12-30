@@ -206,9 +206,21 @@ export function EinstellungenFenster({
         Damit es bei allen gilt, brauchen sie in ChurchTools an der Kategorie „Was das Organigramm
         zeigt“ zwei Rechte: „Kategorien sehen“ und „Daten sehen“.{' '}
         {onEinrichtungGeschrieben
-          ? 'Ob sie da sind, steht unten unter „Einrichtung“.'
+          ? 'Ob sie da sind, steht unter „Einrichtung“.'
           : 'Setzen kann sie, wer „Berechtigungen verwalten“ darf, hier unter „Einrichtung“.'}
       </p>
+      {onEinrichtungGeschrieben && (
+        <KlickZeile
+          className={styles.zurEinrichtung}
+          pfeil="weiter"
+          onClick={() => setEinrichtung(true)}
+        >
+          <span>
+            Einrichtung
+            <small>Wer das Organigramm öffnen darf, Ablage und Rechte prüfen</small>
+          </span>
+        </KlickZeile>
+      )}
       <div className={fenster.abschnitt}>
         <h3>Gruppentypen</h3>
         <p className={fenster.leise}>
@@ -283,18 +295,6 @@ export function EinstellungenFenster({
           </p>
         )}
       </div>
-      {onEinrichtungGeschrieben && (
-        <KlickZeile
-          className={styles.zurEinrichtung}
-          pfeil="weiter"
-          onClick={() => setEinrichtung(true)}
-        >
-          <span>
-            Einrichtung
-            <small>Wer das Organigramm öffnen darf, Ablage und Rechte prüfen</small>
-          </span>
-        </KlickZeile>
-      )}
       {problem && (
         <p className={fenster.fehler} role="alert">
           {problem}

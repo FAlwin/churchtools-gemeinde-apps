@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { createPortal } from 'react-dom';
+import { useEscape } from '@ui/bedienung/useEscape';
 import { useVollbild } from '@ui/bedienung/useVollbild';
 import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import { PersonBild } from '@ui/bedienung/PersonBild';
@@ -11,7 +12,7 @@ import { gruppenFarbe, sichtFarbe } from '@shared/organigramm/farbe';
 import { alleAuf, anfangsOffen, sichtbarerBaum } from '@shared/organigramm/ansichten';
 import { istLeitung, type Mitglied } from '@shared/organigramm/mitglieder';
 import { OHNE_GRENZE, type PersonenGrenze, type PersonenWahl } from '@shared/organigramm/personen';
-import type { Knoten } from '@shared/organigramm/gruppen';
+import { direkteGruppen, nachfahren, type Knoten } from '@shared/organigramm/gruppen';
 import type { PBereich, Praesentation as Daten } from '@shared/organigramm/praesentation';
 import type { MitgliederDaten } from './ladeMitglieder';
 import type { Start } from './start';
@@ -29,27 +30,37 @@ import {
 } from './auswahl';
 import styles from './Praesentation.module.scss';
 
+/** Hier wirkt die Leertaste auf das Element selbst, statt weiterzublättern. */
+const LEERTASTE_SELBST =
+  'input, summary, [aria-haspopup], [role="group"][aria-label="Welche Rollen"]';
+
 const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`;
 
-/** „12 Personen“ – bei null nur dann „gesucht“, wenn man alles sehen darf; sonst ehrlich „nicht sichtbar“. */
-const personenText = (n: number, vollstaendig: boolean) =>
+/** Ließ sich eine der Gruppen gerade nicht laden (Aussetzer), heißt das nicht „nicht sichtbar“ – das klänge nach fehlendem Recht. */
+const ohneMitglieder = (nichtGeladen: boolean) =>
+  nichtGeladen ? 'Mitglieder gerade nicht geladen' : 'Mitglieder nicht sichtbar';
+
+/** „12 Personen“ – bei null nur dann „gesucht“, wenn man alles sehen darf; sonst ehrlich, warum niemand dasteht. */
+const personenText = (n: number, vollstaendig: boolean, nichtGeladen: boolean) =>
   n
-    ? anzahl(n, 'Person', 'Personen')
+    ? `${anzahl(n, 'Person', 'Personen')}${nichtGeladen ? ' (nicht alle geladen)' : ''}`
     : vollstaendig
       ? 'Mitarbeitende gesucht'
-      : 'Mitglieder nicht sichtbar';
+      : ohneMitglieder(nichtGeladen);
 
 /**
  * „4 Gruppen · 12 Personen“ unter dem Namen eines Bereichs. Ein Kasten für eine Obergruppe, die man nicht sehen darf, nennt
  * nur seine Gruppen (Alwin 29.12.2026) – „Mitarbeitende gesucht“ wäre dort eine Behauptung über eine fremde Gruppe.
  */
-const bereichText = (b: PBereich) =>
-  [
-    b.knoten.kinder.length > 0 && anzahl(b.knoten.kinder.length, 'Gruppe', 'Gruppen'),
-    !b.knoten.verborgen && personenText(b.personen, b.vollstaendig),
+const bereichText = (b: PBereich, nichtGeladen: boolean) => {
+  const gruppen = direkteGruppen(b.knoten).length;
+  return [
+    gruppen > 0 && anzahl(gruppen, 'Gruppe', 'Gruppen'),
+    !b.knoten.verborgen && personenText(b.personen, b.vollstaendig, nichtGeladen),
   ]
     .filter(Boolean)
     .join(' · ');
+};
 
 export type Stand = 'neu' | 'heute';
 
@@ -103,6 +114,12 @@ export function Praesentation({
   const [ansicht, setAnsicht] = useState<PraesAnsicht>(lesePraesAnsicht);
   const baum = useMemo(() => daten.bereiche.map((b) => b.knoten), [daten]);
   const [offen, setOffen] = useState<ReadonlySet<string>>(() => anfangsOffen(baum));
+  // „Neue Gliederung | Heute“: Der andere Baum hat andere Bereiche – auch die sind anfangs offen.
+  const [offenFuer, setOffenFuer] = useState(stand?.wert);
+  if (offenFuer !== stand?.wert) {
+    setOffenFuer(stand?.wert);
+    setOffen(new Set([...offen, ...anfangsOffen(baum)]));
+  }
   const wurzel = useRef<HTMLDivElement>(null);
   const buehne = useRef<HTMLDivElement>(null);
   // Vollbild des Browsers – der gemeinsame Baustein (seit E6b-1 auch für die Ablauf-Anzeige des Dienstplaners).
@@ -137,26 +154,32 @@ export function Praesentation({
     buehne.current?.scrollTo?.({ top: 0 });
   }, [seite]);
 
+  // Escape über den gemeinsamen Stapel: Ist „Welche Rollen“ offen, schließt es nur dieses Menü.
+  useEscape(true, () => {
+    // Im Vollbild beendet der Browser selbst das Vollbild – nicht zusätzlich die Seite wechseln.
+    if (document.fullscreenElement) return;
+    if (seite >= 0) gehe(-1);
+    else schliessen();
+  });
+
   useEffect(() => {
     const taste = (ev: KeyboardEvent) => {
       // Schon erledigt (Enter/Leertaste auf einem Kästchen oder +/− im Diagramm) – nicht zusätzlich blättern.
       if (ev.defaultPrevented || ev.altKey || ev.ctrlKey || ev.metaKey) return;
       const k = ev.key;
+      // Häkchen, „3 Untergruppen“ und das Menü „Welche Rollen“ bedient die Leertaste selbst. Andere Knöpfe nicht: Nach
+      // einem Klick auf „Weiter“ soll sie weiterblättern.
+      if (k === ' ' && ev.target instanceof Element && ev.target.closest(LEERTASTE_SELBST)) return;
       if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') gehe(seite + 1);
       else if (k === 'ArrowLeft' || k === 'PageUp') gehe(seite - 1);
       else if (k === 'Home') gehe(-1);
       else if (k === 'f' || k === 'F') vollbildUmschalten();
-      else if (k === 'Escape') {
-        // Im Vollbild beendet der Browser selbst das Vollbild – nicht zusätzlich die Seite wechseln.
-        if (document.fullscreenElement) return;
-        if (seite >= 0) gehe(-1);
-        else schliessen();
-      } else return;
+      else return;
       ev.preventDefault();
     };
     window.addEventListener('keydown', taste);
     return () => window.removeEventListener('keydown', taste);
-  }, [seite, gehe, vollbildUmschalten, schliessen]);
+  }, [seite, gehe, vollbildUmschalten]);
 
   // Die Kachel vor dem Namen – bei einer Obergruppe, die man nicht sehen darf (O10-4), ein graues Schloss statt des Buchstabens.
   const kachel = (k: Knoten, groesse: number) =>
@@ -170,6 +193,8 @@ export function Praesentation({
       />
     );
   const person = (id: number) => mitglieder.personen.get(id);
+  const gescheitert = (id: number) => mitglieder.je.get(id)?.art === 'fehler';
+  const nichtGeladen = (k: Knoten) => [k.gruppe.id, ...nachfahren(k)].some(gescheitert);
   const wer = (m: Mitglied) => {
     const p = person(m.personId);
     return p ? (
@@ -232,6 +257,7 @@ export function Praesentation({
           {anzahl(daten.echteBereiche, 'Bereich', 'Bereiche')} ·{' '}
           {anzahl(daten.gruppen, 'Gruppe', 'Gruppen')} ·{' '}
           {anzahl(daten.personen, 'Person', 'Personen')}
+          {daten.bereiche.some((b) => nichtGeladen(b.knoten)) && ' (nicht alle geladen)'}
         </div>
       </div>
     </div>
@@ -248,7 +274,7 @@ export function Praesentation({
                 {kachel(b.knoten, 44)}
                 <span>
                   <h2>{b.knoten.gruppe.name}</h2>
-                  <span className={styles.meta}>{bereichText(b)}</span>
+                  <span className={styles.meta}>{bereichText(b, nichtGeladen(b.knoten))}</span>
                 </span>
               </span>
               {b.sichtbar && (
@@ -301,7 +327,7 @@ export function Praesentation({
       {kachel(b.knoten, 56)}
       <div>
         <h1>{b.knoten.gruppe.name}</h1>
-        <div className={styles.meta}>{bereichText(b)}</div>
+        <div className={styles.meta}>{bereichText(b, nichtGeladen(b.knoten))}</div>
       </div>
       {b.knoten.kinder.length > 0 && b.sichtbar && (
         <div className={styles.leitungRechts}>
@@ -331,14 +357,24 @@ export function Praesentation({
               liste(s.personen, s.gezeigt)
             ) : (
               <div className={styles.gesucht}>
-                {s.vollstaendig ? 'noch keine Mitglieder' : 'Mitglieder nicht sichtbar'}
+                {s.vollstaendig ? 'noch keine Mitglieder' : ohneMitglieder(nichtGeladen(s.knoten))}
               </div>
             )}
             {s.unter.length > 0 && (
               <details className={styles.auf}>
-                <summary>{anzahl(s.unter.length, 'Untergruppe', 'Untergruppen')}</summary>
+                <summary>
+                  {anzahl(
+                    s.unter.filter((u) => !u.knoten.verborgen).length,
+                    'Untergruppe',
+                    'Untergruppen',
+                  )}
+                </summary>
                 {s.unter.map((u) => (
-                  <div key={u.knoten.gruppe.id} className={styles.untergruppe}>
+                  // Mit dem Weg: Eine Gruppe unter zwei Obergruppen steht in derselben Spalte zweimal.
+                  <div
+                    key={[...u.pfad, u.knoten.gruppe.id].join('/')}
+                    className={styles.untergruppe}
+                  >
                     <div className={styles.untergruppeName}>
                       {kachel(u.knoten, 16)}
                       <span>{[...u.pfad, u.knoten.gruppe.name].join(' › ')}</span>
@@ -347,7 +383,9 @@ export function Praesentation({
                     {u.knoten.verborgen ? null : u.sichtbar ? (
                       liste(u.personen, u.gezeigt)
                     ) : (
-                      <div className={styles.gesucht}>Mitglieder nicht sichtbar</div>
+                      <div className={styles.gesucht}>
+                        {ohneMitglieder(gescheitert(u.knoten.gruppe.id))}
+                      </div>
                     )}
                   </div>
                 ))}

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Angehalten } from '@shared/ct/lauf';
 import { Etikett } from '@ui/bedienung/Etikett';
+import { KopfZurueck } from '@ui/bedienung/KopfKnopf';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import type { Fehlermeldung } from '@ui/ct/fehlerMeldung';
@@ -11,7 +12,6 @@ import { StandZeichen } from '@ui/einrichtung/StandZeichen';
 import { useLauf } from '@ui/einrichtung/useLauf';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
-import { Icon } from '@ui/icons/icons';
 import type { Kalender, VerwaltungsGruppe } from './einrichten';
 import { gruppenPruefen, type Hinweis, type Pruefung } from './einrichtungPruefen';
 import { GruppeEinrichten } from './GruppeEinrichten';
@@ -153,10 +153,9 @@ export function AllePruefen({
 
   return (
     <div className={styles.seite}>
-      <button type="button" className={styles.zurueck} onClick={() => onZurueck(geaendert)}>
-        <Icon name="chev-left" size={18} />
-        Gruppen
-      </button>
+      <div className={styles.zurueck}>
+        <KopfZurueck onClick={() => onZurueck(geaendert)} ziel="Gruppen" />
+      </div>
       {!ergebnis && <LaufStand anzeige={anzeige} text="Wird geprüft …" onAnhalten={anhalten} />}
       {ergebnis?.art === 'angehalten' && <AngehaltenHinweis onWeiter={nochmal} />}
       {ergebnis?.art === 'fehler' && <FehlerKasten fehler={ergebnis.fehler} onNochmal={nochmal} />}
@@ -226,7 +225,7 @@ function Ergebnis({
     return (
       <li key={g.id} className={styles.punkt}>
         <KlickZeile
-          className={styles.zeile}
+          className={styles.pruefZeile}
           pfeil={auf === g.id ? 'auf' : 'zu'}
           ariaExpanded={auf === g.id}
           onClick={() => setAuf(auf === g.id ? null : g.id)}
@@ -262,7 +261,7 @@ function Ergebnis({
           {p.gruppen.length ? zusammenfassung(p.gruppen) : 'Noch keine Gruppe ist eingerichtet'}
         </h2>
         <TextKnopf onClick={onNochmal}>Noch einmal prüfen</TextKnopf>
-        <p>Es wurde nur gelesen, in ChurchTools ist nichts geändert.</p>
+        <p>Die Prüfung liest nur und ändert nichts.</p>
       </div>
       {n > 0 && (
         <p className={styles.hinweis}>
@@ -289,7 +288,7 @@ function Ergebnis({
           {gut.length > 0 && (
             <li className={styles.punkt}>
               <KlickZeile
-                className={styles.zeile}
+                className={styles.pruefZeile}
                 pfeil={gutAuf ? 'auf' : 'zu'}
                 ariaExpanded={gutAuf}
                 onClick={() => setGutAuf(!gutAuf)}

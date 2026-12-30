@@ -116,7 +116,7 @@ describe('Alle prüfen (ER-7b)', () => {
     expect(screen.getByRole('button', { name: /Technik/ })).toBeTruthy();
     // Zurück: erst jetzt lädt die Liste neu.
     expect(m.ladeVerwaltung).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Gruppen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zurück zu Gruppen' }));
     await screen.findByRole('button', { name: 'Alle prüfen' });
     expect(m.ladeVerwaltung).toHaveBeenCalledTimes(2);
   });

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
+import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { Icon } from '@ui/icons/icons';
 import { Toast } from '@ui/fenster/Toast';
 import { useToast } from '@ui/fenster/useToast';
@@ -79,9 +80,12 @@ export function Verwaltung({
         <div className={styles.kopf}>
           <h2 id="gruppen-titel">Gruppen</h2>
           <span className={styles.anzahl}>{daten.gruppen.length}</span>
-          <button type="button" className={styles.aktion} onClick={() => setPruefen(true)}>
-            Alle prüfen
-          </button>
+          <KopfKnopf
+            label="Alle prüfen"
+            symbol={<Icon name="shield-check" size={16} />}
+            onClick={() => setPruefen(true)}
+            wortAmHandy
+          />
         </div>
         <p className={styles.erklaerung}>
           Einrichten legt den geschützten Speicher der Gruppe an und vergibt die Rechte an ihre

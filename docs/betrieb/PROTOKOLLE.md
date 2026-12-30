@@ -74,7 +74,7 @@ geschützt, nicht nur in der Oberfläche (gemessen 16.10.2026):
   ChurchTools „Schreibt mit“ trotz „Gruppentreffen durchführen“ die Gruppentreffen nicht lesen – die Anwesenheit zeigt
   dann den Stand aus dem Protokoll; eintragen ließ sie sich so nicht (Ursache nicht geklärt).
 - **„Alle prüfen“** (Einstellungen → Gruppen, nur für Admins) sieht nach, ob jede eingerichtete Gruppe noch stimmt:
-  Ablagen, Einstellung, die Rechte je Rolle, Rollen ohne Stufe. Sie **liest nur** – behoben wird im Fenster „Gruppe
+  Ablagen, Einstellung, die Rechte je Rolle, Rollen ohne Stufe. Sie **liest nur** – geändert wird im Fenster „Gruppe
   einrichten“ („Gruppe öffnen …“ auf der Seite), danach wird diese eine Gruppe neu geprüft. „Nicht prüfbar“ heißt:
   Ob etwas fehlt, ist offen. „Kein Zugriff, hat aber noch Rechte“ ist nur ein Hinweis. Kann ChurchTools ein Recht gar
   nicht nennen, steht das einmal oben – dieses dort selbst nachsehen.

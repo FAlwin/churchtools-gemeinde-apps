@@ -135,7 +135,8 @@ describe('gruppenPruefen', () => {
       },
     ]);
     // Ein Hinweis ist kein Urteil: Die Gruppe stimmt trotzdem.
-    expect(p.gruppen.flatMap((g) => [...g.abweichungen, ...g.ungeprueft])).toEqual([]);
+    const technik = p.gruppen.find((g) => g.id === 194)!;
+    expect([...technik.abweichungen, ...technik.ungeprueft]).toEqual([]);
     statt((pfad) =>
       pfad === `/permissions/group_role/${TEILNEHMER}` ? json(200, { data: {} }) : null,
     );

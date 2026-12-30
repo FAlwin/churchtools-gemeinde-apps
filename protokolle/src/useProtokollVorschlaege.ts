@@ -168,7 +168,7 @@ export function useProtokollVorschlaege({
       };
       if (!darfNoch()) return abbrechen();
       // Ein vertagter Punkt steht überall im Angebot: erst beanspruchen – wer ihn nicht bekommt, fügt ihn nicht ein.
-      let vergeben: unknown = null;
+      let vergeben: Error | null = null;
       const rein: Vorschlag[] = [];
       for (const v of liste) {
         if (fehlt.includes(v)) continue;
@@ -184,7 +184,7 @@ export function useProtokollVorschlaege({
           );
           rein.push(v);
         } catch (e) {
-          vergeben = e;
+          vergeben = e instanceof Error ? e : new Error(String(e));
         }
       }
       // Erst jetzt prüfen, ob noch geschrieben werden darf – bis zum letzten Einfügen ohne Pause.

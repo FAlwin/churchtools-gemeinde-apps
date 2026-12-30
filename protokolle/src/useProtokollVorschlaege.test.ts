@@ -97,7 +97,7 @@ const steuerung = {
   } as unknown as SchreibSteuerung,
 };
 
-const hook = () => {
+const hook = (teil: { direkt?: boolean } = {}) => {
   const q = {
     bereit: false,
     lage: undefined,
@@ -112,6 +112,7 @@ const hook = () => {
     ichV: { person: 1, name: 'A' },
     editor,
     steuerung,
+    ...teil,
   };
   return renderHook(() => useProtokollVorschlaege(q));
 };
@@ -211,6 +212,63 @@ describe('Vertagte Punkte übernehmen', () => {
       Promise.all([h.result.current.insProtokoll([v]), h.result.current.insProtokoll([v])]),
     );
     expect(ids().filter((i) => i === `vorschlag-${v.id}`)).toHaveLength(1);
+  });
+});
+
+describe('Ein vertagter Punkt, den mehrere Sitzungen anbieten', () => {
+  it('wird erst beansprucht, dann eingefügt – und trägt den Titel der alten Sitzung', async () => {
+    const v = vertagt('p1', 'Bau');
+    ablegen(v);
+    const h = hook();
+    await act(() => h.result.current.insProtokoll([v]));
+    const neu = VS.stand.get(v.id) as Vorschlag;
+    expect(neu).toMatchObject({ stand: 'imProtokoll', sitzung: 's2', ziel: { sitzung: 's2' } });
+    expect(neu.verlauf.map((e) => e.art)).toEqual(['vertagt', 'angenommen', 'imProtokoll']);
+  });
+
+  it('inzwischen in einem anderen Protokoll: nichts eingefügt, Meldung – der Rest kommt trotzdem', async () => {
+    const weg = vertagt('p1', 'Bau');
+    const frei = vertagt('p2', 'Technik');
+    // Die Liste hier sagt noch „offen“; im Speicher hat ihn die andere Sitzung schon.
+    ablegen({ ...weg, stand: 'imProtokoll', sitzung: 's9' }, frei);
+    const h = hook();
+    await act(() =>
+      h.result.current.insProtokoll([weg, frei]).then(
+        () => {},
+        () => {},
+      ),
+    );
+    expect(ids()).not.toContain(`vorschlag-${weg.id}`);
+    expect(ids()).toContain(`vorschlag-${frei.id}`);
+    expect(stand(frei)).toBe('imProtokoll');
+    expect((VS.stand.get(weg.id) as Vorschlag).sitzung).toBe('s9');
+    await expect(h.result.current.insProtokoll([weg])).rejects.toThrow(
+      '„Bau“ ist inzwischen schon vergeben.',
+    );
+  });
+
+  it('„Direkt eintragen“: ungelesene Notizen versprechen keinen zweiten Versuch von selbst', async () => {
+    const v = vertagt('p1', 'Bau');
+    ablegen(v);
+    lesen.mockRejectedValue(new Error('Netz weg'));
+    const h = hook({ direkt: true });
+    await act(() => h.result.current.insProtokoll([v]));
+    expect(h.result.current.vorschlagFehler).toContain('Bitte gleich noch einmal übernehmen.');
+  });
+
+  it('„Direkt eintragen“: im Kasten nur die vertagten, und nichts kommt von selbst', () => {
+    const v = vertagt('p1', 'Bau');
+    const h = hook({ direkt: true });
+    act(() => h.result.current.vorschlaegeGelesen([v]));
+    expect(h.result.current.offeneVorschlaege).toEqual([v]);
+    expect(dokument).toEqual([]);
+  });
+
+  it('vertagen merkt sich den Titel der Sitzung', async () => {
+    dokument = ALT;
+    const h = hook();
+    await act(() => h.result.current.vertage(['p1']));
+    expect(h.result.current.vertagt.get('p1')!.vertagt!.titel).toBe('x');
   });
 });
 

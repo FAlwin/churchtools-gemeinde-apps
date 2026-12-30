@@ -1548,7 +1548,8 @@ Speichern im Fenster die Gruppe neu.
 ### TF-PROT-42 · Vertagte Punkte: Vorschlag, Übernehmen mit Notizen, Vermerk „vertagt“
 
 **Das brauchst du:** Ein Konto, das schreiben darf, und einen Entwurf mit eigenen Punkten. In der **Demo** stehen dazu die im
-September vertagten Punkte „Technik“ und „Neue Stühle für den Saal“ als Vorschläge für den Entwurf vom 21.10. bereit.
+September vertagten Punkte „Technik“ und „Neue Stühle für den Saal“ gesammelt bereit – sie werden bei jeder späteren
+Sitzung angeboten, auch beim Entwurf vom 21.10.
 
 **Das muss passieren:** Der vertagte Punkt trägt im alten Protokoll den Vermerk, kommt mit seinen Notizen ins neue und steht
 nirgends doppelt.
@@ -1556,31 +1557,39 @@ nirgends doppelt.
 1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Neue Stühle für den Saal“ steht das graue Etikett **vertagt**, bei den
    anderen Punkten nicht.
 2. **Teilen / PDF** dort: Hinter den beiden Titeln steht dezent **(vertagt)**, nicht fett.
-3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom 9. September“ (bei „Neue Stühle für den Saal“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
+3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus „Leitungssitzung“ vom 9. September“ (bei „Neue Stühle für den Saal“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
    Sitzung kommen beim Übernehmen mit.“, die Knöpfe **Übernehmen · Nächstes Mal · Streichen**.
-4. **Übernehmen** bei „Neue Stühle für den Saal“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
+4. **Übernehmen** bei „Neue Stühle für den Saal“: Überschrift, kursiv „vertagt aus „Leitungssitzung“ vom 9. September 2026 · 2-mal vertagt“,
    beide Aufzählungspunkte, eine leere Zeile. Bei „Technik“ steht der Beschluss als „Beschluss vom 9. September: …“ (kein
    zweiter Beschluss in der Liste unter dem Protokoll).
 5. **Streichen** bei einem (nach dem Neuladen): Das Fenster heißt „Punkt streichen“. Im September-Protokoll bleibt das
    Etikett stehen; im Reiter „Sitzungen“ trägt der Punkt unter „Abgelehnt“ das Etikett **gestrichen**.
 6. **Am Punkt vertagen:** Im Entwurf rechts neben „Gemeindefreizeit 2027 – Haus anfragen“ auf **⋯** tippen, **Aufs nächste
-   Mal**. Hinter dem Titel steht **vertagt**, der Titel ist etwas blasser, unten erscheint „… kommt in die nächste Sitzung.“ mit
+   Mal**. Hinter dem Titel steht **vertagt**, der Titel ist etwas blasser, unten erscheint „… wird bei den nächsten Sitzungen angeboten.“ mit
    **Rückgängig**. Neben „Offene To-Dos“ und den anderen festen Punkten gibt es kein ⋯.
 7. **Rückgängig** tippen: Der Vermerk ist weg. Noch einmal vertagen und über **⋯ → Doch heute besprechen** zurückholen.
 8. **Weiterschreiben (iPad und iPhone, Safari):** Den Punkt vertagen, ans Titelende tippen und weiterschreiben, mit Enter
    teilen, mit der Rücktaste löschen – der Cursor springt nicht, Vermerk und ⋯ bleiben am richtigen Punkt. Auch nach **Punkte
    ordnen**. Ein langer Titel läuft nicht unter das ⋯.
 9. Seite verlassen und den Entwurf neu öffnen: Der Vermerk ist noch da, auch unter **Lesen**.
-10. **Ohne Netz** (Flugmodus) vertagen: Unten steht der Fehler mit **Erneut versuchen**, kein „kommt in die nächste Sitzung“.
-11. Gruppe mit **„Direkt eintragen“**, Reiter „Sitzungen“: Ein vertagter Punkt hat aufgeklappt **Nächstes Mal** (wer schreibt)
-    und **Streichen** (Leitung), aber kein **Übernehmen**.
+10. **Ohne Netz** (Flugmodus) vertagen: Unten steht der Fehler mit **Erneut versuchen**, kein „wird bei den nächsten Sitzungen angeboten“.
+11. Reiter „Sitzungen“, Karte **Vorschläge**: Ganz oben **„Vertagt · wird bei jeder kommenden Sitzung angeboten“**, jeder
+    Punkt **einmal**; an den Sitzungen darunter zählt er nicht in „N Vorschläge offen“. Aufgeklappt **Sitzung wählen …**
+    (wer schreibt; die Herkunft fehlt in der Auswahl) und **Streichen** (Leitung). Nach dem Zuordnen steht er bei dieser
+    Sitzung, ohne „2-mal“ mehr als vorher, und wird nur dort angeboten.
+12. Einen Punkt vertagen und die nächsten **zwei** Protokolle beginnen (auch eines einer anderen Sitzungsart): Er steht in
+    beiden unter **Vorschläge**. In einem **Übernehmen**: Im anderen ist er nach dem Neuöffnen weg.
+13. **Zwei Geräte:** Beide Protokolle offen lassen, erst auf dem einen **Übernehmen**, dann auf dem anderen: Meldung
+    „… ist inzwischen schon vergeben.“, nichts wird eingefügt.
+14. Gruppe mit **„Direkt eintragen“**: Ein vertagter Punkt kommt beim Öffnen **nicht** von selbst ins Protokoll, sondern
+    steht unter **Vorschläge** mit **Übernehmen**; normale Vorschläge stehen weiter schon als Punkte da.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `protokolle/src/PunktMenues.tsx`, `protokolle/src/punktMarken.ts`, `protokolle/src/usePunktVertagen.ts`, `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
 - **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`, „⋯“ und Vermerk `protokolle/src/PunktMenues.test.tsx`, Rückmeldung `protokolle/src/usePunktVertagen.test.ts`; **nur von Hand:** Aussehen, PDF, Cursor in Safari, echtes ChurchTools
-- **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt).
+- **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt); 30.12.2026 Schritte 11–14 (gesammelt, bei jeder Sitzung angeboten).
 
 </details>
 
@@ -1599,7 +1608,8 @@ steht nur der Satz aus der Vorlage – der zählt nicht als Notiz),
    eingefügten Vorschlag „Gemeindefreizeit 2027 – Haus anfragen“, **Bauvorhaben** und
    **Schlüsselausgabe** (darunter „nur Notizen vom letzten Mal“), alle **nicht angehakt**. „Andacht & Gebet“ fehlt.
 2. **Bauvorhaben** anhaken, **Freigeben**: Das Protokoll ist frei, hinter „Bauvorhaben“ steht **vertagt**, hinter
-   „Schlüsselausgabe“ nicht. In der nächsten Sitzung steht „Bauvorhaben“ unter den Vorschlägen.
+   „Schlüsselausgabe“ nicht. In jeder späteren Sitzung steht „Bauvorhaben“ unter den Vorschlägen; die Freigabe warnte nicht vor
+   vertagten Punkten.
 3. **Freigabe zurücknehmen**: Der Vermerk **vertagt** bleibt. Beim erneuten **Freigeben** steht unten „Schon vertagt:
    Bauvorhaben“.
 4. **Einstellungen → Vorlagen → Leitungssitzung**: Je normalem Punkt steht „Kommt jedes Mal“, bei den festen Punkten

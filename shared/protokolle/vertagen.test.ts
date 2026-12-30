@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { anfangsDokument } from './beginnen';
 import type { Block } from './dokument';
 import type { Sitzung } from './sitzungen';
+import { freigabeHinweise } from './freigabe';
 import {
+  herkunftText,
   istVertagbar,
   malVertagt,
   ohneNotiz,
@@ -16,8 +18,15 @@ import {
 } from './vertagen';
 import {
   ablehnen,
+  angebotenBei,
   annehmen,
   aufsNaechsteMal,
+  beanspruchen,
+  offeneFuer,
+  vorschlaegeOrdnen,
+  zielVon,
+  zumEinfuegen,
+  zuordnen,
   darfAendern,
   imProtokoll,
   istVorschlag,
@@ -184,6 +193,129 @@ describe('Vertagen – der Vorschlag', () => {
     const naechste = sitzung('neu', null, '2027-03-02T18:00:00Z');
     expect(zielSitzung(v, [verschoben, naechste], '2027-02-03', ZONE)).toBe(naechste);
     expect(zielSitzung(v, [verschoben], '2027-02-03', ZONE)).toBeNull();
+  });
+});
+
+describe('Vertagen – gesammelt und bei jeder kommenden Sitzung angeboten', () => {
+  const herkunft = sitzung('p:s1', 's1', BEGINN);
+  const frueher = sitzung('g:0', null, '2027-01-05T18:00:00Z');
+  const gebet = sitzung('g:1', 's2', '2027-02-09T18:00:00Z');
+  const leitung = sitzung('g:2', 's3', '2027-03-02T18:00:00Z');
+  const kommend = [frueher, herkunft, gebet, leitung];
+  /** Weit nach allen Sitzungen – „ab heute“ darf hier nichts mehr ausmachen. */
+  const SPAET = '2027-06-01';
+  const bei = (v: Vorschlag, k = kommend) =>
+    k.filter((s) => angebotenBei(v, s, k, SPAET, ZONE)).map((s) => s.schluessel);
+  const normal = neuerVorschlag({
+    id: 'n',
+    gruppe: 11,
+    titel: 'Kaffee',
+    text: '',
+    ziel: NAECHSTE,
+    ich: ICH,
+    am: AM,
+  });
+
+  it('jede spätere Sitzung – auch ein erst nachträglich begonnenes Protokoll', () => {
+    expect(bei(vertagt())).toEqual(['g:1', 'g:2']);
+    // Auch wenn die Liste der kommenden die Sitzung (noch) nicht kennt.
+    expect(angebotenBei(vertagt(), gebet, [], SPAET, ZONE)).toBe(true);
+  });
+
+  it('nie bei der Herkunft, auch wenn deren Beginn später liegt; nie in einem freigegebenen Protokoll', () => {
+    const verschoben = sitzung('p:s1', 's1', '2027-02-20T18:00:00Z');
+    expect(bei(vertagt(), [verschoben])).toEqual([]);
+    const frei = { ...gebet, kopf: { ...gebet.kopf!, status: 'frei' as const } };
+    expect(bei(vertagt(), [frei, leitung])).toEqual(['g:2']);
+  });
+
+  it('„Nächstes Mal“: bei dieser und früheren weg, bei allen späteren da', () => {
+    expect(bei(aufsNaechsteMal(vertagt(), gebet, ICH, AM))).toEqual(['g:2']);
+  });
+
+  it('zugeordnet: nur dort – gibt es sie nicht mehr oder ist sie frei, wieder gesammelt ab nach ihrem Beginn', () => {
+    const z = zuordnen(vertagt(), gebet, ICH, AM);
+    expect(bei(z)).toEqual(['g:1']);
+    expect(bei(z, [frueher, herkunft, leitung])).toEqual(['g:2']);
+    const frei = { ...gebet, kopf: { ...gebet.kopf!, status: 'frei' as const } };
+    expect(bei(z, [herkunft, frei, leitung])).toEqual(['g:2']);
+    // „nach deren Beginn“, nicht schon ab der Herkunft.
+    const dazwischen = sitzung('g:3', 's4', '2027-02-05T18:00:00Z');
+    expect(bei(z, [dazwischen, leitung])).toEqual(['g:2']);
+  });
+
+  it('„Sitzung wählen“ zählt nicht als weiteres Vertagen; bei normalen bleibt „verschoben“', () => {
+    const z = zuordnen(vertagt(), gebet, ICH, AM);
+    expect(malVertagt(z)).toBe(1);
+    expect(z.verlauf.at(-1)!.art).toBe('geaendert');
+    expect(zuordnen(normal, gebet, ICH, AM).verlauf.at(-1)!.art).toBe('verschoben');
+  });
+
+  it('wird nie von selbst eingefügt, auch nicht bei „Direkt eintragen“ – Normales schon', () => {
+    const beide = [vertagt(), normal];
+    const ids = (s: Sitzung) =>
+      zumEinfuegen(beide, s, true, [s], '2027-02-03', ZONE).map((v) => v.id);
+    expect(ids(gebet)).toEqual(['n']);
+    expect(offeneFuer(beide, gebet, [gebet], '2027-02-03', ZONE)).toHaveLength(2);
+  });
+
+  it('normale Vorschläge gehören weiter zu genau einer Sitzung, ab heute', () => {
+    expect(offeneFuer([normal], gebet, kommend, '2027-02-03', ZONE)).toEqual([normal]);
+    expect(offeneFuer([normal], leitung, kommend, '2027-02-03', ZONE)).toEqual([]);
+    expect(offeneFuer([normal], gebet, kommend, SPAET, ZONE)).toEqual([]);
+  });
+
+  it('die Karte nennt ihn einmal und nicht je Sitzung; zugeordnet steht er bei seiner Sitzung', () => {
+    const o = vorschlaegeOrdnen([vertagt(), normal], kommend, '2027-02-03', ZONE);
+    expect(o.vertagt.map((v) => v.titel)).toEqual(['Bau']);
+    expect(o.gruppen.flatMap((g) => g.vorschlaege)).toEqual([normal]);
+    const z = zuordnen(vertagt(), leitung, ICH, AM);
+    const p = vorschlaegeOrdnen([z], kommend, '2027-02-03', ZONE);
+    expect(p.vertagt).toEqual([]);
+    expect(p.gruppen.map((g) => [g.sitzung?.schluessel, g.vorschlaege.length])).toEqual([
+      ['g:2', 1],
+    ]);
+    expect(z.ziel).toEqual(zielVon(leitung));
+  });
+
+  it('beanspruchen: nur, solange offen – für dieses Protokoll schon vergeben bleibt, wie er ist', () => {
+    const an = beanspruchen(vertagt(), gebet, 's2', ICH, AM);
+    expect(an).toMatchObject({ stand: 'angenommen', ziel: { sitzung: 's2' } });
+    expect(beanspruchen(an, gebet, 's2', ICH, AM)).toBe(an);
+    expect(() => beanspruchen(an, leitung, 's3', ICH, AM)).toThrow('inzwischen schon vergeben');
+    const drin = imProtokoll(an, 's2', ICH, AM);
+    expect(beanspruchen(drin, gebet, 's2', ICH, AM)).toBe(drin);
+    expect(() => beanspruchen(drin, leitung, 's3', ICH, AM)).toThrow('inzwischen schon vergeben');
+    expect(() => beanspruchen(ablehnen(vertagt(), '', ICH, AM), gebet, 's2', ICH, AM)).toThrow();
+  });
+
+  it('der Freigabe-Hinweis zählt Vertagte nicht mit', () => {
+    const hinweise = (offeneVorschlaege: Vorschlag[]) =>
+      freigabeHinweise({
+        dokument: [],
+        aufgaben: new Map(),
+        anwesenheit: null,
+        offeneVorschlaege,
+      }).hinweise;
+    expect(hinweise([vertagt()])).toEqual([]);
+    expect(hinweise([vertagt(), normal])).toMatchObject([
+      { text: '1 Vorschlag noch offen – er rutscht zur nächsten Sitzung', einzeln: ['Kaffee'] },
+    ]);
+  });
+
+  it('nennt die Sitzung, aus der er kommt – fehlt der Titel oder ist er kaputt, wie bisher', () => {
+    const mit = vertagt({ sitzungTitel: ' Leitungssitzung ' });
+    expect(mit.vertagt!.titel).toBe('Leitungssitzung');
+    expect(herkunftText(mit.vertagt!, ZONE)).toBe('vertagt aus „Leitungssitzung“ vom 2. Februar');
+    for (const titel of [undefined, '', '  ', 7, {}]) {
+      const x = { ...mit, vertagt: { ...mit.vertagt!, titel } } as unknown as Vorschlag;
+      expect(vertagtVon(x)).not.toBeNull();
+      expect(herkunftText(vertagtVon(x)!, ZONE)).toBe('vertagt aus der Sitzung vom 2. Februar');
+    }
+    expect(JSON.stringify(vertagtBloecke(mit, null, ZONE))).toContain(
+      'vertagt aus „Leitungssitzung“ vom 2. Februar 2027',
+    );
+    expect(vertagt().vertagt).not.toHaveProperty('titel');
   });
 });
 

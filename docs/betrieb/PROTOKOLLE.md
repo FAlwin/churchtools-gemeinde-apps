@@ -499,10 +499,21 @@ stellt „Gruppe einrichten“ ein:
   „Verschiedenes“ (sonst ans Ende), **Nächstes Mal** schiebt ihn zur Sitzung danach, **Ablehnen** fragt nach einer
   freiwilligen Begründung, die der Vorschlagende sieht (**Ablehnen** nur die Leitung, W16). Übernehmen geht auch in der Karte; eingefügt wird dann beim
   nächsten Öffnen des Protokolls.
-- **Direkt eintragen:** Beim Öffnen des Protokolls stehen die Vorschläge schon als Punkte vor „Verschiedenes“.
+- **Direkt eintragen:** Beim Öffnen des Protokolls stehen die Vorschläge schon als Punkte vor „Verschiedenes“ –
+  **vertagte nicht** (siehe unten).
 
 Unter dem Punkt steht kursiv „vorgeschlagen von …“ (änderbar wie jeder Text). Ein offener Vorschlag, dessen Sitzung
 abgesagt oder ohne ihn freigegeben wurde, rutscht zur nächsten Sitzung weiter.
+
+**Vertagte Punkte (30.12.2026):** Beim Schreiben steht neben jedem Tagesordnungspunkt **⋯ → „Aufs nächste Mal“**; auch
+beim Freigeben lassen sich Punkte ohne Notiz vertagen. Ein vertagter Punkt wird **in der Gruppe gesammelt** und bei
+**jeder** Sitzung angeboten, die danach beginnt und noch nicht freigegeben ist – auch in einem erst später begonnenen
+Protokoll –, bis ihn jemand mit **Übernehmen** holt (mit seinen Notizen). Er kommt nie von selbst ins Protokoll.
+**Nächstes Mal** in einer Sitzung: dort und früher nicht mehr. In der Karte steht er einmal ganz oben unter **„Vertagt ·
+wird bei jeder kommenden Sitzung angeboten“**; wer schreibt, kann ihm mit **„Sitzung wählen …“** eine bestimmte geben
+(dann nur dort; fällt sie weg oder wird sie ohne ihn freigegeben, ist er wieder gesammelt), die Leitung kann ihn
+**streichen**. Unter dem Titel steht, woher er kommt („vertagt aus „Leitungssitzung“ vom …“). Hat ihn inzwischen eine
+andere Sitzung übernommen, sagt **Übernehmen** das und fügt nichts ein.
 
 **Früheres Protokoll (K3b-2):** „Einfügen → Früheres Protokoll“ (auch im „/“-Menü) fragt, **welches** – alle
 freigegebenen Protokolle der Gruppe, das letzte vorgewählt. Der Kasten zeigt es mit **„Ansehen“** im kleinen Fenster;
@@ -526,7 +537,7 @@ bewusst gewähltes früheres Protokoll bleibt). Einfügen über „Einfügen“ 
 
 **Freigeben (S6-1):** Im Editor oben **„Freigeben“** (blau, nur die Leitung, solange niemand anders schreibt). Das
 Fenster zeigt **Hinweise**, ohne zu zwingen: wer in der Anwesenheit noch offen ist („geprüft?“), To-Dos ohne
-Zuständigen, noch offene Vorschläge (sie rutschen zur nächsten Sitzung) – „Ansehen“ springt an die Stelle – und eine
+Zuständigen, noch offene Vorschläge (sie rutschen zur nächsten Sitzung; vertagte zählen nicht mit) – „Ansehen“ springt an die Stelle – und eine
 Zusammenfassung. **Freigeben** speichert zuerst, hält die festen Punkte fest, macht das Protokoll **fest** und schließt
 das **Gruppentreffen** in ChurchTools ab (danach lässt sich die Anwesenheit dort nicht mehr ändern; Kommentar und Gäste
 bleiben). Klappt das Abschließen nicht, ist das Protokoll trotzdem frei und das Fenster bietet „Nochmal versuchen“.

@@ -7,11 +7,8 @@
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
-<<<<<<< HEAD
 import { begrenzungDemo } from './demoBegrenzung';
-=======
 import { DEMO_FEHLENDE_ABLAGEN, demoNachweisRechte } from './demoNachweise';
->>>>>>> origin/main
 import { DEMO_GRUPPENRECHTE, DEMO_KALENDERRECHTE, DEMO_RUHEND, demoEbenen } from './demoTeams';
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';

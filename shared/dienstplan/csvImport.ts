@@ -7,7 +7,7 @@
  * „Abwesenheit schlägt Antwort“, „Nur abwesend“ und „wer gehört zur Gruppe“ hier genauso wie beim Export. **Vorher
  * `csvSperre` fragen:** Sind Mitglieder oder Antworten nicht sichtbar, hieße „neu“ nur „nicht gesehen“.
  *
- * Eine leere Zelle heißt nichts: Sie kommt in der Vorschau nicht vor und löscht nie eine Antwort.
+ * Eine leere Zelle heißt „keine Angabe“ und löscht nie. Gilt dort heute etwas, steht sie in `leer`, damit es niemanden überrascht.
  */
 import {
   antwortWort,
@@ -106,8 +106,12 @@ export type ImportEintrag = {
   | { art: 'nicht'; grund: ImportGrund; kandidaten?: number[] }
 );
 
+/** Leer in der Datei, obwohl heute etwas gilt – das bleibt so. */
+export type ImportLeer = Omit<ImportEintrag, 'art' | 'wortText'> & { wert: CsvWert };
+
 export interface ImportVorschau {
   eintraege: ImportEintrag[];
+  leer: ImportLeer[];
   /** Überschriften, die nicht gelesen werden – damit nichts still wegfällt. */
   ignorierteSpalten: string[];
 }
@@ -143,32 +147,30 @@ interface Zelle {
 
 function zellenAus(o: ImportAngaben): Zelle[] {
   const z = o.zuordnung;
-  return o.zeilen.flatMap((zeile) => {
+  return o.zeilen.flatMap((zeile): Zelle[] => {
     const feld = (i: number | null) => (i === null ? '' : (zeile.felder[i] ?? ''));
     const basis = { nr: zeile.nr, nameText: feld(z.name) };
-    const zellen =
-      z.form === 'jeTermin'
-        ? z.termine.map((i) => ({
+    return z.form === 'jeTermin'
+      ? z.termine.map((i) => ({
+          ...basis,
+          terminText: o.kopf[i] ?? '',
+          wortText: feld(i),
+          treffer: () => terminFinden(terminAusKopf(o.kopf[i] ?? ''), o.termine),
+        }))
+      : [
+          {
             ...basis,
-            terminText: o.kopf[i] ?? '',
-            wortText: feld(i),
-            treffer: () => terminFinden(terminAusKopf(o.kopf[i] ?? ''), o.termine),
-          }))
-        : [
-            {
-              ...basis,
-              terminText: [feld(z.datum), feld(z.uhrzeit), feld(z.termin)]
-                .filter((t) => t.trim() !== '')
-                .join(' '),
-              wortText: feld(z.antwort),
-              treffer: () =>
-                terminFinden(
-                  terminAusZellen(feld(z.datum), feld(z.uhrzeit), feld(z.termin)),
-                  o.termine,
-                ),
-            },
-          ];
-    return zellen.filter((c) => c.wortText.trim() !== '');
+            terminText: [feld(z.datum), feld(z.uhrzeit), feld(z.termin)]
+              .filter((t) => t.trim() !== '')
+              .join(' '),
+            wortText: feld(z.antwort),
+            treffer: () =>
+              terminFinden(
+                terminAusZellen(feld(z.datum), feld(z.uhrzeit), feld(z.termin)),
+                o.termine,
+              ),
+          },
+        ];
   });
 }
 
@@ -203,14 +205,18 @@ export function importVorschau(o: ImportAngaben): ImportVorschau {
   const koepfe =
     o.zuordnung.form === 'jeTermin' ? o.zuordnung.termine.map((i) => o.kopf[i] ?? '') : [];
   const doppelt = new Set(koepfe.filter((k, i) => koepfe.indexOf(k) !== i));
-  zellenAus(o).forEach((c, nummer) => {
-    const name = nameZu(c.nr, c.nameText);
-    const gewaehlterTermin = doppelt.has(c.terminText)
+  const terminZu = (c: Zelle): TerminTreffer => {
+    const gewaehlt = doppelt.has(c.terminText)
       ? undefined
       : termine.get(o.wahl?.termine?.get(c.terminText) ?? -1);
-    const termin: TerminTreffer = gewaehlterTermin
-      ? { art: 'da', termin: gewaehlterTermin }
-      : c.treffer();
+    return gewaehlt ? { art: 'da', termin: gewaehlt } : c.treffer();
+  };
+  const zellen = zellenAus(o);
+  const istLeer = (c: Zelle) => c.wortText.trim() === '';
+  zellen.forEach((c, nummer) => {
+    if (istLeer(c)) return;
+    const name = nameZu(c.nr, c.nameText);
+    const termin = terminZu(c);
     const personId = name.art === 'da' ? name.person.personId : null;
     const terminId = termin.art === 'da' ? termin.termin.id : null;
     const kopf = {
@@ -275,11 +281,39 @@ export function importVorschau(o: ImportAngaben): ImportVorschau {
     },
   );
 
+  const leer = new Map<string, ImportLeer>();
+  for (const c of zellen.filter(istLeer)) {
+    const name = nameZu(c.nr, c.nameText);
+    if (name.art !== 'da') continue;
+    const termin = terminZu(c);
+    if (termin.art !== 'da') continue;
+    const { id, abgesagt, tag } = termin.termin;
+    const { personId } = name.person;
+    const schluessel = `${personId}|${id}`;
+    const wert = WERT_AUS_TEXT.get(
+      personen.get(personId)?.werte[spalteImStand.get(id) ?? -1] ?? '',
+    );
+    // Steht in einer anderen Zeile der Datei eine Antwort dafür, gilt die.
+    if (!wert || abgesagt || tag < o.heute || buendel.has(schluessel)) continue;
+    leer.set(schluessel, {
+      zeilen: [c.nr],
+      nameText: c.nameText,
+      terminText: c.terminText,
+      personId,
+      terminId: id,
+      wert,
+    });
+  }
+
   const z = o.zuordnung;
   const gelesen = new Set(
     z.form === 'jeTermin'
       ? [z.name, ...z.termine]
       : [z.name, z.datum, z.uhrzeit, z.termin, z.antwort],
   );
-  return { eintraege, ignorierteSpalten: o.kopf.filter((k, i) => !gelesen.has(i) && k.trim()) };
+  return {
+    eintraege,
+    leer: [...leer.values()],
+    ignorierteSpalten: o.kopf.filter((k, i) => !gelesen.has(i) && k.trim()),
+  };
 }

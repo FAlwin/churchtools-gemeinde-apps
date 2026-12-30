@@ -120,6 +120,26 @@ describe('Regeln der Vorschau', () => {
   it('eine leere Zelle kommt nicht vor – sie löscht nie', () => {
     expect(arten('Name;24.10.2026;25.10.2026\n=Anna "A" Test;;  ')).toEqual([]);
   });
+  describe('leer, obwohl etwas eingetragen ist', () => {
+    const leer = (text: string) => vorschau(text).leer.map((e) => [e.personId, e.terminId, e.wert]);
+    it('nennt, was stehen bleibt – in beiden Formen', () => {
+      expect(leer('Name;24.10.2026;25.10.2026\n=Anna "A" Test;;  ')).toEqual([
+        [1, 21, 'vielleicht'],
+        [1, 22, 'nein'],
+      ]);
+      expect(leer(eine('=Anna "A" Test', ''))).toEqual([[1, 22, 'nein']]);
+    });
+    it('nicht, wo nichts eingetragen ist, der Termin vorbei oder der Name unklar ist', () => {
+      expect(leer(eine('Jörg Muster', ''))).toEqual([]);
+      expect(leer(eine('=Anna "A" Test', '', '04.10.2026'))).toEqual([]);
+      expect(leer(eine('Unbekannt', ''))).toEqual([]);
+    });
+    it('nicht, wenn eine andere Zeile dafür eine Antwort hat; zwei leere zählen einmal', () => {
+      const a = '=Anna "A" Test';
+      expect(leer(zeilen([a, '25.10.2026', '', ''], [a, '25.10.2026', '', 'no']))).toEqual([]);
+      expect(leer(zeilen([a, '25.10.2026', '', ''], [a, '25.10.2026', '', '']))).toHaveLength(1);
+    });
+  });
   it.each([
     ['name-unklar', eine('Unbekannt', 'Ja')],
     ['termin-nicht-gefunden', eine('Jörg Muster', 'Ja', '26.10.2026')],

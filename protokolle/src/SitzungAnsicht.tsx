@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import {
@@ -9,6 +9,8 @@ import {
 import type { Block } from '@shared/protokolle/dokument';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
 import type { Aufgabe } from '@shared/protokolle/aufgaben';
+import { vertagtePunkte } from '@shared/protokolle/vertagen';
+import type { Vorschlag } from '@shared/protokolle/vorschlaege';
 import { loeschbar } from '@shared/protokolle/loeschen';
 import { wannLang } from './anzeige';
 import { Etikett } from '@ui/bedienung/Etikett';
@@ -41,6 +43,7 @@ export function SitzungAnsicht({
   protokolle,
   teile,
   aufgaben,
+  vorschlaege,
   zeitzone,
   springeZu = null,
   naechste,
@@ -61,6 +64,8 @@ export function SitzungAnsicht({
   protokolle: readonly Sitzung[];
   teile: readonly ProtokollTeil[];
   aufgaben: readonly Aufgabe[];
+  /** Die Vorschläge der Gruppe – an ihnen hängt der Vermerk „vertagt“. */
+  vorschlaege?: readonly Vorschlag[];
   zeitzone: string;
   /** Block-ID des Tagesordnungspunkts, zu dem gesprungen wird. */
   springeZu?: string | null;
@@ -111,6 +116,10 @@ export function SitzungAnsicht({
       dokument: r.dokument,
     });
   });
+  const vertagt = useMemo(
+    () => new Set(vertagtePunkte(vorschlaege ?? [], sitzung.kopf?.sitzung ?? '').keys()),
+    [vorschlaege, sitzung.kopf?.sitzung],
+  );
   const [teilenOffen, setTeilenOffen] = useState(false);
   const darfTeilen = !!teilen && !!dokument && kopf?.status !== 'geplant';
 
@@ -213,11 +222,17 @@ export function SitzungAnsicht({
             protokolle={protokolle}
             teile={teile}
             aufgaben={aufgaben}
+            vorschlaege={vorschlaege}
             zeitzone={zeitzone}
             onZuSitzung={onZuSitzung}
           >
             <section className={styles.karte} aria-label="Protokoll">
-              <ProtokollAnsicht dokument={dokument} aufgaben={aufgaben} markiert={springeZu} />
+              <ProtokollAnsicht
+                dokument={dokument}
+                aufgaben={aufgaben}
+                markiert={springeZu}
+                vertagt={vertagt}
+              />
             </section>
             <Bereiche dokument={dokument} aufgaben={aufgaben} naechste={naechste} />
           </FestePunkteRahmen>
@@ -230,6 +245,7 @@ export function SitzungAnsicht({
             kopf={kopf}
             dokument={dokument}
             aufgaben={aufgaben}
+            vertagt={vertagt}
             protokolle={protokolle}
             naechste={teilen.naechste}
             zeitzone={zeitzone}

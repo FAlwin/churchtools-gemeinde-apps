@@ -16,6 +16,7 @@ import { Startseite } from './Startseite';
 /** „Neues Protokoll“ ohne Termin (K2a) – Lesen, Vorlagen und Schreiben sind Attrappen. */
 vi.mock('./beginnen', () => ({ protokollBeginnen: vi.fn() }));
 vi.mock('./vorlagen', () => ({ ladeVorlagen: vi.fn() }));
+vi.mock('./vorschlaegeSchreiben', () => ({ vorschlagWerte: vi.fn(() => Promise.resolve([])) }));
 vi.mock('./planen', async (orig) => ({
   ...(await orig<typeof import('./planen')>()),
   treffenAnlegen: vi.fn(),

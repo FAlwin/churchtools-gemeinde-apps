@@ -418,12 +418,15 @@ export function GruppenFenster({
         return frage(
           `„${g.name}“ unter „${neu.name}“ hängen statt unter „${alt.name}“?`,
           `Rechte wirken in ChurchTools nach unten: Wer in „${neu.name}“ ist, sieht danach auch „${g.name}“ samt Untergruppen; ${
-            weiterSichtbarUeber(start.eltern, alt.id, [
-              neu.id,
-              ...alleEltern.filter((e) => e !== alt.id),
-            ])
+            weiterSichtbarUeber(start.eltern, alt.id, [neu.id])
               ? `wer in „${alt.name}“ ist, sieht es weiterhin – „${neu.name}“ liegt darunter.`
-              : `wer es nur über „${alt.name}“ sah, sieht es nicht mehr.`
+              : weiterSichtbarUeber(
+                    start.eltern,
+                    alt.id,
+                    alleEltern.filter((e) => e !== alt.id),
+                  )
+                ? `wer in „${alt.name}“ ist, sieht es weiterhin – über eine andere Obergruppe darunter.`
+                : `wer es nur über „${alt.name}“ sah, sieht es nicht mehr.`
           }`,
           'Umhängen',
           () =>

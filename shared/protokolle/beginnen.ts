@@ -11,10 +11,13 @@ import type { Block } from './dokument';
 import type { ProtokollKopf } from './speicher';
 import { startDokument, wieLetztesMal, type Vorlage } from './vorlagen';
 
-/** Womit das Protokoll anfängt. `letztes` = das Dokument des letzten Protokolls der Gruppe. */
+/**
+ * Womit das Protokoll anfängt. `letztes` = das Dokument des letzten Protokolls der Gruppe, `vertagt` die Block-IDs der dort
+ * vertagten Punkte.
+ */
 export type Anfang =
   | { art: 'vorlage'; vorlage: Vorlage }
-  | { art: 'letztes'; dokument: readonly Block[] }
+  | { art: 'letztes'; dokument: readonly Block[]; vertagt?: ReadonlySet<string> }
   | { art: 'leer' };
 
 /** Aufgaben-IDs in die Blöcke schreiben (auch eingerückt). */
@@ -35,7 +38,7 @@ export function anfangsDokument(anfang: Anfang, neueId: () => string): Block[] {
     anfang.art === 'vorlage'
       ? startDokument(anfang.vorlage, neueId)
       : anfang.art === 'letztes'
-        ? wieLetztesMal(anfang.dokument, neueId)
+        ? wieLetztesMal(anfang.dokument, neueId, anfang.vertagt)
         : [];
   const ids = aufgabenIdsVergeben(dok, () => false, neueId);
   return ids.length ? idsSetzen(dok, new Map(ids.map((x) => [x.blockId, x.aufgabe]))) : dok;

@@ -1583,13 +1583,15 @@ nirgends doppelt.
     „… ist inzwischen schon vergeben.“, nichts wird eingefügt.
 14. Gruppe mit **„Direkt eintragen“**: Ein vertagter Punkt kommt beim Öffnen **nicht** von selbst ins Protokoll, sondern
     steht unter **Vorschläge** mit **Übernehmen**; normale Vorschläge stehen weiter schon als Punkte da.
+15. Einen Entwurf, der einen vertagten Punkt übernommen hat, **löschen**: Der Punkt steht wieder unter „Vertagt“. Wurde er
+    von dort schon weiter vertagt, steht er nur einmal da.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `protokolle/src/PunktMenues.tsx`, `protokolle/src/punktMarken.ts`, `protokolle/src/usePunktVertagen.ts`, `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
-- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`, „⋯“ und Vermerk `protokolle/src/PunktMenues.test.tsx`, Rückmeldung `protokolle/src/usePunktVertagen.test.ts`; **nur von Hand:** Aussehen, PDF, Cursor in Safari, echtes ChurchTools
-- **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt); 30.12.2026 Schritte 11–14 (gesammelt, bei jeder Sitzung angeboten).
+- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`, „⋯“ und Vermerk `protokolle/src/PunktMenues.test.tsx`, Rückmeldung `protokolle/src/usePunktVertagen.test.ts`, Löschen `protokolle/src/loeschen.test.ts`; **nur von Hand:** Aussehen, PDF, Cursor in Safari, echtes ChurchTools
+- **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt); 30.12.2026 Schritte 11–15 (gesammelt, bei jeder Sitzung angeboten, zurück beim Löschen).
 
 </details>
 

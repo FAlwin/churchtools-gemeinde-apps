@@ -513,7 +513,8 @@ Protokoll –, bis ihn jemand mit **Übernehmen** holt (mit seinen Notizen). Er 
 wird bei jeder kommenden Sitzung angeboten“**; wer schreibt, kann ihm mit **„Sitzung wählen …“** eine bestimmte geben
 (dann nur dort; fällt sie weg oder wird sie ohne ihn freigegeben, ist er wieder gesammelt), die Leitung kann ihn
 **streichen**. Unter dem Titel steht, woher er kommt („vertagt aus „Leitungssitzung“ vom …“). Hat ihn inzwischen eine
-andere Sitzung übernommen, sagt **Übernehmen** das und fügt nichts ein.
+andere Sitzung übernommen, sagt **Übernehmen** das und fügt nichts ein. Wird das Protokoll
+gelöscht, das ihn übernommen hat, steht er wieder in der Sammlung.
 
 **Früheres Protokoll (K3b-2):** „Einfügen → Früheres Protokoll“ (auch im „/“-Menü) fragt, **welches** – alle
 freigegebenen Protokolle der Gruppe, das letzte vorgewählt. Der Kasten zeigt es mit **„Ansehen“** im kleinen Fenster;

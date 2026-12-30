@@ -1,7 +1,8 @@
 /**
  * **Punkte vertagen** (Scheibe V1a) – ein Tagesordnungspunkt, der nicht oder nur halb besprochen wurde, kommt „aufs
- * nächste Mal“: Er wird bei jeder kommenden Sitzung angeboten, bis ihn jemand übernimmt (`angebotenBei`). Er ist dafür ein **Vorschlag** (`vorschlaege.ts`) mit dem freiwilligen Zusatz `vertagt`; beim Übernehmen
- * kommen die Notizen aus der alten Sitzung mit.
+ * nächste Mal“: Er wird bei jeder kommenden Sitzung angeboten, bis ihn jemand übernimmt (`angebotenBei`). Er ist dafür ein
+ * **Vorschlag** (`vorschlaege.ts`) mit dem freiwilligen Zusatz `vertagt`; beim Übernehmen kommen die Notizen aus der alten
+ * Sitzung mit.
  *
  * - **Je Vertagung ein eigener Vorschlag mit fester ID** aus Sitzung und Block-ID: Doppelklick und zweiter Versuch legen
  *   nichts doppelt an.
@@ -104,6 +105,36 @@ export function punktZurueckholen(v: Vorschlag, ich: Vorschlagend, am: string): 
     stand: 'zurueckgezogen',
     verlauf: [...v.verlauf, { am, von: ich.person, name: ich.name, art: 'zurueckgezogen' }],
   };
+}
+
+/**
+ * **Das Protokoll `sitzung` wird gelöscht** – die vertagten Punkte, die es übernommen hat, sind dann nirgends mehr. Sie
+ * kommen zurück in die Sammlung. Nicht, wenn der Punkt von dort schon weiter vertagt (oder danach gestrichen) wurde: Dann
+ * gibt es den neueren Vorschlag, und er stünde doppelt da. Liefert nur die zu ändernden.
+ */
+export function wiederSammeln(
+  liste: readonly Vorschlag[],
+  sitzung: string,
+  ich: Vorschlagend,
+  am: string,
+): Vorschlag[] {
+  const weiter = vertagtePunkte(liste, sitzung);
+  return liste.flatMap((v) => {
+    const x = vertagtVon(v);
+    const drin =
+      (v.stand === 'imProtokoll' && v.sitzung === sitzung) ||
+      (v.stand === 'angenommen' && v.ziel.art === 'sitzung' && v.ziel.sitzung === sitzung);
+    if (!x || !drin || weiter.has(vorschlagBlockId(v))) return [];
+    return [
+      {
+        ...v,
+        stand: 'offen' as const,
+        ziel: { art: 'naechste' as const, nach: x.beginn },
+        sitzung: null,
+        verlauf: [...v.verlauf, { am, von: ich.person, name: ich.name, art: 'geaendert' as const }],
+      },
+    ];
+  });
 }
 
 /** Die vertagten Punkte des Protokolls `sitzung`: Block-ID der Überschrift → Vorschlag. */

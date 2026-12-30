@@ -414,6 +414,8 @@ Oben neben dem Plan steht **Umbau · N offen**: die Schritte vom Plan nach Churc
 - **Alle offenen nacheinander ausführen** (nach einer Rückfrage) macht alles, was geht – auch Schritte, die erst
   dadurch frei werden. Bei einem Fehler hält der Umbau an und sagt, nach wie vielen Schritten. Danach gibt es kein
   Rückgängig.
+- **Umhängen** löst die Gruppe von **allen** bisherigen Obergruppen; der Schritt nennt jede. Eine Obergruppe, die man nicht sehen
+  darf, bleibt (ChurchTools nennt sie beim Umhängen nicht) – auch das steht am Schritt.
 - Ein Schritt **wartet**, wenn er eine Gruppe braucht, die erst noch angelegt wird („wartet auf …“). **Archivieren
   wartet**, solange in ChurchTools noch Gruppen darunter hängen – sonst stünden sie danach als eigene Bereiche da. Gibt es
   die Obergruppe aus dem Plan in ChurchTools nicht mehr, **geht der Schritt nicht** und sagt das: im Plan eine andere wählen.

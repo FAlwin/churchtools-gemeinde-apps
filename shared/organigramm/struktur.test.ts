@@ -126,7 +126,7 @@ describe('untergruppeAnlegen / gruppeWiederLoeschen', () => {
   it('angelegt, aber das Nachlesen scheitert → sagt, dass die Gruppe schon da ist', async () => {
     for (const was of ['gibtEs', 'obergruppen'] as const) {
       const n = nachbau({ 7: [10] });
-      n.z[was] = () => Promise.reject(new Error('Netz weg'));
+      Object.assign(n.z, { [was]: () => Promise.reject(new Error('Netz weg')) });
       await expect(untergruppeAnlegen(n.z, neu)).rejects.toThrow(
         /„Kamera“ ist in ChurchTools angelegt/,
       );

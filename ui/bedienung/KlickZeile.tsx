@@ -9,6 +9,8 @@ interface Gemeinsam {
   className?: string;
   /** Pfeil am Ende: „›“ (weiter), „⌄“ (klappt auf) – ein Link nach außen hat immer „›“. */
   pfeil?: 'weiter' | 'auf' | 'zu';
+  /** Nur am Knopf: diese Zeile ist gerade die gewählte (Liste neben dem Bereich). */
+  ariaCurrent?: boolean;
 }
 
 type Props = Gemeinsam &
@@ -52,6 +54,7 @@ export function KlickZeile(props: Props) {
       className={klasse}
       onClick={props.onClick}
       aria-expanded={props.ariaExpanded}
+      aria-current={props.ariaCurrent || undefined}
     >
       {children}
       {symbol}

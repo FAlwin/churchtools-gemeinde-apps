@@ -17,13 +17,15 @@ export function UpdateSuche() {
   const meldung =
     stand === 'neu'
       ? 'Neue Version gefunden – unten auf „Jetzt laden“ tippen.'
-      : stand === 'fehler'
-        ? 'Gerade nicht prüfbar. Bitte mit Netz noch einmal versuchen.'
-        : stand === 'aktuell'
-          ? check.available
-            ? `Version ${check.latest} ist erschienen, auf diesem Server aber noch nicht eingespielt.`
-            : 'Du hast die neueste Version.'
-          : null;
+      : stand === 'laedt'
+        ? 'Eine neue Version wird noch geladen. Bitte gleich noch einmal versuchen.'
+        : stand === 'fehler'
+          ? 'Gerade nicht prüfbar. Bitte mit Netz noch einmal versuchen.'
+          : stand === 'aktuell'
+            ? check.available
+              ? `Version ${check.latest} ist erschienen, auf diesem Server aber noch nicht eingespielt.`
+              : 'Du hast die neueste Version.'
+            : null;
 
   return (
     <>

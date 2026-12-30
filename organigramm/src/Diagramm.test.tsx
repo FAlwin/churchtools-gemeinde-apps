@@ -36,9 +36,11 @@ const alsText = (b: { s: number; x: number; y: number }) =>
 /** jsdom kennt kein `PointerEvent` – ohne dieses kämen Koordinaten und Zeiger-Nummer beim Ziehen nicht an. */
 class ZeigerEreignis extends MouseEvent {
   pointerId: number;
+  pointerType: string;
   constructor(typ: string, init: PointerEventInit = {}) {
     super(typ, init);
     this.pointerId = init.pointerId ?? 0;
+    this.pointerType = init.pointerType ?? '';
   }
 }
 
@@ -298,6 +300,35 @@ describe('Diagramm (O7b-3)', () => {
     const cafe = a.knoten.find((k) => k.knoten.name === 'Café')!;
     const mitte = (cafe.x + cafe.breite / 2) * Number(m[3]) + Number(m[1]);
     expect(mitte).toBeCloseTo(FLAECHE.breite / 2);
+  });
+
+  it('mit der Maus auf ein angeschnittenes Kästchen: nichts verrutscht beim Drücken – der erste Klick öffnet', () => {
+    zeigen();
+    const flaeche = screen.getByRole('group', { name: 'Organigramm' });
+    fireEvent.pointerDown(flaeche, { pointerId: 1, clientX: 700, clientY: 300 });
+    fireEvent.pointerMove(flaeche, { pointerId: 1, clientX: -2000, clientY: 300 });
+    fireEvent.pointerUp(flaeche, { pointerId: 1 });
+    const vorher = blick();
+    const cafe = screen.getByRole('button', { name: 'Café' });
+    // Der Browser setzt den Fokus schon beim Drücken der Maus.
+    fireEvent.pointerDown(cafe, { pointerId: 1, clientX: 5, clientY: 100 });
+    fireEvent.focus(cafe);
+    expect(blick()).toBe(vorher);
+  });
+
+  it('klebt nicht an der Maus: außerhalb losgelassen oder rechte Taste → danach verschiebt sich nichts', () => {
+    zeigen();
+    const flaeche = screen.getByRole('group', { name: 'Organigramm' });
+    const vorher = blick();
+    const maus = { pointerId: 1, pointerType: 'mouse' };
+    fireEvent.pointerDown(flaeche, { ...maus, buttons: 1, clientX: 100, clientY: 100 });
+    // Losgelassen außerhalb – das Ereignis kam nie an; die Maus kommt ohne gedrückte Taste zurück.
+    fireEvent.pointerMove(flaeche, { ...maus, buttons: 0, clientX: 300, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { ...maus, buttons: 0, clientX: 400, clientY: 100 });
+    expect(blick()).toBe(vorher);
+    fireEvent.pointerDown(flaeche, { ...maus, button: 2, buttons: 2, clientX: 100, clientY: 100 });
+    fireEvent.pointerMove(flaeche, { ...maus, buttons: 2, clientX: 300, clientY: 100 });
+    expect(blick()).toBe(vorher);
   });
 
   it('der lange Name der Gemeinde an der Spitze bleibt ganz – als Gruppe darunter würde er gekürzt (Test-Instanz 28.10.2026)', () => {

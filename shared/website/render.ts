@@ -50,6 +50,7 @@ import {
   type Seite,
   type Spalte,
 } from './modell';
+import { mitSchraegstrichen } from '../ct/sichereAdresse';
 import { brauchtHellenText, cssFuerStyleTag, themeCss } from './theme';
 
 /** Breiten, in denen der Bau-Dienst Bilder bereithält (`srcset`). */
@@ -164,7 +165,7 @@ function linkAdresse(link: Link, k: RenderKontext): string | null {
     const seite = k.seiten.find((s) => s.id === link.seiteId);
     return seite ? k.adresseVon(seite) : null;
   }
-  return istErlaubteAdresse(link.url) ? link.url : null;
+  return istErlaubteAdresse(link.url) ? mitSchraegstrichen(link.url) : null;
 }
 
 /** Zusatz für Links nach außen. */
@@ -422,7 +423,7 @@ function videoKarte(v: Video, k: RenderKontext): string {
   if (id) return `<article class="w-videokarte">${videoSperre(v, id, k)}${datum}</article>`;
   const bild = v.vorschaubild ? bildTag(v.vorschaubild, '', k, false, 'w-video-bild') : '';
   const titel = htmlText(v.titel);
-  const sicher = v.adresse && istErlaubteAdresse(v.adresse) ? v.adresse : null;
+  const sicher = v.adresse && istErlaubteAdresse(v.adresse) ? mitSchraegstrichen(v.adresse) : null;
   const kopf = sicher
     ? `<a class="w-video-link" href="${htmlAttr(sicher)}" rel="noopener">${bild}<span class="w-video-titel">${titel}</span></a>`
     : `${bild}<span class="w-video-titel">${titel}</span>`;
@@ -467,7 +468,7 @@ function kontaktHtml(b: Extract<Baustein, { typ: 'kontaktformular' }>, k: Render
   const id = htmlAttr(b.id);
   return (
     einleitung +
-    `<form class="w-formular" method="post" action="${htmlAttr(ziel)}">` +
+    `<form class="w-formular" method="post" action="${htmlAttr(mitSchraegstrichen(ziel))}">` +
     `<p><label for="${id}-name">Name</label><input class="w-feld" type="text" id="${id}-name" name="name" required autocomplete="name"></p>` +
     `<p><label for="${id}-email">E-Mail</label><input class="w-feld" type="email" id="${id}-email" name="email" required autocomplete="email"></p>` +
     `<p><label for="${id}-nachricht">Nachricht</label><textarea class="w-feld" id="${id}-nachricht" name="nachricht" rows="6" required></textarea></p>` +

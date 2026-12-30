@@ -3,7 +3,7 @@ import { GruppenKachel } from '@ui/bedienung/GruppenKachel';
 import { PersonBild } from '@ui/bedienung/PersonBild';
 import { Icon } from '@ui/icons/icons';
 import { gruppenFarbe, sichtFarbe } from '@shared/organigramm/farbe';
-import type { Knoten } from '@shared/organigramm/gruppen';
+import { direkteGruppen, type Knoten } from '@shared/organigramm/gruppen';
 import { knotenAmPfad, pfadKind, type SichtKnoten } from '@shared/organigramm/ansichten';
 import type { SuchErgebnis } from '@shared/organigramm/suche';
 import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
@@ -475,7 +475,7 @@ export function Organigramm({
               >
                 <VerborgeneGruppe />
                 <span className={styles.meta}>
-                  {anzahl(voll.kinder.length, 'Gruppe', 'Gruppen')}
+                  {anzahl(direkteGruppen(voll).length, 'Gruppe', 'Gruppen')}
                 </span>
               </div>
             );
@@ -500,8 +500,8 @@ export function Organigramm({
                       <b className={styles.bereichName}>{b.gruppe.name}</b>
                       <span className={styles.meta}>
                         {[
-                          voll.kinder.length
-                            ? anzahl(voll.kinder.length, 'Gruppe', 'Gruppen')
+                          direkteGruppen(voll).length
+                            ? anzahl(direkteGruppen(voll).length, 'Gruppe', 'Gruppen')
                             : null,
                           personen === null
                             ? null

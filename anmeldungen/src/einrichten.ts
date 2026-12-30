@@ -46,6 +46,7 @@ import {
   gespeicherteAnsichten,
 } from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
+import { eigeneGrenze } from '@shared/anmeldung/begrenzung';
 import { optionenBelegt } from '@shared/anmeldung/kontingent';
 import { NACHNAME, ZWECK_MAX, zweckMitNeuemNamen } from '@shared/anmeldung/bezahlung';
 import {
@@ -72,6 +73,7 @@ import {
   darfEinladen as darfEinladenAus,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
+  siehtAnmeldungenDerGruppe,
 } from '@shared/anmeldung/rechte';
 import {
   fehlendeBedingungen,
@@ -188,6 +190,12 @@ export async function darfEinladen(id: number): Promise<boolean> {
 export async function darfVeranstaltungEinrichten(id: number): Promise<boolean> {
   const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
   return darfEinrichten(rechte, global.churchdb);
+}
+
+/** Sieht man hier alle Anmeldungen samt Anmelde-Nr.? Ohne das wäre jedes Zählen falsch (`siehtAnmeldungenDerGruppe`, G3). */
+export async function siehtAlleAnmeldungen(id: number, felderDa: boolean): Promise<boolean> {
+  const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
+  return siehtAnmeldungenDerGruppe(rechte, global.churchdb, felderDa);
 }
 
 // ── Anlegen ─────────────────────────────────────────────────────────────────────────────────────
@@ -703,6 +711,8 @@ export async function kopiereVeranstaltung(quelleId: number, name: string): Prom
       zweck: zweckMitNeuemNamen(quelle.bezahlung.zweck, quellName, name),
     },
   });
+  // G3: ChurchTools kopiert auch die Sperrzahl einer vollen Veranstaltung mit – die Kopie beginnt mit der eigenen Grenze.
+  if (quelle.begrenzung) await setzeMaxMembers(id, eigeneGrenze(quelle, null));
   await ansichtenNachziehen(id, quelle.ansichten);
   return id;
 }
@@ -843,6 +853,13 @@ export async function speichereAnmeldung(id: number, a: AnmeldeEinstellungen): P
   ) {
     throw new NichtUebernommen('Zeitraum, Plätze oder Warteliste');
   }
+}
+
+/** **Nur die Personen-Grenze** (G3, „höchstens … Anmeldungen“) – Zeitraum und Warteliste bleiben, nachgelesen. */
+export async function setzeMaxMembers(id: number, max: number | null): Promise<void> {
+  await ctAnfrage(`/groups/${id}`, { method: 'PATCH', body: json({ maxMembers: max }) });
+  if (((await gruppe(id)).settings?.maxMembers ?? null) !== max)
+    throw new NichtUebernommen('die Grenze der Anmeldung');
 }
 
 /**

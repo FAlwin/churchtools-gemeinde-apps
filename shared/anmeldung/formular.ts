@@ -23,6 +23,7 @@ export { alterAm } from '../ct/datum';
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate';
 import type { PreisRegeln } from './preis';
 import type { NachweisLage } from './nachweisAmpel';
+import type { Begrenzung } from './begrenzung';
 import type { Bezahlung } from './bezahlung';
 import { bezahlungSchema } from './bezahlungSchema';
 import { MAX_ABSCHNITT_FARBEN, mitVorgaben, vorlageVon } from './gestaltung';
@@ -811,6 +812,8 @@ export interface OeffentlicheEinstellungen extends RechtsLinkAngaben {
   wer: 'familie' | 'einzeln' | 'kinder';
   /** Freie Plätze im Formular zeigen. */
   plaetze: { zeigen: 'immer' | 'knapp' | 'nie'; knappUnter: number };
+  /** G3: nach Anmeldungen begrenzen statt nach Personen – fehlt = nach Personen (`begrenzung.ts`). */
+  begrenzung?: Begrenzung;
   /** Monate nach dem Ende, nach denen die Anmeldungen gelöscht werden (A3; die Routine dazu baut A9). */
   loeschfristMonate: number;
   /**
@@ -1144,6 +1147,10 @@ const einstellungenSchema = z.object({
     zeigen: z.enum(['immer', 'knapp', 'nie']),
     knappUnter: z.number().int().min(1),
   }),
+  // Seit G3: nur, wenn nach Anmeldungen begrenzt wird. Ein älteres Formular braucht sie nicht – ChurchTools sperrt.
+  begrenzung: z
+    .object({ anmeldungen: z.number().int().min(1), personen: z.number().int().min(1).nullable() })
+    .optional(),
   // Seit A3 (#486). Mit Standardwert: Einstellungen, die vor dem Feld geschrieben wurden, bleiben lesbar.
   loeschfristMonate: z.number().int().min(1).max(36).default(3),
   // Seit A9-3b: nur, wenn Erinnerungen eingeschaltet sind.

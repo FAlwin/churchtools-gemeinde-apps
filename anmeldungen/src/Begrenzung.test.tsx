@@ -1,0 +1,353 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { grenzLage, type Begrenzung } from '@shared/anmeldung/begrenzung';
+import { bescheidMail, nachrueckPlan } from '@shared/anmeldung/bewegung';
+import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import { anmeldungenAus } from '@shared/anmeldung/liste';
+import { STICHTAG, e as eListe, mitglieder, stand } from '@shared/anmeldung/liste.testdaten';
+import { nachpruefungAus } from './nachpruefung';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import {
+  aufmerksamkeit,
+  veranstaltungAus,
+  type Belegung,
+  type VeranstaltungRoh,
+} from '@shared/anmeldung/uebersicht';
+import { ablaufMails } from '@shared/anmeldung/ablaeufe';
+import { einstellungenAlsText } from '@shared/anmeldung/formular';
+import { handPlatz, type HandLage } from '@shared/anmeldung/vonHand';
+import { NachrueckenFrage } from './AnmeldungAktion';
+import { AnmeldungFenster } from './Bearbeiten';
+import * as BN from './begrenzungNachziehen';
+import { Kennzahlen } from './Einstieg';
+import { Fuellstand } from './Fuellstand';
+import { NachpruefungKarte } from './NachpruefungKarte';
+import { PlatzWahl } from './PlatzWahl';
+
+/**
+ * „Höchstens … Anmeldungen“ (G3) in der Oberfläche: das Fenster „Anmeldung“ und jede Stelle, die sagt, wie voll es ist.
+ * Überall gilt: In ChurchTools steht die Sperrzahl – zu sehen ist immer die Grenze des Teams.
+ */
+vi.mock('./begrenzungNachziehen', () => ({ speichereAnmeldungMitGrenze: vi.fn() }));
+vi.mock('./bezahlungSpeichern', () => ({ speichereBezahlung: vi.fn(), schlussPruefen: vi.fn() }));
+const speichere = vi.mocked(BN.speichereAnmeldungMitGrenze);
+beforeEach(() => {
+  speichere.mockReset().mockResolvedValue();
+});
+afterEach(cleanup);
+
+const B: Begrenzung = { anmeldungen: 20, personen: null };
+const mit = (b: Begrenzung = B, wer: OeffentlicheEinstellungen['wer'] = 'familie') => ({
+  ...eListe(),
+  wer,
+  begrenzung: b,
+});
+
+describe('Fenster „Anmeldung“', () => {
+  const zeigen = (
+    begrenzung: Begrenzung | null,
+    maxPlaetze: number | null = 40,
+    wer: OeffentlicheEinstellungen['wer'] = 'familie',
+  ) => {
+    const e = neueEinstellungen('einfach');
+    render(
+      <AnmeldungFenster
+        id={91}
+        anmeldung={{ ab: null, bis: null, maxPlaetze, warteliste: true }}
+        plaetze={{ zeigen: 'immer', knappUnter: 5 }}
+        begrenzung={begrenzung}
+        wer={wer}
+        kontakt=""
+        zeitzone="Europe/Berlin"
+        loeschDatum={null}
+        bezahlung={e.bezahlung}
+        onClose={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
+  };
+  const speichern = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Speichern' });
+  const feld = (name: string | RegExp) => screen.getByLabelText<HTMLInputElement>(name);
+  const tippen = (name: string | RegExp, value: string) =>
+    fireEvent.change(feld(name), { target: { value } });
+
+  it('nach Personen sieht es aus wie bisher und speichert ohne Begrenzung', async () => {
+    zeigen(null);
+    expect(feld('Plätze (leer = unbegrenzt)').value).toBe('40');
+    expect(screen.queryByLabelText('Höchstens … Anmeldungen')).toBeNull();
+    fireEvent.click(speichern());
+    await waitFor(() =>
+      expect(speichere).toHaveBeenCalledWith(
+        91,
+        { ab: null, bis: null, maxPlaetze: 40, warteliste: true },
+        null,
+        expect.any(Function),
+      ),
+    );
+    const aendern = speichere.mock.calls[0][3];
+    expect(aendern(neueEinstellungen('einfach')).plaetze).toEqual({
+      zeigen: 'immer',
+      knappUnter: 5,
+    });
+  });
+
+  it('nach Anmeldungen: Zahl ist Pflicht, die Personen dürfen leer sein, „freie Plätze zeigen“ ist weg', async () => {
+    zeigen(null);
+    fireEvent.click(screen.getByRole('button', { name: 'Anmeldungen' }));
+    expect(speichern().disabled).toBe(true);
+    expect(screen.queryByText('Freie Plätze im Formular zeigen')).toBeNull();
+    expect(screen.getByText(/Bis dahin können mehr ankommen/)).toBeTruthy();
+    tippen('Höchstens … Anmeldungen', '0');
+    expect(speichern().disabled).toBe(true);
+    tippen('Höchstens … Anmeldungen', '20');
+    tippen(/^Zusätzlich höchstens/, '');
+    fireEvent.click(speichern());
+    await waitFor(() => expect(speichere).toHaveBeenCalled());
+    expect(speichere.mock.calls[0].slice(1, 3)).toEqual([
+      { ab: null, bis: null, maxPlaetze: null, warteliste: true },
+      { anmeldungen: 20, personen: null },
+    ]);
+  });
+
+  it('gesperrt geöffnet: zeigt die eigenen Zahlen, nie die Sperrzahl aus ChurchTools', () => {
+    zeigen({ anmeldungen: 20, personen: 60 }, 20);
+    expect(feld('Höchstens … Anmeldungen').value).toBe('20');
+    expect(feld(/^Zusätzlich höchstens/).value).toBe('60');
+    cleanup();
+    zeigen({ anmeldungen: 20, personen: null }, 20);
+    expect(feld(/^Zusätzlich höchstens/).value).toBe('');
+  });
+
+  it('meldet sich jeder nur selbst an, gilt die Grenze von Anfang an', () => {
+    zeigen(B, 20, 'einzeln');
+    expect(screen.getByText(/die Grenze gilt von Anfang an/)).toBeTruthy();
+    expect(screen.queryByText(/Bis dahin können mehr ankommen/)).toBeNull();
+  });
+});
+
+describe('Kennzahlen', () => {
+  const kacheln = (
+    b: Begrenzung,
+    max: number | null,
+    roh = mitglieder('AAAAAA', [true, false], 10),
+  ) =>
+    render(
+      <Kennzahlen
+        einstellungen={mit(b)}
+        zustand={{ art: 'fertig', stand: { ...stand(roh), verlaufGekuerzt: false } }}
+        stichtag={STICHTAG}
+        maxPlaetze={max}
+        anmeldeschluss={null}
+        heute="2026-10-19"
+        zeitzone="Europe/Berlin"
+        onAnsicht={() => {}}
+      />,
+    );
+  const kachel = (titel: string) => screen.getByText(titel).closest('button, div')!;
+
+  it('Anmeldungen von Grenze, Personen darunter; Platz trotz Warteliste', () => {
+    kacheln({ anmeldungen: 2, personen: 60 }, 1);
+    expect(kachel('Anmeldungen').textContent).toMatch(/1 von 2.*1 Person von 60/);
+    expect(kachel('Warteliste').textContent).toMatch(/Platz für 1 Anmeldung – nachrücken lassen/);
+  });
+
+  it('überbucht: so viele zu viel, hervorgehoben', () => {
+    kacheln({ anmeldungen: 1, personen: null }, 1, [
+      ...mitglieder('AAAAAA', [true, true], 10),
+      ...mitglieder('BBBBBB', [true], 20),
+    ]);
+    expect(kachel('Anmeldungen').textContent).toMatch(/2 von 1.*1 zu viel · 3 Personen/);
+    expect(kachel('Anmeldungen').className).toMatch(/hervor/);
+  });
+});
+
+describe('Startseite', () => {
+  const v = (belegung: Belegung | null, maxPlaetze: number | null, b: Begrenzung | null = B) => {
+    const e = neueEinstellungen('einfach');
+    const roh: VeranstaltungRoh = {
+      id: 40,
+      name: 'Freizeit',
+      gruppeId: 9,
+      statusId: 1,
+      beschreibung: einstellungenAlsText({
+        ...e,
+        wer: 'familie',
+        termin: { beginn: '2027-05-01T10:00', ende: null, ort: '', terminId: null },
+        ...(b ? { begrenzung: b } : {}),
+      }),
+    };
+    return veranstaltungAus(
+      roh,
+      { maxPlaetze, anmeldungAb: '2027-01-01T00:00:00Z', anmeldungBis: null, warteliste: true },
+      belegung,
+      '2027-02-01',
+      new Date('2027-02-01T10:00:00Z'),
+    )!;
+  };
+  const belegt = (anmeldungen: number, aktiv: number, wartend = 0): Belegung => ({
+    aktiv,
+    wartend,
+    unbezahlt: null,
+    anmeldungen,
+  });
+
+  it('der Füllstand zählt Anmeldungen, nicht Personen gegen die Sperrzahl', () => {
+    render(<Fuellstand v={v(belegt(20, 62), 20)} />);
+    expect(document.body.textContent).toBe('20 / 20 Anmeldungen');
+    cleanup();
+    render(<Fuellstand v={v(belegt(20, 62), 80, null)} />);
+    expect(document.body.textContent).toBe('62 / 80 angemeldet');
+    cleanup();
+    render(<Fuellstand v={v(null, null)} />);
+    expect(document.body.textContent).toBe('höchstens 20 Anmeldungen');
+  });
+
+  it('Stand „voll“ nach Anmeldungen – auch solange in ChurchTools noch nicht gesperrt ist', () => {
+    expect(v(belegt(20, 62), null).anmeldung).toBe('voll');
+    expect(v(belegt(19, 62), 20).anmeldung).toBe('offen');
+  });
+
+  it('Hinweise: zu viele Anmeldungen; nachrücken erst, wenn wieder Platz ist', () => {
+    const arten = (x: ReturnType<typeof v>) =>
+      aufmerksamkeit([x], [], new Set([9])).map((h) => h.art);
+    expect(arten(v(belegt(22, 62), 20))).toEqual(['ueberbucht']);
+    expect(arten(v(belegt(20, 62, 3), 20))).toEqual([]);
+    const h = aufmerksamkeit([v(belegt(19, 58, 3), 19)], [], new Set([9]));
+    expect(h).toEqual([expect.objectContaining({ art: 'nachruecken', frei: 1, wartend: 3 })]);
+  });
+});
+
+describe('Nachrücken', () => {
+  const e = mit({ anmeldungen: 1, personen: null });
+  const plan = (roh: ReturnType<typeof mitglieder>, personId: number, anmeldungen: number) => {
+    const xs = anmeldungenAus(e, stand(roh), STICHTAG);
+    const x = xs.find((y) => y.personen.some((p) => p.personId === personId))!;
+    const z = { belegt: 1, wartend: 1, anmeldungen };
+    return nachrueckPlan(
+      e,
+      x,
+      personId,
+      { belegt: 1, max: 1, wartende: [], grenze: grenzLage(e, z, 1) },
+      '2026-10-19',
+    );
+  };
+
+  it('neue Anmeldung bei voller Zahl: sagt „2 von 1 Anmeldungen“, nie „Plätze erhöhen“', () => {
+    const p = plan(
+      [...mitglieder('AAAAAA', [true], 10), ...mitglieder('BBBBBB', [false], 20)],
+      20,
+      1,
+    );
+    // Nichts anzuheben: ChurchTools lässt auch bei gesperrter Gruppe nachrücken (gemessen).
+    expect(p).toMatchObject({ neuesMax: null, ueber: '2 von 1 Anmeldungen' });
+    render(<NachrueckenFrage plan={p} vor="Lena" fehler={null} />);
+    expect(screen.getByText('2 von 1 Anmeldungen')).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Plätze/);
+  });
+
+  it('aus einer Anmeldung, die schon einen Platz hat: Die Zahl bleibt, kein Hinweis', () => {
+    const p = plan(mitglieder('AAAAAA', [true, false], 10), 11, 1);
+    expect(p).toMatchObject({ neuesMax: null, ueber: null });
+    render(<NachrueckenFrage plan={p} vor="Lena" fehler={null} />);
+    expect(document.body.textContent).not.toMatch(/ist voll|Plätze/);
+  });
+});
+
+describe('Anmelden von Hand', () => {
+  const lage = (anmeldungen: number, belegt: number, warteliste = true, max = 20): HandLage => ({
+    belegt,
+    max,
+    wartende: 0,
+    warteliste,
+    grenze: grenzLage(mit(), { anmeldungen, belegt, wartend: 0 }, max),
+  });
+
+  it('die Grenze des Teams entscheidet, nicht die Sperrzahl', () => {
+    // 19 Anmeldungen, 58 Personen, in ChurchTools steht noch die alte Sperre: Platz ist da.
+    expect(handPlatz(lage(19, 58), false)).toMatchObject({ status: 'active', ueber: null });
+    // Umgekehrt: voll, aber in ChurchTools noch offen.
+    expect(handPlatz(lage(20, 58, true, 100), false)).toMatchObject({ status: 'waiting' });
+    // Dazu zu einer bestehenden Anmeldung: kein Problem.
+    expect(handPlatz(lage(20, 58), false, false)).toMatchObject({ status: 'active' });
+  });
+
+  it('gesperrt in ChurchTools: Der Platz dort wird für den Eintrag angehoben', () => {
+    expect(handPlatz(lage(20, 58), true)).toMatchObject({
+      status: 'active',
+      neuesMax: 59,
+      ueber: '21 von 20 Anmeldungen',
+    });
+  });
+
+  it('die Anzeige nennt Anmeldungen und nie „Plätze erhöhen“', () => {
+    const zeigen = (l: HandLage) => {
+      cleanup();
+      render(
+        <PlatzWahl
+          lage={l}
+          platz={handPlatz(l, false)}
+          trotzdem={false}
+          onTrotzdem={() => {}}
+          vor="Paul"
+          betrag={null}
+        />,
+      );
+      return document.body.textContent;
+    };
+    expect(zeigen(lage(20, 58))).toMatch(/20 von 20 · 58 Personen/);
+    expect(zeigen(lage(20, 58))).toMatch(/Trotzdem einen Platz geben \(dann 21 von 20 Anm/);
+    expect(zeigen(lage(20, 58, false))).toMatch(/dann sind es 21 von 20 Anmeldungen\./);
+    for (const l of [lage(20, 58), lage(20, 58, false), lage(19, 58)])
+      expect(zeigen(l)).not.toMatch(/Plätze/);
+  });
+});
+
+describe('Nachprüfung', () => {
+  it('nennt Anmeldungen und Personen getrennt; zu viele zählen als ein Hinweis', () => {
+    const e = mit({ anmeldungen: 1, personen: null });
+    const s = stand([
+      ...mitglieder('AAAAAA', [true, true], 10),
+      ...mitglieder('BBBBBB', [true], 20),
+    ]);
+    const n = nachpruefungAus(e, s, 1, STICHTAG);
+    const ohne = nachpruefungAus(eListe(), s, 1, STICHTAG);
+    expect(n.hinweise).toBe(ohne.hinweise + 1);
+    render(<NachpruefungKarte stand={{ art: 'fertig', n }} onNeu={() => {}} />);
+    fireEvent.click(screen.queryByRole('button', { expanded: false }) ?? document.body);
+    expect(document.body.textContent).toMatch(/2 von 1 · 1 zu viel/);
+    expect(document.body.textContent).not.toMatch(/3 von 1/);
+  });
+});
+
+describe('Mails nennen keinen Platz auf der Warteliste', () => {
+  /** Jeder Platzhalter ist bekannt; die Platznummer erkennt man wieder. */
+  const CT = {
+    get: (name: string) => (name === 'Wartelistenplatz' ? 'WARTEPLATZ' : `{{{${name}}}}`),
+    has: () => true,
+  } as unknown as ReadonlyMap<string, string>;
+
+  it('die Mail von ChurchTools', () => {
+    const html = (e: OeffentlicheEinstellungen) => ablaufMails(e, 'Freizeit', CT).warte.html;
+    expect(html(eListe())).toMatch(/WARTEPLATZ/);
+    const g3 = html(mit());
+    expect(g3).not.toMatch(/WARTEPLATZ/);
+    expect(g3).toMatch(/steht auf der Warteliste/);
+  });
+
+  it('die fertige Mail nach dem Anmelden von Hand', () => {
+    const text = (e: OeffentlicheEinstellungen) => {
+      const [x] = anmeldungenAus(e, stand(mitglieder('AAAAAA', [false], 10)), STICHTAG);
+      return bescheidMail(e, {
+        art: 'angemeldet',
+        veranstaltung: 'Freizeit',
+        x,
+        person: x.personen[0],
+        warteplatz: 7,
+        zahlung: null,
+      } as never).text;
+    };
+    expect(text(eListe())).toMatch(/Platz 7/);
+    expect(text(mit())).toMatch(/auf der Warteliste\. Sobald/);
+  });
+});

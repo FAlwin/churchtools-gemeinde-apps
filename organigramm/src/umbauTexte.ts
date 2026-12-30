@@ -19,9 +19,11 @@ export function schrittText(
   const warten =
     s.wartetAuf !== null
       ? `wartet auf „${name(s.wartetAuf)}“ (Schritt oben)`
-      : s.art === 'arch' && !s.erledigt && s.untergruppen.length > 0
-        ? `wartet: erst ${s.untergruppen.map((u) => `„${heuteName(u)}“`).join(', ')} woanders einhängen`
-        : null;
+      : (s.art === 'neu' || s.art === 'um') && s.zielFehlt
+        ? 'geht nicht: Die Obergruppe aus dem Plan gibt es nicht mehr – im Plan eine andere wählen'
+        : s.art === 'arch' && !s.erledigt && s.untergruppen.length > 0
+          ? `wartet: erst ${s.untergruppen.map((u) => `„${heuteName(u)}“`).join(', ')} woanders einhängen`
+          : null;
   if (s.erledigt) {
     // Erledigt: ChurchTools sieht schon so aus – „vorher“ ist dann nicht mehr bekannt, also in der Vergangenheit.
     switch (s.art) {

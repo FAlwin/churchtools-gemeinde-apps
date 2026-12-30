@@ -253,7 +253,7 @@ export function MailsFenster({
         {art === 'platz'
           ? 'Kommt nach dem Anmelden und beim Nachrücken – an jede Person mit Platz.'
           : art === 'warte'
-            ? 'Kommt, wenn jemand auf die Warteliste kommt – mit dem Platz auf der Warteliste.'
+            ? `Kommt, wenn jemand auf die Warteliste kommt${e.begrenzung ? '' : ' – mit dem Platz auf der Warteliste'}.`
             : art === 'zweite'
               ? 'Eine weitere Mail mit eigenem Betreff und Text – gleich nach der Bestätigung, ein paar Tage später oder an einem bestimmten Tag.'
               : art === 'team'

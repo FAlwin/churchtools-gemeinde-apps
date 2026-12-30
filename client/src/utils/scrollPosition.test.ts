@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { nachUmbau, seiteInDerMitte, versatzBei } from './scrollPosition';
+import { nachUmbau, seiteInDerMitte, seiteOben, versatzBei } from './scrollPosition';
 
 /**
  * **Welche Seite im Scroll-Modus gilt** (Scheibe B4, 30.10.2026): die in der Bildmitte – am Rand die erste bzw. letzte.
@@ -32,6 +32,16 @@ describe('seiteInDerMitte', () => {
 
   it('ohne Seiten: 0', () => {
     expect(seiteInDerMitte([], 0, SICHT, 0)).toBe(0);
+  });
+});
+
+describe('seiteOben', () => {
+  it('die letzte Seite, deren Oberkante oben hinaus ist – 1 px Rundung zählt mit', () => {
+    expect(seiteOben([0, 200, 400], 0)).toBe(0);
+    expect(seiteOben([0, 200, 400], 198)).toBe(0);
+    expect(seiteOben([0, 200, 400], 199)).toBe(1);
+    expect(seiteOben([0, 200, 400], 900)).toBe(2);
+    expect(seiteOben([], 10)).toBe(0);
   });
 });
 

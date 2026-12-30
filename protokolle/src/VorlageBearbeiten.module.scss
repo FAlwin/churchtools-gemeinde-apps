@@ -58,6 +58,17 @@
   border-bottom: 1px solid var(--hair);
 }
 
+.jedesMal {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--text);
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
 .punktKopf {
   display: flex;
   align-items: center;

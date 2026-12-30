@@ -479,7 +479,9 @@ Einstellung gilt nur auf diesem Gerät.
    oben; keine Zeile fehlt, keine ist angeschnitten (OS2). Rückwärts mit dem anderen Pedal (↑ /
    Umschalt+Leertaste) an den Anfang des Teils.
 4. Einmal aufs Blatt tippen → Leisten weg; nochmal → Leisten da.
-5. Ein anderes Lied in der Ablauf-Leiste oben antippen → dieses Lied steht oben (seit B3 statt der Punkte unten).
+5. Ein anderes Lied in der Ablauf-Leiste oben antippen → dieses Lied steht oben (seit B3 statt der Punkte unten) und ist
+   in der Leiste gewählt – auch ein **kurzes**, unter dem schon das nächste zu sehen ist. Ebenso mit Pedal, Pfeil und
+   Sprungleiste. Erst wenn man mit dem Finger weiterscrollt, gilt wieder das Lied in der Bildmitte.
 6. Ein Lied, das beim Blättern zwei Seiten hat: Beim Scrollen läuft es ohne Lücke durch. Was man beim
    Blättern auf Seite 1 UND Seite 2 gemalt oder geschrieben hat, steht beim Scrollen am selben Teil (#614).
    Etwas in die leere Lücke am Ende von Seite 1 malen → beim Scrollen am Ende des Teils davor. Im
@@ -499,7 +501,7 @@ Einstellung gilt nur auf diesem Gerät.
 - **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/components/RollenMalen.tsx`, `client/src/utils/rolleSpeichern.ts`, `client/src/hooks/useTextEingabe.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/pages/ChordChart.tsx`, `client/src/utils/pedalTasten.ts`, `client/src/utils/pedalSchritt.ts`, `client/src/hooks/useChartNavigation.ts`, `client/src/components/PageDeck.tsx`, `client/src/utils/devicePrefs.ts`, `client/src/pages/Settings.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-scrollen.spec.ts` (Seiten nahtlos und voll breit, Pedal Teil für
   Teil samt Zeile für Zeile bei langen Teilen und Halt am `----`,
-  Kopfzeile folgt der Mitte, Tipp, Lied in der Leiste, Fußpfeil, `blatt-leiste.spec.ts` (Leiste folgt und scrollt mit,
+  Kopfzeile folgt der Mitte, Tipp, Lied in der Leiste, angesprungenes kurzes Lied bleibt gewählt, Fußpfeil, `blatt-leiste.spec.ts` (Leiste folgt und scrollt mit,
   Ende = letztes Lied), `scrollPosition.test.ts` (Rand-Regel), Malen einzeln und zurück an dieselbe Stelle, quer
   eine Seite, je Lied eine Rolle), `chordPdf.test.ts` (Rolle), `pedalTasten.test.ts`, `pedalSchritt.test.ts`, `ScrollDeck.test.tsx`,
   `useChartNavigation.test.ts`, `e2e/chart-scrollen-noten.spec.ts` (Stelle im mehrseitigen PDF nach dem Drehen und wenn

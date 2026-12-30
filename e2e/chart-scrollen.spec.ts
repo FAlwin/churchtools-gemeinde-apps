@@ -619,3 +619,65 @@ test.describe('mit Touch', () => {
       .toBe(Math.round(vorher.y));
   });
 });
+
+test.describe('hohes Fenster: ein kurzes Lied füllt keine halbe Höhe', () => {
+  test.use({ viewport: { width: 820, height: 1180 } });
+
+  /** Oberkante eines Lieds in der Scroll-Fläche. */
+  const obenVon = (page: Page, i: number) =>
+    deck(page).evaluate((el, n) => el.querySelectorAll('canvas')[n].parentElement!.offsetTop, i);
+
+  test('nach Tipp oder Pedal ist das angesprungene Lied gewählt – bis man von Hand weiterscrollt', async ({
+    page,
+  }) => {
+    await page.addInitScript((touren: string[]) => {
+      for (const t of touren) localStorage.setItem(`worship:onboard-${t}`, '1');
+      localStorage.setItem('worship:liedansicht', 'scrollen');
+    }, TOUREN);
+    await page.goto('/?demo=chart');
+    await expect(deck(page)).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(() => deck(page).evaluate((el) => el.querySelectorAll('canvas').length), {
+        timeout: 30_000,
+      })
+      .toBe(3);
+    const lied = (i: number) =>
+      page.getByRole('navigation', { name: 'Lieder im Ablauf' }).locator(`[data-lied="${i}"]`);
+
+    // Tipp auf Lied 2: Es steht oben, in der Bildmitte steht schon Lied 3 – gewählt ist Lied 2.
+    await lied(1).click();
+    const zwei = await ruhig(page);
+    expect(zwei).toBe(await obenVon(page, 1));
+    expect(await obenVon(page, 2)).toBeLessThan(
+      zwei + (await deck(page).evaluate((el) => el.clientHeight)) / 2,
+    );
+    await expect(kopfTitel(page)).toContainText('Welch ein Freund');
+
+    // Neu aufgebaut (Abgleich): bleibt oben und gewählt.
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForTimeout(300);
+    expect(await scrollTop(page)).toBe(zwei);
+    await expect(kopfTitel(page)).toContainText('Welch ein Freund');
+
+    // Ein Tipp aufs Blatt (Leisten aus und ein) ändert die Wahl nicht.
+    await deck(page).click({ position: { x: 300, y: 300 } });
+    await expect(page.getByRole('navigation', { name: 'Lieder im Ablauf' })).toHaveCount(0);
+    await deck(page).click({ position: { x: 300, y: 300 } });
+    await expect(kopfTitel(page)).toContainText('Welch ein Freund');
+
+    // Von Hand weiter: Es gilt wieder die Bildmitte.
+    await deck(page).hover();
+    await page.mouse.wheel(0, 40);
+    await expect(kopfTitel(page)).toContainText('Treu');
+
+    // Pedal vom Anfang bis zum ersten Teil von Lied 2: gewählt, sobald es oben steht – und nicht schon Lied 3.
+    await lied(0).click();
+    await ruhig(page);
+    for (let i = 0; i < 12 && (await scrollTop(page)) < zwei; i++) {
+      await expect(kopfTitel(page)).toContainText('Großer Gott');
+      await page.keyboard.press('ArrowDown');
+      await ruhig(page);
+    }
+    await expect(kopfTitel(page)).toContainText('Welch ein Freund');
+  });
+});

@@ -1769,6 +1769,36 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(istGemischt(formularVon(id))).toBe(false);
   });
 
+  it('G2: passt die Mischung nicht mehr in die Beschreibung → 413 mit Zahl, der alte Stand bleibt', async () => {
+    const id = await neu();
+    await kastenSpeichern(id, null);
+    // Auffüllen, bis ungemischt gerade noch alles hineinpasst.
+    const fuellen = (i: number, n: number) =>
+      aendereEinstellungen(id, (x) => ({
+        ...x,
+        formular: {
+          ...x.formular,
+          person: [
+            ...x.formular.person.filter((f) => f.id !== `l${i}`),
+            { ...feld(), id: `l${i}`, hilfe: unpackbar(n, i) },
+          ],
+        },
+      })).then(
+        () => true,
+        () => false,
+      );
+    let i = 0;
+    while (i < 40 && (await fuellen(i, 200))) i++;
+    for (let n = 1; n < 200 && (await fuellen(i, n)); n += 2);
+    const vorher = gruppen.get(id)!.note;
+    expect(istGemischt(formularVon(id))).toBe(false);
+    await expect(feldEinordnen(id, 'allergy', 'person', 'tel')).rejects.toMatchObject({
+      status: 413,
+      message: expect.stringContaining('erlaubt sind 5000'),
+    });
+    expect(gruppen.get(id)!.note).toBe(vorher);
+  });
+
   it('G2: inzwischen „Weitere Personen“ eingesetzt → Verschieben und Einfügen in den anderen Block scheitern, nichts geändert', async () => {
     const id = await neu();
     const vorher = gruppen.get(id)!.note;

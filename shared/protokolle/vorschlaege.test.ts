@@ -215,6 +215,19 @@ describe('Karte „Vorschläge“ (W8c: nur Offene)', () => {
       [null, ['c']],
     ]);
   });
+
+  it('Vertagtes steht in jeder Sitzung zuerst, sonst bleibt die Reihenfolge', () => {
+    const k = kommend({ termine: [T11] });
+    const vertagt = { sitzung: 'alt', punkt: 'p', beginn: AM, mal: 1 };
+    const liste = [
+      vorschlag({ id: 'a' }),
+      vorschlag({ id: 'b' }),
+      { ...vorschlag({ id: 'v' }), vertagt },
+    ];
+    const o = vorschlaegeOrdnen(liste, k, HEUTE, ZONE);
+    expect(o.gruppen[0].vorschlaege.map((v) => v.id)).toEqual(['v', 'a', 'b']);
+    expect(liste.map((v) => v.id)).toEqual(['a', 'b', 'v']);
+  });
 });
 
 describe('Übernommene (Marke an der Sitzung)', () => {

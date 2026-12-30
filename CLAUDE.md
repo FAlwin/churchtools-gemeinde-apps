@@ -1173,9 +1173,9 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
-- **`dienstplan-v2.13.0` (30.12.2026) = „Wer darf noch mehr?“ (ER-4a Teil 1, #1534).** Freiwillige Zusatzrechte für planende Rollen (332, 333, 303, 307/10321)
+- **`dienstplan-v2.13.0` (31.12.2026) = „Wer darf noch mehr?“ (ER-4a Teil 1, #1534).** Freiwillige Zusatzrechte für planende Rollen (332, 333, 303, 307/10321)
   im eigenen Kasten unter der Prüfliste; Regeln `shared/dienstplan/einrichtungMehr.ts`. **Abwählen entzieht nichts** – schon vergebene Rechte bleiben in
-  ChurchTools, der Kasten sagt es. Dazu #1560 (Fenster bleibt beim Markieren offen, alle Apps). In der Test-Instanz mit Admin (TF-ABLAUF-90) und mit einem
+  ChurchTools, der Kasten sagt es. Dazu #1560 (Fenster bleibt beim Markieren offen, alle Apps). In der Test-Instanz (ZIP `test-30.12v213`) mit Admin (TF-ABLAUF-90) und mit einem
   Konto ohne Admin-Rechte geprüft: Ablauf, Infos und Vorlagen wirken nur im gewählten Kalender, sonst lehnt ChurchTools ab. Nicht geprüft: Abläufe
   schreiben ohne „Ablauf sehen“, mehrere Dienstgruppen auf einmal. Keine Tour.
 - **`dienstplan-v2.12.0` (30.12.2026) = Antworten aus und nach Excel (Z3–Z5: #1501, #1508, #1519, #1511, #1558).** CSV-Export und -Import in „Planen“ → ⋯,

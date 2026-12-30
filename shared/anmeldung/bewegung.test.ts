@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { absagePlan, bescheidMail, mailtoLink, nachrueckPlan } from './bewegung';
+import { absagePlan, bescheidMail, dazuPlan, mailtoLink, nachrueckPlan } from './bewegung';
 import { anmeldungenAus, type ListenAnmeldung } from './liste';
 import { nachpruefen, pruefMitgliederAus } from './nachpruefung';
+import { euroText } from './preis';
+import { aufschluesselungMitHand } from './zahlung';
 import { e, mitglieder, stand, STICHTAG } from './liste.testdaten';
 import type { MitgliedRoh } from './liste';
 import type { OeffentlicheEinstellungen } from './formular';
@@ -114,6 +116,199 @@ describe('Nachrücken', () => {
     expect(() =>
       nachrueckPlan(x, a, JONAS, { belegt: 1, max: null, wartende: [] }, HEUTE),
     ).toThrow();
+  });
+});
+
+/** Lena rückt nach: Status und Zahlung wie `nachrueckenLassen` sie schreibt. */
+function lenaRuecktNach(x: OeffentlicheEinstellungen, roh: MitgliedRoh[], bezahlt = false) {
+  const plan = nachrueckPlan(
+    x,
+    anmeldung(x, roh),
+    LENA,
+    { belegt: 0, max: 10, wartende: [] },
+    HEUTE,
+  );
+  const m = roh.find((y) => y.personId === LENA)!;
+  m.groupMemberStatus = 'active';
+  m.waitinglistPosition = null;
+  setze(roh, LENA, {
+    [x.ctFelder.betrag]: euroText(plan.zahlung!.betragCent),
+    [x.ctFelder.aufschluesselung]: plan.zahlung!.aufschluesselung,
+    [x.ctFelder.bezahlt]: bezahlt ? '1' : '0',
+    [x.ctFelder.bezahltAm]: bezahlt ? '2026-10-20' : null,
+    [x.ctFelder.zahlart]: bezahlt ? 'PayPal' : null,
+  });
+  return plan;
+}
+
+/** „Betrag ändern“ – wie `betragAendern` es schreibt. */
+function vonHand(x: OeffentlicheEinstellungen, roh: MitgliedRoh[], personId: number, cent: number) {
+  const alt = roh
+    .find((y) => y.personId === personId)!
+    .fields!.find((f) => Number(f.id) === x.ctFelder.aufschluesselung)!.value as string;
+  setze(roh, personId, {
+    [x.ctFelder.betrag]: euroText(cent),
+    [x.ctFelder.aufschluesselung]: aufschluesselungMitHand(alt, cent, HEUTE),
+  });
+}
+const befunde = (x: OeffentlicheEinstellungen, roh: MitgliedRoh[]) =>
+  nachpruefen(x, pruefMitgliederAus(x, stand(roh)), { belegt: 2, wartend: 0, max: 10 }).betraege;
+
+describe('Ein Nachlass von Hand wird nicht nachgefordert', () => {
+  it('Jonas zahlt von Hand 3 € statt 6 € → Lena rückt für 6 € nach, nicht für 9 €', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    vonHand(x, roh, JONAS, 300);
+    const plan = lenaRuecktNach(x, roh);
+    expect(plan.zahlung!.aufschluesselung.split('\n')).toEqual([
+      'Nachgerückt am 19.10.2026',
+      'Anmeldung mit Lena: 12,00 €',
+      'Anmeldung ohne Lena: 6,00 €',
+      'Für Lena: 6,00 €',
+    ]);
+    expect(anmeldung(x, roh).betragCent).toBe(900);
+    expect(befunde(x, roh)).toEqual([]);
+  });
+
+  it('Person dazu: ebenso', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    vonHand(x, roh, JONAS, 300);
+    const neu = { vor: 'Paul', geburtstag: '2018-04-03' };
+    expect(dazuPlan(x, anmeldung(x, roh), neu, true, HEUTE).zahlung?.betragCent).toBe(600);
+  });
+
+  it('Lenas eigene Zahlung von Hand gesenkt → Jonas (erste Person) rückt für 6 € nach; kein Befund', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [false, false], JONAS);
+    lenaRuecktNach(x, roh);
+    vonHand(x, roh, LENA, 300);
+    // Schon Lenas Nachlass allein ist kein Befund.
+    expect(befunde(x, roh)).toEqual([]);
+    const plan = nachrueckPlan(
+      x,
+      anmeldung(x, roh),
+      JONAS,
+      { belegt: 1, max: 10, wartende: [] },
+      HEUTE,
+    );
+    expect(plan.zahlung).toMatchObject({ art: 'anmeldung', betragCent: 600, beginntOffen: true });
+    expect(plan.zahlung!.aufschluesselung).toMatch(/Gesamt: 12,00 €\nDavon hier: 6,00 €\n/);
+    roh.find((y) => y.personId === JONAS)!.groupMemberStatus = 'active';
+    setze(roh, JONAS, {
+      [x.ctFelder.betrag]: '6,00 €',
+      [x.ctFelder.aufschluesselung]: plan.zahlung!.aufschluesselung,
+    });
+    expect(befunde(x, roh)).toEqual([]);
+  });
+
+  it('Gegenprobe: ein abweichender Betrag ohne Vermerk „von Hand“ bleibt ein Befund', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    lenaRuecktNach(x, roh);
+    setze(roh, LENA, { [x.ctFelder.betrag]: '3,00 €' });
+    expect(befunde(x, roh)).toHaveLength(1);
+  });
+
+  it('Geschwisterrabatt steckt in der eigenen Zahlung', () => {
+    const x = mitRabatt();
+    const roh = mitglieder('AAAAAA', [false, false], JONAS);
+    const a = anmeldung(x, roh);
+    const lena = nachrueckPlan(x, a, LENA, { belegt: 0, max: 10, wartende: [] }, HEUTE);
+    expect(lena.zahlung?.betragCent).toBe(600);
+    lenaRuecktNach(x, roh);
+    const jonas = nachrueckPlan(
+      x,
+      anmeldung(x, roh),
+      JONAS,
+      { belegt: 1, max: 10, wartende: [] },
+      HEUTE,
+    );
+    expect(jonas.zahlung?.betragCent).toBe(400);
+  });
+});
+
+/** 2 € weniger ab dem zweiten Kind. */
+function mitRabatt() {
+  const x = e();
+  x.preis.anpassungen = [
+    {
+      art: 'rabatt',
+      bezeichnung: 'Geschwister',
+      bedingung: 'abKind',
+      abKind: 2,
+      bis: '',
+      einheit: 'euro',
+      wert: 200,
+      gilt: 'person',
+    },
+  ];
+  return x;
+}
+
+describe('Die erste Person sagt ab, die Übrige hat schon eine eigene Zahlung', () => {
+  // [Jonas hat Platz, Anmeldung bezahlt, Lena bezahlt] → [bezahlt danach, Tag, Zahlart, Rückzahlung]
+  it.each([
+    [true, false, false, [false, null, null, 0]],
+    [true, true, false, [true, '2026-10-18', 'Bar', 0]],
+    [true, false, true, [true, '2026-10-20', 'PayPal', 0]],
+    [true, true, true, [true, '2026-10-20', 'PayPal', 600]],
+    [false, false, false, [false, null, null, 0]],
+    [false, true, false, [false, null, null, 0]],
+    [false, false, true, [true, '2026-10-20', 'PayPal', 0]],
+    [false, true, true, [true, '2026-10-20', 'PayPal', 0]],
+  ] as const)(
+    'Jonas mit Platz: %s, seine Zahlung bezahlt: %s, Lenas bezahlt: %s',
+    (platz, hauptBezahlt, lenaBezahlt, erwartet) => {
+      const x = e();
+      const roh = mitglieder('AAAAAA', [platz, false], JONAS, { bezahlt: hauptBezahlt });
+      lenaRuecktNach(x, roh, lenaBezahlt);
+      const { haupt, uebergabeAn } = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE);
+      const z = haupt!.zusammen!;
+      expect([uebergabeAn, haupt!.betragCent, z.teilbezahltCent]).toEqual([LENA, 600, 0]);
+      expect([z.bezahlt, z.bezahltAm, z.zahlart, haupt!.rueckzahlungCent]).toEqual(erwartet);
+    },
+  );
+
+  it('weniger bezahlt als jetzt nötig (Rabatt fällt weg) → offen, der bezahlte Teil steht dabei', () => {
+    const x = mitRabatt();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    expect(lenaRuecktNach(x, roh, true).zahlung?.betragCent).toBe(400);
+    const h = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE).haupt!;
+    expect([h.betragCent, h.vorherCent, h.zusammen]).toEqual([
+      600,
+      1000,
+      { bezahlt: false, bezahltAm: null, zahlart: null, teilbezahltCent: 400 },
+    ]);
+    expect(h.aufschluesselung).toMatch(/ – schon bezahlt 4,00 €, noch offen 2,00 €$/);
+  });
+
+  it('Jonas wartete, Lenas Betrag war von Hand gesenkt → er bleibt, kein Befund', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [false, false], JONAS);
+    lenaRuecktNach(x, roh);
+    vonHand(x, roh, LENA, 300);
+    const h = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE).haupt!;
+    expect(h.betragCent).toBe(300);
+    const rest = roh.filter((y) => y.personId !== JONAS);
+    setze(rest, LENA, {
+      [x.ctFelder.betrag]: '3,00 €',
+      [x.ctFelder.aufschluesselung]: h.aufschluesselung,
+    });
+    // Jetzt die Zahlung der Anmeldung, keine „eigene“ mehr.
+    expect(anmeldung(x, rest).zahlungen.map((z) => [z.name, z.wofuer, z.betragCent])).toEqual([
+      ['Lena', 'anmeldung', 300],
+    ]);
+    expect(befunde(x, rest)).toEqual([]);
+  });
+
+  it('inzwischen kostenlos → Lenas Zahlung bleibt trotzdem stehen', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    lenaRuecktNach(x, roh, true);
+    x.preis.grundpreis.betragCent = 0;
+    const h = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE).haupt!;
+    expect([h.betragCent, h.zusammen!.bezahlt]).toEqual([600, true]);
   });
 });
 

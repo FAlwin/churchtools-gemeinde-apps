@@ -235,6 +235,9 @@ export function tagRoh(
   return /^\d{4}-\d{2}-\d{2}/.exec(roh ?? '')?.[0] ?? null;
 }
 
+/** Steht in der Summe, wenn die Warteliste fehlt – die Excel-Datei sagt es anders (`excelListe.ts`). */
+export const NICHT_GEDRUCKT = '(nicht gedruckt)';
+
 const deutsch = new Intl.Collator('de', { sensitivity: 'base' });
 const vergleich = (x: string, y: string) => deutsch.compare(x, y);
 
@@ -285,7 +288,7 @@ function personenZeilen(
     teile.push(
       mitWarteliste
         ? `${wartend.length} auf der Warteliste`
-        : `${wartend.length} auf der Warteliste (nicht gedruckt)`,
+        : `${wartend.length} auf der Warteliste ${NICHT_GEDRUCKT}`,
     );
   return {
     zeilen,

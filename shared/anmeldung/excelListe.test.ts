@@ -54,9 +54,10 @@ describe('Druckliste als Excel', () => {
       '01067',
     ]);
     expect(b.zeilen).toHaveLength(t.zeilen.length);
-    // Summe, Zählung und Stand unter der Tabelle.
+    // Summe, Zählung und Stand unter der Tabelle – „gedruckt“ steht nur im PDF.
+    expect(t.summe).toBe('2 mit Platz · 2 auf der Warteliste (nicht gedruckt)');
     expect(b.notizen).toEqual([
-      t.summe,
+      '2 mit Platz · 2 auf der Warteliste (nicht in dieser Liste)',
       `${t.zaehlung![0].titel}: ${t.zaehlung![0].zahlen.join(' · ')}`,
       ORT.titel,
       ORT.stand,
@@ -84,6 +85,7 @@ describe('Druckliste als Excel', () => {
     const { b } = druck('teilnehmer', ['alter'], true);
     expect(b.kopf).toEqual(['Name', 'Alter', 'Abschnitt']);
     expect(b.zeilen.map((z) => z[2])).toEqual(['', '', 'Warteliste', 'Warteliste']);
+    expect(b.notizen![0]).toBe('2 mit Platz · 2 auf der Warteliste');
   });
 
   it('niemand auf der Liste: der Satz steht unter der leeren Tabelle', () => {

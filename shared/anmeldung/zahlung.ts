@@ -118,11 +118,20 @@ export function istEigeneZahlung(aufschluesselung: string | null | undefined): b
 export function absageZeile(
   name: string,
   tag: string,
-  z: { neuCent: number | null; rueckzahlungCent: number },
+  z: {
+    neuCent: number | null;
+    rueckzahlungCent: number;
+    /** Zwei Zahlungen wurden eine, und nur ein Teil ist bezahlt. */
+    teilbezahlt?: { gezahltCent: number; offenCent: number } | null;
+  },
 ): string {
   const teile = [`Abgesagt am ${tagPunkt(tag)}: ${name}`];
   if (z.neuCent !== null) teile.push(`Zahlung der Anmeldung jetzt ${euroText(z.neuCent)}`);
   if (z.rueckzahlungCent > 0) teile.push(`Rückzahlung ${euroText(z.rueckzahlungCent)} offen`);
+  if (z.teilbezahlt)
+    teile.push(
+      `schon bezahlt ${euroText(z.teilbezahlt.gezahltCent)}, noch offen ${euroText(z.teilbezahlt.offenCent)}`,
+    );
   return teile.join(' – ');
 }
 

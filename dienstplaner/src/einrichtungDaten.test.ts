@@ -62,8 +62,9 @@ async function lauf(
   aendern: (a: Auswahl) => Auswahl = (a) => a,
   ohne: string[] = [],
   vollstaendig = true,
+  mitKalendern = false,
 ) {
-  const s = await ladeStand(start);
+  const s = await ladeStand(start, mitKalendern);
   const auswahl = aendern(s.auswahl);
   const alle = allePunkte(s, auswahl);
   const offen = (await pruefen(alle, auswahl.weggelassen))
@@ -325,5 +326,131 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     expect(punkt('grundrecht:events').text).toContain(
       '„Mitarbeiter“ in „Technik“ (1 von 3 Personen)',
     );
+  });
+
+  // ── Zusätzliche Rechte (ER-4a) ──
+  const mitMehr =
+    (mehr: Auswahl['mehr']) =>
+    (a: Auswahl): Auswahl => ({ ...mitGruppe({ planer: [716, 719] })(a), mehr });
+  const ABLAUF: Auswahl['mehr'] = {
+    ablauf: { rollen: [716], kalender: [1, 3], vorlagen: false },
+    abwesenheiten: { rollen: [719] },
+  };
+  const gespeichert = async () => (await ladeStand(start)).auswahl;
+  const kalenderAnfragen = () => {
+    const innen = window.fetch;
+    let n = 0;
+    window.fetch = (ziel, init) => {
+      if ((typeof ziel === 'string' ? ziel : (ziel as Request).url).includes('/api/calendars')) n++;
+      return innen(ziel, init);
+    };
+    return () => n;
+  };
+
+  it('nie nach „mehr“ gefragt: kein Punkt, kein Schreibaufruf, das Feld fehlt weiter, Kalender bleiben ungelesen', async () => {
+    await demo('einrichten');
+    await lauf(nurTechnik);
+    for (const id of [303, 307, 332, 333]) expect(geschrieben(id)).toEqual([]);
+    // Ein Aussetzer bei den Kalendern kippte sonst die Prüfliste jeder Gemeinde.
+    anders = { '/api/calendars': () => new Response('{}', { status: 503 }) };
+    const n = kalenderAnfragen();
+    expect((await ladePruefung(start)).befunde.map((b) => b.punkt.id).join()).not.toMatch(
+      /ablauf:|vorlagen:|infos:|abwesenheiten:/,
+    );
+    expect('mehr' in (await gespeichert())).toBe(false);
+    expect((await ladePruefung(start)).mehr).toBeUndefined();
+    expect(n()).toBe(0);
+    schreibend = [];
+    await lauf();
+    expect(schreibend).toEqual([]);
+  });
+
+  it('gewählt: zwei Kalender sind ein Aufruf, nie „Alle“; ein zweiter Lauf schreibt nichts', async () => {
+    await demo('einrichten');
+    await lauf(mitMehr(ABLAUF), [], true, true);
+    expect(geschrieben(332)).toEqual([
+      { was: 'PUT /api/permissions/group_role/716', json: { authId: 332, dataId: [1, 3] } },
+    ]);
+    expect(geschrieben(307)).toEqual([
+      { was: 'PUT /api/permissions/group_role/719', json: { authId: 307 } },
+    ]);
+    expect(JSON.stringify(schreibend)).not.toContain('[-1]');
+    expect((await gespeichert()).mehr).toEqual(ABLAUF);
+    schreibend = [];
+    await lauf();
+    expect(schreibend).toEqual([]);
+  });
+
+  it('„niemand“ wird gespeichert, ohne ein Recht zu setzen', async () => {
+    await demo('einrichten');
+    await lauf(nurTechnik);
+    schreibend = [];
+    await lauf((a) => ({ ...a, mehr: {} }));
+    expect(schreibend.filter((x) => x.was.includes('/permissions/'))).toEqual([]);
+    expect((await gespeichert()).mehr).toEqual({});
+    expect((await ladePruefung(start)).mehr).toEqual([]);
+  });
+
+  it('abgewählt in der Vorschau: bleibt weggelassen', async () => {
+    await demo('einrichten');
+    await lauf(mitMehr(ABLAUF), ['abwesenheiten:719'], true, true);
+    expect(geschrieben(307)).toEqual([]);
+    expect((await offene())['abwesenheiten:719']).toBe('weggelassen');
+  });
+
+  it('von Hand „Alle Kalender“ vergeben: zählt als da', async () => {
+    await demo('einrichten');
+    anders = {
+      '/api/permissions/group_role/716': (d) => [
+        ...(d as object[]),
+        { authId: 332, dataId: -1, type: 'grant' },
+      ],
+    };
+    await lauf(mitMehr(ABLAUF), [], true, true);
+    expect(geschrieben(332)).toEqual([]);
+    expect((await offene())['ablauf:716']).toBeUndefined();
+  });
+
+  it('in ChurchTools entzogen: bleibt entzogen', async () => {
+    await demo('einrichten');
+    anders = {
+      '/api/permissions/group_role/719': (d) => [
+        ...(d as object[]),
+        { authId: 307, dataId: null, type: 'revoke' },
+      ],
+    };
+    await lauf(mitMehr(ABLAUF), [], true, true);
+    expect(geschrieben(307)).toEqual([]);
+    expect((await offene())['abwesenheiten:719']).toBe('fehlt');
+  });
+
+  it.each([
+    ['403', () => new Response('{}', { status: 403 })],
+    ['leere Liste', () => []],
+  ])('Kalender nicht zu sehen (%s): „nicht prüfbar“, die Auswahl bleibt', async (_, antwort) => {
+    await demo('einrichten');
+    await lauf(mitMehr(ABLAUF), [], true, true);
+    anders = { '/api/calendars': antwort };
+    expect(await offene()).toMatchObject({ 'ablauf:716': 'nichtPruefbar' });
+    expect((await gespeichert()).mehr).toEqual(ABLAUF);
+  });
+
+  it('eine Rolle ist gelöscht: kein Punkt; ihre Rollen sind nur nicht lesbar: Der Punkt bleibt', async () => {
+    await demo('einrichten');
+    await lauf(mitMehr(ABLAUF), [], true, true);
+    const ids = async () => (await ladePruefung(start)).befunde.map((b) => b.punkt.id);
+    anders = {
+      '/api/groups/7/roles': (d) => (d as { id: number }[]).filter((r) => r.id !== 719),
+    };
+    expect(await ids()).toContain('ablauf:716');
+    expect(await ids()).not.toContain('abwesenheiten:719');
+    anders = { '/api/groups/7/roles': () => new Response('{}', { status: 403 }) };
+    expect(await ids()).toEqual(expect.arrayContaining(['ablauf:716', 'abwesenheiten:719']));
+  });
+
+  it('Demo „einrichtenmehr“: gespeichert, und genau die Ablaufvorlagen fehlen', async () => {
+    await demo('einrichtenmehr');
+    expect(await ladePruefung(start)).toMatchObject({ ohneAuswahl: false, neu: false });
+    expect(await offene()).toEqual({ 'vorlagen:6016': 'fehlt' });
   });
 });

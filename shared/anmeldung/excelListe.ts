@@ -6,7 +6,14 @@
  */
 import type { ExcelBlatt, ExcelZelle } from '../dateien/excel';
 import type { OeffentlicheEinstellungen } from './formular';
-import { frageSchluessel, frageWert, listenFragen, tagRoh, type DruckTabelle } from './druckliste';
+import {
+  frageSchluessel,
+  frageWert,
+  listenFragen,
+  NICHT_GEDRUCKT,
+  tagRoh,
+  type DruckTabelle,
+} from './druckliste';
 import { listenSummeVon, type ListenAnmeldung, type ListenPerson } from './liste';
 import { centAusEuroText, kannEtwasKosten } from './preis';
 import {
@@ -78,7 +85,7 @@ export function druckExcel(
     notizen: [
       ...(leer ? abschnitte : []),
       ...(t.oben ? [t.oben] : []),
-      t.summe,
+      t.summe.replace(NICHT_GEDRUCKT, '(nicht in dieser Liste)'),
       ...(t.zaehlung ?? []).map((z) => `${z.titel}: ${z.zahlen.join(' · ')}`),
       titel,
       stand,

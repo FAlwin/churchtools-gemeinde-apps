@@ -3,7 +3,8 @@
  * Entschieden 19.10.2026 (Alwin):
  * - Voll → Rückfrage, dann nachrücken **und die Plätze erhöhen**.
  * - Nachgerückte bekommen **eine eigene Zahlung** („als ob ein Kind neu angemeldet wurde“): der Betrag, um den die
- *   Anmeldung nach den Regeln teurer wird (`sollBetrag`, Geschwisterrabatt eingerechnet).
+ *   Anmeldung nach den Regeln teurer wird (`sollBetrag` mit der Person minus ohne sie, Geschwisterrabatt eingerechnet).
+ *   Nie „Soll minus bisher gemeldet“: Ein Nachlass von Hand bei anderen würde sonst nachgefordert (30.12.2026).
  * - Absagen: Die Zahlung der Anmeldung wird neu gerechnet; war schon bezahlt, steht die Rückzahlung in der
  *   Aufschlüsselung. Sagt die erste Person ab, gehen Kontakt, Unterschrift und Zahlung an die nächste.
  * - Bescheid per fertiger Mail (`bescheidMail`) – ChurchTools schickt beim Nachrücken nur „war erfolgreich“, beim
@@ -20,6 +21,7 @@ import {
   type Absage,
   type CtGruppenfeld,
   type ListenAnmeldung,
+  type Zahlung,
 } from './liste';
 import { euroText, kannEtwasKosten } from './preis';
 import { aufschluesselungText, wartelistenZeile } from './senden';
@@ -73,7 +75,13 @@ export interface NachrueckPlan {
   /** Wer vorher dran wäre (Warteliste) – Hinweis, wenn jemand übersprungen wird. */
   vorher: string[];
   /** `eigene`: neue Zahlung der Nachgerückten; `anmeldung`: sie trägt die Zahlung der Anmeldung (alle warteten). */
-  zahlung: (ZahlungNeu & { art: 'eigene' | 'anmeldung' }) | null;
+  zahlung:
+    | (ZahlungNeu & {
+        art: 'eigene' | 'anmeldung';
+        /** Beginnt offen – immer, außer die Zahlung der Anmeldung hatte schon einen Betrag. */
+        beginntOffen: boolean;
+      })
+    | null;
   /** Die gespeicherte Auswahl gibt es nicht mehr – der Betrag ist dann nicht verlässlich. */
   auswahlFehlt: boolean;
 }
@@ -114,60 +122,75 @@ export function nachrueckPlan(
   };
   if (!kannEtwasKosten(e.preis)) return { ...basis, zahlung: null, auswahlFehlt: false };
 
-  const s = soll(e, x, x.personen, (y) => y.status === 'aktiv' || y.personId === personId, heute);
-  const bisher = x.zahlungen.reduce((summe, z) => summe + (z.betragCent ?? 0), 0);
   if (x.zahlungBei === personId) {
-    // Alle warteten – sie trägt die Zahlung der Anmeldung: neu gerechnet, ohne die eigenen anderer.
-    const eigeneAndere = x.zahlungen
-      .filter((z) => z.personId !== personId)
-      .reduce((summe, z) => summe + (z.betragCent ?? 0), 0);
+    // Sie trägt die Zahlung der Anmeldung: neu gerechnet, ohne den Anteil derer, die eine eigene Zahlung haben – nach den
+    // Regeln, nicht nach deren Betrag (der kann von Hand gesenkt sein).
+    const s = soll(e, x, x.personen, (y) => y.status === 'aktiv' || y.personId === personId, heute);
+    const eigene = new Set(x.zahlungen.map((z) => z.personId).filter((id) => id !== personId));
+    const anteil = soll(
+      e,
+      x,
+      x.personen,
+      (y) => y.status === 'aktiv' && eigene.has(y.personId),
+      heute,
+    ).cent;
+    const betragCent = Math.max(0, s.cent - anteil);
+    const vorher = x.zahlungen.find((z) => z.personId === personId)?.betragCent ?? 0;
     const nochWartend = x.personen.filter((y) => y.status === 'wartet' && y.personId !== personId);
     return {
       ...basis,
       auswahlFehlt: s.auswahlFehlt,
       zahlung: {
         art: 'anmeldung',
+        beginntOffen: vorher === 0,
         personId,
-        betragCent: Math.max(0, s.cent - eigeneAndere),
+        betragCent,
         aufschluesselung: [
           aufschluesselungText(s.preis),
+          ...(betragCent !== s.cent ? [`Davon hier: ${euroText(betragCent)}`] : []),
           ...nochWartend.map((y) => wartelistenZeile(ganz(y))),
           `${ganz(p)}: nachgerückt am ${tagPunkt(heute)}`,
         ].join('\n'),
       },
     };
   }
+  const z = eigeneZahlung(e, x, x.personen, p, nachrueckKopf(heute), heute);
   return {
     ...basis,
-    auswahlFehlt: s.auswahlFehlt,
-    zahlung: {
-      art: 'eigene',
-      personId,
-      ...eigeneZahlung(p.vor, s.cent, bisher, nachrueckKopf(heute)),
-    },
+    auswahlFehlt: z.auswahlFehlt,
+    zahlung: { art: 'eigene', beginntOffen: true, personId, ...z.zahlung },
   };
 }
 
 /**
  * **Eine eigene Zahlung** (Alwin, 19.10.2026: „als ob ein Kind neu angemeldet wurde“) – um so viel wird die Anmeldung
- * nach den Regeln teurer (Geschwisterrabatt eingerechnet). Die EINE Stelle für Nachrücken (A7-3) und Person dazu
- * (A7-4b); die Kopfzeile sagt Liste und Nachprüfung, dass sie zusätzlich gilt (`istEigeneZahlung`).
+ * nach den Regeln durch diese Person teurer: Soll mit ihr minus Soll ohne sie (Geschwisterrabatt eingerechnet). Die EINE
+ * Stelle für Nachrücken (A7-3), Person dazu (A7-4b) und Zurückholen (A7-4c); die Kopfzeile sagt Liste und Nachprüfung,
+ * dass sie zusätzlich gilt (`istEigeneZahlung`).
  */
-function eigeneZahlung(
-  vor: string,
-  sollCent: number,
-  bisherCent: number,
+function eigeneZahlung<P extends { vor: string; geburtstag: string | null; status: string }>(
+  e: OeffentlicheEinstellungen,
+  x: ListenAnmeldung,
+  /** Alle der Anmeldung, `neu` eingeschlossen. */
+  personen: P[],
+  neu: P,
   kopf: string,
-): Omit<ZahlungNeu, 'personId'> {
-  const betrag = Math.max(0, sollCent - bisherCent);
+  heute: string,
+): { zahlung: Omit<ZahlungNeu, 'personId'>; auswahlFehlt: boolean } {
+  const mit = soll(e, x, personen, (y) => y.status === 'aktiv' || y === neu, heute);
+  const ohne = soll(e, x, personen, (y) => y.status === 'aktiv' && y !== neu, heute);
+  const betragCent = Math.max(0, mit.cent - ohne.cent);
   return {
-    betragCent: betrag,
-    aufschluesselung: [
-      kopf,
-      `Neu gerechnet für die Anmeldung: ${euroText(sollCent)}`,
-      `Bisher gemeldet: ${euroText(bisherCent)}`,
-      `Für ${vor}: ${euroText(betrag)}`,
-    ].join('\n'),
+    auswahlFehlt: mit.auswahlFehlt,
+    zahlung: {
+      betragCent,
+      aufschluesselung: [
+        kopf,
+        `Anmeldung mit ${neu.vor}: ${euroText(mit.cent)}`,
+        `Anmeldung ohne ${neu.vor}: ${euroText(ohne.cent)}`,
+        `Für ${neu.vor}: ${euroText(betragCent)}`,
+      ].join('\n'),
+    },
   };
 }
 
@@ -195,16 +218,8 @@ export function dazuPlan(
   kopf: string = dazuKopf(heute),
 ): DazuPlan {
   if (!mitPlatz || !kannEtwasKosten(e.preis)) return { zahlung: null, auswahlFehlt: false };
-  const alle = [
-    ...x.personen.map((p) => ({ geburtstag: p.geburtstag, platz: p.status === 'aktiv' })),
-    { geburtstag: neu.geburtstag, platz: true },
-  ];
-  const s = soll(e, x, alle, (p) => p.platz, heute);
-  const bisher = x.zahlungen.reduce((summe, z) => summe + (z.betragCent ?? 0), 0);
-  return {
-    zahlung: eigeneZahlung(neu.vor, s.cent, bisher, kopf),
-    auswahlFehlt: s.auswahlFehlt,
-  };
+  const dazu = { ...neu, status: 'aktiv' };
+  return eigeneZahlung(e, x, [...x.personen, dazu], dazu, kopf, heute);
 }
 
 // ── Zurückholen (A7-4c) ─────────────────────────────────────────────────────────────────────────
@@ -331,12 +346,31 @@ export interface AbsagePlan {
    * auch wenn der Betrag gleich bleibt (sonst stünde z. B. „Warteliste – Betrag folgt beim Nachrücken“ weiter da, 19.10.).
    * `null`: nichts zu schreiben (kostenlos, kein Betrag gemeldet oder niemand mehr da).
    */
-  haupt: (ZahlungNeu & { vorherCent: number | null; rueckzahlungCent: number }) | null;
+  haupt:
+    | (ZahlungNeu & {
+        /** Was vorher bei beiden stand, wenn zwei Zahlungen zusammenkommen (`zusammen`). */
+        vorherCent: number | null;
+        rueckzahlungCent: number;
+        /**
+         * **Wer die Zahlung der Anmeldung übernimmt, hatte schon eine eigene** – es gibt je Person nur einen Platz dafür:
+         * beide werden eine, mit diesem Stand. Ohne das ging die eigene samt „bezahlt“ verloren (30.12.2026).
+         */
+        zusammen?: {
+          bezahlt: boolean;
+          bezahltAm: string | null;
+          zahlart: string | null;
+          /** Schon bezahlt, aber weniger als der neue Betrag – dann bleibt sie offen. Sonst 0. */
+          teilbezahltCent: number;
+        };
+      })
+    | null;
   /** Bereits bezahlt, und niemand bleibt übrig: alles zurückzahlen. */
   rueckzahlungOhneRestCent: number;
   /** Die letzte Person der Anmeldung. */
   letzte: boolean;
 }
+
+const gezahltCent = (z: Zahlung | undefined) => (z?.bezahlt ? (z.betragCent ?? 0) : 0);
 
 export function absagePlan(
   e: OeffentlicheEinstellungen,
@@ -373,21 +407,30 @@ export function absagePlan(
           .personId
       : null;
   const halter = uebergabeAn ?? x.zahlungBei;
-  if (!kannEtwasKosten(e.preis) || !hauptZahlung || halter === null)
+  // Haben alle Übrigen eine eigene Zahlung, kommt die der Anmeldung zu der eigenen dazu.
+  const eigeneHalter =
+    uebergabeAn === null ? undefined : x.zahlungen.find((z) => z.personId === uebergabeAn);
+  const kostet = kannEtwasKosten(e.preis);
+  if ((!kostet && !eigeneHalter) || !hauptZahlung || halter === null)
     return { ...basis, uebergabeAn, haupt: null, rueckzahlungOhneRestCent: 0 };
 
-  const vorherCent = hauptZahlung.betragCent;
-  let neu = vorherCent ?? 0;
-  if (p.status === 'aktiv') {
+  const vorherCent = eigeneHalter
+    ? (hauptZahlung.betragCent ?? 0) + (eigeneHalter.betragCent ?? 0)
+    : hauptZahlung.betragCent;
+  // Wer wartete, zählte im Betrag nicht: Dann bleibt, was da steht – bei einer eigenen Zahlung genau diese.
+  let neu = (eigeneHalter ? eigeneHalter.betragCent : vorherCent) ?? 0;
+  if (p.status === 'aktiv' && kostet) {
     const s = soll(e, x, rest, (y) => y.status === 'aktiv', heute);
     const eigeneRest = x.zahlungen
       .filter((z) => z !== hauptZahlung && z.personId !== personId && z.personId !== halter)
       .reduce((summe, z) => summe + (z.betragCent ?? 0), 0);
     neu = Math.max(0, s.cent - eigeneRest);
   }
-  const rueck =
-    (hauptZahlung.bezahlt ? Math.max(0, (vorherCent ?? 0) - neu) : 0) +
-    (eigene?.bezahlt ? (eigene.betragCent ?? 0) : 0);
+  const gezahlt = gezahltCent(hauptZahlung) + gezahltCent(eigeneHalter);
+  const rueck = Math.max(0, gezahlt - neu) + gezahltCent(eigene);
+  const bezahlt = gezahlt > 0 && gezahlt >= neu;
+  const teilbezahltCent = eigeneHalter && !bezahlt ? gezahlt : 0;
+  const quelle = eigeneHalter?.bezahlt ? eigeneHalter : hauptZahlung;
   const geaendert = neu !== (vorherCent ?? 0);
   // Ohne gemeldeten Betrag bleibt alles, wie es ist – sonst stünde dort plötzlich „0,00 €“.
   if (!geaendert && rueck === 0 && uebergabeAn === null && vorherCent === null)
@@ -401,11 +444,30 @@ export function absagePlan(
       betragCent: neu,
       vorherCent,
       rueckzahlungCent: rueck,
+      ...(eigeneHalter
+        ? {
+            zusammen: {
+              bezahlt,
+              bezahltAm: bezahlt ? quelle.bezahltAm : null,
+              zahlart: bezahlt ? quelle.zahlart : null,
+              teilbezahltCent,
+            },
+          }
+        : {}),
       aufschluesselung: [
-        ...(hauptZahlung.aufschluesselung ? [hauptZahlung.aufschluesselung] : []),
+        // Nie mit „Nachgerückt am …“ beginnen: Das wäre wieder eine eigene Zahlung (`istEigeneZahlung`).
+        ...(hauptZahlung.aufschluesselung
+          ? [hauptZahlung.aufschluesselung]
+          : eigeneHalter
+            ? ['Zahlung der Anmeldung']
+            : []),
+        ...(eigeneHalter?.aufschluesselung ? [eigeneHalter.aufschluesselung] : []),
         absageZeile(ganz(p), heute, {
           neuCent: geaendert ? neu : null,
           rueckzahlungCent: rueck,
+          teilbezahlt: teilbezahltCent
+            ? { gezahltCent: teilbezahltCent, offenCent: neu - teilbezahltCent }
+            : null,
         }),
       ].join('\n'),
     },

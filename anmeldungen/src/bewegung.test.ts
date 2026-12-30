@@ -149,6 +149,21 @@ describe('nachrueckenLassen', () => {
   });
 });
 
+describe('geerbte Zahlung', () => {
+  it('Jonas (bezahlt) sagt ab, Lena wartet und rückt später nach → ihre 6 € sind offen, nicht „bezahlt“', async () => {
+    const x = e();
+    laden(mitglieder('AAAAAA', [true, false], JONAS, { bezahlt: true }));
+    await absagenLassen(165, x, absagePlan(x, anmeldung(x), JONAS, HEUTE));
+    const plan = nachrueckPlan(x, anmeldung(x), LENA, { belegt: 0, max: 10, wartende: [] }, HEUTE);
+    await nachrueckenLassen(165, x, plan);
+    expect([feld(LENA, x.ctFelder.betrag), feld(LENA, x.ctFelder.bezahlt)]).toEqual([
+      '6,00 €',
+      '0',
+    ]);
+    expect(feld(LENA, x.ctFelder.zahlart)).toBeNull();
+  });
+});
+
 describe('absagenLassen', () => {
   it('Lena sagt ab: Zahlung bei Jonas neu, Lena weg; Rückgängig holt sie mit allen Antworten zurück', async () => {
     const x = e();
@@ -184,6 +199,47 @@ describe('absagenLassen', () => {
       null,
     ]);
   });
+
+  it.each([
+    [false, false, '0'],
+    [true, false, '1'],
+    [false, true, '1'],
+    [true, true, '1'],
+  ])(
+    'Lena hat schon eine eigene Zahlung (Anmeldung bezahlt: %s, Lena bezahlt: %s) → nichts geht verloren, Rückgängig stellt beide her',
+    async (hauptBezahlt, lenaBezahlt, bezahlt) => {
+      const x = e();
+      laden(mitglieder('AAAAAA', [true, false], JONAS, { bezahlt: hauptBezahlt }));
+      const nach = nachrueckPlan(
+        x,
+        anmeldung(x),
+        LENA,
+        { belegt: 1, max: 10, wartende: [] },
+        HEUTE,
+      );
+      await nachrueckenLassen(165, x, nach);
+      if (lenaBezahlt)
+        gruppe.get(LENA)!.fields!.find((f) => Number(f.id) === x.ctFelder.bezahlt)!.value = '1';
+      const zahlungen = () =>
+        anmeldung(x).zahlungen.map((z) => [z.personId, z.wofuer, z.betragCent, z.bezahlt]);
+      const vorher = zahlungen();
+      const zurueck = await absagenLassen(165, x, absagePlan(x, anmeldung(x), JONAS, HEUTE));
+      expect([feld(LENA, x.ctFelder.betrag), feld(LENA, x.ctFelder.bezahlt)]).toEqual([
+        '6,00 €',
+        bezahlt,
+      ]);
+      expect(zahlungen()).toEqual([[LENA, 'anmeldung', 600, bezahlt === '1']]);
+      expect(feld(LENA, x.ctFelder.kontakt)).toBe('Maria Beispiel');
+      // „Bezahlt“ geht als true/false zurück, wie gemessen – nicht als Text „1“.
+      ct.ctAnfrage.mockClear();
+      await zurueck();
+      const rueck = ct.ctAnfrage.mock.calls
+        .filter(([pfad, init]) => pfad.includes(`members/${LENA}`) && init?.method === 'PATCH')
+        .map(([, init]) => (JSON.parse(String(init!.body)) as { fields: object }).fields);
+      expect(rueck).toEqual([expect.objectContaining({ [x.ctFelder.bezahlt]: lenaBezahlt })]);
+      expect(zahlungen()).toEqual(vorher);
+    },
+  );
 
   it('F5c: eine Mehrfachauswahl der Anmeldung (Liste) geht bei der Übergabe mit und kommt mit „Rückgängig“ zurück', async () => {
     const x = e();

@@ -7,7 +7,8 @@
  * Gruppe eines Dienstes leitet, plant ohne weiteres Recht; das Planungsrecht bekommen nur ausdrücklich gewählte weitere
  * Rollen. „In freie Dienste eintragen“ ist nie vorausgewählt. Entzogen wird nie etwas.
  *
- * Nicht dabei (ER-4): Abläufe, Termin-Infos, Abwesenheiten aller, Erinnerungen, ProPresenter, Bühne.
+ * Abläufe, Termin-Infos und Abwesenheiten aller gibt es nur auf Wunsch (`einrichtungMehr.ts`). Nicht dabei: Erinnerungen,
+ * ProPresenter, Bühne.
  */
 import { ctId } from '../ct/ctId';
 import type { FremdesRecht, JedesRecht, Punkt, RechtSoll } from '../ct/einrichtung';
@@ -15,6 +16,7 @@ import { istAktiveMitgliedschaft } from '../ct/gruppen';
 import type { KategorieAngabe } from '../ct/modulDaten';
 import { PP_KATEGORIE } from '../propresenter/ablage';
 import { PLANER_RECHT } from './abfrageAutomatik';
+import { mehrAus, type MehrWahl } from './einrichtungMehr';
 import { schublade } from './entwuerfe';
 import { KATEGORIE_PRAEFIX } from './kategorieNamen';
 import { EINSTELLUNGEN_KATEGORIE } from './liveEinstellungen';
@@ -135,6 +137,8 @@ export interface Auswahl {
   dienstgruppen: DienstgruppenWahl[];
   /** Punkte (`Punkt.id`), die in der Vorschau bewusst abgewählt wurden – sie zählen nicht als offen. */
   weggelassen: string[];
+  /** Zusätzliche Rechte. Fehlt das Feld, wurde nie danach gefragt – das ist etwas anderes als „niemand“ (`{}`). */
+  mehr?: MehrWahl;
   /** `false`: angefangen, aber noch nicht zu Ende. */
   fertig: boolean;
 }
@@ -174,6 +178,7 @@ export function auswahlAus(roh: unknown): Auswahl | null {
     weggelassen: Array.isArray(r.weggelassen)
       ? r.weggelassen.filter((x): x is string => typeof x === 'string')
       : [],
+    ...(r.mehr !== undefined && r.mehr !== null && { mehr: mehrAus(r.mehr) }),
     fertig: r.fertig === true,
   };
 }

@@ -7,8 +7,11 @@
  * - `?demo=einrichtenluecke` – dieselbe Gemeinde, nur der Live-Verlauf fehlt überall.
  * - `?demo=einrichteneinzeln` – dieselbe, einzelne Lücken und eine Rolle, die sich nicht prüfen lässt.
  * - `?demo=einrichtenbereit` – dieselbe, alles da.
+ * - `?demo=einrichtenmehr` – dieselbe, dazu zusätzliche Rechte gewählt; eines davon fehlt.
  * - `?demo=einrichtenbremse` – wie `einrichten`, aber ChurchTools bremst beim Prüfen und beim Speichern je einmal (429, 20 Sekunden).
  */
+import { vorschlagFuer, type Auswahl } from '@shared/dienstplan/einrichtungSoll';
+
 interface Zeile {
   authId: number;
   dataId: number | null;
@@ -20,7 +23,13 @@ export const istEinrichtenDemo = (fall: string): boolean =>
   fall === 'einrichtenbremse' ||
   istGross(fall);
 
-const GROSS = ['einrichtengross', 'einrichtenluecke', 'einrichteneinzeln', 'einrichtenbereit'];
+const GROSS = [
+  'einrichtengross',
+  'einrichtenluecke',
+  'einrichteneinzeln',
+  'einrichtenbereit',
+  'einrichtenmehr',
+];
 const istGross = (fall: string): boolean => GROSS.includes(fall);
 /** 9 Dienstgruppen, 17 Gruppen. Alles erfunden; „Fürbitte“ gehört zu „Gebet“ und „Moderation“. */
 const GROSSE_GEMEINDE: [string, string[]][] = [
@@ -134,8 +143,34 @@ function grosseRechte(fall: string, rechte: Map<string, Zeile[]>) {
             ? an(entwuerfe(d), 2021, 2025, 2026, 2027, 2028)
             : []),
         ]),
+        // „Vorlagen“ (333) fehlt: Das ist die Lücke des Falls.
+        ...(fall === 'einrichtenmehr' && wer === 'Leiter/Ton' ? an(1, 332) : []),
       ]);
     }
+}
+
+/** `?demo=einrichtenmehr`: Die Auswahl ist gespeichert, der Leiter von „Ton“ soll Abläufe und Vorlagen schreiben. */
+export function grosseWerte(fall: string) {
+  if (fall !== 'einrichtenmehr') return [];
+  const auswahl: Auswahl = {
+    dienstgruppen: GROSSE_GEMEINDE.map(([, gruppen], d) =>
+      vorschlagFuer(d + 1, gruppen.map(gruppeId), (g) =>
+        ROLLEN.map((r) => ({ id: g * 100 + r.typ, name: r.name, leitung: r.isLeader })),
+      ),
+    ),
+    weggelassen: [],
+    mehr: { ablauf: { rollen: [gruppeId('Ton') * 100 + 16], kalender: [1], vorlagen: true } },
+    fertig: true,
+  };
+  const dokument = {
+    art: 'dienstplaner-einrichtung',
+    fassung: 1,
+    version: 1,
+    zeit: '2026-12-28T10:00:00Z',
+    von: { personId: 1, name: 'Alwin' },
+    inhalt: auswahl,
+  };
+  return [{ id: 450, dataCategoryId: EINSTELLUNGEN, value: JSON.stringify(dokument) }];
 }
 
 const DATEN = [
@@ -206,7 +241,11 @@ export function einrichtungDemo(fall: string) {
                     key: 'churchservice',
                     permissions: [
                       { authId: 301, key: 'view' },
+                      { authId: 303, key: 'edit events' },
                       { authId: 305, key: 'edit servicegroup' },
+                      { authId: 307, key: 'manage absent' },
+                      { authId: 332, key: 'edit agenda' },
+                      { authId: 333, key: 'edit agenda templates' },
                       {
                         authId: 306,
                         key: 'view events',

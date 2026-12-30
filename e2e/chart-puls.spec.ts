@@ -38,6 +38,7 @@ for (const [name, width, height, scrollen] of [
   ['iPad hochkant, Scrollen', 820, 1180, true],
   ['Handy, Blättern', 390, 844, false],
   ['Handy, Scrollen', 390, 844, true],
+  ['Handy quer, Scrollen', 844, 390, true],
 ] as const)
   test(`${name}: Der Puls steht ohne Leisten am Rand, neben dem Text`, async ({ page }) => {
     await page.setViewportSize({ width, height });

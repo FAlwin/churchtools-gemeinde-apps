@@ -9,14 +9,15 @@
 
 // Ohne Leisten: links oben im weißen Rand – neben dem Strich des aktuellen Teils (4px), unter dem Band von iOS. Oben
 // rechts steht das „Live“-Schild, rechts die Sprungleiste. Farben des Blatts, nicht der App: Es kann dunkel sein,
-// während die App hell ist (und umgekehrt).
+// während die App hell ist (und umgekehrt). Ohne `safe-area-inset-left`: Das Blatt beginnt am iPhone quer auch am Rand,
+// mit dem Abstand läge der Punkt auf dem Text.
 .amRand {
   --blue: var(--papier-blau);
   --border: color-mix(in srgb, var(--papier-text) 30%, transparent);
   position: absolute;
   z-index: 6;
   top: max(8px, var(--inhalt-pad-top));
-  left: calc(5px + env(safe-area-inset-left, 0px));
+  left: 5px;
   line-height: 0;
   pointer-events: none;
 

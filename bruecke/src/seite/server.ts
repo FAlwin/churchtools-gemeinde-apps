@@ -1,9 +1,10 @@
 /**
- * **Der kleine Web-Server der Brücke** (A17-5) – für die Einrichtungsseite, ab A17-6 auch für die Bühne. Bewusst
+ * **Der kleine Web-Server der Brücke** (A17-5) – für die Einrichtungsseite und die Bühne. Bewusst
  * `node:http` ohne Framework: eine Handvoll Wege, alles andere ist 404.
  *
  * - Lauscht **nur auf `127.0.0.1`** (`ADRESSE`) – von anderen Rechnern nicht erreichbar.
  * - Jede Anfrage geht zuerst durch die **Wache** (`wache.ts`: `Host`, bei schreibenden `Origin` + JSON).
+ * - Die Bühne (`/buehne`, A17-6g) darf zusätzlich Schriften dieses Servers laden (`BUEHNEN_CSP`), sonst gilt dasselbe.
  * - Jede Antwort trägt `SICHERHEITS_KOPF`: keine fremden Quellen, kein Einbetten in fremde Seiten (`frame-ancestors
  *   'none'`), nichts zwischenspeichern. Darum stehen Skript und Stil als eigene Dateien da, nie im HTML.
  * - Rumpf höchstens `RUMPF_MAX` Bytes – mehr braucht keine Aktion.
@@ -28,16 +29,20 @@ export const SICHERHEITS_KOPF: Readonly<Record<string, string>> = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
+/** Für `GET /buehne`: dazu nur die eigene Schrift. */
+export const BUEHNEN_CSP = `${SICHERHEITS_KOPF['Content-Security-Policy']}; font-src 'self'`;
+
 const TYPEN = {
   html: 'text/html; charset=utf-8',
   js: 'text/javascript; charset=utf-8',
   css: 'text/css; charset=utf-8',
   text: 'text/plain; charset=utf-8',
+  woff2: 'font/woff2',
 } as const;
 
 export type Antwort =
   | { status?: number; json: unknown }
-  | { status?: number; text: string; typ: keyof typeof TYPEN };
+  | { status?: number; text: string | Buffer; typ: keyof typeof TYPEN; csp?: string };
 
 export interface Route {
   methode: 'GET' | 'POST';
@@ -93,13 +98,14 @@ function rumpfLesen(req: IncomingMessage): Promise<string> {
 
 function senden(res: ServerResponse, a: Antwort): void {
   const kopf: Record<string, string> = { ...SICHERHEITS_KOPF };
-  let rumpf: string;
+  let rumpf: string | Buffer;
   if ('json' in a) {
     kopf['Content-Type'] = 'application/json; charset=utf-8';
     rumpf = JSON.stringify(a.json);
   } else {
     kopf['Content-Type'] = TYPEN[a.typ];
     rumpf = a.text;
+    if (a.csp) kopf['Content-Security-Policy'] = a.csp;
   }
   res.writeHead(a.status ?? 200, kopf);
   res.end(rumpf);

@@ -6,6 +6,7 @@
  * 2. `--version` nennt genau diese Version.
  * 3. Start mit leerem `--ordner`: `laeuft.json` entsteht, die Seite antwortet unter ihrem Port mit derselben Lauf-Kennung
  *    und Version, `protokoll.txt` entsteht.
+ *    Die Bühnenseite (A17-6g) steckt im Programm: HTML, Skript, Stil und Schrift kommen, `/buehne/stand` ist gültiges JSON.
  * 4. Ein zweiter Start auf denselben Ordner endet ohne Fehler und lässt `laeuft.json` und `protokoll.txt` in Ruhe.
  * 5. SIGTERM: Ende mit 0, `laeuft.json` weg, „Brücke beendet“ im Protokoll. (Unter Windows gibt es kein SIGTERM – dort
  *    beendet `kill` hart; geprüft wird dann nur, dass der Prozess weg ist.)
@@ -100,6 +101,26 @@ try {
     antwort.id === l.id && antwort.version === VERSION,
     'die Seite antwortet mit Lauf-Kennung und Version',
   );
+  const holen = async (pfad, typ) => {
+    const r = await fetch(new URL(pfad, `http://127.0.0.1:${l.port}/buehne/`));
+    const inhalt = Buffer.from(await r.arrayBuffer());
+    pruefe(
+      r.status === 200 && (r.headers.get('content-type') ?? '').startsWith(typ) && inhalt.length > 0,
+      `${pfad} kommt als ${typ}`,
+    );
+    return inhalt;
+  };
+  const html = (await holen('/buehne', 'text/html')).toString('utf8');
+  await holen(/<script src="([^"]+)"/.exec(html)?.[1], 'text/javascript');
+  const css = (await holen(/<link rel="stylesheet" href="([^"]+)"/.exec(html)?.[1], 'text/css')).toString('utf8');
+  const schriften = [...css.matchAll(/url\("?([^")]+\.woff2)"?\)/g)].map((m) => m[1]);
+  pruefe(schriften.length > 0, 'der Stil nennt Schriften');
+  for (const s of schriften) {
+    pruefe((await holen(s, 'font/woff2')).toString('latin1', 0, 4) === 'wOF2', `${s} ist eine Schrift`);
+  }
+  const stand = JSON.parse((await holen('/buehne/stand', 'application/json')).toString('utf8'));
+  pruefe(stand.roh === null, '/buehne/stand ist ohne Einrichtung leer');
+
   await warten(
     () => protokollText().includes(`ProPresenter-Brücke ${VERSION}`),
     10_000,

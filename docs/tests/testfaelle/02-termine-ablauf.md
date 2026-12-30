@@ -2637,3 +2637,36 @@ jeweils **Einstellungen › Einrichtung**. Die Gruppe „Fürbitte“ gehört do
 - **Historie:** Scheibe Z3 (29.12.2026)
 
 </details>
+
+---
+
+### TF-ABLAUF-91 · Bühne von der ProPresenter-Brücke
+
+**Vorbereitung:** Eingerichtete Brücke auf dem ProPresenter-Rechner (Test-Instanz), ein Termin von heute mit Ablauf, dazu die
+Live-Ansicht im Dienstplaner auf einem zweiten Gerät.
+
+**Das muss passieren:** ProPresenter zeigt die Bühne ohne Anmelde-Schlüssel in der Adresse und auf die Sekunde dasselbe wie die
+Live-Ansicht.
+
+1. Seite der Brücke öffnen: Unter dem Stand steht **„Bühne für ProPresenter“** mit der Adresse. **„Kopieren“** und in einem Browser
+   auf demselben Rechner mit `?hintergrund=schwarz` öffnen: Termin, Punkt und Restzeit erscheinen.
+2. In ProPresenter im Bühnen-Layout **Füllen › Web** mit der kopierten Adresse: durchsichtig über dem Layout, die Schrift ist Lato.
+3. In der Live-Ansicht „Weiter“: Die Bühne folgt nach wenigen Sekunden. Restzeit und Zeitkonto stimmen mit der Live-Ansicht überein.
+4. `?ansicht=klein`, `zeit` und `ablauf` ansehen: wie auf dem Weg aus ChurchTools (TF-ABLAUF-61, TF-ABLAUF-62), bei `ablauf` ohne
+   Infos der Dienstgruppen.
+5. Netz des Rechners trennen: Der letzte Stand bleibt und zählt weiter, unten erscheint „Keine Verbindung · Stand …“. Netz wieder an:
+   Das Band verschwindet von selbst.
+6. Die Brücke beenden und neu starten: Die Bühne bleibt stehen, mit Band, und läuft danach weiter.
+7. ProPresenter öffnen, **bevor** die Brücke läuft, dann die Brücke starten: Notieren, ob die Bühne von selbst erscheint oder die
+   Web-Füllung neu geladen werden muss.
+8. Auf der Seite der Brücke **„Abmelden …“**: Die Bühne zeigt „Anmeldung abgelaufen“, keinen alten Stand.
+9. Die Adresse von einem anderen Gerät im WLAN öffnen (mit der IP des Rechners): keine Verbindung.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `bruecke/src/buehne.ts`, `bruecke/src/seite/wege.ts`, `bruecke/buehneBauen.mjs`, `ui/buehne/BrueckenBuehne.tsx`, `ui/buehne/useBrueckenQuelle.ts`
+- **Automatisiert:** teilweise – `bruecke/src/buehne.test.ts`, `ui/buehne/BrueckenBuehne.test.tsx`, `bruecke/probe-programm.mjs`; ProPresenter und echtes ChurchTools nur von Hand
+- **Historie:** Scheibe A17-6g (30.12.2026)
+
+</details>

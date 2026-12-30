@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { BuehnenFlaeche } from '@ui/buehne/BuehnenFlaeche';
+import { BuehnenRahmen } from '@ui/buehne/BuehnenRahmen';
 import { buehnenStand, type BuehnenVerbindung } from '@ui/buehne/buehnenStand';
 import { STANDARD_BETRIEBSART } from '@shared/ct/liveAgenda';
 import { gemeindeZeitzone } from '@shared/ct/zeit';
@@ -16,7 +17,6 @@ import {
   type BuehnenAnmeldung,
   type BuehnenBasis,
 } from './useBuehnenQuelle';
-import styles from './BuehnenSeite.module.scss';
 
 /**
  * Das Attribut am `<html>`, das den ChurchTools-Rahmen ausblendet (`main.scss`, nur mit `.ct-extension`). Gesetzt NUR, solange
@@ -77,12 +77,12 @@ export function BuehnenSeite({ adresse }: { adresse: BuehnenAdresse }) {
     );
 
   return createPortal(
-    <div
-      className={`${styles.buehne}${adresse.schwarz ? ` ${styles.schwarz}` : ''}`}
+    <BuehnenRahmen
+      schwarz={adresse.schwarz}
       {...{ [BEREICH_ATTRIBUT]: '', [FLAECHE_ATTRIBUT]: '' }}
     >
-      <div className={styles.innen}>{inhalt}</div>
-    </div>,
+      {inhalt}
+    </BuehnenRahmen>,
     document.body,
   );
 }

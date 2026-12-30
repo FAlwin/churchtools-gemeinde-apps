@@ -26,6 +26,7 @@ export const DEMO_GRUPPENRECHTE = {
     kern(10108, '+edit basic group memberships', 'Gruppenmitgliedschaften bearbeiten'),
     kern(10107, '+add person', 'Gruppenmitglieder hinzufügen'),
     kern(10118, '+remove from group', 'Gruppenmitglieder entfernen'),
+    kern(10110, '+do followup', 'Follow-ups durchführen'),
     kern(10122, '+edit group infos', 'Gruppeninfos bearbeiten'),
     kern(10116, '+edit group basic settings', 'Grundeinstellungen bearbeiten'),
     kern(10117, '+admin group member fields', 'Gruppenmitgliedsfelder verwalten'),

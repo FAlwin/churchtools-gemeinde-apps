@@ -35,6 +35,8 @@ export interface MitgliedStand {
   personId: number;
   groupTypeRoleId: number;
   groupMemberStatus: string;
+  /** Gesetzt = beendet. */
+  memberEndDate?: string | null;
   title: string;
   fields: { id: number; value: unknown }[];
   memberStartDate?: string | null;
@@ -334,6 +336,7 @@ export class FalschesNachweisCt {
       personId: m.personId,
       groupTypeRoleId: m.groupTypeRoleId,
       groupMemberStatus: m.groupMemberStatus,
+      memberEndDate: m.memberEndDate ?? null,
       memberStartDate: m.memberStartDate ?? null,
       person: { title: m.title, domainAttributes: { firstName: vor, lastName: rest.join(' ') } },
       fields: m.fields.map((f) => ({
@@ -566,6 +569,8 @@ export class FalschesNachweisCt {
         if (!ignorieren) {
           if (typeof k.groupTypeRoleId === 'number') da.groupTypeRoleId = k.groupTypeRoleId;
           if (typeof k.groupMemberStatus === 'string') da.groupMemberStatus = k.groupMemberStatus;
+          // Gemessen 28.10.2026: Nicht Geschicktes bleibt stehen, `null` leert das Enddatum.
+          if ('memberEndDate' in k) da.memberEndDate = k.memberEndDate as string | null;
           // Gruppenfelder (N2b): `{<Nummer>: Wert}`, `null` leert.
           for (const [nr, wert] of Object.entries((k.fields ?? {}) as Record<string, unknown>)) {
             da.fields = da.fields.filter((x) => x.id !== Number(nr));

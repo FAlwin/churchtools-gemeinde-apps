@@ -124,7 +124,7 @@ afterEach(() => {
 });
 
 describe('Wechseltage: Tabelle', () => {
-  it('Admin (mit Recht): eine Zeile je Jahr mit Sommerferien, Ankündigung, Wechseltag, Stichtag und Status', () => {
+  it('Admin (mit Recht): eine Zeile je Jahr mit Ankündigung, Wechseltag, Stichtag, Sommerferien und Status', () => {
     zeigen({ regel: regelBis(2028) });
     const zeilen = within(screen.getByRole('table')).getAllByRole('row').slice(1);
     expect(zeilen).toHaveLength(3);
@@ -134,10 +134,10 @@ describe('Wechseltage: Tabelle', () => {
         .map((c) => c.textContent),
     ).toEqual([
       '2027',
-      `${tagPunkt('2027-07-19')} – ${tagPunkt('2027-08-31')}`,
       tagPunkt(J27.ankuendigung),
       wechseltagText(J27.wechseltag),
       tagPunkt(J27.stichtag),
+      `${tagPunkt('2027-07-19')} – ${tagPunkt('2027-08-31')}`,
       'eingetragen',
     ]);
     expect(within(zeilen[1]).getByText('eingetragen')).toBeTruthy();

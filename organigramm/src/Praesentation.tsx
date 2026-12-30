@@ -39,6 +39,18 @@ const personenText = (n: number, vollstaendig: boolean) =>
       ? 'Mitarbeitende gesucht'
       : 'Mitglieder nicht sichtbar';
 
+/**
+ * „4 Gruppen · 12 Personen“ unter dem Namen eines Bereichs. Ein Kasten für eine Obergruppe, die man nicht sehen darf, nennt
+ * nur seine Gruppen (Alwin 29.12.2026) – „Mitarbeitende gesucht“ wäre dort eine Behauptung über eine fremde Gruppe.
+ */
+const bereichText = (b: PBereich) =>
+  [
+    b.knoten.kinder.length > 0 && anzahl(b.knoten.kinder.length, 'Gruppe', 'Gruppen'),
+    !b.knoten.verborgen && personenText(b.personen, b.vollstaendig),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
 export type Stand = 'neu' | 'heute';
 
 interface Props {
@@ -217,7 +229,8 @@ export function Praesentation({
         <h1>Unsere Bereiche</h1>
         <div className={styles.meta}>
           {stand && (stand.wert === 'neu' ? 'Neue Gliederung · ' : 'Heute · ')}
-          {anzahl(zahl, 'Bereich', 'Bereiche')} · {anzahl(daten.gruppen, 'Gruppe', 'Gruppen')} ·{' '}
+          {anzahl(daten.echteBereiche, 'Bereich', 'Bereiche')} ·{' '}
+          {anzahl(daten.gruppen, 'Gruppe', 'Gruppen')} ·{' '}
           {anzahl(daten.personen, 'Person', 'Personen')}
         </div>
       </div>
@@ -235,12 +248,7 @@ export function Praesentation({
                 {kachel(b.knoten, 44)}
                 <span>
                   <h2>{b.knoten.gruppe.name}</h2>
-                  <span className={styles.meta}>
-                    {b.knoten.kinder.length
-                      ? anzahl(b.knoten.kinder.length, 'Gruppe', 'Gruppen') + ' · '
-                      : ''}
-                    {personenText(b.personen, b.vollstaendig)}
-                  </span>
+                  <span className={styles.meta}>{bereichText(b)}</span>
                 </span>
               </span>
               {b.sichtbar && (
@@ -293,12 +301,7 @@ export function Praesentation({
       {kachel(b.knoten, 56)}
       <div>
         <h1>{b.knoten.gruppe.name}</h1>
-        <div className={styles.meta}>
-          {b.knoten.kinder.length
-            ? anzahl(b.knoten.kinder.length, 'Gruppe', 'Gruppen') + ' · '
-            : ''}
-          {personenText(b.personen, b.vollstaendig)}
-        </div>
+        <div className={styles.meta}>{bereichText(b)}</div>
       </div>
       {b.knoten.kinder.length > 0 && b.sichtbar && (
         <div className={styles.leitungRechts}>
@@ -495,7 +498,11 @@ export function Praesentation({
           ‹ Zurück
         </button>
         <div className={styles.wo} aria-live="polite">
-          {bereich ? `${seite + 1} von ${zahl} · ${bereich.knoten.gruppe.name}` : 'Übersicht'}
+          {!bereich
+            ? 'Übersicht'
+            : bereich.knoten.verborgen // Kästen stehen hinter den Bereichen und zählen nicht mit
+              ? bereich.knoten.gruppe.name
+              : `${seite + 1} von ${daten.echteBereiche} · ${bereich.knoten.gruppe.name}`}
         </div>
         <button
           type="button"

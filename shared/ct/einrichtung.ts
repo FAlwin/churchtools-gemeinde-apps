@@ -100,6 +100,12 @@ interface PunktBasis {
   /** Kommt in der Durchführung nach allem anderen dran, auch nach Eigenem. */
   zuletzt?: true;
   /**
+   * Lässt sich der Punkt nicht prüfen, bleibt er für Menschen („Das bleibt für dich“), statt die Einrichtung offen zu halten – für
+   * Wege, die ChurchTools jederzeit abschalten kann, und für Ablagen, die nicht jeder sieht, der einrichtet. Bei Eigenem gilt das
+   * auch, wenn ChurchTools ihn im Lauf nicht annimmt.
+   */
+  unklarVonHand?: true;
+  /**
    * Was das Einrichten **außerdem** auslöst – steht in der Vorschau offen an der Zeile. Gelesen nur, wenn etwas fehlt; lässt es
    * sich nicht lesen (wirft), ist der ganze Punkt „nicht prüfbar“ und bleibt liegen.
    */
@@ -135,11 +141,8 @@ export interface EigenerPunkt extends PunktBasis {
    * mit, wird beim Durchführen aber nie angefasst; „Beheben …“ gibt es dafür nicht.
    */
   vonHand?: true;
-  /**
-   * Lässt sich der Punkt nicht prüfen oder nimmt ChurchTools ihn nicht an, bleibt er für Menschen („Das bleibt für dich“), statt die
-   * Einrichtung offen zu halten – für Wege, die ChurchTools jederzeit abschalten kann.
-   */
-  unklarVonHand?: true;
+  /** Was dasteht, wenn es fehlt – statt „fehlt, das trägst du von Hand ein“. */
+  offenText?: string;
   /** Wohin man dafür in ChurchTools muss. */
   link?: { text: string; adresse: string };
   stimmt(): Promise<boolean>;
@@ -334,8 +337,7 @@ export const istBehebbar = (b: Befund): boolean =>
 /** Was die App nicht (oder gerade nicht) selbst tun kann und darum einem Menschen sagt, ohne deswegen offen zu bleiben. */
 export const bleibtFuerMenschen = (b: Befund): boolean =>
   b.stand.art !== 'ok' &&
-  b.punkt.art === 'eigen' &&
-  (b.punkt.vonHand === true || (b.punkt.unklarVonHand === true && b.stand.art === 'nichtPruefbar'));
+  (istVonHand(b.punkt) || (b.punkt.unklarVonHand === true && b.stand.art === 'nichtPruefbar'));
 
 /** Die Rolle des Gruppentyps, die zu einer Rolle in einer Gruppe gehört. Wirft, wenn sie sich nicht finden lässt. */
 async function typRolleLesen(ct: Pick<CtPort, 'holen'>, p: RechtePunkt): Promise<number> {

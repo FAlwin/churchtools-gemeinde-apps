@@ -6,6 +6,7 @@
  * dieser Person (Version + Darstellungsart). Angezeigt werden nur Ebenen, in denen wirklich etwas
  * steht – eine leere Auswahl wäre eine Sackgasse.
  */
+import type { ReactNode } from 'react';
 import type { Sharer } from '../services/teamNotes';
 import { beschreibeEbene } from '../utils/annotationLevelLabel';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
@@ -33,6 +34,17 @@ function initialen(name: string): string {
     .join('');
 }
 
+/** Ein Satz, dass etwas nicht geladen wurde – mit dem Weg zum zweiten Versuch. */
+function Ladefehler({ children, onErneut }: { children: ReactNode; onErneut: () => void }) {
+  return (
+    <p className={styles.pickHint} role="alert">
+      {children}
+      <br />
+      <TextKnopf onClick={onErneut}>Erneut versuchen</TextKnopf>
+    </p>
+  );
+}
+
 interface SharersSheetProps {
   songTitle: string;
   /** Nur die Personen, die zum AKTIVEN Lied etwas teilen. */
@@ -40,6 +52,8 @@ interface SharersSheetProps {
   /** Stand der Liste: `laedt` = noch nie geladen, `fehler` = das letzte Laden scheiterte. */
   stand: 'laedt' | 'da' | 'fehler';
   onErneut: () => void;
+  /** Mindestens eine teilende Person war zum aktiven Lied vorübergehend nicht zu lesen. */
+  unvollstaendig?: boolean;
   /** Angetippte Person, deren Notizen gerade geladen werden. */
   laedtPerson: number | null;
   /** Person, deren Notizen nicht geladen werden konnten. */
@@ -71,6 +85,7 @@ export function SharersSheet({
   sharers,
   stand,
   onErneut,
+  unvollstaendig = false,
   laedtPerson,
   personFehler,
   pickerPerson,
@@ -98,25 +113,24 @@ export function SharersSheet({
             schreibgeschützt, in ihrer Ansicht. Übernehmen ist danach möglich.
           </p>
           {stand === 'fehler' && (
-            <p className={styles.pickHint} role="alert">
-              Die Notizen konnten nicht geladen werden.
-              <br />
-              <TextKnopf onClick={onErneut}>Erneut versuchen</TextKnopf>
-            </p>
+            <Ladefehler onErneut={onErneut}>Die Notizen konnten nicht geladen werden.</Ladefehler>
+          )}
+          {stand !== 'fehler' && unvollstaendig && (
+            <Ladefehler onErneut={onErneut}>
+              Nicht alle geteilten Notizen konnten geladen werden.
+            </Ladefehler>
           )}
           {personFehler && (
-            <p className={styles.pickHint} role="alert">
+            <Ladefehler onErneut={() => onPickPerson(personFehler)}>
               Die Notizen von {personFehler.name} konnten nicht geladen werden.
-              <br />
-              <TextKnopf onClick={() => onPickPerson(personFehler)}>Erneut versuchen</TextKnopf>
-            </p>
+            </Ladefehler>
           )}
           {sharers.length === 0 && stand === 'laedt' && (
             <p className={`${styles.pickHint} ${styles.pickLaden}`} role="status">
               <Spinner /> Wird geladen …
             </p>
           )}
-          {sharers.length === 0 && stand === 'da' && (
+          {sharers.length === 0 && stand === 'da' && !unvollstaendig && (
             <p className={styles.pickHint}>Zurzeit teilt niemand Anmerkungen zu diesem Lied.</p>
           )}
           {sharers.map((p) => (

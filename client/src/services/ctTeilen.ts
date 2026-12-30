@@ -71,9 +71,7 @@ export function liederMeldenLeise(): Promise<void> {
 beiAnmerkungGespeichert(liederMeldenLeise);
 
 /** `GET /api/annotations/sharers?songs=…` – wer teilt Anmerkungen zu diesen Liedern (außer mir)? */
-export async function teilende(
-  songIds: number[],
-): Promise<{ id: number; name: string; songs: number[] }[]> {
+export async function teilende(songIds: number[]): Promise<kern.Teilender[]> {
   const eintraege = await kern.verzeichnis(anschluss);
   const personen = eintraege.map((e) => e.personId);
   if (personen.length === 0) return [];

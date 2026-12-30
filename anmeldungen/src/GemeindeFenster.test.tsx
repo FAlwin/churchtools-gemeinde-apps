@@ -28,6 +28,7 @@ const LAGE: EinrichtungsLage = {
   verwalten: false,
   angefangen: false,
 };
+vi.mock('./einladung', () => ({ einladungLesen: async () => ({ art: 'fehlt' }) }));
 vi.mock('./Pruefung', () => ({ Pruefung: () => <p>Prüfliste</p> }));
 
 beforeEach(() => {
@@ -112,7 +113,12 @@ describe('Einstellungen der Gemeinde (A6-2)', () => {
       expect(gm.pruefeFormularSeite).toHaveBeenCalledWith('https://anmeldung.beispiel.de/'),
     );
     expect(await screen.findByText(/Die Seite antwortet/)).toBeTruthy();
-    expect(screen.getByText(/fehlt in ChurchTools bei den erlaubten Herkünften/)).toBeTruthy();
+    // Mit dem Klickweg dorthin – sonst findet den Punkt niemand (Rückmeldung 29.12.2026).
+    expect(
+      screen.getByText(
+        /fehlt in ChurchTools bei den erlaubten Herkünften.*Integrationen → Cross-Origin Resource Sharing/,
+      ),
+    ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
     await waitFor(() =>
       expect(gm.speichereGemeindeEinstellungen).toHaveBeenCalledWith({
@@ -264,11 +270,11 @@ describe('Einstellungen der Gemeinde im ChurchTools-Aufbau', () => {
 });
 
 describe('Einrichtung in den Einstellungen (ER-6a)', () => {
-  const zeigen = (teil: Partial<EinrichtungsLage>) =>
+  const zeigen = (teil: Partial<EinrichtungsLage>, onAssistent = vi.fn()) =>
     render(
       <GemeindeFenster
         lage={{ ...LAGE, ...teil }}
-        onAssistent={() => {}}
+        onAssistent={onAssistent}
         onClose={() => {}}
         onGespeichert={() => {}}
       />,
@@ -284,6 +290,42 @@ describe('Einrichtung in den Einstellungen (ER-6a)', () => {
     expect(screen.getByText('Prüfliste')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Zurück/ }));
     expect(await screen.findByLabelText('Status')).toBeTruthy();
+  });
+
+  it.each([
+    ['Einrichtung', /Einrichtung/],
+    ['Einladung „Einrichten …“', /Einrichten …/],
+  ])(
+    '%s mit ungespeicherter Eingabe: bleibt hier und sagt es, statt sie zu verwerfen',
+    async (_, name) => {
+      const onAssistent = vi.fn();
+      zeigen({ verwalten: true }, onAssistent);
+      const adresse = await screen.findByLabelText<HTMLInputElement>(
+        'Adresse des Anmeldeformulars',
+      );
+      await screen.findByLabelText('Status');
+      const knopf = await screen.findByRole('button', { name });
+      fireEvent.change(adresse, { target: { value: 'anmeldung.neu.de' } });
+      fireEvent.click(knopf);
+      expect(screen.getByText(/Speichere es zuerst/)).toBeTruthy();
+      expect(adresse.value).toBe('anmeldung.neu.de');
+      expect(onAssistent).not.toHaveBeenCalled();
+      // Zurück auf den gespeicherten Stand: Es geht weiter.
+      fireEvent.change(adresse, { target: { value: '' } });
+      fireEvent.click(knopf);
+      expect(onAssistent.mock.calls.length + screen.queryAllByText('Prüfliste').length).toBe(1);
+    },
+  );
+
+  it('auch ein halb getippter Link zählt als ungespeicherte Eingabe', async () => {
+    zeigen({ verwalten: true });
+    const link = await screen.findByLabelText<HTMLInputElement>('Impressum (Link)');
+    fireEvent.change(link, { target: { value: 'kein link' } });
+    fireEvent.click(screen.getByRole('button', { name: /Einrichtung/ }));
+    expect(screen.getByText(/Speichere es zuerst/)).toBeTruthy();
+    fireEvent.change(link, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: /Einrichtung/ }));
+    expect(screen.getByText('Prüfliste')).toBeTruthy();
   });
 
   it('ohne Ablage: keine Felder, die niemand speichern könnte – Prüfliste oder der Weg dorthin', () => {

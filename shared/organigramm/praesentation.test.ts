@@ -276,4 +276,10 @@ describe('Platzhalter in der Präsentation (O10-4)', () => {
   it('Gruppen und Personen zählen jede echte Person einmal', () => {
     expect(p.personen).toBe(4);
   });
+
+  it('der Kasten zählt nicht als Bereich, seine Gruppen zählen mit', () => {
+    expect(p.bereiche).toHaveLength(2);
+    expect(p.echteBereiche).toBe(1);
+    expect(p.gruppen).toBe(3);
+  });
 });

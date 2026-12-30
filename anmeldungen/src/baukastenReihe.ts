@@ -4,16 +4,32 @@ import {
   type Formular,
   type OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
-import { darf, einordnen, type Bereich, type Ziel } from '@shared/anmeldung/baukasten';
-import { feldName, verschiebenSperre } from '@shared/anmeldung/bedingungen';
+import {
+  BEREICH_FEST,
+  bereichVon,
+  darf,
+  type Bereich,
+  type Lage,
+  type Ziel,
+} from '@shared/anmeldung/baukasten';
+import { feldName } from '@shared/anmeldung/bedingungen';
+import { folge } from '@shared/anmeldung/mischen';
+import {
+  darfVerlegen,
+  freiSortierbar,
+  naechsteIn,
+  standardStelleIn,
+  verlegen,
+  verlegenSperre,
+} from '@shared/anmeldung/sortieren';
 import { personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { kastenStelle, kastenVon, reihe } from '@shared/anmeldung/teilnehmende';
 import { KASTEN_TEXT } from './anzeige';
 
 /**
  * **Die Reihenfolge im Baukasten** – was zu sehen ist, wo beim Ziehen die Lücke steht und wohin die Pfeile führen.
- * Reine Funktionen, aus `Baukasten.tsx` herausgelöst (G2). Ob ein Ziel erlaubt ist, sagt `darf` in
- * `shared/anmeldung/baukasten.ts`.
+ * Reine Funktionen, aus `Baukasten.tsx` herausgelöst (G2). Ob ein Ziel erlaubt ist, sagt `darfVerlegen` in
+ * `shared/anmeldung/sortieren.ts`.
  */
 
 type Aufbau = Pick<OeffentlicheEinstellungen, 'wer' | 'formular'>;
@@ -23,9 +39,12 @@ export const sichtbar = (f: Feld) => f.zustand !== 'aus';
 /**
  * Die sichtbaren Felder eines Bereichs – in der Reihenfolge, in der das Formular sie zeigt (`reihe`: bei der
  * Anmeldung erst die über, dann die unter dem Kasten). Ohne das Namensfeld der ersten Person, wenn sie selbst ausfüllt:
- * Es wird nicht gezeichnet, und ein Pfeil dorthin speicherte, ohne dass sich etwas bewegt.
+ * Es wird nicht gezeichnet, und ein Pfeil dorthin speicherte, ohne dass sich etwas bewegt. Frei sortiert (G2) ist es
+ * EINE Liste mit allen Feldern, egal nach welchem Bereich gefragt wird.
  */
 export function sichtbareListe(e: Aufbau, bereich: Bereich): Feld[] {
+  if (freiSortierbar(e.wer))
+    return folge(e.formular).filter((f) => sichtbar(f) && !personNameVersteckt(e, f, 0));
   const r = reihe(e.formular);
   return bereich === 'anmeldung'
     ? [...r.oben, ...r.unten].filter(sichtbar)
@@ -40,6 +59,7 @@ export function sichtbareListe(e: Aufbau, bereich: Bereich): Feld[] {
 export function lueckeNach(e: Aufbau, z: Ziel, ziehtKasten: boolean): string | null {
   const alle = sichtbareListe(e, z.bereich);
   if (z.vorId === null) return alle.at(-1)?.id ?? null;
+  if (freiSortierbar(e.wer)) return null;
   if (ziehtKasten || z.bereich !== 'anmeldung' || z.vorId !== kastenStelle(e.formular)) return null;
   const i = alle.findIndex((x) => x.id === z.vorId);
   return i > 0 ? alle[i - 1].id : null;
@@ -80,10 +100,8 @@ export function pfeil(e: Aufbau, f: Feld, bereich: Bereich, um: -1 | 1): Pfeil {
     const grund = bereich === 'person' ? blockGrund(e, f, um) : null;
     return grund ? { art: 'grund', grund } : { art: 'ende' };
   }
-  const verbot = darf({ formular: e.formular }, f, { bereich, vorId });
-  if (!verbot) return { art: 'frei', vorId };
-  // Ohne Baustein gibt es keinen Kasten, von dem der Satz sprechen könnte.
-  return kastenVon(e.wer) ? { art: 'grund', grund: verbot } : { art: 'ende' };
+  const verbot = darfVerlegen(e, f, { bereich, vorId });
+  return verbot ? { art: 'grund', grund: verbot } : { art: 'frei', vorId };
 }
 
 /**
@@ -115,13 +133,54 @@ function blockGrund(e: Aufbau, f: Feld, um: -1 | 1): string | null {
     : warum;
 }
 
+/**
+ * **Warum es beim Ziehen hier nicht geht** (`null` = geht). An der Grenze des Blocks derselbe Satz mit Ausweg wie beim
+ * Pfeil.
+ */
+export function ziehSperre(lage: Lage & Aufbau, was: Feld | 'kasten', z: Ziel): string | null {
+  if (was === 'kasten') return darf(lage, was, z);
+  // Frei sortiert geht jede Stelle; den Bereich bringt der Baustein selbst mit (`einfuegeStelle`).
+  if (freiSortierbar(lage.wer)) return null;
+  const verbot = darfVerlegen(lage, was, z);
+  const raus = z.bereich === 'anmeldung' && BEREICH_FEST[was.id] === 'person';
+  if (!verbot || !raus || !bereichVon(lage.formular, was.id)) return verbot;
+  const unten = reihe(lage.formular).unten.some((f) => f.id === z.vorId);
+  const drueber = z.vorId !== null && (!unten || z.vorId === kastenStelle(lage.formular));
+  return blockGrund(lage, was, drueber ? -1 : 1) ?? verbot;
+}
+
+/**
+ * **Wohin ein Baustein kommt** – beim Ziehen an die Lücke (`wohin`), beim Antippen unter das gewählte Feld (`aktiv`),
+ * sonst an die Standardstelle. Der Bereich: fest (`BEREICH_FEST`), sonst dort, wo er abgelegt wird; frei sortiert (G2)
+ * zählt nur, was der Baustein mitbringt.
+ */
+export function einfuegeStelle(
+  e: Aufbau,
+  feld: Feld,
+  vorschlag: Bereich,
+  aktiv: string | null,
+  wohin?: Ziel,
+): Ziel {
+  const frei = freiSortierbar(e.wer);
+  const da = aktiv ? bereichVon(e.formular, aktiv) : null;
+  const bereich = frei
+    ? (BEREICH_FEST[feld.id] ?? bereichVon(e.formular, feld.id) ?? vorschlag)
+    : (wohin?.bereich ?? BEREICH_FEST[feld.id] ?? da ?? vorschlag);
+  if (wohin) return { bereich, vorId: wohin.vorId };
+  const darunter = aktiv && aktiv !== feld.id && da && (frei || da === bereich);
+  return {
+    bereich,
+    vorId: darunter ? naechsteIn(e, aktiv) : standardStelleIn(e, bereich, feld.id),
+  };
+}
+
 /** Lässt sich die Anmeldungsfrage auf die andere Seite des Blocks setzen? Name und E-Mail bleiben besser oben. */
 function kannAusweichen(e: Aufbau, f: Feld, um: -1 | 1): boolean {
   if (f.id === 'name' || f.id === 'mail') return false;
   const vorId = pfeilZiel(e, f.id, 'anmeldung', um === -1 ? 1 : -1);
   if (vorId === undefined) return false;
-  if (darf({ formular: e.formular }, f, { bereich: 'anmeldung', vorId })) return false;
-  return !verschiebenSperre(e.formular, einordnen(e.formular, f.id, 'anmeldung', vorId));
+  if (darfVerlegen(e, f, { bereich: 'anmeldung', vorId })) return false;
+  return !verlegenSperre(e, verlegen(e, f.id, { bereich: 'anmeldung', vorId }));
 }
 
 /** Wohin der Pfeil den Kasten bringt: vor welches Anmeldungsfeld (`null` = ans Ende). `undefined` = nicht weiter. */

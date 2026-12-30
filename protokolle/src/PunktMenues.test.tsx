@@ -150,6 +150,13 @@ describe('Knopf und Vermerk hängen am richtigen Block', () => {
     expect(t.vermerkt()).toEqual(['Neue Stühle']);
   });
 
+  it('Umordnen beim Mitlesen (kein „⋯“, also kein neues Signal): der Vermerk wandert mit', () => {
+    const t = aufbau({ vertagt: ['b'], bearbeitbar: false });
+    const dok = t.editor.document;
+    act(() => void t.editor.replaceBlocks(dok, [dok[6], ...dok.slice(0, 6)] as Teil[]));
+    expect(t.vermerkt()).toEqual(['Neue Stühle']);
+  });
+
   it('Ersetzen durch gleich benannte Blöcke (Mitlesen): nichts geht verloren', () => {
     const t = aufbau({ vertagt: ['b'] });
     act(() => void t.editor.replaceBlocks(t.editor.document, DOK as Teil[]));

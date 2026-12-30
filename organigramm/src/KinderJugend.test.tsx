@@ -149,6 +149,20 @@ describe('Unterreiter „Wechseltage“', () => {
     expect(screen.queryByRole('heading', { name: 'Wechseltage' })).toBeNull();
   });
 
+  it('geladen wird, was die Person sieht – mit „Berechtigungen verwalten“ alles, denn „Einrichtung“ prüft jede Gruppe', async () => {
+    const { unmount } = zeigen({ zugang: LEITUNG });
+    await screen.findByRole('button', { name: 'Meine Gruppe' });
+    expect(kjLaden).toHaveBeenLastCalledWith(expect.anything(), LEITUNG, expect.anything());
+    unmount();
+    zeigen({ zugang: LEITUNG, recht: true });
+    await screen.findByRole('button', { name: 'Meine Gruppe' });
+    expect(kjLaden).toHaveBeenLastCalledWith(
+      expect.anything(),
+      { art: 'bereich' },
+      expect.anything(),
+    );
+  });
+
   it('mit dem Recht „Berechtigungen verwalten“: Tabelle mit Spalte „In den Regeln“ aus den Regeln', async () => {
     zeigen({ recht: true });
     fireEvent.click(await screen.findByRole('button', { name: 'Wechseltage' }));

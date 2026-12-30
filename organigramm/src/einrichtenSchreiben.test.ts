@@ -711,6 +711,20 @@ describe('Stufen ändern – Status, entfernte Stufen, nichts löschen', () => {
     });
   });
 
+  it('eine wegfallende Wechsel-Gruppe hält nicht auf – auch nicht mit fremder Regel oder falschem Gruppentyp', async () => {
+    for (const falsch of [false, true]) {
+      const { f, s, ausgang } = await eingerichtet();
+      (f.regeln.get(101) as unknown[]).push({ shorty: 'von-hand' });
+      const gruppe = f.gruppen.get(101);
+      if (falsch && gruppe) gruppe.typId = 1;
+      const soll = { ...SOLL3, einstellung: einstellungMit(2) };
+      const e: Eingabe = { art: 'aendern', soll, ausgang, von: VON };
+      expect(gelaufen(await schreibeEinrichtung(e, anschluss(f, s, e))).ok).toBe(true);
+      // Unsere Regeln sind heraus, die von Hand steht noch da.
+      expect(f.regeln.get(101)).toEqual([{ shorty: 'von-hand' }]);
+    }
+  });
+
   it('eine Stufe fällt weg: nur UNSERE Regeln gehen; fremde bleiben, der Status auch; die Wechsel-Gruppe ohne Übergang wird NICHT gelöscht', async () => {
     const { f, s, ausgang } = await eingerichtet();
     (f.regeln.get(S3) as unknown[]).push({ shorty: 'jugendliste' });

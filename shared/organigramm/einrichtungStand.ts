@@ -384,7 +384,7 @@ function leitungenZeile(e: Einrichtung, gruppen: ReadonlyMap<number, GruppenStan
     const uebrig = hier.filter((m) => !erlaubt.has(m.personId)).map((m) => m.name);
     if (uebrig.length > 0)
       probleme.push(
-        `${wechselGruppenName(u)}: ${listeAuf(uebrig)} ${uebrig.length === 1 ? 'leitet' : 'leiten'} keine der beiden Gruppen mehr – bitte in ChurchTools austragen, wenn das so gewollt ist`,
+        `${wechselGruppenName(u)}: ${listeAuf(uebrig)} ${uebrig.length === 1 ? 'leitet' : 'leiten'} keine der beiden Gruppen – bitte prüfen und in ChurchTools austragen`,
       );
   }
   return {

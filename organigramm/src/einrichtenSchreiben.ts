@@ -286,17 +286,17 @@ export async function schreibeEinrichtung(e: Eingabe, a: Anschluss): Promise<Lau
     return gestoppt(`Die Einstellungen stimmen noch nicht: ${fehlerSoll[0]}`);
   if (!lage.gruppen)
     return gestoppt('Die Gruppen ließen sich gerade nicht lesen. Es wurde nichts verändert.', true);
-  // Die Nummern der Wechsel-Gruppen kommen aus dem Speicher der Erweiterung. Beschrieben wird nur, was in ChurchTools auch
-  // wirklich eine Wechsel-Gruppe ist – sonst bekäme eine fremde Gruppe unsere Regeln und Rechte (30.12.2026).
+  // Beschrieben wird nur, was in ChurchTools wirklich eine Wechsel-Gruppe ist (30.12.2026). Was mit „Stufen ändern“ wegfällt,
+  // hält nicht auf: Dort nimmt der Lauf nur unsere Regeln heraus (`regelnEntfernen`).
+  const wege = uebergaenge(soll.einstellung).map((u) => `${u.von.gruppeId}-${u.nach.gruppeId}`);
   const eingetragen = lage.gruppen.gruppen.filter((x) =>
-    bisher?.wechselGruppen.some((w) => w.gruppeId === x.id),
+    bisher?.wechselGruppen.some(
+      (w) => w.gruppeId === x.id && wege.includes(`${w.vonGruppeId}-${w.nachGruppeId}`),
+    ),
   );
   const typen = eingetragen.length > 0 ? await ladeWechselTypen((p) => a.port.holen(p)) : null;
   if (typen && !typen.ok)
-    return gestoppt(
-      'Die Gruppentypen ließen sich gerade nicht lesen. Es wurde nichts verändert.',
-      true,
-    );
+    return gestoppt('Die Gruppentypen ließen sich gerade nicht lesen – nichts verändert.', true);
   const keine = eingetragen.filter((x) => x.typId === null || !typen?.wert.has(x.typId));
   if (keine.length > 0)
     return gestoppt(

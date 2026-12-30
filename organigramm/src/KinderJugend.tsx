@@ -54,6 +54,9 @@ import type { Start } from './start';
 import { Wechseltage } from './Wechseltage';
 import styles from './KinderJugend.module.scss';
 
+/** Fest, damit das Laden nicht bei jedem Zeichnen neu beginnt. */
+const ALLE_GRUPPEN: KjZugang = { art: 'bereich' };
+
 interface Props {
   start: Start;
   einrichtung: Einrichtung;
@@ -87,16 +90,19 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
     null,
   );
 
+  // Wer auch „Einrichtung“ sieht, braucht dort alle Gruppen – als Leitung einer Stufe hieße die Zeile „Leitungen“ sonst immer
+  // „nicht prüfbar“. Was jemand sieht, bestimmt weiter `zugang`.
+  const ladeZugang = start.rechte.rechteVerwalten ? ALLE_GRUPPEN : zugang;
   const laden = useCallback(() => {
     setFerien({ art: 'laedt' });
     setDaten({ art: 'laedt' });
     // Beide werfen nur, wenn man abgemeldet ist; alles andere kommt als `fehler` zurück.
     ladeFerien(einrichtung.einstellung, heute).then(setFerien, onAbgemeldet);
-    ladeKjDaten(einrichtung, zugang, (rolleId) => istLeitung(start.rollen, rolleId)).then(
+    ladeKjDaten(einrichtung, ladeZugang, (rolleId) => istLeitung(start.rollen, rolleId)).then(
       setDaten,
       onAbgemeldet,
     );
-  }, [einrichtung, zugang, heute, start.rollen, onAbgemeldet]);
+  }, [einrichtung, ladeZugang, heute, start.rollen, onAbgemeldet]);
   useEffect(laden, [laden]);
 
   /**
@@ -105,7 +111,7 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
    */
   const neuLesen = useCallback(async (): Promise<boolean> => {
     try {
-      const neu = await ladeKjDaten(einrichtung, zugang, (rolleId) =>
+      const neu = await ladeKjDaten(einrichtung, ladeZugang, (rolleId) =>
         istLeitung(start.rollen, rolleId),
       );
       if (neu.art === 'fehler') return false;
@@ -115,7 +121,7 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
       onAbgemeldet(e);
       return false;
     }
-  }, [einrichtung, zugang, start.rollen, onAbgemeldet]);
+  }, [einrichtung, ladeZugang, start.rollen, onAbgemeldet]);
 
   const jahr = ferien.art === 'da' ? aktuellesWechseljahr(ferien.jahre, heute) : null;
   // Welche Wechseltage in den Regeln von ChurchTools stehen – nur für Leute mit „Berechtigungen verwalten“ (O9-F8):

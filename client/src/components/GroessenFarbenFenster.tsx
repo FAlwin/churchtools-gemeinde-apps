@@ -422,7 +422,7 @@ function Vorschau({
             <span key={i} className={styles.paar}>
               {zeigt('akkorde') && (
                 <span className={styles.akkord} style={stil('akkorde')}>
-                  {p.chord ? transposeChord(p.chord, semi, false) : ' '}
+                  {p.chord ? transposeChord(p.chord, semi, opts.mitB?.griff?.includes(0)) : ' '}
                 </span>
               )}
               <span style={stil('text')}>{p.text || ' '}</span>

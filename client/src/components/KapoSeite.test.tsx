@@ -65,6 +65,11 @@ describe('KapoSeite – Akkord ohne Kapo (für alle Lieder)', () => {
     expect(vorschau()).toBe('FDu bist hier, du bleibst Cnah');
   });
 
+  it('Kapo 4 greift in Eb – mit b, wie auf dem Blatt', () => {
+    zeige(4);
+    expect(vorschau()).toBe('EbDu bist hier, du bleibst Bbnah');
+  });
+
   it('„Dahinter“ mit Klammern: Einstellung gespeichert, Vorschau wie das Blatt', () => {
     zeige(2);
     fireEvent.click(screen.getByRole('button', { name: 'Dahinter' }));

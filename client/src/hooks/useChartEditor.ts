@@ -4,8 +4,11 @@ import { createVersion, deleteVersion } from '../services/churchtoolsApi';
 import { ApiError } from '../services/api';
 import {
   getSemitoneOffset,
+  gleicheTonart,
   istTonart,
+  mitB,
   mitTonart,
+  tonartFuersBlatt,
   transposeChordpro,
 } from '@shared/lieder/transpose';
 import { parseMetadata } from '@shared/lieder/chordpro';
@@ -113,7 +116,10 @@ export function useChartEditor({
   function startText(): string {
     const quelle = displayedChordpro || editorTemplate;
     const semitones = getSemitoneOffset(notierteTonart, curKey);
-    return mitTonart(transposeChordpro(quelle, semitones), curKey);
+    // Dieselbe Tonart, nur anders geschrieben (Text in A#, Blatt sagt Bb): Auch die `{key}`-Zeile bleibt, wie sie ist –
+    // sonst stünde über unveränderten A#-Akkorden „Bb“.
+    if (gleicheTonart(notierteTonart, curKey) && parseMetadata(quelle).key) return quelle;
+    return mitTonart(transposeChordpro(quelle, semitones, mitB(curKey)), curKey);
   }
 
   /** Öffnet den Editor für die aktuelle Version (Original → neue Version anlegen). */
@@ -191,7 +197,13 @@ export function useChartEditor({
           // mit, wenn sie sich geändert hat (Alwin: „erst mal soll die Tonart übernommen werden, die ich einstelle“).
           const textKey = parseMetadata(text).key;
           const gespeichert = textKey && istTonart(textKey) ? textKey.trim() : curKey;
-          if (editor.mode === 'new' ? gespeichert !== song.targetKey : gespeichert !== curKey)
+          // Verglichen wird, wie das Blatt sie nennt: „Eb“ gegen „D#“ ist keine neue Wahl, „Db“ gegen „C#“ schon – dort
+          // bliebe sonst „Tonart C#“ über b-Akkorden stehen.
+          if (
+            gespeichert &&
+            tonartFuersBlatt(gespeichert) !==
+              tonartFuersBlatt(editor.mode === 'new' ? song.targetKey : curKey)
+          )
             uebernimmTonart?.(song.id, gespeichert);
         },
       });

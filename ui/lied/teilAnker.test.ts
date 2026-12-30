@@ -284,7 +284,7 @@ describe('lageStempel', () => {
       { cols: 2 },
       { semitones: 2 },
       { lyricsOnly: true },
-      { flat: true },
+      { mitB: { griff: [0] } },
       { sectionSemitones: { 1: 2 } },
       { eigenerAblauf: 'gesungen' },
       { kapo: 2 },
@@ -309,20 +309,24 @@ describe('lageStempel', () => {
     );
   });
 
-  it('was nicht im Stempel steht, ändert den Satz wirklich nicht', () => {
-    const satz = (o: ChordPdfOptions) =>
-      JSON.stringify(satzplaene(MIT_ABLAUF, { ...basis, ...o }).a4);
-    const ohne = satz({});
-    for (const o of [
-      { dunkel: true },
-      { logo: 'data:x' },
-      { displayKey: 'F#m' },
-      { ablaufSchrift: 'gross' as const, eigenerAblauf: 'hinweis' as const },
-    ] satisfies ChordPdfOptions[]) {
-      const vergleich = o.eigenerAblauf ? satz({ eigenerAblauf: o.eigenerAblauf }) : ohne;
-      expect(satz(o), JSON.stringify(o)).toBe(vergleich);
-    }
-  });
+  it.each([0, 3])(
+    'was nicht im Stempel steht, ändert den Satz wirklich nicht (%i Halbtöne)',
+    (semitones) => {
+      const satz = (o: ChordPdfOptions) =>
+        JSON.stringify(satzplaene(MIT_ABLAUF, { ...basis, semitones, ...o }).a4);
+      const ohne = satz({});
+      for (const o of [
+        { dunkel: true },
+        { logo: 'data:x' },
+        { displayKey: 'F#m' },
+        { displayKey: 'Eb' },
+        { ablaufSchrift: 'gross' as const, eigenerAblauf: 'hinweis' as const },
+      ] satisfies ChordPdfOptions[]) {
+        const vergleich = o.eigenerAblauf ? satz({ eigenerAblauf: o.eigenerAblauf }) : ohne;
+        expect(satz(o), JSON.stringify(o)).toBe(vergleich);
+      }
+    },
+  );
 
   it('Abschnitts-Transponierung: Reihenfolge und Nullen zählen nicht', () => {
     expect(lageStempel({ ...basis, sectionSemitones: { 2: 1, 0: -1, 3: 0 } }, inhalt)).toBe(

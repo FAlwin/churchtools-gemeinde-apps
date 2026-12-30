@@ -43,7 +43,7 @@ import { KuerzelLeiste } from '@ui/lied/KuerzelLeiste';
 import { hasStoredNotesForLevel as hasOwnNotes } from '../utils/annotationKeys';
 import { fmtPlayDate } from '@ui/lied/songFilter';
 import { parseChordPro, parseMetadata } from '@shared/lieder/chordpro';
-import { versionText } from '../utils/songVersions';
+import { klingendeTonart, versionText } from '../utils/songVersions';
 import { ABLAUF_ANZEIGEN, setAblaufJeLied, setEigeneImBlatt } from '../utils/eigenerAblauf';
 import { useAblaufJeLied, useEigeneImBlatt, useEigenerAblauf } from '../hooks/useEigenerAblauf';
 import { ablaufChips } from '../utils/teilFuerTeil';
@@ -612,7 +612,7 @@ export function SongMenu({
               ? `${abschnitteAktiv} Abschn. verschoben`
               : set.key === null
                 ? 'Original'
-                : `Original ${song.targetKey}`
+                : `Original ${klingendeTonart(song, set.versionKey)}`
           }
           // Ein PDF/Bild lässt sich nicht transponieren – dort ist die Tonart nur eine Auskunft (wie bisher ohne
           // „Transponieren“).

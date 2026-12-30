@@ -4,7 +4,7 @@ import { ZahlWahl } from '@ui/bedienung/ZahlWahl';
 import { BlattFarbWahl } from '@ui/lied/BlattFarbWahl';
 import { akkordTeile, OHNE_KAPO_VORGABE, type KapoStelle } from '@ui/lied/ohneKapo';
 import { farbeCss, farbKennung } from '@ui/lied/blattFarben';
-import { transposeChord } from '@shared/lieder/transpose';
+import { mitB, shiftKey, transposeChord } from '@shared/lieder/transpose';
 import { useOhneKapo } from '../hooks/useOhneKapo';
 import { useBlatt } from '../hooks/useBlatt';
 import { setOhneKapo } from '../utils/ohneKapo';
@@ -15,11 +15,13 @@ import styles from './KapoSeite.module.scss';
 /** Der höchste Bund (Entwurf 4; das frühere Raster ging bis 7). */
 export const KAPO_MAX = 11;
 
-/** Die Beispielzeile der Vorschau – klingend notiert, gegriffen wird sie wie auf dem Blatt gerechnet. */
+/** Die Beispielzeile der Vorschau (in G) – klingend notiert, gegriffen wird sie wie auf dem Blatt gerechnet. */
 const BEISPIEL: { akkord: string; text: string }[] = [
   { akkord: 'G', text: 'Du bist hier, du bleibst ' },
   { akkord: 'D', text: 'nah' },
 ];
+const griffVon = (akkord: string, kapo: number) =>
+  transposeChord(akkord, -kapo, mitB(shiftKey('G', -kapo)));
 
 const STELLEN: { value: KapoStelle; label: string }[] = [
   { value: 'aus', label: 'Nicht zeigen' },
@@ -137,7 +139,7 @@ export function KapoSeite({
         {BEISPIEL.map((b, i) => (
           <span key={i} className={styles.paar}>
             <span className={styles.akk}>
-              {akkordTeile(transposeChord(b.akkord, -beispielKapo), b.akkord, o).map((t, n) => (
+              {akkordTeile(griffVon(b.akkord, beispielKapo), b.akkord, o).map((t, n) => (
                 <span
                   key={n}
                   className={

@@ -1117,8 +1117,8 @@ mehrere gezeigt, wählt man im Fenster eine.
 
 - **Form:** „Eine Spalte je Termin“ (eine Zeile je Person) oder „Eine Zeile je Person und Termin“ (Name, Datum, Uhrzeit,
   Termin, Antwort). Datum und Uhrzeit in der Zeit der Gemeinde.
-- **Werte** wie in „Personen“: „Ja“, „Vielleicht“, „Kann nicht“ (Abwesenheit, schlägt jede Antwort) oder leer. „Nur für
-  bestimmte Dienste“ steht nicht dabei, Notizen kommen nicht mit. Gruppen mit „Nur abwesend“: nur „Kann nicht“ oder leer.
+- **Werte** wie in „Personen“: „Ja“, „Vielleicht“, „Kann nicht“ (Abwesenheit, schlägt jede Antwort) oder leer. Hat jemand „nur
+  bestimmte Dienste“ gewählt und keiner davon ist in dieser Dienstgruppe seiner, bleibt das Feld leer. Notizen kommen nicht mit. Gruppen mit „Nur abwesend“: nur „Kann nicht“ oder leer.
 - **Wer:** die Mitglieder der Gruppen aller Dienste der Dienstgruppe, ohne Gäste.
 - **Lieber keine Datei als eine halbe:** Lassen sich Antworten, Art der Abfrage, Mitglieder oder Abwesenheiten nicht lesen,
   gibt es eine Meldung. Fehlt nur das **Recht**, fremde Abwesenheiten zu sehen, gibt es die Datei, und das Fenster sagt, dass
@@ -1140,7 +1140,8 @@ sieht nur, wer die Dienstgruppe planen darf.
   Für spätere dort zuerst einen weiteren Zeitraum wählen.
 - **Ja und Vielleicht** kommen als **Nachtrag** neben die Antworten der Person. Was sie selbst gespeichert hat, ändert der
   Import nie: andere Antworten, Notiz, „nur bestimmte Dienste“, Vertretungen und „Fertig“ bleiben. Hat sie seit der Prüfung
-  selbst geantwortet oder ist jetzt abwesend, bleibt das, und das Fenster meldet es.
+  selbst geantwortet oder ist jetzt abwesend, bleibt das, und das Fenster meldet es. Gilt ihre Antwort an dem Termin nur für
+  andere Dienste, ist das Feld nicht übernehmbar – das kann nur sie selbst ändern.
 - **„Kann nicht“** wird eine Abwesenheit in ChurchTools, für die Zeit des Termins. Dafür braucht man das Recht
   „Abwesenheiten verwalten“ (`churchservice: manage absent`); ohne es geht alles andere. Deckt schon eine Abwesenheit den
   Termin, kommt keine zweite dazu. Eine vorhandene löscht der Import nie, auch nicht bei „Ja“.

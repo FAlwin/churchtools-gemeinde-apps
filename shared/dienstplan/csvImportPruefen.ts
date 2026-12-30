@@ -250,6 +250,11 @@ export function grundText(
       };
     case 'nur-abwesend':
       return { text: 'Diese Dienstgruppe fragt nur nach Abwesenheiten' };
+    case 'andere-dienste':
+      return {
+        text: 'Die Antwort gilt nur für andere Dienste',
+        tipp: 'Das kann nur die Person selbst ändern, unter „Verfügbarkeit“.',
+      };
     case 'abwesend':
       return { text: 'Schon als abwesend eingetragen. Der Import löscht keine Abwesenheit' };
   }
@@ -278,12 +283,14 @@ export function auftraegeAus(
     if (e.art !== 'neu' && e.art !== 'aendert') return [];
     const t = je.get(e.terminId ?? -1);
     if (!t || e.personId === null) return [];
+    const gesehen = antworten.jePerson.get(e.personId)?.[String(t.id)];
     return [
       {
         personId: e.personId,
         termin: { id: t.id, tag: t.tag, beginn: t.beginn, ende: t.ende },
         neu: e.neu,
-        gesehen: antworten.jePerson.get(e.personId)?.[String(t.id)]?.a ?? null,
+        gesehen: gesehen?.a ?? null,
+        ...(gesehen?.dienste && { gesehenDienste: gesehen.dienste }),
       },
     ];
   });

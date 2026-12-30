@@ -50,6 +50,8 @@ export interface ImportAuftrag {
    * ein gespeichertes Ja aus.
    */
   gesehen: Zusage | null;
+  /** Ihre Beschränkung auf bestimmte Dienste zur Zeit der Vorschau; fehlt = alle. Der Import lässt sie stehen. */
+  gesehenDienste?: readonly number[];
 }
 
 export type SchreibGrund =
@@ -247,11 +249,15 @@ async function personSchreiben(
     nachtrag[x.termin.id] = { a: null, tag: x.termin.tag, zeit };
   };
   const frisch = (x: ImportAuftrag) => stand?.antworten[x.termin.id]?.a ?? null;
+  const andereDienste = (x: ImportAuftrag) =>
+    stand?.antworten[x.termin.id]?.dienste?.join() !== x.gesehenDienste?.join();
 
   for (const x of auftraege) {
     const gedeckt = abwesend?.some((w) => decktTermin(w, terminZeit(x))) ?? false;
     if (gedeckt && x.neu === 'nein') abwesenheitSteht(x, frisch(x));
     else if (gedeckt) ergebnis.set(x, nein('geaendert'));
+    // Ob die Antwort in dieser Dienstgruppe überhaupt gilt, hat die Vorschau mit den Diensten von damals entschieden.
+    else if (x.neu !== 'nein' && andereDienste(x)) ergebnis.set(x, nein('geaendert'));
     else if (frisch(x) === x.neu) ergebnis.set(x, { ok: true });
     else if (frisch(x) !== x.gesehen) ergebnis.set(x, nein('geaendert'));
   }

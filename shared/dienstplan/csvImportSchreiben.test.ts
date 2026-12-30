@@ -154,7 +154,7 @@ describe('Ja und Vielleicht', () => {
     };
     const fertig: Fertig = { abfrage: '2026-11-17T08:00:00Z' };
     await t.vorher(TECHNIK, ANNA, antwort(1, 'ja', mehr), vertretungen, fertig);
-    await t.los(auftrag(ANNA, 1, 'vielleicht', 'ja'));
+    await t.los({ ...auftrag(ANNA, 1, 'vielleicht', 'ja'), gesehenDienste: [9] });
     expect(await t.gilt(ANNA)).toMatchObject({
       antworten: antwort(1, 'vielleicht', mehr),
       vertretungen,
@@ -169,6 +169,13 @@ describe('Ja und Vielleicht', () => {
     expect(kurz(r)).toEqual(['geaendert', 'ok', 'geaendert']);
     expect((await t.gilt(ANNA))?.antworten).toMatchObject({ '1': { a: 'vielleicht' } });
     expect(t.posts()).toEqual([]);
+  });
+
+  it('seit der Vorschau auf bestimmte Dienste beschränkt: gemeldet, nicht „erledigt“', async () => {
+    const t = aufbau();
+    await t.vorher(MUSIK, ANNA, { ...antwort(1, 'ja', { dienste: [9] }), ...antwort(2, 'ja') });
+    const r = await t.los(auftrag(ANNA, 1, 'ja', 'ja'), auftrag(ANNA, 2, 'vielleicht', 'ja'));
+    expect(kurz(r)).toEqual(['geaendert', 'ok']);
   });
 
   it('steht inzwischen schon genau so da: erledigt, ohne zu schreiben', async () => {

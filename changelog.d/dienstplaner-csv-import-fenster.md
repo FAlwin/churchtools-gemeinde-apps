@@ -7,3 +7,6 @@
   löscht der Import nie.
 - Was jemand selbst geantwortet hat, bleibt gespeichert: Der Import legt seine Antworten nur darüber. Speichert die Person
   danach selbst, gilt wieder ihr Stand.
+- Der CSV-Export zeigt ein „Ja“ nicht mehr, das nur für Dienste einer anderen Gruppe gilt.
+- **Verfügbarkeit:** Lässt sich eine Ablage gerade nicht lesen, wird nichts gespeichert, statt mit einem alten Stand
+  weiterzumachen.

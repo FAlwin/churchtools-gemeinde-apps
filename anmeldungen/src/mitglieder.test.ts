@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
-import { VERLAUF_MAX, ladeMitglieder } from './mitglieder';
+import { VERLAUF_JE_SEITE, VERLAUF_SEITEN, ladeMitglieder } from './mitglieder';
 import { anredeVonPerson } from '@shared/anmeldung/anrede';
 
 /** Mitglieder laden (A7-1): ohne Leitung, Verlauf, Gruppenfelder, Personen in Paketen – Rechte einzeln. */
@@ -77,7 +77,7 @@ describe('ladeMitglieder', () => {
       [9, 'Vor 9', true, 'Nein'],
     ]);
     expect(String(ct.ctDaten.mock.calls.find(([p]) => p.includes('history'))![0])).toMatch(
-      `limit=${VERLAUF_MAX}`,
+      new RegExp(`limit=${VERLAUF_JE_SEITE}$`),
     );
     expect(st?.verlaufGekuerzt).toBe(false);
   });
@@ -147,12 +147,78 @@ describe('ladeMitglieder', () => {
     await expect(ladeMitglieder(165)).rejects.toThrow();
   });
 
-  it('Verlauf genau so lang wie die Grenze → gekürzt', async () => {
-    ct.ctAlleSeiten.mockResolvedValue([]);
-    antworten(
-      {},
-      Array.from({ length: VERLAUF_MAX }, () => ({})),
-    );
-    expect((await ladeMitglieder(165))?.verlaufGekuerzt).toBe(true);
+  describe('Verlauf blättern (H4)', () => {
+    /** Ein Verlauf wie in ChurchTools: neueste zuerst, `offset_id` liefert nur Älteres. */
+    const lang = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: 9000 + (n - i) * 3,
+        memberId: 5000 + (n - i),
+        previous: { membershipStatus: null },
+        current: { membershipStatus: 'active' },
+        meta: { createdDate: '2026-10-17T10:00:00Z' },
+      }));
+    const blaettern = (alle: { id: number }[], stoerung?: (vor: number | null) => void) => {
+      const gefragt: (number | null)[] = [];
+      antworten();
+      const sonst = ct.ctDaten.getMockImplementation()!;
+      ct.ctDaten.mockImplementation(async (pfad: string) => {
+        if (!pfad.includes('/members/history')) return sonst(pfad);
+        const m = /offset_id=(\d+)/.exec(pfad);
+        const vor = m ? Number(m[1]) : null;
+        gefragt.push(vor);
+        stoerung?.(vor);
+        return alle.filter((v) => vor === null || v.id < vor).slice(0, VERLAUF_JE_SEITE);
+      });
+      return gefragt;
+    };
+    /** Eine Absage ganz am Anfang des Verlaufs – sie fehlte bis zum 30.12.2026, sobald 500 Einträge darüber standen. */
+    const ALTE_ABSAGE = { ...VERLAUF[0], id: 1 };
+
+    it('liest über die erste Seite hinaus – die älteste Absage ist dabei', async () => {
+      ct.ctAlleSeiten.mockResolvedValue([mitglied(2, 'active')]);
+      const alle = [...lang(1200), ALTE_ABSAGE];
+      const gefragt = blaettern(alle);
+      const st = await ladeMitglieder(165);
+      expect(st?.absagen.map((a) => a.personId)).toEqual([9]);
+      expect(st?.verlaufGekuerzt).toBe(false);
+      expect(gefragt).toEqual([null, alle[499].id, alle[999].id]);
+    });
+
+    it('genau eine volle Seite: noch einmal fragen, dann vollständig', async () => {
+      ct.ctAlleSeiten.mockResolvedValue([]);
+      const gefragt = blaettern(lang(VERLAUF_JE_SEITE));
+      expect((await ladeMitglieder(165))?.verlaufGekuerzt).toBe(false);
+      expect(gefragt).toHaveLength(2);
+    });
+
+    it('zu lang → hört nach der Höchstzahl auf und sagt es', async () => {
+      ct.ctAlleSeiten.mockResolvedValue([]);
+      const gefragt = blaettern(lang(VERLAUF_JE_SEITE * VERLAUF_SEITEN + 1));
+      expect((await ladeMitglieder(165))?.verlaufGekuerzt).toBe(true);
+      expect(gefragt).toHaveLength(VERLAUF_SEITEN);
+    });
+
+    it('blättert ChurchTools nicht weiter (immer dieselbe Seite, keine Nummern) → gekürzt statt endlos', async () => {
+      ct.ctAlleSeiten.mockResolvedValue([]);
+      const seite = lang(VERLAUF_JE_SEITE);
+      antworten({}, seite);
+      expect((await ladeMitglieder(165))?.verlaufGekuerzt).toBe(true);
+      const anfragen = () => ct.ctDaten.mock.calls.filter(([p]) => p.includes('history')).length;
+      expect(anfragen()).toBe(2);
+      antworten(
+        {},
+        seite.map(() => ({})),
+      );
+      expect((await ladeMitglieder(165))?.verlaufGekuerzt).toBe(true);
+      expect(anfragen()).toBe(3);
+    });
+
+    it('Fehler auf der zweiten Seite → wirft, kein halber Verlauf', async () => {
+      ct.ctAlleSeiten.mockResolvedValue([]);
+      blaettern(lang(600), (vor) => {
+        if (vor !== null) throw new ApiError(502, 'weg');
+      });
+      await expect(ladeMitglieder(165)).rejects.toThrow('weg');
+    });
   });
 });

@@ -240,7 +240,7 @@ nur dieses Gerät (je Veranstaltung, im Speicher des Browsers); im privaten Fens
 erscheint die Nadel beim Darüberfahren, am Handy steht sie immer da und bleibt mit der ersten Spalte links stehen. Ein
 Klick in eine Zeile öffnet alle
 Antworten – was für die ganze Anmeldung gilt (Kontakt, Erziehungsberechtigte, Unterschrift als Bild), steht einmal
-oben. **Abgesagt** kommt aus dem Verlauf von ChurchTools: Er behält auch die Antworten der Abgesagten, deshalb gehen
+oben. **Abgesagt** kommt aus dem Verlauf von ChurchTools (gelesen bis zum Anfang, höchstens 10.000 Einträge – darüber steht unter der Liste ein Hinweis): Er behält auch die Antworten der Abgesagten, deshalb gehen
 Betrag oder Unterschrift nicht verloren, wenn die erste Person einer Anmeldung absagt. Sehen kann die Liste, wer in
 ChurchTools die Mitglieder der Gruppe sehen darf. Gut zu wissen: Entfernt ihr in ChurchTools jemanden, bekommt die
 Person **keine** Mail. Wer auf „aktiv“ kommt (Nachrücken, von Hand, zurückgeholt), bekommt die **Bestätigung** aus der

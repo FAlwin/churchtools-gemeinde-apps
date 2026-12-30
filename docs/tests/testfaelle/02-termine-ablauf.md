@@ -2662,6 +2662,8 @@ mit erfundenen Antworten und einem Konto mit dem Recht „Abwesenheiten verwalte
     Sie nimmt alle zurück: Auch in „Personen“ ist danach nichts mehr zu sehen.
 12. **Test-Instanz:** Die Person hat Antworten in einer zweiten Dienstgruppe, die der Planer nicht sehen darf. Nach dem Import
     sind sie noch da.
+13. Exportieren, in der Datei eine eingetragene Antwort leeren und wieder einlesen: Der Hinweis sagt, dass leere Felder nichts
+    löschen; „Leer in der Datei“ nennt Person und Termin. Geschrieben wird nichts.
 
 <details><summary>Technisches</summary>
 

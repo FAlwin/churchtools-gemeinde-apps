@@ -143,6 +143,16 @@ describe('Aus CSV einlesen', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('leeres Feld, obwohl etwas eingetragen ist: Hinweis und Liste, nichts zu übernehmen', async () => {
+    const f = oeffnen();
+    await lade(f, 'Name;18.10.2026;15.11.2026\nBen Test;;\nAnna Beispiel;;\n');
+    await within(f).findByText('In der Datei stehen keine Antworten.');
+    expect(f.textContent).toContain('1 Feld ist leer, obwohl dort etwas eingetragen ist.');
+    fireEvent.click(within(f).getByRole('button', { name: /Leer in der Datei/ }));
+    expect(f.textContent).toContain('Ben Test, So, 18.10. 10:00 Gottesdienst: Ja');
+    expect((await uebernehmen(f)).disabled).toBe(true);
+  });
+
   it('Schreibfehler: Zahl, Grund und Betroffene stehen da', async () => {
     const f = oeffnen({
       schreiben: (_g, a) =>

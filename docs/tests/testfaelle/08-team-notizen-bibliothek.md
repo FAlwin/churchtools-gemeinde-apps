@@ -94,13 +94,20 @@ Fehler stehen als Satz im Fenster, mit „Erneut versuchen“. Eine schon gezeig
    bleibt.
 4. Netz an, **Erneut versuchen**: Ihre Ebenen erscheinen.
 5. Zurück zu den Personen, eine Person antippen und das Fenster **sofort schließen**: Danach springt nichts um.
+6. Notizen einer Person ansehen, dann über „Andere Person“ eine zweite antippen und das Fenster **ohne Wahl** einer
+   Ebene schließen: Es bleiben vollständig die Notizen und die Ansicht der ersten.
+7. Lässt sich eine einzelne teilende Person gerade nicht lesen (ChurchTools bremst), steht „Nicht alle geteilten Notizen
+   konnten geladen werden.“ mit „Erneut versuchen“ – nie „teilt niemand“. Von Hand schwer herzustellen, automatisiert
+   geprüft.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/components/SharersSheet.tsx`, `client/src/services/teamNotes.ts`
+- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/components/SharersSheet.tsx`, `client/src/services/teamNotes.ts`, `shared/ct/teilen.ts`, `server/src/services/ctTeilenServer.ts`
 - **Automatisiert:** ja – `client/src/hooks/useTeamNotesImport.test.ts`, `client/src/components/SharersSheet.test.tsx`,
-  `client/src/services/teamNotes.spiegel.test.ts`
+  `client/src/services/teamNotes.spiegel.test.ts`,
+  `client/src/hooks/useTeamNotesImport.spiegel.test.ts`, `client/src/services/ctTeilen.test.ts`,
+  `server/src/services/ctTeilenServer.test.ts`
 - **Historie:** –
 
 </details>

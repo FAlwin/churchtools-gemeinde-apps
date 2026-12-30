@@ -4,9 +4,11 @@ import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import type { EinrichtungsLage } from '@shared/anmeldung/einrichtungSoll';
+import { WEG_ZUR_ERLAUBTEN_HERKUNFT } from '@shared/anmeldung/erlaubteHerkunft';
 import { WEG_ZUR_EINRICHTUNG } from '@shared/anmeldung/einstellungenKategorie';
 import { formularAdresseAus } from '@shared/anmeldung/oeffentlich';
 import {
+  RECHTS_LINKS,
   gleicheLinks,
   linksGueltig,
   linksSauber,
@@ -27,6 +29,7 @@ import {
   type SeitenPruefung,
 } from './gemeinde';
 import { fehlerMeldung } from './zustand';
+import { FRAGE_ANMELDEN } from './Assistent';
 import { EinladungBereich } from './EinladungBereich';
 import { Pruefung } from './Pruefung';
 import { RechtsLinkFelder } from './RechtsLinkFelder';
@@ -41,7 +44,7 @@ import f from './Formular.module.scss';
  *   Anmeldung an – gemessen);
  * - die **Zahlarten** (A7-2) – jede Veranstaltung kann einzelne abwählen;
  * - **Impressum und Datenschutzerklärung** – die Links für die Fußzeile aller Anmeldungen (`rechtsLinks.ts`);
- * - die **Einladung zu ChurchTools** (Paket L, L4) – eigener Bereich mit „Einrichten“ (`EinladungBereich`);
+ * - die **Einladung zu ChurchTools** (Paket L, L4) – ihr Stand, eingerichtet wird sie im Assistenten (`EinladungBereich`);
  * - die **Einrichtung** (ER-6a) – die Prüfliste, nur mit „Berechtigungen verwalten“. Gibt es die Ablage „Einstellungen“
  *   noch nicht (oder sieht man sie nicht), steht nur sie da: Speichern könnte dann niemand.
  */
@@ -55,8 +58,8 @@ export function GemeindeFenster({
   lage: EinrichtungsLage;
   /** Womit das Fenster aufgeht – nach dem Assistenten wieder mit der Prüfliste. */
   anfang?: 'formular' | 'pruefung';
-  /** Den Assistenten öffnen (`null` = nur die Vorschau). */
-  onAssistent: (schritt: number | null) => void;
+  /** Den Assistenten öffnen (`null` = nur die Vorschau); `einladung`: die Einladung zu ChurchTools ist vorgewählt. */
+  onAssistent: (schritt: number | null, einladung?: boolean) => void;
   onClose: () => void;
   onGespeichert: (text: string) => void;
 }) {
@@ -85,6 +88,7 @@ export function GemeindeFenster({
       onClose={onClose}
       onGespeichert={onGespeichert}
       onEinrichtung={lage.verwalten ? () => setSeite('pruefung') : undefined}
+      onEinladung={lage.verwalten ? () => onAssistent(FRAGE_ANMELDEN, true) : undefined}
     />
   );
 }
@@ -93,10 +97,12 @@ function Einstellungen({
   onClose,
   onGespeichert,
   onEinrichtung,
+  onEinladung,
 }: {
   onClose: () => void;
   onGespeichert: (text: string) => void;
   onEinrichtung?: () => void;
+  onEinladung?: () => void;
 }) {
   const geladen = useLaden(
     () =>
@@ -142,6 +148,15 @@ function Einstellungen({
 
   const gueltig = formularAdresseAus(adresse);
   const bereit = zahlarten.length > 0 && linksGueltig(links);
+  const geaendert =
+    g !== null &&
+    (neueZahlart.trim() !== '' ||
+      RECHTS_LINKS.some(([art]) => (links[art] ?? '') !== (g.links[art] ?? '')) ||
+      JSON.stringify([adresse, wahl, zahlarten]) !==
+        JSON.stringify([g.adresse, g.wahl, g.zahlarten]));
+  /** Weg von diesem Fenster geht es nur ohne offene Eingaben – sie wären sonst still weg. */
+  const ohneVerlust = (weiter: () => void) => () =>
+    geaendert ? setFehler('Du hast hier etwas geändert. Speichere es zuerst.') : weiter();
 
   async function pruefen() {
     if (!gueltig) return;
@@ -223,7 +238,7 @@ function Einstellungen({
             {pruefung.erlaubt === true
               ? `✓ ${pruefung.herkunft} ist in ChurchTools als erlaubte Herkunft eingetragen.`
               : pruefung.erlaubt === false
-                ? `✗ ${pruefung.herkunft} fehlt in ChurchTools bei den erlaubten Herkünften – ohne den Eintrag blockt der Browser das Formular.`
+                ? `✗ ${pruefung.herkunft} fehlt in ChurchTools bei den erlaubten Herkünften – ohne den Eintrag blockt der Browser das Formular. Eintragen unter ${WEG_ZUR_ERLAUBTEN_HERKUNFT}.`
                 : '? Ob die Herkunft in ChurchTools erlaubt ist, ließ sich nicht lesen.'}
           </li>
         </ul>
@@ -299,14 +314,18 @@ function Einstellungen({
           </p>
         </>
       )}
-      {daten && <EinladungBereich bereit={!vorschlag && !!g?.adresse} />}
+      {daten && <EinladungBereich onEinrichten={onEinladung && ohneVerlust(onEinladung)} />}
       {fehler && (
         <p className={f.fehler} role="alert">
           {fehler}
         </p>
       )}
       {onEinrichtung && (
-        <KlickZeile className={f.zurEinrichtung} pfeil="weiter" onClick={onEinrichtung}>
+        <KlickZeile
+          className={f.zurEinrichtung}
+          pfeil="weiter"
+          onClick={ohneVerlust(onEinrichtung)}
+        >
           <span>
             Einrichtung
             <small>Ablagen, Rechte und Formular prüfen</small>

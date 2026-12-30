@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { songPageKey } from '@shared/keys/index';
 import type { SharedPage, StrichLage } from '@shared/types/index';
 import { strichAbdruck } from '@ui/lied/strichLage';
@@ -9,10 +9,8 @@ import { strichAbdruck } from '@ui/lied/strichLage';
  * ist über `strichLageLesen` zu lesen – nur, wenn sie zum Bild passt.
  */
 const daten: { seiten: Record<string, SharedPage> } = { seiten: {} };
-vi.mock('./api', () => ({ apiFetch: () => Promise.resolve(daten.seiten) }));
-vi.mock('./ctRuntime', () => ({ istExtension: false }));
 
-const { loadViewMirror, clearViewMirror, VIEW_NS } = await import('./teamNotes');
+const { schreibeViewMirror, clearViewMirror, VIEW_NS } = await import('./teamNotes');
 const { strichLageLesen } = await import('./annotations');
 const { levelsUnderNamespace } = await import('../utils/annotationKeys');
 
@@ -26,50 +24,42 @@ beforeEach(() => localStorage.clear());
 afterEach(() => localStorage.clear());
 
 describe('Spiegel der fremden Ebene mit Strich-Lage', () => {
-  it('die Lage ist zu lesen, Seiten ohne Lage gelten als Altbestand', async () => {
+  it('die Lage ist zu lesen, Seiten ohne Lage gelten als Altbestand', () => {
     daten.seiten = {
       [S0]: { strokes: BILD, texts: [], strichLage: lage(BILD) },
       [S1]: { strokes: BILD, texts: [] },
     };
-    await loadViewMirror(1, [7]);
+    schreibeViewMirror(daten.seiten);
     expect(strichLageLesen(VIEW_NS + S0)?.lage).toBe('L1');
     expect(strichLageLesen(VIEW_NS + S1)).toBeNull();
   });
 
-  it('eine Lage zu einem anderen Bild gilt nicht', async () => {
+  it('eine Lage zu einem anderen Bild gilt nicht', () => {
     daten.seiten = { [S0]: { strokes: BILD, texts: [], strichLage: lage('anders') } };
-    await loadViewMirror(1, [7]);
+    schreibeViewMirror(daten.seiten);
     expect(strichLageLesen(VIEW_NS + S0)).toBeNull();
   });
 
-  it('die Ebenen-Liste sieht die Lage nicht als Seite', async () => {
+  it('die Ebenen-Liste sieht die Lage nicht als Seite', () => {
     daten.seiten = { [S0]: { strokes: BILD, texts: [], strichLage: lage(BILD) } };
-    await loadViewMirror(1, [7]);
+    schreibeViewMirror(daten.seiten);
     expect(levelsUnderNamespace(VIEW_NS).map((l) => l.pages)).toEqual([[0]]);
   });
 
-  it('Räumen nimmt die Lage mit – auch beim Laden einer anderen Person', async () => {
+  it('Räumen nimmt die Lage mit – auch beim Laden einer anderen Person', () => {
     daten.seiten = { [S0]: { strokes: BILD, texts: [], strichLage: lage(BILD) } };
-    await loadViewMirror(1, [7]);
+    schreibeViewMirror(daten.seiten);
     clearViewMirror();
     expect(Object.keys(localStorage)).toEqual([]);
-    await loadViewMirror(1, [7]);
+    schreibeViewMirror(daten.seiten);
     daten.seiten = { [S0]: { strokes: BILD, texts: [] } };
-    await loadViewMirror(2, [7]);
+    schreibeViewMirror(daten.seiten);
     expect(strichLageLesen(VIEW_NS + S0)).toBeNull();
   });
 
-  it('die eigene Lage bleibt beim Räumen stehen', async () => {
+  it('die eigene Lage bleibt beim Räumen stehen', () => {
     localStorage.setItem('worship_doclage_' + S0, '{}');
     clearViewMirror();
     expect(localStorage.getItem('worship_doclage_' + S0)).toBe('{}');
-  });
-
-  it('eine überholte Anfrage lässt den Spiegel, wie er ist', async () => {
-    daten.seiten = { [S0]: { strokes: BILD, texts: [] } };
-    await loadViewMirror(1, [7]);
-    daten.seiten = {};
-    await loadViewMirror(2, [7], () => Promise.resolve(false));
-    expect(localStorage.getItem(VIEW_NS + S0)).toBe(BILD);
   });
 });

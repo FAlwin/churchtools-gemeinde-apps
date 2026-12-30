@@ -1,11 +1,15 @@
 import { useState, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
+import { tagMonatName } from '@shared/ct/datum';
+import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
+import { malVertagt } from '@shared/protokolle/vertagen';
 import {
   abgelehntNoch,
   abgelehntSichtbar,
   bereichOffen,
   darfAendern,
+  vertagtVon,
   vorschlaegeOrdnen,
   type Vorschlag,
 } from '@shared/protokolle/vorschlaege';
@@ -21,7 +25,7 @@ import styles from './Vorschlaege.module.scss';
 export type ZeilenDaten = Pick<
   Vorschlag,
   'id' | 'titel' | 'text' | 'von' | 'name' | 'stand' | 'grund' | 'verlauf'
-> & { zusatz?: string };
+> & { zusatz?: string; vertagt?: Vorschlag['vertagt'] };
 
 /** Beschriftungen, wo ein To-Do-Vorschlag anders heißt als ein Punkt-Vorschlag. */
 export interface ZeilenTexte {
@@ -94,6 +98,12 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
     void f(v).finally(() => setLaeuft(false));
   };
   const meins = v.von === ich;
+  // Ein vertagter Punkt sagt, woher er kommt; wer vertagt hat, steht wie bei jedem Vorschlag dahinter.
+  const x = vertagtVon(v);
+  const mal = x ? malVertagt(v) : 0;
+  const herkunft = x
+    ? `vertagt aus der Sitzung vom ${tagMonatName(tagAusIso(x.beginn, gemeindeZeitzone()))}${mal > 1 ? ` · ${mal}-mal` : ''} · `
+    : '';
   const eigen = darfAendern(v, ich);
   const verschoben = v.stand === 'offen' && v.verlauf[v.verlauf.length - 1]?.art === 'verschoben';
   const entscheiden = v.stand === 'offen' && !direkt;
@@ -157,7 +167,7 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
         disabled={laeuft}
         onClick={() => aktionen.ablehnen!(v)}
       >
-        {texte.ablehnen ?? 'Ablehnen'}
+        {texte.ablehnen ?? (x ? 'Streichen' : 'Ablehnen')}
       </button>
     ),
   ].filter(Boolean);
@@ -174,7 +184,7 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
               <span className={`${styles.eine} ${styles.textzeile}`}>{eineZeile}</span>
             )}
             <small>
-              von {v.name}
+              {herkunft}von {v.name}
               {meins ? ' (du)' : ''}
               {verschoben ? ' · verschoben' : ''}
               {v.zusatz ? ` · ${v.zusatz}` : ''}
@@ -202,7 +212,12 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
           {v.text ? (
             <p className={styles.voll}>{v.text}</p>
           ) : (
-            <p className={styles.leise}>{texte.leer ?? 'Ohne Text.'}</p>
+            <p className={styles.leise}>
+              {texte.leer ??
+                (x
+                  ? 'Die Notizen aus der letzten Sitzung kommen beim Übernehmen mit.'
+                  : 'Ohne Text.')}
+            </p>
           )}
           {v.stand === 'abgelehnt' && v.grund && (
             <p className={styles.grund}>
@@ -402,6 +417,8 @@ export function VorschlaegeKasten({
   const [offen, setOffen] = useState(true);
   const [aufId, setAufId] = useState<string | null>(null);
   if (!liste.length && !fehler) return null;
+  // Vertagtes zuerst – es wartet seit der letzten Sitzung.
+  const sortiert = [...liste].sort((a, b) => Number(!!vertagtVon(b)) - Number(!!vertagtVon(a)));
   return (
     <section className={styles.karte} aria-label="Vorschläge">
       <button
@@ -420,7 +437,7 @@ export function VorschlaegeKasten({
       )}
       {offen && liste.length > 0 && (
         <ul className={styles.liste}>
-          {liste.map((v) => (
+          {sortiert.map((v) => (
             <VorschlagZeile
               key={v.id}
               v={v}

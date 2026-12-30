@@ -56,6 +56,7 @@ export function ProtokollBeginnen({
   const [ende, setEnde] = useState<{ sitzung: string; text: string } | null>(null);
   const { laden, anfang, auswahl } = useAnfangWahl({
     modul,
+    mitarbeit,
     protokolle,
     teile,
     beginn: sitzung.beginn,

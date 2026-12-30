@@ -11,6 +11,7 @@
  */
 import { ctId } from '../ct/ctId';
 import type { FremdesRecht, JedesRecht, Punkt, RechtSoll } from '../ct/einrichtung';
+import { istAktiveMitgliedschaft } from '../ct/gruppen';
 import type { KategorieAngabe } from '../ct/modulDaten';
 import { PP_KATEGORIE } from '../propresenter/ablage';
 import { PLANER_RECHT } from './abfrageAutomatik';
@@ -291,9 +292,10 @@ export interface MitgliedRoh {
   personId?: unknown;
   groupTypeRoleId?: unknown;
   groupMemberStatus?: unknown;
+  memberEndDate?: unknown;
 }
 
-/** Die aktiven Personen in bestimmten Rollen (`typRollen` = `groupTypeRoleId`). */
+/** Die aktiven, nicht beendeten Personen in bestimmten Rollen (`typRollen` = `groupTypeRoleId`). */
 export const personenIn = (
   mitglieder: readonly MitgliedRoh[],
   typRollen: ReadonlySet<number>,
@@ -301,10 +303,7 @@ export const personenIn = (
   mitglieder.flatMap((m) => {
     const person = ctId(m.personId);
     const rolle = ctId(m.groupTypeRoleId);
-    return person !== null &&
-      rolle !== null &&
-      m.groupMemberStatus === 'active' &&
-      typRollen.has(rolle)
+    return person !== null && rolle !== null && istAktiveMitgliedschaft(m) && typRollen.has(rolle)
       ? [person]
       : [];
   });

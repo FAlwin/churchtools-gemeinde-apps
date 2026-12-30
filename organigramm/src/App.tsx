@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { CenterMessage } from '@ui/bedienung/CenterMessage';
@@ -36,10 +36,10 @@ import type { Mitglied } from '@shared/organigramm/mitglieder';
 import { rollenZurWahl, type PersonenWahl } from '@shared/organigramm/personen';
 import { ladeStart, type Start } from './start';
 import {
-  fehlendeNachladen,
-  gruppenNachladen,
+  dazu,
+  gescheiterteGruppen,
   ladeMitglieder,
-  neueGruppenNachladen,
+  ungeladeneGruppen,
   type MitgliederDaten,
 } from './ladeMitglieder';
 import { ladeEinsaetze, type EinsaetzeStand } from './ladeEinsaetze';
@@ -220,6 +220,15 @@ export function App() {
     [abgemeldetOderFehler],
   );
 
+  // Alle Gruppen nach dem letzten Lesen – für das erste Laden der Mitglieder, das länger dauert als eine Änderung daneben.
+  const gruppenIds = useRef<number[]>([]);
+  /** Mitglieder einzelner Gruppen (nach)laden und in den Stand von JETZT mischen (`dazu`). */
+  const mitgliederHolen = useCallback(async (ids: readonly number[]) => {
+    if (ids.length === 0) return;
+    const neu = await ladeMitglieder(ids);
+    setMitglieder((jetzt) => jetzt && dazu(jetzt, neu));
+  }, []);
+
   const laden = useCallback(() => {
     setZustand({ art: 'laedt' });
     // Beides zugleich – und erst zeigen, wenn auch feststeht, was für alle ausgeblendet ist: sonst blitzten diese
@@ -229,12 +238,26 @@ export function App() {
       setStart(s);
       setZustand({ art: 'fertig', vorname: s.vorname, gemeinde: s.gemeinde });
       setMitglieder(null);
-      ladeMitglieder(s.gruppen.map((g) => g.id)).then(setMitglieder, abgemeldetOderFehler);
+      gruppenIds.current = s.gruppen.map((g) => g.id);
+      ladeMitglieder(gruppenIds.current)
+        .then(async (m) => {
+          setMitglieder(m);
+          // Schon während des Ladens eine Untergruppe angelegt? Sie fehlte in diesem Abruf.
+          await mitgliederHolen(ungeladeneGruppen(m, gruppenIds.current));
+        })
+        .catch(abgemeldetOderFehler);
       einsaetzeLaden();
       void einrichtungHolen();
       zugangLageLaden(s);
     }, abgemeldetOderFehler);
-  }, [abgemeldetOderFehler, einsaetzeLaden, einrichtungHolen, zentralLaden, zugangLageLaden]);
+  }, [
+    abgemeldetOderFehler,
+    einsaetzeLaden,
+    einrichtungHolen,
+    mitgliederHolen,
+    zentralLaden,
+    zugangLageLaden,
+  ]);
 
   useEffect(laden, [laden]);
 
@@ -245,9 +268,8 @@ export function App() {
   }, []);
 
   const nachladen = useCallback(() => {
-    if (!mitglieder) return;
-    fehlendeNachladen(mitglieder).then(setMitglieder, abgemeldetOderFehler);
-  }, [mitglieder, abgemeldetOderFehler]);
+    if (mitglieder) mitgliederHolen(gescheiterteGruppen(mitglieder)).catch(abgemeldetOderFehler);
+  }, [mitglieder, mitgliederHolen, abgemeldetOderFehler]);
 
   // Nach einer Änderung an der Struktur (O5): Gruppen und Hierarchie neu, Mitglieder nur für neue Gruppen. Ein
   // vorübergehender Fehler lässt den bisherigen Stand stehen („vorübergehend ist nicht ungültig“) – nur „abgemeldet“
@@ -256,20 +278,14 @@ export function App() {
     try {
       const s = await ladeStart();
       setStart(s);
-      if (mitglieder) {
-        setMitglieder(
-          await neueGruppenNachladen(
-            mitglieder,
-            s.gruppen.map((g) => g.id),
-          ),
-        );
-      }
+      gruppenIds.current = s.gruppen.map((g) => g.id);
+      if (mitglieder) await mitgliederHolen(ungeladeneGruppen(mitglieder, gruppenIds.current));
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) abgemeldetOderFehler(e);
       return false;
     }
-  }, [mitglieder, abgemeldetOderFehler]);
+  }, [mitglieder, mitgliederHolen, abgemeldetOderFehler]);
 
   // Nach dem Schreiben von „Einrichten“, „Nachtragen“ oder „Rechte setzen“ (O9-5d): Die Einrichtung UND die Gruppen neu
   // lesen – sonst fehlten dem Stand die neuen Wechsel-Gruppen und der neue Gruppentyp, und die Seite zeigte Altes.
@@ -290,14 +306,14 @@ export function App() {
     async (gruppeId: number): Promise<boolean> => {
       if (!mitglieder) return false;
       try {
-        setMitglieder(await gruppenNachladen(mitglieder, [gruppeId]));
+        await mitgliederHolen([gruppeId]);
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) abgemeldetOderFehler(e);
         return false;
       }
     },
-    [mitglieder, abgemeldetOderFehler],
+    [mitglieder, mitgliederHolen, abgemeldetOderFehler],
   );
 
   const knoten = useMemo(
@@ -609,16 +625,19 @@ export function App() {
       : undefined;
   // „Auch unter …“ im Gruppenfenster (O10-2): die anderen Obergruppen der Gruppe. Aus dem Baum geöffnet fehlt die eigene
   // Stelle; sonst stehen alle da.
-  const stellen = offeneGruppe === null ? [] : andereStellen(sichtBaum, offeneGruppe, herkunft);
+  // Nach einer Änderung im offenen Fenster (umgehängt, neu eingehängt) gibt es die Ausgangsstelle vielleicht nicht mehr – dann
+  // gilt sie wie „nicht aus dem Baum geöffnet“ (Abnahme 07.12.2026: „Auch unter“ nannte beide Stellen).
+  const ausgang = herkunft !== null && knotenAmPfad(sichtBaum, herkunft) ? herkunft : null;
+  const stellen = offeneGruppe === null ? [] : andereStellen(sichtBaum, offeneGruppe, ausgang);
   const auchUnter = stellen.length
     ? {
-        titel: herkunft === null ? 'Steht im Organigramm unter' : 'Auch unter',
+        titel: ausgang === null ? 'Steht im Organigramm unter' : 'Auch unter',
         stellen: stellen.map((s) => ({
           ...s,
           sperre: sprungSperre(s.pfad, spitze, suche !== null),
         })),
         onDorthin: (pfad: string) => {
-          const von = herkunft;
+          const von = ausgang;
           zeigen(null);
           sprung.springen(pfad, von);
         },

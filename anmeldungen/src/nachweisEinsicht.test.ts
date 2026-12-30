@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import { plusTage } from '@shared/ct/datum';
+import { datenRechteNummernAus } from '@shared/ct/rollenRechte';
 import { _vergissGemeindeZeitzone, heuteImKalender, merkeGemeindeZeitzone } from '@shared/ct/zeit';
 import {
   NACHWEIS_AUFGABE_ERNEUT,
   NACHWEIS_AUFGABE_ERSTE,
   NACHWEIS_LEITER_RECHTE,
   NACHWEIS_STAND_KATEGORIE,
+  NACHWEIS_TEILNEHMER_RECHTE,
   nachweisNotiz,
   type NachweisEinstellungen,
 } from '@shared/anmeldung/nachweise';
@@ -653,6 +655,7 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
 
   it('schreibt je Person den Wert aus der einen Regel – Rücksprache als „rot“, nie mit Datum', async () => {
     const g = welt();
+    kategorieDa();
     const s = await nachweiseSeiteLaden();
     const soll = new Map(
       s.arten[0].personen!.map((p) => [
@@ -672,6 +675,7 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
 
   it('wer ausgetreten ist, fällt beim nächsten Öffnen weg', async () => {
     const g = welt();
+    kategorieDa();
     await nachweiseSeiteLaden();
     falsch.mitglieder.set(
       g.id,
@@ -682,30 +686,54 @@ describe('Stand für die Leitungen beim Öffnen der Seite (N3a)', () => {
     expect(falsch.basis.werte.filter((w) => standAusWert(w))).toHaveLength(1);
   });
 
-  it('Admin öffnet: fehlende Rechte der Leiter-Rolle (z. B. 10107 aus N3a) und die Ablage werden nachgezogen', async () => {
-    const g = welt();
+  /** Alles, was die Einrichtung setzt, steht schon da. */
+  const rechteDa = () => {
+    const n = datenRechteNummernAus(falsch.basis.definitionen, 'anmeldungen')!;
+    falsch.basis.rechte.set(56, [
+      ...NACHWEIS_LEITER_RECHTE.map(({ authId, dataId }) => ({ authId, dataId })),
+      { authId: n.modulSehen, dataId: null },
+    ]);
     falsch.basis.rechte.set(
-      56,
-      NACHWEIS_LEITER_RECHTE.filter((r) => r.authId !== 10107).map(({ authId, dataId }) => ({
-        authId,
-        dataId,
-      })),
+      53,
+      NACHWEIS_TEILNEHMER_RECHTE.map(({ authId, dataId }) => ({ authId, dataId })),
     );
+  };
+  const eingerichtet = () =>
+    reihe().filter((x) => x.includes('/permissions') || x.endsWith('/customdatacategories'));
+
+  it('Admin öffnet, Rechte und Ablage fehlen: Es wird nichts eingerichtet, die Seite sagt es', async () => {
+    welt();
+    const vorher = structuredClone([...falsch.basis.rechte]);
     const s = await nachweiseSeiteLaden();
-    expect(falsch.basis.rechte.get(56)).toContainEqual({ authId: 10107, dataId: null });
-    // Die Ablage „Nachweis-Stand“ ist angelegt; die Kategorie der Angaben (aus `art()`) bleibt die eine, keine zweite.
-    expect(falsch.basis.kategorien.map((k) => k.shorty).sort()).toEqual(
-      [NACHWEIS_STAND_KATEGORIE.kuerzel, nachweisAngabenKuerzel(g.id)].sort(),
-    );
-    expect(s.grundlage.rechtFehlt).toBe(false);
+    expect(s.luecke).toBe(true);
+    expect(s.arten[0].personen).toHaveLength(3);
+    expect(eingerichtet()).toEqual([]);
+    expect([...falsch.basis.rechte]).toEqual(vorher);
   });
 
-  it('Admin öffnet, das Nachziehen scheitert: die Seite lädt trotzdem, rechtFehlt bleibt, wie es war', async () => {
-    welt();
-    falsch.scheitert = [{ muster: 'PUT /permissions', status: 503 }];
-    const s = await nachweiseSeiteLaden();
-    expect(s.arten[0].personen).toHaveLength(3);
-    expect(s.grundlage.rechtFehlt).toBe(true);
+  it('Lücke: ein fehlendes Recht allein genügt, eine fehlende Ablage allein auch; steht alles, ist keine da', async () => {
+    const g = welt();
+    rechteDa();
+    expect((await nachweiseSeiteLaden()).luecke).toBe(true);
+    kategorieDa();
+    expect((await nachweiseSeiteLaden()).luecke).toBeUndefined();
+    const alle = falsch.basis.rechte.get(56)!;
+    falsch.basis.rechte.set(
+      56,
+      alle.filter((r) => r.authId !== 10118),
+    );
+    expect((await nachweiseSeiteLaden()).luecke).toBe(true);
+    // Bewusst entzogen ist keine Lücke, die sich beheben ließe.
+    falsch.basis.rechte.set(
+      56,
+      alle.map((r) => (r.authId === 10118 ? { ...r, type: 'revoke' } : r)),
+    );
+    expect((await nachweiseSeiteLaden()).luecke).toBeUndefined();
+    falsch.basis.rechte.set(56, alle);
+    falsch.basis.kategorien = falsch.basis.kategorien.filter(
+      (k) => k.shorty !== nachweisAngabenKuerzel(g.id),
+    );
+    expect((await nachweiseSeiteLaden()).luecke).toBe(true);
   });
 
   it('Vertrauensperson (kein Admin): schreibt den Stand, fasst keine Rechte und keine Kategorie an', async () => {

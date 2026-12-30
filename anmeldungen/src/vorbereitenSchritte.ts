@@ -7,6 +7,7 @@
  * entscheidet `schritteBisZurFreigabe` (dasselbe wie das Band „Nächster Schritt“), die Hinweise der Nachprüfung kommen
  * von `nachpruefungAus`. Neu ist nur, was bisher keine Regel hatte: Mails und Löschdatum.
  */
+import { begrenzungText } from '@shared/anmeldung/begrenzung';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { terminWann } from '@shared/anmeldung/termin';
@@ -78,7 +79,11 @@ export function vorbereitenSchritte(s: VorbereitenStand): VorbereitenSchritt[] {
   const wann = [
     t ? `${terminWann(t)}${t.ort ? ` · ${t.ort}` : ''}` : 'noch kein Termin',
     `Anmeldung ${anmeldung.text}${s.a.ab && s.a.bis ? ` bis ${datumText(tagAusIso(s.a.bis, s.zeitzone))}` : ''}`,
-    s.a.maxPlaetze !== null ? anzahlText(s.a.maxPlaetze, 'Platz', 'Plätze') : null,
+    s.e.begrenzung
+      ? begrenzungText(s.e.begrenzung)
+      : s.a.maxPlaetze !== null
+        ? anzahlText(s.a.maxPlaetze, 'Platz', 'Plätze')
+        : null,
   ]
     .filter(Boolean)
     .join(' · ');

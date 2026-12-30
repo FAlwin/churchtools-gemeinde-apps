@@ -51,6 +51,7 @@ function nachbau(start: Record<number, Mitgliedschaft> = {}) {
       return Promise.resolve();
     },
     nichtUebernommen: (was) => new Error(`nicht übernommen: ${was}`),
+    schonDabei: () => new Error('schon dabei'),
   };
   return { z, m, log, panne };
 }
@@ -66,6 +67,22 @@ describe('aufnehmen (O6)', () => {
     expect(await aufnehmen(n.z, 210, 66, 15)).toBeNull();
     expect(n.m.get(66)).toEqual(aktiv(15));
     expect(n.log).toEqual(['anlegen 66 {"groupTypeRoleId":15,"groupMemberStatus":"active"}']);
+  });
+
+  it('inzwischen schon dabei (vielleicht als Leitung) → nichts geändert, nicht umgestuft', async () => {
+    const n = nachbau({ 66: aktiv(16) });
+    await expect(aufnehmen(n.z, 210, 66, 15)).rejects.toThrow('schon dabei');
+    expect(n.m.get(66)).toEqual(aktiv(16));
+    expect(n.log).toEqual([]);
+  });
+
+  it('Rückgängig: kommt der alte Status nicht zurück (war nur angefragt), ist das ein Fehler', async () => {
+    const angefragt: Mitgliedschaft = { rolleId: 15, status: 'requested', ende: null };
+    const n = nachbau({ 66: angefragt });
+    const vorher = await aufnehmen(n.z, 210, 66, 15);
+    expect(vorher).toEqual(angefragt);
+    n.panne.ohneWirkung = true;
+    await expect(aufnehmenZurueck(n.z, 210, 66, vorher)).rejects.toThrow(/den alten Stand/);
   });
 
   it('wer früher dabei war (mit Enddatum), wird geändert, nicht neu angelegt – das Ende wird geleert', async () => {

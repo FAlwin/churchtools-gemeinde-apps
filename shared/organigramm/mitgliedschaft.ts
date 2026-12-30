@@ -33,6 +33,8 @@ export interface MitgliedZugriff {
   /** Mitgliedschaft löschen – nur für „Rückgängig“ nach dem Aufnehmen. */
   entfernen(gruppeId: number, personId: number): Promise<void>;
   nichtUebernommen(was: string): Error;
+  /** Die Person ist inzwischen schon in der Gruppe – es wurde nichts geändert. */
+  schonDabei(): Error;
 }
 
 const laeuft = (m: Mitgliedschaft | null): m is Mitgliedschaft =>
@@ -49,6 +51,8 @@ export async function aufnehmen(
   rolleId: number,
 ): Promise<Mitgliedschaft | null> {
   const vorher = await z.lesen(gruppeId, personId);
+  // Während das Fenster offen stand, hat sie schon jemand aufgenommen (vielleicht als Leitung) – nicht still umstufen.
+  if (laeuft(vorher)) throw z.schonDabei();
   if (vorher === null)
     await z.anlegen(gruppeId, personId, { groupTypeRoleId: rolleId, groupMemberStatus: 'active' });
   else
@@ -80,7 +84,7 @@ export async function aufnehmenZurueck(
     memberEndDate: vorher.ende,
   });
   const ist = await z.lesen(gruppeId, personId);
-  if (ist?.rolleId !== vorher.rolleId || ist.ende !== vorher.ende) {
+  if (ist?.rolleId !== vorher.rolleId || ist.ende !== vorher.ende || ist.status !== vorher.status) {
     throw z.nichtUebernommen('den alten Stand');
   }
 }

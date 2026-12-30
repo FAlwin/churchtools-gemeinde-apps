@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, lazy, Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { SiteConfig } from '@shared/types/index';
 import type { Theme, ThemePref } from '../types/index';
 import { SeitenGeruest } from '../components/SeitenGeruest';
@@ -179,6 +179,13 @@ export function Settings({
   const gewaehlt = seite.bereich && sichtbar.includes(seite.bereich) ? seite.bereich : null;
   // Am iPad/Rechner ist immer ein Bereich offen, am Handy sonst die Übersicht.
   const offen: EinstellungenBereich | null = handy ? gewaehlt : (gewaehlt ?? 'aussehen');
+
+  // Breit geöffnet, dann schmal gedreht: den Verlaufseintrag nachholen, damit „Zurück“ zur Übersicht führt. Gibt es
+  // ihn schon, ersetzt `oeffnen` ihn nur – doppelte Aufrufe schaden also nicht.
+  const oeffnen = seite.oeffnen;
+  useEffect(() => {
+    if (handy && gewaehlt) oeffnen(gewaehlt, true);
+  }, [handy, gewaehlt, oeffnen]);
 
   const staende = bereichStaende({
     themePref,

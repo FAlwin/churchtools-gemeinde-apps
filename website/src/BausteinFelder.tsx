@@ -7,6 +7,7 @@ import { Icon } from '@ui/icons/icons';
 import { kalenderAus } from '@shared/ct/ablaufAnlegen';
 import type { CtKalender } from '@shared/ct/typen';
 import { istErlaubteAdresse, type Baustein, type Seite } from '@shared/website/modell';
+import { sichererLink } from '@shared/ct/sichereAdresse';
 import { PLATZHALTER_LINK } from '@shared/website/vorlagen';
 import { BildFeld, BilderHinzufuegen } from './BildFeld';
 import { Feld, Gruppe, Haken, ZahlenListe, ZahlFeld } from './Felder';
@@ -584,9 +585,10 @@ function KnopfFelder({
                   value={k.ziel.url}
                   onChange={(e) => setze(n, { ziel: { art: 'extern', url: e.target.value } })}
                 />
-                {!istErlaubteAdresse(k.ziel.url) && (
+                {(!istErlaubteAdresse(k.ziel.url) ||
+                  sichererLink(k.ziel.url, { mailto: true, tel: true }) === null) && (
                   <p role="alert" className={styles.fehler}>
-                    Erlaubt sind nur Adressen mit https:, http:, mailto: oder tel: (ohne
+                    Erlaubt sind nur Adressen mit https://, http://, mailto: oder tel: (ohne
                     Leerzeichen).
                   </p>
                 )}

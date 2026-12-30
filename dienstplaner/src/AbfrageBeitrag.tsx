@@ -11,8 +11,8 @@ export function AbfrageBeitrag({ beitrag: b }: { beitrag: AbfrageBeitragStand })
         Ob du Beiträge schreiben darfst, lässt sich gerade nicht prüfen.
       </p>
     );
-  // Noch nicht geprüft: nichts – das Fenster wartet nicht darauf.
-  if (b.gruppen === null) return null;
+  // Noch nicht geprüft: nichts – das Fenster wartet nur, wenn der Haken schon gesetzt war.
+  if (b.gruppen === null) return b.fehler ? <p className={styles.satz}>{b.fehler}</p> : null;
   const rechte = beitragRechteSatz(b.gruppen);
   if (b.moeglich.length === 0) return <p className={styles.satz}>{rechte}</p>;
   if (!b.sofort) return <p className={styles.satz}>{BEITRAG_SPAETER_SATZ}</p>;

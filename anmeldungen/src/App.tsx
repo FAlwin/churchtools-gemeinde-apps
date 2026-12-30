@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { ladeStart } from './start';
 import { ladeUebersicht } from './veranstaltungen';
+import { grenzenNachziehen } from './begrenzungNachziehen';
 import { anlegenMoeglich, anmeldungsArt, istGruppenAdmin } from './einrichten';
 import { gemerktVergessen } from './gemerkt';
 import { datumText } from './anzeige';
@@ -18,7 +19,7 @@ import { ArchivSeite } from './ArchivSeite';
 import { NachweisSeite, type NachweisFilter } from './NachweisSeite';
 import { nachweisEinstieg } from './nachweisArten';
 import { nachweiseBeimOeffnen } from './nachweisEintragen';
-import { Assistent, FRAGE_ZUGRIFF } from './Assistent';
+import { Assistent, FRAGE_ZUGRIFF, type AssistentProps } from './Assistent';
 import { ladeLage } from './einrichtungDaten';
 import { GemeindeFenster } from './GemeindeFenster';
 import { ErstEinrichten } from './ErstEinrichten';
@@ -91,6 +92,8 @@ async function startseiteLesen() {
     nachweisEinstieg(new Set(start.gruppen.filter((g) => g.leitung).map((g) => g.id))),
     ladeLage(async () => !(await gemeindeLesen).formularAdresse),
   ]);
+  // G3: „Höchstens … Anmeldungen“ – nebenher, die Startseite wartet nicht darauf.
+  void grenzenNachziehen(uebersicht.einteilung.anstehend);
   return {
     start,
     uebersicht,
@@ -111,9 +114,10 @@ export function App() {
   /** Das Fenster „Einstellungen“ – mit den Feldern der Gemeinde oder gleich mit der Prüfliste der Einrichtung. */
   const [einstellungen, setEinstellungen] = useState<'formular' | 'pruefung' | null>(null);
   /** Der Einrichtungsassistent; `schritt: null` = nur die Vorschau („Beheben …“). */
-  const [assistent, setAssistent] = useState<{ schritt: number | null; aendern: boolean } | null>(
-    null,
-  );
+  const [assistent, setAssistent] = useState<Pick<
+    AssistentProps,
+    'schritt' | 'aendern' | 'einladung'
+  > | null>(null);
   const [aenderung, setAenderungRoh] = useState<(Aenderung & { nr: number }) | null>(null);
   // Jede Änderung bekommt eine neue Leiste – auch wenn der Text gleich lautet („Preise gespeichert.“).
   const setAenderung = useCallback(
@@ -247,6 +251,10 @@ export function App() {
           filter={ansicht.filter}
           onFilter={nachweiseOeffnen}
           onZurueck={zurUebersicht}
+          onEinrichtung={() => {
+            setEinstellungen('pruefung');
+            zurUebersicht();
+          }}
           onGeaendert={setAenderung}
         />
       </ErweiterungsRahmen>
@@ -356,6 +364,7 @@ export function App() {
         <Assistent
           schritt={assistent.schritt}
           aendern={assistent.aendern}
+          einladung={assistent.einladung}
           fertigKnopf={assistent.aendern ? 'Zur Prüfliste' : 'Weiter zur Adresse'}
           onSchliessen={(gelaufen) => {
             setAssistent(null);
@@ -372,9 +381,9 @@ export function App() {
         <GemeindeFenster
           lage={fertig.lage}
           anfang={einstellungen}
-          onAssistent={(schritt) => {
+          onAssistent={(schritt, einladung) => {
             setEinstellungen(null);
-            setAssistent({ schritt, aendern: true });
+            setAssistent({ schritt, aendern: true, einladung });
           }}
           onClose={() => setEinstellungen(null)}
           onGespeichert={(text) => {

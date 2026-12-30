@@ -141,7 +141,7 @@ export function Anlegen({
         </select>
       </label>
       <p className={styles.leise}>
-        Status „aktiv“. Leitung und Mitglieder trägst du danach in ChurchTools ein.
+        Status „aktiv“. Leitung und Mitglieder nimmst du danach im Fenster der neuen Gruppe auf.
       </p>
     </form>
   );

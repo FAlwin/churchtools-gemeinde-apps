@@ -11,6 +11,7 @@ import {
   einpassen,
   flaeche,
   GROESSTE_PT,
+  listenName,
   listenSeiten,
   massstab,
   PAPIERE,
@@ -246,5 +247,31 @@ describe('Liste mit Personen (O7b-6b)', () => {
     const s = alles(HOCH);
     const p = papier('a4-hoch');
     expect(listenSeiten(s, p, { inhalt: () => null, mass })).toEqual(listenSeiten(s, p));
+  });
+});
+
+describe('listenName – kein Gruppenname läuft über den Blattrand (30.12.2026)', () => {
+  const f = flaeche(papier('a4-hoch'));
+  const mass = (t: string, fett: boolean, groesse: number) =>
+    t.length * groesse * (fett ? 0.6 : 0.5);
+  const knoten = (name: string, extra: Partial<SichtKnoten> = {}): SichtKnoten => ({
+    ...alles([g(1, 'x')]).kinder[0],
+    name,
+    ...extra,
+  });
+  const LANG =
+    'Vorbereitungskreis für das Sommerfest der ganzen Gemeinde und ihrer Nachbarn '.repeat(3);
+
+  it('ein kurzer Name bleibt, ein langer wird gekürzt und passt – je tiefer eingerückt, desto kürzer', () => {
+    expect(listenName(knoten('Technik'), f, f.x, true, mass)).toBe('Technik');
+    const oben = listenName(knoten(LANG), f, f.x, true, mass);
+    const tief = listenName(knoten(LANG), f, f.x + 60, true, mass);
+    expect(oben).toMatch(/…$/);
+    expect(tief.length).toBeLessThan(oben.length);
+    expect(f.x + 60 + mass(tief, true, 3.528)).toBeLessThanOrEqual(f.x + f.breite);
+  });
+
+  it('der Platzhalter wird nie gekürzt', () => {
+    expect(listenName(knoten(LANG, { verborgen: true }), f, f.x + 60, false, mass)).toBe(LANG);
   });
 });

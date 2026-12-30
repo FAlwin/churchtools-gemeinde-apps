@@ -16,6 +16,10 @@ export default defineConfig({
     alias: {
       '@shared': fileURLToPath(new URL('../shared', import.meta.url)),
       '@ui': fileURLToPath(new URL('../ui', import.meta.url)),
+      // Ohne PWA-Plugin gibt es das Modul nicht – derselbe Ersatz wie in der Erweiterung; Tests mocken es darüber.
+      'virtual:pwa-register/react': fileURLToPath(
+        new URL('./src/services/swOhne.ts', import.meta.url),
+      ),
     },
   },
   test: {

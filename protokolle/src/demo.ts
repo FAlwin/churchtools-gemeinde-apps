@@ -12,7 +12,7 @@
  */
 import { kategorieName } from '@shared/protokolle/gruppen';
 import { kuerzelMitarbeit, kuerzelProtokolle, KUERZEL_VORLAGEN } from '@shared/protokolle/speicher';
-import { STANDARD_VORLAGEN, startDokument } from '@shared/protokolle/vorlagen';
+import { STANDARD_VORLAGEN, startDokument, type Vorlage } from '@shared/protokolle/vorlagen';
 import { BLOCKNOTE_DOKUMENT } from '@shared/protokolle/dokument.testdaten';
 import { teileBauen } from '@shared/protokolle/speicher';
 import {
@@ -147,6 +147,22 @@ function protokollWerte(
       },
       children: [],
     },
+    // V2 (Freigeben): ein Punkt ohne Notiz (laut Vorlage nicht jedes Mal) und einer nur mit Notizen vom letzten Mal.
+    ...(
+      [
+        ['d-bau', 'heading', 'Bauvorhaben'],
+        ['vorschlag-demo-alt', 'heading', 'Schlüsselausgabe'],
+        ['vorschlag-demo-alt-notiz-1', 'paragraph', 'Die neue Liste liegt im Büro.'],
+      ] as const
+    ).map(
+      ([id, type, text]): Block => ({
+        id,
+        type,
+        ...(type === 'heading' ? { props: { level: 1 } } : {}),
+        content: [{ type: 'text', text, styles: {} }],
+        children: [],
+      }),
+    ),
   ];
   const t = (text: string) => [{ type: 'text', text, styles: {} }];
   const september: Block[] = [
@@ -1147,6 +1163,22 @@ const DEMO_VORLAGEN: Record<string, unknown>[] = [
   },
 ];
 
+/** V2: Die Leitungssitzung hat hier einen Punkt, bei dem „Kommt jedes Mal“ ausgeschaltet ist. */
+const mitEinmaligem = (v: Vorlage): Vorlage => ({
+  ...v,
+  bloecke: [
+    ...v.bloecke,
+    {
+      id: 'l-bau',
+      type: 'heading',
+      props: { level: 1 },
+      content: [{ type: 'text', text: 'Bauvorhaben', styles: {} }],
+      children: [],
+    },
+  ],
+  einmalig: ['l-bau'],
+});
+
 function speicherAnlegen(fall: string): Speicher {
   const k = (id: number, shorty: string, name: string) => ({
     id,
@@ -1229,7 +1261,7 @@ function speicherAnlegen(fall: string): Speicher {
               STANDARD_VORLAGEN.map((v, i) => ({
                 id: 500 + i,
                 dataCategoryId: 5,
-                value: JSON.stringify(v),
+                value: JSON.stringify(i === 0 ? mitEinmaligem(v) : v),
               })),
             ],
           ],

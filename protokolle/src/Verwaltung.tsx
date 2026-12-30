@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
+import { KopfKnopf } from '@ui/bedienung/KopfKnopf';
 import { Icon } from '@ui/icons/icons';
 import { Toast } from '@ui/fenster/Toast';
 import { useToast } from '@ui/fenster/useToast';
+import { AllePruefen } from './AllePruefen';
 import { ladeVerwaltung, type Verwaltung as Daten, type VerwaltungsGruppe } from './einrichten';
 import { GruppeEinrichten } from './GruppeEinrichten';
 import { Etikett } from '@ui/bedienung/Etikett';
@@ -31,6 +33,7 @@ export function Verwaltung({
 }) {
   const [zustand, setZustand] = useState<Zustand>({ art: 'laedt' });
   const [offen, setOffen] = useState<VerwaltungsGruppe | null>(null);
+  const [pruefen, setPruefen] = useState(false);
   const { toast, showToast } = useToast();
 
   const laden = useCallback(() => {
@@ -53,12 +56,36 @@ export function Verwaltung({
       </p>
     );
 
+  if (pruefen)
+    return (
+      <>
+        <AllePruefen
+          modul={modul}
+          gruppen={daten.gruppen}
+          kalender={daten.kalender}
+          onGespeichert={() => showToast('Gruppe gespeichert')}
+          onZurueck={(geaendert) => {
+            setPruefen(false);
+            // Erst jetzt: Das Neuladen der Liste nähme die Prüfseite samt Ergebnis weg.
+            if (geaendert) laden();
+          }}
+        />
+        {toast && <Toast message={toast} />}
+      </>
+    );
+
   return (
     <>
       <section className={styles.karte} aria-labelledby="gruppen-titel">
         <div className={styles.kopf}>
           <h2 id="gruppen-titel">Gruppen</h2>
           <span className={styles.anzahl}>{daten.gruppen.length}</span>
+          <KopfKnopf
+            label="Alle prüfen"
+            symbol={<Icon name="shield-check" size={16} />}
+            onClick={() => setPruefen(true)}
+            wortAmHandy
+          />
         </div>
         <p className={styles.erklaerung}>
           Einrichten legt den geschützten Speicher der Gruppe an und vergibt die Rechte an ihre

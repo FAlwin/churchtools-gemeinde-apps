@@ -8,10 +8,18 @@
  *   (Rechte-Nummern, Ablagen, Gruppen, Kalender), wirft.
  * - **401** bricht alles ab. Der Kern macht aus jedem Fehler eines Punkts „nicht prüfbar“, nur `Angehalten` reicht er
  *   durch – darum der Umweg über `abgemeldet`.
- * - Warten und Anhalten: `lauf` (`ui/einrichtung/useLauf`).
+ * - Warten und Anhalten: `lauf` (`ui/einrichtung/useLauf`). Fortschritt wird in **Gruppen** gemeldet.
+ * - Ein Gruppenrecht, das ChurchTools nicht nennen kann, ist kein Urteil je Gruppe: Sein Punkt fällt weg, `unbekannt`
+ *   nennt es einmal (ER-7b).
  */
-import { einrichtungPruefen, modulLageLesen, type Befund } from '@shared/ct/einrichtung';
-import type { KachelAngabe } from '@shared/ct/einrichtungKacheln';
+import {
+  einrichtungPruefen,
+  istFremd,
+  modulLageLesen,
+  type Befund,
+  type ModulLage,
+  type Punkt,
+} from '@shared/ct/einrichtung';
 import { listeHolen, type CtPort } from '@shared/ct/gruppenart';
 import { Angehalten, laufPort, OHNE_WARTEN, type Lauf } from '@shared/ct/lauf';
 import { kategorieAusListe, wertePfad, type ModulPort, type Wert } from '@shared/ct/modulDaten';
@@ -22,7 +30,6 @@ import {
   restRechte,
   VORLAGEN_ABLAGE,
   type GruppenLage,
-  type PruefGruppe,
 } from '@shared/protokolle/einrichtungSoll';
 import { gruppenNameAus } from '@shared/protokolle/gruppen';
 import { kuerzelLesen, kuerzelMitarbeit, kuerzelProtokolle } from '@shared/protokolle/speicher';
@@ -30,6 +37,7 @@ import { ApiError } from '@ui/ct/fehler';
 import { modulPort } from '@ui/ct/modulPort';
 import { ctAlleSeiten, ctDaten } from '@ui/ct/verbindung';
 import { MODUL_KUERZEL } from './einrichten';
+import { saetzeAus, type GruppenErgebnis, type RolleMitStufe } from './pruefSaetze';
 
 /** Eine Rolle mit „Kein Zugriff“, die noch Rechte an den Ablagen hat (`rechte`) – `null`: ließ sich nicht lesen. */
 export interface Hinweis {
@@ -42,7 +50,12 @@ export interface Hinweis {
 
 export interface Pruefung {
   befunde: Befund[];
-  kacheln: KachelAngabe;
+  /** Je geprüfte Gruppe die Sätze, nach Namen geordnet. */
+  gruppen: GruppenErgebnis[];
+  /** Was für alle Gruppen gilt (die Ablage „Vorlagen“). */
+  alle: Pick<GruppenErgebnis, 'abweichungen' | 'ungeprueft'>;
+  /** Rechte, die ChurchTools nicht nennen kann – niemand hat sie geprüft. */
+  unbekannt: string[];
   hinweise: Hinweis[];
   /** Es gibt Ablagen, die man nicht sieht – dann kann eine Gruppe in der Liste ganz fehlen. */
   versteckte: boolean;
@@ -56,7 +69,12 @@ interface GruppeRoh {
 
 const nurLesen = (): Promise<never> => Promise.reject(new ApiError(405, 'Die Prüfung liest nur.'));
 
-export async function gruppenPruefen(modul: number, lauf: Lauf = OHNE_WARTEN): Promise<Pruefung> {
+/** `nur`: nur diese eine Gruppe (nach „Gruppe einrichten“). */
+export async function gruppenPruefen(
+  modul: number,
+  lauf: Lauf = OHNE_WARTEN,
+  nur?: number,
+): Promise<Pruefung> {
   let abgemeldet: unknown = null;
   const merken = async <T>(tun: () => Promise<T>): Promise<T> => {
     if (abgemeldet) throw new Angehalten();
@@ -79,7 +97,7 @@ export async function gruppenPruefen(modul: number, lauf: Lauf = OHNE_WARTEN): P
     schreibe: nurLesen,
   };
   try {
-    return await pruefen(ct, port, modul, lauf, merken);
+    return await pruefen(ct, port, modul, lauf, merken, nur);
   } catch (e) {
     throw abgemeldet ?? e;
   }
@@ -91,6 +109,7 @@ async function pruefen(
   modul: number,
   lauf: Lauf,
   merken: <T>(tun: () => Promise<T>) => Promise<T>,
+  nur: number | undefined,
 ): Promise<Pruefung> {
   const lage = await lauf.lesen(() => modulLageLesen(ct, port, modul));
   const gruppenRoh = await lauf.lesen(() => merken(() => ctAlleSeiten<GruppeRoh>('/groups')));
@@ -109,12 +128,18 @@ async function pruefen(
       id,
       name: gruppenRoh.find((g) => g.id === id)?.name ?? ausAblage ?? `Gruppe ${id}`,
     }))
+    .filter((g) => nur === undefined || g.id === nur)
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
 
+  /** Warum eine Gruppe sich nicht lesen ließ. */
+  const ungelesen = new Map<number, string>();
   const lageVon = async (id: number): Promise<GruppenLage> => {
     const roh = gruppenRoh.find((g) => g.id === id);
     // Ohne sie ist unbekannt, ob die Gruppe versteckt ist.
-    if (!roh) return { lesbar: false };
+    if (!roh) {
+      ungelesen.set(id, 'ChurchTools nennt dir diese Gruppe nicht.');
+      return { lesbar: false };
+    }
     try {
       return await lauf.lesen(async (): Promise<GruppenLage> => {
         const rollen = await listeHolen<RolleRoh>(ct, `/groups/${id}/roles`, 'Die Rollen');
@@ -134,24 +159,53 @@ async function pruefen(
       });
     } catch (e) {
       if (e instanceof Angehalten) throw e;
+      ungelesen.set(id, 'ChurchTools hat Rollen oder Einstellung dieser Gruppe nicht geliefert.');
       return { lesbar: false };
     }
   };
-  const gruppen: PruefGruppe[] = [];
-  for (const g of ids) gruppen.push({ ...g, lage: await lageVon(g.id) });
-
-  const { punkte, kacheln } = punkteAus(gruppen, {
-    kalenderName: (id) => kalender.find((k) => k.id === id)?.name ?? null,
-  });
-  const befunde = await einrichtungPruefen(ct, port, modul, punkte, [], undefined, lauf);
-
+  const befunde: Befund[] = [];
+  const gruppen: GruppenErgebnis[] = [];
+  const alle: Pruefung['alle'] = { abweichungen: [], ungeprueft: [] };
+  const unbekannt = new Set<string>();
   const hinweise: Hinweis[] = [];
-  for (const g of gruppen) {
-    if (!g.lage.lesbar || !g.lage.einstellung || g.lage.einstellung === 'unklar') continue;
-    for (const { rolle, stufe } of g.lage.einstellung.rollen) {
-      const r = g.lage.rollen.find((x) => x.id === rolle);
-      if (stufe !== 'keine' || !r) continue;
-      const hinweis = { gruppe: g.id, gruppenName: g.name, rolle, rollenName: r.name };
+  // Der Kern zählte Punkte; gezeigt werden Gruppen.
+  const still: Lauf = { ...lauf, fortschritt: () => {} };
+
+  for (const [nr, g] of ids.entries()) {
+    lauf.fortschritt(nr, ids.length);
+    const gruppenLage = await lageVon(g.id);
+    const { punkte, kacheln } = punkteAus([{ ...g, lage: gruppenLage }], {
+      kalenderName: (id) => kalender.find((k) => k.id === id)?.name ?? null,
+    });
+    const fehlend = await nichtNennbar(lage, punkte, lauf);
+    for (const text of fehlend) unbekannt.add(text);
+    const pruefbar = punkte.filter(
+      (p) => !(p.art === 'rechte' && p.rechte.every((r) => istFremd(r) && fehlend.has(r.text))),
+    );
+    const neu = await einrichtungPruefen(ct, port, modul, pruefbar, [], undefined, still);
+    // „vorlagen“ gilt für alle und kommt mit jeder Gruppe wieder.
+    const eigene = neu.filter((b) => kacheln.zu(b.punkt.id).length > 0);
+    const gemeinsam = neu.filter((b) => kacheln.zu(b.punkt.id).length === 0);
+    befunde.push(
+      ...eigene,
+      ...gemeinsam.filter((b) => !befunde.some((x) => x.punkt.id === b.punkt.id)),
+    );
+    Object.assign(alle, saetzeAus(gemeinsam, kacheln.luecken, new Map(), ''));
+
+    const rollen = new Map<number, RolleMitStufe>();
+    if (gruppenLage.lesbar && gruppenLage.einstellung && gruppenLage.einstellung !== 'unklar')
+      for (const { rolle, stufe } of gruppenLage.einstellung.rollen) {
+        const r = gruppenLage.rollen.find((x) => x.id === rolle);
+        if (r) rollen.set(rolle, { name: r.name, stufe });
+      }
+    gruppen.push({
+      ...g,
+      ...saetzeAus(eigene, kacheln.luecken, rollen, ungelesen.get(g.id) ?? ''),
+    });
+
+    for (const [rolle, { name, stufe }] of rollen) {
+      if (stufe !== 'keine') continue;
+      const hinweis = { gruppe: g.id, gruppenName: g.name, rolle, rollenName: name };
       try {
         const zeilen = await lauf.lesen(() =>
           listeHolen<unknown>(ct, `/permissions/group_role/${rolle}`, 'Die Rechte'),
@@ -173,5 +227,37 @@ async function pruefen(
       }
     }
   }
-  return { befunde, kacheln, hinweise, versteckte: lage.versteckte };
+  return {
+    befunde,
+    gruppen,
+    alle,
+    unbekannt: [...unbekannt],
+    hinweise,
+    versteckte: lage.versteckte,
+  };
+}
+
+/**
+ * Die Gruppenrechte dieser Punkte, die ChurchTools nicht nennen kann (nicht in `scope=internal` oder die Liste ist
+ * nicht zu lesen). Das trifft jede Gruppe gleich – „nicht prüfbar“ je Gruppe leuchtete dann immer.
+ */
+async function nichtNennbar(
+  lage: ModulLage,
+  punkte: readonly Punkt[],
+  lauf: Lauf,
+): Promise<Set<string>> {
+  const fehlend = new Set<string>();
+  for (const p of punkte) {
+    if (p.art !== 'rechte') continue;
+    for (const r of p.rechte) {
+      if (!istFremd(r) || !r.gruppenrecht) continue;
+      try {
+        await lauf.lesen(() => lage.fremdeNummer(r));
+      } catch (e) {
+        if (e instanceof Angehalten) throw e;
+        fehlend.add(r.text);
+      }
+    }
+  }
+  return fehlend;
 }

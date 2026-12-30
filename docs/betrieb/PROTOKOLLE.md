@@ -73,6 +73,11 @@ geschützt, nicht nur in der Oberfläche (gemessen 16.10.2026):
   die Leitungsknöpfe (Handtest TF-PROT-33, 25.11.2026). Beobachtet im selben Test: Ohne Sicht auf die Gruppe ließ
   ChurchTools „Schreibt mit“ trotz „Gruppentreffen durchführen“ die Gruppentreffen nicht lesen – die Anwesenheit zeigt
   dann den Stand aus dem Protokoll; eintragen ließ sie sich so nicht (Ursache nicht geklärt).
+- **„Alle prüfen“** (Einstellungen → Gruppen, nur für Admins) sieht nach, ob jede eingerichtete Gruppe noch stimmt:
+  Ablagen, Einstellung, die Rechte je Rolle, Rollen ohne Stufe. Sie **liest nur** – geändert wird im Fenster „Gruppe
+  einrichten“ („Gruppe öffnen …“ auf der Seite), danach wird diese eine Gruppe neu geprüft. „Nicht prüfbar“ heißt:
+  Ob etwas fehlt, ist offen. „Kein Zugriff, hat aber noch Rechte“ ist nur ein Hinweis. Kann ChurchTools ein Recht gar
+  nicht nennen, steht das einmal oben – dieses dort selbst nachsehen.
 - Wird eine Rolle herabgestuft, entzieht das Einrichten die Rechte auf die eigenen Kategorien **sofort wirksam**.
   Kalender-Rechte und „versteckte Gruppe sehen“ entzieht es nur, wenn die Einstellungen sie **selbst gesetzt** haben
   (sie merkt sich das in der Einstellung der Gruppe); was ein Admin vorher von Hand gesetzt hatte, bleibt.

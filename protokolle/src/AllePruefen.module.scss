@@ -1,0 +1,104 @@
+// „Alle prüfen“ (ER-7b) – Zurück wie bei der Sitzung, Karten und Zeilen wie die Einstellungen.
+@use '@ui/design/mixins' as m;
+
+.seite {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.zurueck {
+  align-self: flex-start;
+}
+
+.urteil {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+
+  h2 {
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  p {
+    flex: 1 0 100%;
+    color: var(--text2);
+    font-size: 13.5px;
+  }
+}
+
+.hinweis {
+  padding: 10px 12px;
+  border-radius: var(--r-ctrl);
+  background: var(--surface3);
+  font-size: 14px;
+}
+
+.karte {
+  @include m.card-list;
+  padding: 10px 14px;
+  font-size: 14px;
+
+  h3 {
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  p {
+    margin-top: 6px;
+  }
+}
+
+.liste {
+  @include m.card-list;
+  list-style: none;
+  margin: 0;
+  padding: 0 12px;
+}
+
+.punkt {
+  border-top: 1px solid var(--hair);
+
+  &:first-child {
+    border-top: 0;
+  }
+}
+
+.pruefZeile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 0 0 12px 36px;
+  font-size: 14px;
+
+  ul {
+    margin: 0;
+    padding-left: 18px;
+  }
+}
+
+.gut {
+  margin: 0;
+  padding: 0 0 12px 54px;
+  color: var(--text2);
+  font-size: 14px;
+}

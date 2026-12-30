@@ -46,12 +46,15 @@ export function GruppeEinrichten({
   kalender,
   onClose,
   onFertig,
+  onVersuch,
 }: {
   modul: number;
   gruppe: VerwaltungsGruppe;
   kalender: readonly Kalender[];
   onClose: () => void;
   onFertig: () => void;
+  /** Jetzt wird gespeichert – auch ein gescheiterter Versuch kann schon etwas geschrieben haben. */
+  onVersuch?: () => void;
 }) {
   const geladen = useLaden(() => ladeGruppe(modul, gruppe.id), [modul, gruppe.id]).stand;
   const laden: Laden =
@@ -84,6 +87,7 @@ export function GruppeEinrichten({
     if (!wahl) return;
     setLaeuft(true);
     setFehler(null);
+    onVersuch?.();
     gruppeEinrichten(modul, gruppe, wahl).then(onFertig, (e: unknown) => {
       if (e instanceof Entzogen) setEntzogen(e.message);
       else setFehler(fehlerMeldung(e));

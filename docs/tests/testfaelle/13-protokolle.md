@@ -1562,8 +1562,9 @@ nirgends doppelt.
 
 **Das muss passieren:** Nur angehakte Punkte werden vertagt; angehakt ist von selbst nichts.
 
-1. Den Entwurf öffnen, **Freigeben**: Im Fenster steht „2 Punkte haben keine Notiz“ mit **Bauvorhaben** und
-   **Schlüsselausgabe** (darunter „nur Notizen vom letzten Mal“), beide **nicht angehakt**. „Andacht & Gebet“ fehlt.
+1. Den Entwurf öffnen, **Freigeben**: Im Fenster steht „3 Punkte haben keine Notiz“ mit dem beim Öffnen
+   eingefügten Vorschlag „Gemeindefreizeit 2027 – Haus anfragen“, **Bauvorhaben** und
+   **Schlüsselausgabe** (darunter „nur Notizen vom letzten Mal“), alle **nicht angehakt**. „Andacht & Gebet“ fehlt.
 2. **Bauvorhaben** anhaken, **Freigeben**: Das Protokoll ist frei, hinter „Bauvorhaben“ steht **vertagt**, hinter
    „Schlüsselausgabe“ nicht. In der nächsten Sitzung steht „Bauvorhaben“ unter den Vorschlägen.
 3. **Freigabe zurücknehmen**: Der Vermerk **vertagt** bleibt. Beim erneuten **Freigeben** steht unten „Schon vertagt:

@@ -280,7 +280,7 @@ export function AnmeldungAnsehen({
         ? familiePlan(e, x, lage, heute)
         : null;
   const nachNamen = nachPlan
-    ? aufzaehlung([nachPlan, ...nachPlan.weitere].map((s) => person(s.personId)!.vor))
+    ? aufzaehlung([nachPlan, ...nachPlan.weitere].map((n) => person(n.personId)!.vor))
     : '';
   const abPlan =
     modus?.art === 'ab' && person(modus.personId) ? absagePlan(e, x, modus.personId, heute) : null;
@@ -312,7 +312,7 @@ export function AnmeldungAnsehen({
       },
       () => {
         setModus(null);
-        const wer = r.fertig.map((s) => person(s.personId)!);
+        const wer = r.fertig.map((n) => person(n.personId)!);
         const { text, hinweis } = nachgeruecktText(plan, r);
         onGemeldet({
           aenderung: { text, rueckgaengig: null },

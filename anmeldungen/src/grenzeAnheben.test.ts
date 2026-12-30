@@ -136,7 +136,7 @@ beforeEach(() => {
 function laden(roh: MitgliedRoh[], max: number | null, begrenzung?: Begrenzung) {
   gruppe = new Map(roh.map((m) => [m.personId!, structuredClone(m)]));
   ct.max = max;
-  ct.e = { ...eListe(), ...(begrenzung ? { begrenzung } : {}) } as unknown as typeof ct.e;
+  ct.e = { ...eListe(), ...(begrenzung ? { begrenzung } : {}) };
 }
 const einst = () => ct.e as unknown as OeffentlicheEinstellungen;
 const liste = () => anmeldungenAus(einst(), stand([...gruppe.values()]), STICHTAG);

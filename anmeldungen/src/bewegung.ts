@@ -196,6 +196,17 @@ export async function absagenLassen(
   return () => mitNachziehen(id, e, zurueck);
 }
 
+/** Der neue Stand von „bezahlt“ aus dem Plan – leer, wenn er bleibt, wie er ist. */
+function standFelder(f: OeffentlicheEinstellungen['ctFelder'], plan: AbsagePlan): Feldwerte {
+  const z = plan.haupt?.stand;
+  const felder: Feldwerte = {};
+  if (!z) return felder;
+  if (f.bezahlt !== undefined) felder[f.bezahlt] = z.bezahlt;
+  if (f.bezahltAm !== undefined) felder[f.bezahltAm] = z.bezahltAm;
+  if (f.zahlart !== undefined) felder[f.zahlart] = z.zahlart;
+  return felder;
+}
+
 async function absagen(
   id: number,
   e: OeffentlicheEinstellungen,
@@ -223,18 +234,13 @@ async function absagen(
       felder[f.betrag] = euroText(plan.haupt.betragCent);
       felder[f.aufschluesselung] = plan.haupt.aufschluesselung;
     }
-    // Hatte sie schon eine eigene Zahlung, gilt der gemeinsame Stand – nicht der der Absagenden.
-    const z = plan.haupt?.zusammen;
-    if (z) {
-      if (f.bezahlt !== undefined) felder[f.bezahlt] = z.bezahlt;
-      if (f.bezahltAm !== undefined) felder[f.bezahltAm] = z.bezahltAm;
-      if (f.zahlart !== undefined) felder[f.zahlart] = z.zahlart;
-    }
-    await schreiben(plan.uebergabeAn, felder);
+    // Steht im Plan ein neuer Stand von „bezahlt“, gilt der – nicht der der Absagenden.
+    await schreiben(plan.uebergabeAn, { ...felder, ...standFelder(f, plan) });
   } else if (plan.haupt && f.betrag !== undefined && f.aufschluesselung !== undefined) {
     await schreiben(plan.haupt.personId, {
       [f.betrag]: euroText(plan.haupt.betragCent),
       [f.aufschluesselung]: plan.haupt.aufschluesselung,
+      ...standFelder(f, plan),
     });
   }
 

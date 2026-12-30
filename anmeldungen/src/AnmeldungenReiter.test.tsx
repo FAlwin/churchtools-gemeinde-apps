@@ -742,6 +742,34 @@ describe('Nachrücken und Absagen (A7-3)', () => {
     expect(screen.queryByText(/schickt dabei die Bestätigung noch einmal/)).toBeNull();
   });
 
+  it('Absagen mit Betrag von Hand: fragt nach dem Nachlass, „behalten“ ist vorgewählt, und schreibt die Antwort', async () => {
+    bm.absagenLassen.mockResolvedValue(vi.fn());
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], 10);
+    for (const y of roh[0].fields!) {
+      if (Number(y.id) === x.ctFelder.betrag) y.value = '8,00 €';
+      if (Number(y.id) === x.ctFelder.aufschluesselung)
+        y.value = `${y.value as string}\nVon Hand geändert am 19.10.2026: 8,00 €`;
+    }
+    zeigen(fertig(roh));
+    oeffnen();
+    fireEvent.click(within(karte('Lena Beispiel, 7')).getByRole('button', { name: 'Absagen' }));
+    expect(screen.getByText(/Ihr hattet 4,00 € Nachlass gegeben/)).toBeTruthy();
+    const summe = () => screen.getByText('Zahlung der Anmeldung').nextSibling?.textContent;
+    expect(summe()).toBe('8,00 € 2,00 €');
+    fireEvent.click(screen.getByRole('button', { name: 'Ohne Nachlass: 6,00 €' }));
+    expect(summe()).toBe('8,00 € 6,00 €');
+    // Abbrechen und noch einmal öffnen: wieder „behalten“.
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    fireEvent.click(within(karte('Lena Beispiel, 7')).getByRole('button', { name: 'Absagen' }));
+    expect(summe()).toBe('8,00 € 2,00 €');
+    fireEvent.click(screen.getByRole('button', { name: 'Ohne Nachlass: 6,00 €' }));
+    bm.absagenLassen.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, absagen' }));
+    await waitFor(() => expect(bm.absagenLassen).toHaveBeenCalled());
+    expect(bm.absagenLassen.mock.calls[0][2].haupt).toMatchObject({ betragCent: 600 });
+  });
+
   it('Absagen mit Bestätigungsmails (A9-1): das Fenster sagt, dass „Rückgängig“ sie noch einmal schickt', async () => {
     bm.absagenLassen.mockResolvedValue(vi.fn().mockResolvedValue(undefined));
     const z = zeigen(fertig(mitglieder('AAAAAA', [true, true], 10)), 10, false, true, true);

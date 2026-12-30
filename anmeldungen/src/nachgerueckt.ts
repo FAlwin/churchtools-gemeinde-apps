@@ -11,10 +11,17 @@ const mitVerb = (namen: string[], eins: string, viele: string) =>
 export function nachgeruecktText(
   plan: NachrueckPlan,
   r: Nachgerueckt,
+  /** Schickt ChurchTools die Bestätigung mit Betrag selbst? */
+  mitBestaetigung: boolean,
 ): { text: string; hinweis: string | null } {
   const fertig = r.fertig.map((s) => s.name);
   if (!r.abbruch) return { text: `${mitVerb(fertig, 'ist', 'sind')} nachgerückt.`, hinweis: null };
   const warten = [plan, ...plan.weitere].map((s) => s.name).slice(fertig.length);
+  // Der Betrag für alle steht schon da, wenn die erste ihren Platz bekommt – und damit in ihrer Bestätigung. Kleiner wird
+  // er erst nach dem Abbruch.
+  const teil = plan.zahlungTeilweise[fertig.length - 1];
+  const mailMitAllem =
+    mitBestaetigung && !!teil && !!plan.zahlung && teil.betragCent !== plan.zahlung.betragCent;
   return {
     text: `${mitVerb(fertig, 'hat', 'haben')} einen Platz. ${mitVerb(warten, 'wartet', 'warten')} noch.`,
     hinweis: [
@@ -24,6 +31,9 @@ export function nachgeruecktText(
         ? [
             `Der Betrag bei ${fertig[0]} gilt noch für alle zusammen und ließ sich nicht anpassen – bitte prüfen.`,
           ]
+        : []),
+      ...(mailMitAllem
+        ? [`In der Bestätigung an ${fertig[0]} steht womöglich noch der Betrag für alle.`]
         : []),
     ].join(' '),
   };

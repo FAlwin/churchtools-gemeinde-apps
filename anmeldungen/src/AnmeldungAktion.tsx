@@ -1,4 +1,6 @@
-import type { AbsagePlan, Mail, NachrueckPlan } from '@shared/anmeldung/bewegung';
+import type { AbsagePlan, Mail, NachlassWahl, NachrueckPlan } from '@shared/anmeldung/bewegung';
+import { nachlassWort } from '@shared/anmeldung/zahlung';
+import { Segment } from '@ui/bedienung/Segment';
 import { FensterKnopf, FensterLink } from '@ui/fenster/FensterKnopf';
 import { mailtoLink } from '@shared/anmeldung/bewegung';
 import { euroText } from '@shared/anmeldung/preis';
@@ -205,6 +207,7 @@ export function AbsagenFrage({
   belegt,
   max,
   fehler,
+  onNachlass,
 }: {
   plan: AbsagePlan;
   vor: string;
@@ -213,14 +216,36 @@ export function AbsagenFrage({
   belegt: number;
   max: number | null;
   fehler: string | null;
+  /** Bleibt der Betrag von Hand gesenkt bzw. erhöht? Der Aufrufer rechnet den Plan damit neu. */
+  onNachlass: (wahl: NachlassWahl) => void;
 }) {
   const h = plan.haupt;
+  const n = h?.nachlass;
   return (
     <section className={a.teil}>
       <p className={a.hinweisRot}>
         {vor} wird aus der Gruppe entfernt. ChurchTools schickt dabei <b>keine Mail</b> – danach
         gibt es hier „Mail schreiben“. Die Antworten bleiben im Verlauf (Filter „Abgesagt“).
       </p>
+      {n && (
+        <div className={a.hinweisBlau}>
+          <p className={a.platzFrage}>
+            {n.cent > 0
+              ? `Ihr hattet ${euroText(n.cent)} Nachlass gegeben.`
+              : `Ihr hattet ${euroText(-n.cent)} mehr eingetragen, als die Preise ergeben.`}{' '}
+            <b>Soll das so bleiben?</b> Die Zahlung der Anmeldung ist danach:
+          </p>
+          <Segment
+            ariaLabel={`${nachlassWort(n.cent)} behalten?`}
+            value={n.bleibt ? 'behalten' : 'ohne'}
+            options={[
+              { value: 'behalten', label: `Behalten: ${euroText(n.behaltenCent)}` },
+              { value: 'ohne', label: `Ohne ${nachlassWort(n.cent)}: ${euroText(n.ohneCent)}` },
+            ]}
+            onChange={onNachlass}
+          />
+        </div>
+      )}
       {h && h.vorherCent !== h.betragCent && (
         <p className={a.summe}>
           <span>Zahlung der Anmeldung</span>
@@ -237,10 +262,10 @@ export function AbsagenFrage({
           {h ? '; steht danach in der Aufschlüsselung' : ''}).
         </p>
       )}
-      {h?.zusammen && h.zusammen.teilbezahltCent > 0 && (
+      {h?.stand && h.stand.teilbezahltCent > 0 && (
         <p className={a.leise}>
-          Davon sind <b>{euroText(h.zusammen.teilbezahltCent)}</b> schon bezahlt, offen sind noch{' '}
-          <b>{euroText(h.betragCent - h.zusammen.teilbezahltCent)}</b>. Die Zahlung steht danach als
+          Davon sind <b>{euroText(h.stand.teilbezahltCent)}</b> schon bezahlt, offen sind noch{' '}
+          <b>{euroText(h.betragCent - h.stand.teilbezahltCent)}</b>. Die Zahlung steht danach als
           „offen“ da, der bezahlte Teil in der Aufschlüsselung.
         </p>
       )}

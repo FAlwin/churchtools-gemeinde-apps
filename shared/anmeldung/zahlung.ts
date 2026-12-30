@@ -55,10 +55,55 @@ export function vonHandBetrag(aufschluesselung: string | null | undefined): numb
   return null;
 }
 
+/** Die Aufschlüsselung ohne die Zeilen „von Hand geändert“ – sobald wieder der Betrag nach den Regeln gilt. */
+export function aufschluesselungOhneHand(alt: string | null): string {
+  return (alt ?? '')
+    .split('\n')
+    .filter((z) => z.trim() && !VON_HAND.test(z.trim()))
+    .join('\n');
+}
+
 /** Die Aufschlüsselung nach einer Änderung von Hand: die alte Zeile „von Hand“ ersetzt, die neue ans Ende. */
 export function aufschluesselungMitHand(alt: string | null, cent: number, tag: string): string {
-  const zeilen = (alt ?? '').split('\n').filter((z) => z.trim() && !VON_HAND.test(z.trim()));
-  return [...zeilen, vonHandZeile(cent, tag)].join('\n');
+  return [aufschluesselungOhneHand(alt), vonHandZeile(cent, tag)].filter(Boolean).join('\n');
+}
+
+/** Die Zeile mit dem Betrag einer eigenen Zahlung (`eigeneZahlung`) – `nachlassVonHand` liest sie wieder. */
+export function eigenerBetragZeile(vor: string, cent: number): string {
+  return `Für ${vor}: ${euroText(cent)}`;
+}
+
+/**
+ * Zeilen, in denen der Betrag **nach den Regeln** steht: die Summe der Anmeldung (`aufschluesselungText`), der Rest neben
+ * eigenen Zahlungen, eine eigene Zahlung und der Betrag nach einer Absage (`absageZeile`). Die letzte davon gilt.
+ */
+const REGEL_BETRAG = [
+  /^Gesamt: (.+)$/,
+  /^Davon hier: (.+)$/,
+  /^Für .+: (.+)$/,
+  /^Abgesagt am .*Zahlung der Anmeldung (?:nach den Regeln )?jetzt ([\d.]+,\d{2}\s€)/,
+];
+
+/**
+ * **Um wie viel das Team den Betrag von Hand gesenkt hat** (30.12.2026) – Betrag nach den Regeln minus der von Hand
+ * gesetzte; negativ, wenn er erhöht wurde. `null`: gilt nicht (mehr) von Hand, oder der alte Betrag ist nicht zu lesen.
+ *
+ * Aus der Aufschlüsselung und nicht neu gerechnet: Haben sich die Preise seitdem geändert, käme sonst ein anderer
+ * Nachlass heraus als der, den das Team gegeben hat.
+ */
+export function nachlassVonHand(z: {
+  betragCent: number | null;
+  aufschluesselung: string | null;
+}): number | null {
+  if (z.betragCent === null || vonHandBetrag(z.aufschluesselung) !== z.betragCent) return null;
+  const zeilen = (z.aufschluesselung ?? '').split('\n').map((y) => y.trim());
+  const hand = zeilen.map((y) => VON_HAND.test(y)).lastIndexOf(true);
+  for (const zeile of zeilen.slice(0, hand).reverse())
+    for (const muster of REGEL_BETRAG) {
+      const cent = centAusEuroText(muster.exec(zeile)?.[1]);
+      if (cent !== null) return cent - z.betragCent;
+    }
+  return null;
 }
 
 // ── Nachrücken und Absagen (A7-3) ───────────────────────────────────────────────────────────────
@@ -114,19 +159,33 @@ export function istEigeneZahlung(aufschluesselung: string | null | undefined): b
   return eigeneZahlungArt(aufschluesselung) !== null;
 }
 
+/** Wie ein Betrag von Hand heißt: gesenkt = „Nachlass“, erhöht = „Aufschlag“. */
+export const nachlassWort = (cent: number) => (cent < 0 ? 'Aufschlag' : 'Nachlass');
+
 /** Die Zeile in der Aufschlüsselung der Anmeldung, wenn jemand abgesagt hat. */
 export function absageZeile(
   name: string,
   tag: string,
   z: {
     neuCent: number | null;
+    /** Ein Betrag von Hand: Unterschied zu den Regeln, und ob er bleibt. Bleibt er, ist `neuCent` der nach den Regeln. */
+    nachlass?: { cent: number; bleibt: boolean } | null;
     rueckzahlungCent: number;
-    /** Zwei Zahlungen wurden eine, und nur ein Teil ist bezahlt. */
+    /** Es ist nur ein Teil bezahlt. */
     teilbezahlt?: { gezahltCent: number; offenCent: number } | null;
   },
 ): string {
   const teile = [`Abgesagt am ${tagPunkt(tag)}: ${name}`];
-  if (z.neuCent !== null) teile.push(`Zahlung der Anmeldung jetzt ${euroText(z.neuCent)}`);
+  if (z.neuCent !== null) {
+    const n = z.nachlass;
+    teile.push(
+      `Zahlung der Anmeldung ${n?.bleibt ? 'nach den Regeln ' : ''}jetzt ${euroText(z.neuCent)}${
+        n
+          ? `, ${nachlassWort(n.cent)} ${euroText(Math.abs(n.cent))} ${n.bleibt ? 'bleibt' : 'entfällt'}`
+          : ''
+      }`,
+    );
+  }
   if (z.rueckzahlungCent > 0) teile.push(`Rückzahlung ${euroText(z.rueckzahlungCent)} offen`);
   if (z.teilbezahlt)
     teile.push(

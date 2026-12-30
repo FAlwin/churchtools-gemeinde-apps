@@ -6,12 +6,14 @@ import {
   familiePlan,
   mailtoLink,
   nachrueckPlan,
+  type NachlassWahl,
   type NachrueckPlan,
 } from './bewegung';
 import { anmeldungenAus, type ListenAnmeldung } from './liste';
 import { nachpruefen, pruefMitgliederAus } from './nachpruefung';
 import { euroText } from './preis';
 import { aufschluesselungMitHand } from './zahlung';
+import { antworten } from './senden.testdaten';
 import { e, mitglieder, stand, STICHTAG } from './liste.testdaten';
 import type { MitgliedRoh } from './liste';
 import type { OeffentlicheEinstellungen } from './formular';
@@ -214,18 +216,27 @@ describe('Alle nachrücken lassen', () => {
 });
 
 /** Lena rückt nach: Status und Zahlung wie `nachrueckenLassen` sie schreibt. */
-function lenaRuecktNach(x: OeffentlicheEinstellungen, roh: MitgliedRoh[], bezahlt = false) {
+const lenaRuecktNach = (x: OeffentlicheEinstellungen, roh: MitgliedRoh[], bezahlt = false) =>
+  ruecktNach(x, roh, LENA, bezahlt);
+const miaRuecktNach = (x: OeffentlicheEinstellungen, roh: MitgliedRoh[]) =>
+  ruecktNach(x, roh, MIA, false);
+function ruecktNach(
+  x: OeffentlicheEinstellungen,
+  roh: MitgliedRoh[],
+  wer: number,
+  bezahlt: boolean,
+) {
   const plan = nachrueckPlan(
     x,
     anmeldung(x, roh),
-    LENA,
+    wer,
     { belegt: 0, max: 10, wartende: [] },
     HEUTE,
   );
-  const m = roh.find((y) => y.personId === LENA)!;
+  const m = roh.find((y) => y.personId === wer)!;
   m.groupMemberStatus = 'active';
   m.waitinglistPosition = null;
-  setze(roh, LENA, {
+  setze(roh, wer, {
     [x.ctFelder.betrag]: euroText(plan.zahlung!.betragCent),
     [x.ctFelder.aufschluesselung]: plan.zahlung!.aufschluesselung,
     [x.ctFelder.bezahlt]: bezahlt ? '1' : '0',
@@ -358,7 +369,7 @@ describe('Die erste Person sagt ab, die Übrige hat schon eine eigene Zahlung', 
       const roh = mitglieder('AAAAAA', [platz, false], JONAS, { bezahlt: hauptBezahlt });
       lenaRuecktNach(x, roh, lenaBezahlt);
       const { haupt, uebergabeAn } = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE);
-      const z = haupt!.zusammen!;
+      const z = haupt!.stand!;
       expect([uebergabeAn, haupt!.betragCent, z.teilbezahltCent]).toEqual([LENA, 600, 0]);
       expect([z.bezahlt, z.bezahltAm, z.zahlart, haupt!.rueckzahlungCent]).toEqual(erwartet);
     },
@@ -369,7 +380,7 @@ describe('Die erste Person sagt ab, die Übrige hat schon eine eigene Zahlung', 
     const roh = mitglieder('AAAAAA', [true, false], JONAS);
     expect(lenaRuecktNach(x, roh, true).zahlung?.betragCent).toBe(400);
     const h = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE).haupt!;
-    expect([h.betragCent, h.vorherCent, h.zusammen]).toEqual([
+    expect([h.betragCent, h.vorherCent, h.stand]).toEqual([
       600,
       1000,
       { bezahlt: false, bezahltAm: null, zahlart: null, teilbezahltCent: 400 },
@@ -402,7 +413,223 @@ describe('Die erste Person sagt ab, die Übrige hat schon eine eigene Zahlung', 
     lenaRuecktNach(x, roh, true);
     x.preis.grundpreis.betragCent = 0;
     const h = absagePlan(x, anmeldung(x, roh), JONAS, HEUTE).haupt!;
-    expect([h.betragCent, h.zusammen!.bezahlt]).toEqual([600, true]);
+    expect([h.betragCent, h.stand!.bezahlt]).toEqual([600, true]);
+  });
+});
+
+/** Drei Kinder zu 6 €, die ersten `zusammen` in der Zahlung der Anmeldung, der Rest wartet. */
+const MIA = 12;
+function dreiKinder(zusammen: number, extra: { bezahlt?: boolean } = {}) {
+  const a = antworten();
+  a.personen.push({ ...a.personen[1] });
+  return mitglieder(
+    'AAAAAA',
+    [0, 1, 2].map((i) => i < zusammen),
+    JONAS,
+    { ...extra, antworten: a },
+  );
+}
+
+describe('Betrag von Hand beim Absagen (Alwin, 30.12.2026)', () => {
+  /** Schreibt den Plan wie `absagenLassen` und gibt die Übrigen zurück. */
+  const absagen = (
+    x: OeffentlicheEinstellungen,
+    roh: MitgliedRoh[],
+    wer: number,
+    wahl?: NachlassWahl,
+  ) => {
+    const plan = absagePlan(x, anmeldung(x, roh), wer, HEUTE, wahl);
+    const h = plan.haupt!;
+    const rest = structuredClone(roh).filter((y) => y.personId !== wer);
+    const f = x.ctFelder;
+    const alt = roh.find((y) => y.personId === wer)!.fields!;
+    setze(rest, h.personId, {
+      ...(plan.uebergabeAn === null
+        ? {}
+        : Object.fromEntries(
+            alt.filter((y) => y.value).map((y) => [Number(y.id), y.value as string]),
+          )),
+      [f.betrag]: euroText(h.betragCent),
+      [f.aufschluesselung]: h.aufschluesselung,
+      ...(h.stand ? { [f.bezahlt]: h.stand.bezahlt ? '1' : '0' } : {}),
+    });
+    return { h, rest, zahlungen: anmeldung(x, rest).zahlungen.map((z) => [z.name, z.betragCent]) };
+  };
+
+  it.each([
+    ['Nachlass', 800, 'behalten', 200],
+    ['Nachlass', 800, 'ohne', 600],
+    ['Aufschlag', 1500, 'behalten', 900],
+    ['Aufschlag', 1500, 'ohne', 600],
+    ['Nachlass größer als der Rest, nie unter 0 €', 100, 'behalten', 0],
+    ['Nachlass größer als der Rest', 100, 'ohne', 600],
+    ['ganz erlassen', 0, 'behalten', 0],
+  ] as const)('%s: 12 € → %i Cent, %s → %i Cent', (_, hand, wahl, neu) => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], JONAS);
+    vonHand(x, roh, JONAS, hand);
+    // Egal, ob die erste Person absagt oder die andere.
+    for (const wer of [LENA, JONAS]) {
+      const { h, rest } = absagen(x, roh, wer, wahl);
+      expect(h.nachlass).toEqual({
+        cent: 1200 - hand,
+        bleibt: wahl === 'behalten',
+        behaltenCent: Math.max(0, 600 - (1200 - hand)),
+        ohneCent: 600,
+      });
+      expect([h.betragCent, h.vorherCent]).toEqual([neu, hand]);
+      expect(befunde(x, rest)).toEqual([]);
+    }
+  });
+
+  it('vorgewählt ist „behalten“; ohne Betrag von Hand gibt es keine Frage', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], JONAS);
+    expect(absagen(x, roh, LENA).h).not.toHaveProperty('nachlass');
+    vonHand(x, roh, JONAS, 800);
+    expect(absagen(x, roh, LENA).h.betragCent).toBe(200);
+    // Von Hand genau der Betrag nach den Regeln: nichts zu fragen.
+    vonHand(x, roh, JONAS, 1200);
+    expect(absagen(x, roh, LENA).h).not.toHaveProperty('nachlass');
+  });
+
+  it('die Aufschlüsselung sagt, was war und was gilt', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], JONAS);
+    vonHand(x, roh, JONAS, 800);
+    expect(absagen(x, roh, LENA).h.aufschluesselung.split('\n').slice(-3)).toEqual([
+      'Gesamt: 12,00 €',
+      'Abgesagt am 19.10.2026: Lena Beispiel – Zahlung der Anmeldung nach den Regeln jetzt 6,00 €, Nachlass 4,00 € bleibt',
+      'Von Hand geändert am 19.10.2026: 2,00 €',
+    ]);
+    expect(absagen(x, roh, LENA, 'ohne').h.aufschluesselung.split('\n').slice(-2)).toEqual([
+      'Gesamt: 12,00 €',
+      'Abgesagt am 19.10.2026: Lena Beispiel – Zahlung der Anmeldung jetzt 6,00 €, Nachlass 4,00 € entfällt',
+    ]);
+  });
+
+  it('sagt danach noch jemand ab, gilt derselbe Nachlass weiter – oder ist wirklich weg', () => {
+    const x = e();
+    const roh = dreiKinder(3);
+    vonHand(x, roh, JONAS, 1500);
+    const erst = absagen(x, roh, MIA).rest;
+    expect(absagen(x, erst, LENA).h).toMatchObject({ betragCent: 300, nachlass: { cent: 300 } });
+    const ohne = absagen(x, roh, MIA, 'ohne').rest;
+    expect(absagen(x, ohne, LENA).h).not.toHaveProperty('nachlass');
+    // Auch, wenn der Betrag nach den Regeln zufällig so hoch ist wie der von Hand davor.
+    vonHand(x, roh, JONAS, 1200);
+    expect(absagen(x, absagen(x, roh, MIA, 'ohne').rest, LENA).h).not.toHaveProperty('nachlass');
+  });
+
+  it('Preise seitdem geändert: Es bleibt der Nachlass, den das Team gegeben hat', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], JONAS);
+    vonHand(x, roh, JONAS, 800);
+    x.preis.grundpreis.betragCent = 1000;
+    expect(absagen(x, roh, LENA).h.nachlass).toMatchObject({
+      cent: 400,
+      behaltenCent: 600,
+      ohneCent: 1000,
+    });
+  });
+
+  it.each([
+    // [Betrag von Hand, Wahl] → [neuer Betrag, Rückzahlung, bezahlt bleibt, schon bezahlt]
+    [800, 'behalten', 200, 600, undefined],
+    [800, 'ohne', 600, 200, undefined],
+    [1500, 'behalten', 900, 600, undefined],
+    [1500, 'ohne', 600, 900, undefined],
+    // Nur 2 € bezahlt, ohne Nachlass sind es 6 €: wieder offen.
+    [200, 'behalten', 0, 200, undefined],
+    [200, 'ohne', 600, 0, { bezahlt: false, teilbezahltCent: 200 }],
+    [0, 'ohne', 600, 0, { bezahlt: false, teilbezahltCent: 0 }],
+  ] as const)('schon bezahlt: %i Cent von Hand, %s', (hand, wahl, neu, rueck, st) => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], JONAS, { bezahlt: true });
+    vonHand(x, roh, JONAS, hand);
+    for (const wer of [LENA, JONAS]) {
+      const { h } = absagen(x, roh, wer, wahl);
+      expect([h.betragCent, h.rueckzahlungCent]).toEqual([neu, rueck]);
+      if (st) expect(h.stand).toMatchObject({ ...st, bezahltAm: null, zahlart: null });
+      else expect(h.stand).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ['gesenkt', 300],
+    ['erhöht', 900],
+  ])(
+    'eigene Zahlung eines Geschwisters von Hand %s: die der Anmeldung ändert sich dadurch nicht',
+    (_, hand) => {
+      const x = e();
+      const roh = dreiKinder(2);
+      miaRuecktNach(x, roh);
+      vonHand(x, roh, MIA, hand);
+      const { h, rest, zahlungen } = absagen(x, roh, LENA);
+      // Keine Frage: Mias Betrag bleibt, wie er ist.
+      expect(h).not.toHaveProperty('nachlass');
+      expect(zahlungen).toEqual([
+        ['Jonas', 600],
+        ['Lena', hand],
+      ]);
+      expect(befunde(x, rest)).toEqual([]);
+    },
+  );
+
+  it('auf beiden: gefragt wird nur nach der Zahlung der Anmeldung', () => {
+    const x = e();
+    const roh = dreiKinder(2);
+    miaRuecktNach(x, roh);
+    vonHand(x, roh, MIA, 300);
+    vonHand(x, roh, JONAS, 800);
+    expect(absagen(x, roh, LENA).zahlungen).toEqual([
+      ['Jonas', 200],
+      ['Lena', 300],
+    ]);
+    expect(absagen(x, roh, LENA, 'ohne').zahlungen).toEqual([
+      ['Jonas', 600],
+      ['Lena', 300],
+    ]);
+    // Sagt Mia mit ihrer eigenen Zahlung ab, bleibt bei der Anmeldung alles stehen.
+    expect(absagen(x, roh, MIA).h).toMatchObject({
+      betragCent: 800,
+      nachlass: { behaltenCent: 800, ohneCent: 1200 },
+    });
+  });
+
+  it('beide Zahlungen kommen zusammen: Der Nachlass der Absagenden geht mit ihr, der eigene bleibt – ohne Frage', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    lenaRuecktNach(x, roh);
+    vonHand(x, roh, JONAS, 300);
+    const ohneEigenen = absagen(x, roh, JONAS);
+    expect(ohneEigenen.h).not.toHaveProperty('nachlass');
+    expect(ohneEigenen.h.betragCent).toBe(600);
+    vonHand(x, roh, LENA, 400);
+    const { h, rest } = absagen(x, roh, JONAS);
+    expect(h).not.toHaveProperty('nachlass');
+    expect(h.betragCent).toBe(400);
+    expect(h.aufschluesselung).toMatch(/nach den Regeln jetzt 6,00 €, Nachlass 2,00 € bleibt/);
+    expect(befunde(x, rest)).toEqual([]);
+  });
+
+  it('bleibt nur jemand auf der Warteliste, gibt es nichts zu fragen – auch keinen Aufschlag', () => {
+    const x = e();
+    for (const hand of [300, 900]) {
+      const roh = mitglieder('AAAAAA', [true, false], JONAS);
+      vonHand(x, roh, JONAS, hand);
+      const { h } = absagen(x, roh, JONAS);
+      expect([h.betragCent, h.nachlass]).toEqual([0, undefined]);
+    }
+  });
+
+  it('wer wartet, sagt ab: Der Betrag von Hand bleibt ohne Frage', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    vonHand(x, roh, JONAS, 300);
+    const { h, rest } = absagen(x, roh, LENA);
+    expect([h.betragCent, h.nachlass]).toEqual([300, undefined]);
+    expect(befunde(x, rest)).toEqual([]);
   });
 });
 

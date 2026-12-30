@@ -268,15 +268,19 @@ ist. Nichts von den bisherigen Einstellungen fehlt, und kein Wert hat sich geän
 5. Unter **Blättern und Tippen**: „Nach dem Sprung aufleuchten“, „Sprungleiste am Rand“ und „Weiterschalten“ gibt es nur
    bei Liedansicht **Scrollen**.
 6. **Nach Updates suchen** ohne Netz → „Gerade nicht prüfbar“ (nie „neueste Version“).
-7. Hell und dunkel ansehen.
-8. Jede Zeile der Übersicht hat ihr eigenes feines Symbol (Palette, Notenblatt, Finger, Kirche, Sprechblase, Pfeil
-   nach außen, Schild). Die Symbole der Fußleiste bzw. der Reiter sind unverändert.
+7. Lädt nach der Suche noch eine neue Version (langsames Netz), steht „Eine neue Version wird noch geladen.“ – nie
+   „neueste Version“.
+8. iPad: einen Bereich öffnen, das Fenster auf Handybreite verkleinern (Split View), dann **Zurück** → die Übersicht
+   der Einstellungen, nicht die Seite davor.
+9. Hell und dunkel ansehen.
+10. Jede Zeile der Übersicht hat ihr eigenes feines Symbol (Palette, Notenblatt, Finger, Kirche, Sprechblase, Pfeil
+    nach außen, Schild). Die Symbole der Fußleiste bzw. der Reiter sind unverändert.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/pages/Settings.tsx`, `client/src/utils/einstellungenBereiche.ts`, `client/src/hooks/useEinstellungenSeite.ts`, `client/src/components/UpdateSuche.tsx`, `ui/bedienung/EinstellungsListe.tsx`
-- **Automatisiert:** teilweise – `client/src/pages/Settings.test.tsx`, `client/src/utils/einstellungenBereiche.test.ts`, `client/src/components/UpdateSuche.test.tsx`; von Hand bleiben Zurück-Geste am Gerät, das Verhalten in ChurchTools und das Aussehen
+- **Betrifft:** `client/src/pages/Settings.tsx`, `client/src/utils/einstellungenBereiche.ts`, `client/src/hooks/useEinstellungenSeite.ts`, `client/src/components/UpdateSuche.tsx`, `client/src/hooks/useSwUpdate.tsx`, `ui/bedienung/EinstellungsListe.tsx`
+- **Automatisiert:** teilweise – `client/src/pages/Settings.test.tsx`, `client/src/utils/einstellungenBereiche.test.ts`, `client/src/components/UpdateSuche.test.tsx`, `client/src/hooks/useSwUpdate.test.tsx`; von Hand bleiben Zurück-Geste am Gerät, das Verhalten in ChurchTools und das Aussehen
 - **Historie:** Alwin, 27.12.2026
 
 </details>

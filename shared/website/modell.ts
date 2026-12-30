@@ -18,7 +18,7 @@
  * `Einstellungen.eigenesCss` (siehe dort).
  */
 import { z } from 'zod';
-import { sichererLink } from '../ct/sichereAdresse';
+import { mitSchraegstrichen, sichererLink } from '../ct/sichereAdresse';
 import {
   EIGENE_DATEI_MUSTER,
   GEWICHTE_MUSTER,
@@ -38,12 +38,13 @@ export function hatLeerOderSteuerzeichen(text: string): boolean {
  * Ist das eine erlaubte externe Adresse? Streng: **kein** Trimmen und **keine** Leerzeichen/Steuerzeichen irgendwo –
  * Browser entfernen Tabs und Zeilenumbrüche mitten in der Adresse (`java\tscript:`) und Leerzeichen am Anfang, ein
  * Schema-Vergleich auf dem rohen Text würde das übersehen. Das Protokoll prüft `sichererLink`: `http(s):`, `mailto:`,
- * `tel:` – alles andere (`javascript:`, `data:`, `vbscript:` …) scheitert.
+ * `tel:` – alles andere (`javascript:`, `data:`, `vbscript:` …) scheitert. Gespeichertes `https:x` (ohne `//`) bleibt
+ * gültig, sonst wäre die ganze Seite unlesbar; beim Ausgeben ergänzt der Renderer die Striche.
  */
 export function istErlaubteAdresse(roh: unknown): boolean {
   if (typeof roh !== 'string' || roh.length === 0 || roh.length > 2000) return false;
   if (hatLeerOderSteuerzeichen(roh)) return false;
-  return sichererLink(roh, { mailto: true, tel: true }) !== null;
+  return sichererLink(mitSchraegstrichen(roh), { mailto: true, tel: true }) !== null;
 }
 
 // ── Bausteine der Schemas ────────────────────────────────────────────────────────────────────────────────────
@@ -407,7 +408,7 @@ export const einstellungenSchema = z.object({
    */
   kontaktAdresse: z
     .string()
-    .refine((a) => istErlaubteAdresse(a) && sichererLink(a) !== null, {
+    .refine((a) => istErlaubteAdresse(a) && sichererLink(mitSchraegstrichen(a)) !== null, {
       message: 'Die Adresse für das Kontaktformular muss mit https:// beginnen.',
     })
     .optional(),

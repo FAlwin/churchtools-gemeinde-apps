@@ -13,6 +13,7 @@
  * Ein Backslash vor jedem anderen Zeichen bleibt, wie er ist – vorhandene Texte rendern unverändert (`markdown.golden.json`).
  * **Das ist die EINE Stelle** für Lesen und Schreiben dieser Regel (Vorschau und spätere Website nutzen sie gemeinsam).
  */
+import { mitSchraegstrichen } from '../ct/sichereAdresse';
 import { htmlAttr, htmlText } from './html';
 import { hatLeerOderSteuerzeichen, istErlaubteAdresse } from './modell';
 
@@ -69,7 +70,7 @@ function inline(roh: string): string {
     aus += betonung(htmlText(zeile.slice(ab, start)));
     ab = start + ganz.length;
     if (istErlaubteAdresse(adresse)) {
-      aus += `<a href="${htmlAttr(adresse)}" rel="noopener">${betonung(htmlText(text))}</a>`;
+      aus += `<a href="${htmlAttr(mitSchraegstrichen(adresse))}" rel="noopener">${betonung(htmlText(text))}</a>`;
     } else if (istRelativ(adresse)) {
       aus += `<a href="${htmlAttr(adresse)}">${betonung(htmlText(text))}</a>`;
     } else {

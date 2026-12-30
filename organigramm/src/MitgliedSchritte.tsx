@@ -127,6 +127,9 @@ export function RolleWaehlen({
 }) {
   const rollen = rollenFuerTyp(start.rollen, gruppe.typId);
   const rolle = rollen.find((r) => r.id === rolleId);
+  // Eine in ChurchTools versteckte Rolle (oder keine) steht nicht zur Wahl. Ohne eigene Zeile zeigte der Browser einfach die
+  // erste Rolle der Liste – meist „Leiter“ –, als wäre sie die jetzige.
+  const jetztFehlt = !rollen.some((r) => r.id === jetzt);
   return (
     <section className={styles.schritt} aria-label="Rolle ändern">
       <h3>Rolle von „{name}“</h3>
@@ -137,6 +140,14 @@ export function RolleWaehlen({
           value={rolleId ?? ''}
           onChange={(e) => onRolle(Number(e.target.value))}
         >
+          {jetztFehlt && (
+            <option value={jetzt ?? ''} disabled>
+              {jetzt === null
+                ? 'keine Rolle'
+                : (start.rollen.get(jetzt)?.name ?? 'unbekannte Rolle')}{' '}
+              (jetzt)
+            </option>
+          )}
           {rollen.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}

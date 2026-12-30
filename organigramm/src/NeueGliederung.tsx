@@ -8,7 +8,7 @@ import { useNeuAnlegen } from '@ui/bedienung/NeuAnlegen';
 import { Icon } from '@ui/icons/icons';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { gemeindeZeitzone, wannText } from '@shared/ct/zeit';
-import type { SpeicherErgebnis, Versioniert } from '@shared/ct/versionierterWert';
+import type { Versioniert } from '@shared/ct/versionierterWert';
 import { gruppenFarbe } from '@shared/organigramm/farbe';
 import {
   KEINE_AENDERUNGEN,
@@ -24,6 +24,7 @@ import {
   type Ref,
 } from '@shared/organigramm/plan';
 import { ladePlan, speicherePlan, verwerfePlan } from './plan';
+import type { SpeicherErgebnisGenau } from './speicher';
 import { konfliktText, planFehlerText } from './planTexte';
 import { NeuerBereichFenster, PlanFenster, type PlanSchritt } from './PlanFenster';
 import type { Start } from './start';
@@ -136,7 +137,7 @@ export function NeueGliederung({
 
   /** Speichern; `true`, wenn es dasteht. */
   const schreiben = async (
-    tun: () => Promise<SpeicherErgebnis<PlanAenderungen>>,
+    tun: () => Promise<SpeicherErgebnisGenau<PlanAenderungen>>,
     nochmal: PlanSchritt | null,
   ): Promise<boolean> => {
     setArbeitet(true);

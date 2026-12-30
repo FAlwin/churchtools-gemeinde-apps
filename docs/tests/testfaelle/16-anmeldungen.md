@@ -936,6 +936,100 @@ ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
 
 </details>
 
+### TF-ANM-30 · Höchstens … Anmeldungen
+
+**Das brauchst du:** Eine freigegebene Veranstaltung mit „Weitere Personen“ und Warteliste in der Test-Instanz, das Formular,
+und ChurchTools in einem zweiten Fenster. Nimm eine kleine Grenze, zum Beispiel 2.
+
+**Das muss passieren:** Es werden Anmeldungen gezählt, nicht Personen. Ist die Zahl erreicht, nimmt das Formular niemanden mehr
+mit Platz an.
+
+1. Karte **Anmeldung → Bearbeiten → Anmeldungen**, „Höchstens … Anmeldungen“ auf 2, Personen leer, **Speichern**: Die Karte
+   zeigt „höchstens 2 Anmeldungen · danach Warteliste“. In ChurchTools steht keine Teilnehmerzahl.
+2. Zwei Familien mit je drei Personen über das Formular anmelden, dann die Veranstaltung in der Erweiterung öffnen: Die Kachel
+   zeigt „2 von 2“ und „6 Personen“. In ChurchTools steht jetzt die Teilnehmerzahl 2.
+3. Das Formular neu öffnen: „ausgebucht – Warteliste“. Eine dritte Familie anmelden: Alle kommen auf die Warteliste. Die Mail
+   sagt „auf der Warteliste“, ohne Nummer.
+4. Eine einzelne Person einer Familie absagen: Es bleibt „2 von 2“, das Formular bleibt voll.
+5. Die ganze Familie absagen: Die Kachel „Warteliste“ wird blau („Platz für 1 Anmeldung“). Das Formular bleibt zu, weil jemand
+   wartet. Jede Person der wartenden Familie einzeln nachrücken lassen: wieder „2 von 2“. Nach der ersten ist die Kachel nicht
+   mehr blau, die übrigen findest du im Reiter „Warteliste“.
+6. Noch jemanden **Von Hand** anmelden und **Trotzdem einen Platz geben**: Dort steht „dann 3 von 2 Anmeldungen“. Danach steht
+   auf der Startseite „1 zu viel“. In der Karte „Anmeldung“ steht weiter „höchstens 2“.
+7. Die Veranstaltung kopieren und als Vorlage speichern: In der Kopie steht „höchstens 2 Anmeldungen“, in ChurchTools aber
+   keine Teilnehmerzahl.
+8. Die Veranstaltung offen lassen, die Grenze auf 4 stellen und zwei Familien anmelden: Spätestens nach zwei Minuten zeigt die
+   Kachel „voll“, ohne neu zu laden.
+9. Zurück auf **Personen**, Plätze 30, **Speichern**: In ChurchTools steht 30.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/begrenzung.ts`, `anmeldungen/src/begrenzungNachziehen.ts`, `anmeldungen/src/useZaehlTakt.ts`, `anmeldungen/src/Bearbeiten.tsx`, `anmeldungen/src/Fuellstand.tsx`
+- **Automatisiert:** ja für die Regeln und das Schreiben – `begrenzung.test.ts`, `begrenzungNachziehen.test.ts`, `Begrenzung.test.tsx`, `VeranstaltungSeite.test.tsx`; dass ChurchTools mit der Sperrzahl zumacht, ist am 30.12.2026 gemessen, das Zusammenspiel zeigt dieser Durchlauf
+- **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-31 · Baukasten: warum sich eine Frage nicht weiter verschieben lässt
+
+**Das brauchst du:** Eine Veranstaltung mit „Weitere Personen“ und eine mit „Kinder anmelden“, jeweils mit „Bemerkungen“ und
+„Geburtsdatum“ im Formular. Am besten einmal am Rechner und einmal am Handy.
+
+**Das muss passieren:** An der Grenze der Fragen je Person sagt der graue Pfeil, warum es nicht weitergeht.
+
+1. Im Formular-Baukasten die oberste Frage je Person antippen (bei „Weitere Personen“ zum Beispiel „Geburtsdatum“), dann den grauen Pfeil
+   nach oben. Oben steht „Nicht hier: …“ mit dem Grund. Verschoben und gespeichert wird nichts.
+2. Weit nach unten scrollen und Schritt 1 wiederholen: Die Meldung ist trotzdem zu sehen.
+3. Nennt die Meldung einen Ausweg („Du kannst stattdessen …“), ihn ausprobieren: Die genannte Frage antippen und mit dem Pfeil auf die
+   andere Seite setzen. Danach „Rückgängig“.
+4. Die letzte Frage je Person antippen, Pfeil nach unten: Auch hier steht der Grund.
+5. Am Preis direkt unter dem Kasten den Pfeil nach oben antippen: Der Preis bleibt unter den Personen, der Grund steht oben.
+6. Eine andere Frage antippen: Die Meldung verschwindet.
+7. Das ⓘ am Kasten antippen: Der Text sagt, warum die Fragen zusammenbleiben.
+8. Bei „Kinder anmelden“ die Schritte 1 und 4 wiederholen: Der Satz spricht von „jedes Kind“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/baukastenReihe.ts`, `anmeldungen/src/Baukasten.tsx`, `anmeldungen/src/FeldWerkzeug.tsx`, `anmeldungen/src/hinweise.ts`
+- **Automatisiert:** ja für die Regeln – `baukastenReihe.test.ts`, `Baukasten.test.tsx`; im Browser mit der Demo durchgeklickt („Weitere Personen“ am Rechner und in 375 px, „Kinder anmelden“ in 375 px)
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-33 · Mails mit der E-Mail-Vorlage der Gemeinde
+
+**Das brauchst du:** Die Test-Instanz, eine freigegebene Veranstaltung mit eingerichteten Mails und Warteliste, zwei Vorlagen der Gemeinde
+(Personen → E-Mails → „Vorlagen verwalten“): eine mit Logo und `{{body}}`, eine ohne `{{body}}`. Dazu ein Konto, das die Veranstaltung leitet,
+aber keine E-Mail-Vorlagen der Gemeinde benutzen darf, und eine eigene Adresse zum Anmelden.
+
+**Das muss passieren:** Die gewählte Vorlage liegt um jede Mail an Gäste und geht nie still verloren. Unser Text kommt immer an.
+
+1. **Vorbereiten → Mails & Datenschutz → Mails → Bearbeiten:** Unter „Gestaltung“ stehen „ohne Vorlage“ und die Vorlagen der Gemeinde.
+   Die ohne `{{body}}` lässt sich nicht wählen, der Grund steht dabei. Persönliche Vorlagen fehlen.
+2. Die Vorlage mit Logo wählen → **Vorschau** zeigt Logo und Text → **Speichern**.
+3. Dich anmelden: Die Bestätigung kommt mit Logo, Name, Betrag und Link. Auf der Warteliste ebenso.
+4. In ChurchTools die Farbe der Vorlage ändern und noch jemanden anmelden: Die neue Mail hat die neue Farbe.
+5. Den Ort der Veranstaltung ändern und sie neu öffnen: In ChurchTools hängt die Vorlage weiter an allen Mails, der Ort ist neu.
+6. In ChurchTools die Vorlage von einer Mail nehmen, die Veranstaltung neu öffnen: Sie hängt wieder dran.
+7. Mit dem Konto ohne das Recht das Fenster öffnen: Die Wahl steht da, lässt sich aber nicht ändern. Einen anderen Text speichern:
+   Er ist gespeichert, die Vorlage hängt weiter dran.
+8. In der Vorlage `{{body}}` entfernen, die Veranstaltung als Admin neu öffnen: Die Karte „Mails“ nennt den Grund, die Mails gehen ohne
+   Vorlage raus. `{{body}}` wieder einsetzen, neu öffnen: Die Vorlage hängt wieder dran.
+9. Eine zweite Veranstaltung ohne Wahl: In ChurchTools eine Vorlage an die Bestätigung hängen, die Veranstaltung öffnen: Sie hängt nun an
+   allen Mails, und im Fenster steht sie als gewählt.
+10. Eine neue Veranstaltung **wie eine frühere** anlegen und freigeben: Sie hat dieselbe Vorlage. Ebenso eine aus **„Als Vorlage speichern“**.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/mailVorlage.ts`, `anmeldungen/src/mailVorlage.ts`, `anmeldungen/src/MailVorlageWahl.tsx`, `anmeldungen/src/MailsFenster.tsx`, `anmeldungen/src/ablaeufe.ts`
+- **Automatisiert:** ja für die Regeln und jedes Schreiben – `mailVorlage.test.ts` (beide), `ablaeufe.test.ts`, `MailsFenster.test.tsx`. Nicht gemessen ist Schritt 7: ob ChurchTools eine Mail mit Vorlage von jemandem annimmt, der die Vorlage nicht sehen darf
+- **Historie:** neu am 30.12.2026
+
+</details>
+
 ### TF-ANM-34 · Einrichtung: Rechte und Ablagen der Nachweise
 
 **Das brauchst du:** Eine Instanz mit mindestens zwei fertigen Nachweis-Arten (**nie die Live-Instanz**), dein Konto mit „Berechtigungen
@@ -966,5 +1060,27 @@ verwalten“, ein Konto als Vertrauensperson einer Art ohne dieses Recht. Dazu e
 - **Betrifft:** `shared/anmeldung/nachweisSoll.ts`, `anmeldungen/src/nachweisDaten.ts`, `anmeldungen/src/einrichtungDaten.ts`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisEintragen.ts`, `anmeldungen/src/NachweisSeite.tsx`
 - **Automatisiert:** ja für die Regeln – `nachweisSoll.test.ts` (Wächter gegen die Tabelle der Anleitung, Umfang je Rolle, zweiter Lauf, Art ohne Ablage, entzogen, unsichtbare Ablage), `einrichtungDaten.test.ts` (Lücken und ganzer Lauf gegen das nachgespielte ChurchTools, beide Richtungen „unsichtbar“, Reihenfolge), `nachweisEinsicht.test.ts` und `nachweisEintragen.test.ts` (Öffnen richtet nichts ein, Hinweise), `NachweisSeite.test.tsx`, `Pruefung.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
 - **Historie:** neu mit ER-6d (30.12.2026); gemessen sind nur lesend die Schlüssel der Rechte
+
+</details>
+
+### TF-ANM-35 · Beendete Mitgliedschaften zählen nicht mehr mit
+
+**Das brauchst du:** Eine freigegebene Veranstaltung (**nie live**) mit einer Anmeldung aus zwei Personen und offenem Betrag, dazu eine Nachweis-Art
+mit zwei Vertrauenspersonen. Beendet wird in ChurchTools in der Gruppe (Enddatum heute) oder im Organigramm mit „Austragen“.
+
+**Das muss passieren:** Wer beendet ist, zählt nicht mehr als angemeldet, als Leitung oder als Vertrauensperson. Nichts verschwindet still.
+
+1. Die erste Person der Anmeldung beenden, die Veranstaltung neu öffnen: Sie steht bei den Absagen, der offene Betrag ist noch zu sehen, die
+   zweite Person hat weiter ihren Platz.
+2. Eine Vertrauensperson beenden, die Seite „Nachweise“ neu öffnen: Sie steht nicht mehr bei der Nachweis-Art.
+3. Dieselbe Person dort wieder als Vertrauensperson eintragen und speichern: Sie steht wieder da, in ChurchTools ist das Enddatum leer.
+4. Am nächsten Tag nachsehen, ob ChurchTools die Person aus Schritt 1 noch in der Gruppe nennt. Bitte notieren, das ist noch nicht gemessen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/gruppen.ts`, `shared/anmeldung/liste.ts`, `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/zugangStatus.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisPersonen.ts`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/ablaeufe.ts`
+- **Automatisiert:** ja – je Stelle ein Test in `gruppen.test.ts`, `liste.test.ts`, `nachweisEintragen.test.ts`, `zugang.test.ts`, `einrichten.test.ts`, `nachweisArten.test.ts`, `nachweisPersonen.test.ts`, `einladung.test.ts`, `ablaeufe.test.ts`. Von Hand bleibt, was ChurchTools am Tag nach dem Beenden liefert
+- **Historie:** neu am 30.12.2026
 
 </details>

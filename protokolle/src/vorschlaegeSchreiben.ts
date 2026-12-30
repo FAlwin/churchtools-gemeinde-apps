@@ -61,3 +61,15 @@ export async function vorschlagSchreiben(
     throw e;
   }
 }
+
+/**
+ * **Einen vertagten Punkt anlegen oder wieder öffnen** (`punktVertagen`): `f` bekommt den frisch gelesenen Vorschlag mit
+ * dieser ID – `undefined`, wenn es ihn noch nicht gibt. `f` muss einen schon offenen unverändert lassen.
+ */
+export function vertagtSchreiben(
+  ort: MitarbeitOrt,
+  id: string,
+  f: (bisher: Vorschlag | undefined) => Vorschlag,
+): Promise<Vorschlag> {
+  return wertNachgelesen(ort, istVorschlag, id, f, () => f(undefined), TEXTE);
+}

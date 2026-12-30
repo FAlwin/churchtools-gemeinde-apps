@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
+import { eigeneGrenze } from '@shared/anmeldung/begrenzung';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { ortszeitAus, terminWann, type KalenderVergleich } from '@shared/anmeldung/termin';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
@@ -13,7 +14,6 @@ import {
   anmeldungenZahl,
   istGruppenAdmin,
   teamVon,
-  wiederherstellen,
   darfAblaeufeEinrichten,
   darfEinladen,
   darfVeranstaltungEinrichten,
@@ -37,6 +37,8 @@ import { FreigebenFenster } from './FreigebenFenster';
 import { NachpruefungKarte, type NachpruefungStand } from './NachpruefungKarte';
 import { Vorbereiten, type VorbereitenFenster } from './Vorbereiten';
 import { ablaeufeAbgleichen, ablaeufeLesen, type AblaufStand } from './ablaeufe';
+import { begrenzungNachziehen, nacheinander, standZurueck } from './begrenzungNachziehen';
+import { useZaehlTakt } from './useZaehlTakt';
 import { MailsFenster } from './MailsFenster';
 import { nachpruefungAus } from './nachpruefung';
 import { ladeMitglieder } from './mitglieder';
@@ -260,9 +262,9 @@ export function VeranstaltungSeite({
   }, []);
 
   const mitgliederLaden = useCallback(
-    (einstellungen: OeffentlicheEinstellungen, maxPlaetze: number | null) => {
+    (einstellungen: OeffentlicheEinstellungen, maxPlaetze: number | null, leise = false) => {
       const lauf = ++ladeLauf.current;
-      setMitglieder({ art: 'laedt' });
+      if (!leise) setMitglieder({ art: 'laedt' });
       // L5: Die Einladungsgruppe der Veranstaltung (E115) – wer dort Mitglied ist, „möchte Zugang“.
       ladeMitglieder(id, einstellungen.einladungGruppe).then(
         (stand) => {
@@ -276,10 +278,29 @@ export function VeranstaltungSeite({
         },
         (x: unknown) =>
           lauf === ladeLauf.current &&
-          setMitglieder({ art: 'fehler', text: fehlerMeldung(x).text }),
+          // Leise (Zählen im Takt): Ein Aussetzer nimmt weder die gute Liste noch ein offenes Fenster weg.
+          setMitglieder((m) =>
+            leise && m?.art === 'fertig' ? m : { art: 'fehler', text: fehlerMeldung(x).text },
+          ),
       );
     },
     [id],
+  );
+
+  /** G3: Bei „höchstens … Anmeldungen“ zählen und die Grenze in ChurchTools nachziehen – nur mit Bearbeiten-Recht. */
+  const grenzeNachziehen = useCallback(
+    (einstellungen: OeffentlicheEinstellungen) =>
+      begrenzungNachziehen(id).then(
+        (n) => {
+          if (!n) return;
+          setDaten((d) => d && { ...d, anmeldung: { ...d.anmeldung, maxPlaetze: n.maxPlaetze } });
+          // Eben voll oder wieder offen: Dann stimmen auch die gezeigten Zahlen nicht mehr.
+          if (n.geaendert) mitgliederLaden(einstellungen, n.maxPlaetze, true);
+        },
+        // Scheitert es, bleibt alles, wie es ist – beim nächsten Zählen wieder.
+        (x: unknown) => console.warn('Begrenzung nach Anmeldungen nicht nachgezogen', x),
+      ),
+    [id, mitgliederLaden],
   );
 
   const laden = useCallback(() => {
@@ -332,45 +353,54 @@ export function VeranstaltungSeite({
             : Promise.resolve();
         // A9-2a: Wer einrichten darf, gleicht die Mails mit den Einstellungen ab (Termin, Bezahlung … geändert). Fehlt
         // das Recht für Routinen, bleibt es beim Lesen.
-        if (kopf.statusId !== 2)
-          void nachgezogen.then(() =>
-            (darf
-              ? ablaeufeAbgleichen(id).catch((x: unknown) => {
-                  console.warn('Mails nicht abgeglichen', x);
-                  return ablaeufeLesen(id);
-                })
-              : ablaeufeLesen(id)
-            ).then(
-              (stand) => {
-                setAblauf(stand);
-                if (darf && (!stand.platz || !stand.warte))
-                  darfAblaeufeEinrichten(id).then(setDarfMails, (x: unknown) =>
-                    console.warn('Recht für Routinen nicht gelesen', x),
+        const mitGrenze = darf && !!einstellungen.begrenzung;
+        if (kopf.statusId === 2) {
+          if (mitGrenze) void nachgezogen.then(() => grenzeNachziehen(einstellungen));
+        } else
+          void nachgezogen
+            .then(() =>
+              (darf
+                ? nacheinander(id, () => ablaeufeAbgleichen(id)).catch((x: unknown) => {
+                    console.warn('Mails nicht abgeglichen', x);
+                    return ablaeufeLesen(id);
+                  })
+                : ablaeufeLesen(id)
+              ).then(
+                (stand) => {
+                  setAblauf(stand);
+                  if (darf && (!stand.platz || !stand.warte))
+                    darfAblaeufeEinrichten(id).then(setDarfMails, (x: unknown) =>
+                      console.warn('Recht für Routinen nicht gelesen', x),
+                    );
+                  // A9-3a: Der Abgleich kann den Anmeldeschluss vorgezogen haben – die Karte „Anmeldung“ zeigt ihn gleich. Er
+                  // zieht ihn nur vor, leert ihn nie; ein leerer Stand ändert darum nichts.
+                  const schluss = stand.anmeldeschluss;
+                  setDaten((d) =>
+                    d && schluss !== null && d.anmeldung.bis !== schluss
+                      ? { ...d, anmeldung: { ...d.anmeldung, bis: schluss } }
+                      : d,
                   );
-                // A9-3a: Der Abgleich kann den Anmeldeschluss vorgezogen haben – die Karte „Anmeldung“ zeigt ihn gleich. Er
-                // zieht ihn nur vor, leert ihn nie; ein leerer Stand ändert darum nichts.
-                const schluss = stand.anmeldeschluss;
-                setDaten((d) =>
-                  d && schluss !== null && d.anmeldung.bis !== schluss
-                    ? { ...d, anmeldung: { ...d.anmeldung, bis: schluss } }
-                    : d,
-                );
-              },
-              (x: unknown) => {
-                console.warn('Stand der Mails nicht gelesen', x);
-                setAblauf('fehler');
-              },
-            ),
-          );
+                },
+                (x: unknown) => {
+                  console.warn('Stand der Mails nicht gelesen', x);
+                  setAblauf('fehler');
+                },
+              ),
+            )
+            .then(() => (mitGrenze ? grenzeNachziehen(einstellungen) : undefined));
         // A6-5c: In einem Entwurf hat sich noch niemand angemeldet.
         if (kopf.statusId !== 2) mitgliederLaden(einstellungen, anmeldung.maxPlaetze);
         else setMitglieder(null);
       },
       (e: unknown) => setFehler(fehlerMeldung(e)),
     );
-  }, [id, zeitzone, mitgliederLaden]);
+  }, [id, zeitzone, mitgliederLaden, grenzeNachziehen]);
 
   useEffect(laden, [laden]);
+  useZaehlTakt(
+    daten?.darf && daten.einstellungen.begrenzung ? daten.einstellungen : null,
+    (x) => void grenzeNachziehen(x),
+  );
 
   /** Nach dem Speichern eines Fensters: neu laden, „Rückgängig“ schreibt den gerade gezeigten Stand zurück. */
   const gespeichert = (was: string) => () => {
@@ -383,7 +413,7 @@ export function VeranstaltungSeite({
         anmeldung: daten.anmeldung,
         fuerWen: daten.fuerWen,
       };
-      onGeaendert({ text: was, rueckgaengig: () => wiederherstellen(id, vorher) }, false);
+      onGeaendert({ text: was, rueckgaengig: () => standZurueck(id, vorher) }, false);
     }
     laden();
   };
@@ -522,7 +552,11 @@ export function VeranstaltungSeite({
         name: daten.name,
         gruppe: daten.team?.name ?? '',
         einstellungen: daten.einstellungen,
-        plaetze: { max: daten.anmeldung.maxPlaetze, warteliste: daten.anmeldung.warteliste },
+        plaetze: {
+          // G3: nie die Sperrzahl einer vollen Veranstaltung.
+          max: eigeneGrenze(daten.einstellungen, daten.anmeldung.maxPlaetze),
+          warteliste: daten.anmeldung.warteliste,
+        },
       });
       onGeaendert(
         {
@@ -704,6 +738,8 @@ export function VeranstaltungSeite({
           id={id}
           anmeldung={a}
           plaetze={e.plaetze}
+          begrenzung={e.begrenzung ?? null}
+          wer={e.wer}
           kontakt={e.kontakt}
           zeitzone={zeitzone}
           loeschDatum={ablauf !== null && ablauf !== 'fehler' ? ablauf.loeschDatum : null}
@@ -829,6 +865,7 @@ export function VeranstaltungSeite({
         <FreigebenFenster
           id={id}
           formularAdresse={formularAdresse}
+          ohneWarteplatz={!!e.begrenzung}
           hinweis={
             <p className={f.hinweis}>
               Danach können sich Gäste anmelden – sobald der Anmeldezeitraum begonnen hat

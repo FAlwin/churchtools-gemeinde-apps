@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
+import { Etikett } from '@ui/bedienung/Etikett';
 import { tagPunkt } from '@shared/ct/datum';
 import {
   ableiten,
@@ -110,6 +111,8 @@ interface Kontext {
   punkte: Map<string, Punkt>;
   /** Der Punkt, zu dem die Suche gesprungen ist – kurz hervorgehoben. */
   markiert: string | null;
+  /** Block-IDs der Tagesordnungspunkte, die vertagt wurden – sie tragen den Vermerk. */
+  vertagt?: ReadonlySet<string>;
   aufgaben: ReadonlyMap<string, Aufgabe>;
   /** „Nur Themen dieses Treffens“ (W13): Info-Zeilen der Tabellen ausblenden – nur Anzeige, nichts wird gespeichert. */
   nurThemen: boolean;
@@ -190,6 +193,12 @@ function EinBlock({ b, k }: { b: Block; k: Kontext }) {
         <>
           {p && <span className={styles.nr}>{punktNummer(p)}</span>}
           <Inhalt content={b.content} />
+          {stufe <= 1 && k.vertagt?.has(b.id) && (
+            <>
+              {' '}
+              <Etikett ton="neutral">vertagt</Etikett>
+            </>
+          )}
         </>
       );
       // Die Suche springt zu Tagesordnungspunkt oder Unterpunkt (K3b) – beide tragen deshalb die Sprungmarke.
@@ -390,10 +399,13 @@ export function ProtokollAnsicht({
   dokument,
   aufgaben = [],
   markiert = null,
+  vertagt,
 }: {
   dokument: readonly Block[];
   aufgaben?: readonly Aufgabe[];
   markiert?: string | null;
+  /** Block-IDs der vertagten Tagesordnungspunkte (`vertagtePunkte`). */
+  vertagt?: ReadonlySet<string>;
 }) {
   const a = ableiten(dokument);
   const [nurThemen, setNurThemen] = useState(false);
@@ -403,6 +415,7 @@ export function ProtokollAnsicht({
     punkte: new Map(a.punkte.map((p) => [p.blockId, p])),
     aufgaben: new Map(aufgaben.map((x) => [x.id, x])),
     markiert,
+    vertagt,
   };
   if (!dokument.length) return <p className={styles.leer}>Das Protokoll ist noch leer.</p>;
   return (

@@ -7,6 +7,8 @@ import { fruehereProtokolle, letztesProtokoll } from '@shared/protokolle/festePu
 import { dokumentDerSitzung, type ProtokollTeil } from '@shared/protokolle/speicher';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
 import type { Aufgabe } from '@shared/protokolle/aufgaben';
+import { vertagtePunkte } from '@shared/protokolle/vertagen';
+import type { Vorschlag } from '@shared/protokolle/vorschlaege';
 import { FestePunkteKontext, type FestePunkteWert } from './festePunkteKontext';
 import { ProtokollAnsicht } from './ProtokollAnsicht';
 import { ReiheAnbieter } from './ReiheAnbieter';
@@ -27,6 +29,7 @@ export function FestePunkteRahmen({
   protokolle,
   teile,
   aufgaben,
+  vorschlaege = [],
   zeitzone,
   name,
   status,
@@ -46,6 +49,8 @@ export function FestePunkteRahmen({
   /** Alle Teile der Gruppe – zum Öffnen eines alten Protokolls. */
   teile: readonly ProtokollTeil[];
   aufgaben: readonly Aufgabe[];
+  /** Die Vorschläge der Gruppe – für den Vermerk „vertagt“ im Fenster eines früheren Protokolls. */
+  vorschlaege?: readonly Vorschlag[];
   zeitzone: string;
   name?: FestePunkteWert['name'];
   status?: FestePunkteWert['status'];
@@ -150,7 +155,11 @@ export function FestePunkteRahmen({
             >
               {/* Das frühere Protokoll hat sein eigenes Dokument – seine Reihen lädt ein eigener Anbieter (der des Bildschirms dahinter kennt nur das aktuelle). */}
               <ReiheAnbieter gruppeId={gruppe} dokument={dokument}>
-                <ProtokollAnsicht dokument={dokument} aufgaben={aufgaben} />
+                <ProtokollAnsicht
+                  dokument={dokument}
+                  aufgaben={aufgaben}
+                  vertagt={new Set(vertagtePunkte(vorschlaege, offen.kopf?.sitzung ?? '').keys())}
+                />
               </ReiheAnbieter>
             </FestePunkteRahmen>
           ) : (

@@ -14,6 +14,7 @@
 import { ctAlleSeiten } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { personenRoh } from '@ui/ct/personen';
+import { istAktiveMitgliedschaft } from '@shared/ct/gruppen';
 import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
 import {
   NACHWEIS_AUFGABE_ERNEUT,
@@ -78,6 +79,7 @@ interface MitgliedRoh {
   groupTypeRoleId?: number;
   groupMemberStatus?: string;
   memberStartDate?: string | null;
+  memberEndDate?: string | null;
   person?: { title?: string; domainAttributes?: { firstName?: string; lastName?: string } };
 }
 
@@ -171,7 +173,7 @@ export async function nachweisArtLesen(
     (m): m is MitgliedRoh & { personId: number } =>
       teilnehmerRolle !== null &&
       m.groupTypeRoleId === teilnehmerRolle &&
-      m.groupMemberStatus === 'active' &&
+      istAktiveMitgliedschaft(m) &&
       typeof m.personId === 'number',
   );
   const offen = offeneAufgaben(aufgaben);

@@ -156,6 +156,17 @@ describe('belegungAus', () => {
     ).toEqual({ aktiv: 2, wartend: 1, unbezahlt: null });
   });
 
+  it('beendete Mitgliedschaften zählen nicht mit – ihr Status bleibt „active“ bzw. „waiting“', () => {
+    const beendet = (status: string) => ({ ...m(status), memberEndDate: '2026-12-01' });
+    expect(
+      belegungAus(
+        [m('active'), beendet('active'), m('waiting'), beendet('waiting')],
+        undefined,
+        new Set(),
+      ),
+    ).toEqual({ aktiv: 1, wartend: 1, unbezahlt: null });
+  });
+
   it('offene Zahlungen: dieselbe Zahl wie Liste und Kennzahlen – gegen die Daten, aus denen die Liste rechnet', () => {
     const faelle = {
       familieOffen: mitglieder('AAAAAA', [true, true], 10),

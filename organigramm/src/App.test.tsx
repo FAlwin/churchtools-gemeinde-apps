@@ -10,12 +10,7 @@ import { diensteAus } from '@shared/ct/dienste';
 import { App } from './App';
 import { ladeStart, type Start } from './start';
 import { ladeAktivStatus } from './struktur';
-import {
-  fehlendeNachladen,
-  gruppenNachladen,
-  ladeMitglieder,
-  type MitgliederDaten,
-} from './ladeMitglieder';
+import { ladeMitglieder, type MitgliederDaten } from './ladeMitglieder';
 import { ladeEinsaetze } from './ladeEinsaetze';
 import { ladePlan } from './plan';
 import { ladeSichtbarkeit, speichereSichtbarkeit } from './sichtbarkeitSpeicher';
@@ -49,11 +44,9 @@ import {
 } from './spitzenAuswahl.testutil';
 
 vi.mock('./start', () => ({ ladeStart: vi.fn() }));
-vi.mock('./ladeMitglieder', () => ({
+vi.mock('./ladeMitglieder', async (original) => ({
+  ...(await original<typeof import('./ladeMitglieder')>()),
   ladeMitglieder: vi.fn(),
-  fehlendeNachladen: vi.fn(),
-  neueGruppenNachladen: vi.fn((d: unknown) => Promise.resolve(d)),
-  gruppenNachladen: vi.fn((d: unknown) => Promise.resolve(d)),
 }));
 // Ein nachgebautes ChurchTools für Mitgliedschaften (O6): je Person Rolle/Status/Ende – und die Rechte je Gruppe.
 const cm = vi.hoisted(() => {
@@ -92,6 +85,7 @@ const cm = vi.hoisted(() => {
         });
         return Promise.resolve();
       },
+      schonDabei: () => new Error('schon dabei'),
       entfernen: (_g: number, p: number) => {
         log.push(`entfernen ${p}`);
         m.delete(p);
@@ -145,6 +139,8 @@ const ct = vi.hoisted(() => {
         return Promise.resolve(300);
       },
       gibtEs: (id: number) => Promise.resolve(gruppen.has(id)),
+      istLeer: () => Promise.resolve(true),
+      halt: (text: string) => new Error(text),
       loeschen: (id: number) => {
         log.push(`loeschen ${id}`);
         gruppen.delete(id);
@@ -205,7 +201,6 @@ const laden = vi.mocked(ladeStart);
 const sichtbarkeitLaden = vi.mocked(ladeSichtbarkeit);
 const sichtbarkeitSpeichern = vi.mocked(speichereSichtbarkeit);
 const mitgliederLaden = vi.mocked(ladeMitglieder);
-const nachladen = vi.mocked(fehlendeNachladen);
 const einsaetzeLaden = vi.mocked(ladeEinsaetze);
 
 const g = (id: number, name: string, typId = 2, farbe: string | null = null): OrgGruppe => ({
@@ -441,13 +436,13 @@ describe('App des Organigramms (O2)', () => {
   });
 
   it('vorübergehender Fehler bei einer Gruppe → dort gesagt und „Erneut versuchen“ lädt nur nach', async () => {
-    nachladen.mockResolvedValue(MITGLIEDER);
     render(<App />);
     // Café ist ein Bereich: sein Kopf sagt es selbst (nicht nur der Hinweis oben)
     const cafe = within(await screen.findByRole('region', { name: 'Café' }));
     expect(cafe.getByText('Mitglieder gerade nicht ladbar')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
-    expect(nachladen).toHaveBeenCalledWith(MITGLIEDER);
+    expect(mitgliederLaden).toHaveBeenCalledTimes(2);
+    expect(mitgliederLaden).toHaveBeenLastCalledWith([47]);
     expect(laden).toHaveBeenCalledTimes(1);
   });
 
@@ -736,7 +731,9 @@ describe('O4: Präsentation', () => {
   it('Übersicht: Bereiche wie im Baum, Summen, Leitung – „gesucht“ nur, wo man alles sieht', async () => {
     const d = await oeffnen();
     expect(within(d).getByRole('heading', { name: 'Unsere Bereiche' })).toBeTruthy();
-    expect(within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen')).toBeTruthy();
+    expect(
+      within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen (nicht alle geladen)'),
+    ).toBeTruthy();
     const kacheln = within(d)
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent);
@@ -744,8 +741,8 @@ describe('O4: Präsentation', () => {
     const kachel = (n: string) => within(d).getByRole('heading', { name: n }).closest('button')!;
     expect(within(kachel('Gottesdienst')).getByText('1 Gruppe · 4 Personen')).toBeTruthy();
     expect(within(kachel('Gottesdienst')).getByText('Alwin Friesen')).toBeTruthy();
-    // Café gerade nicht ladbar → nicht „gesucht“, und keine Leitungs-Zeile
-    expect(within(kachel('Café')).getByText('Mitglieder nicht sichtbar')).toBeTruthy();
+    // Café gerade nicht ladbar → nicht „gesucht“ und nicht „nicht sichtbar“ (klänge nach fehlendem Recht), keine Leitungs-Zeile
+    expect(within(kachel('Café')).getByText('Mitglieder gerade nicht geladen')).toBeTruthy();
     expect(within(kachel('Café')).queryByText(/gesucht/)).toBeNull();
     expect(within(kachel('Café')).queryByText('Leitung')).toBeNull();
     expect(within(kachel('Infos')).getByText('Leitung')).toBeTruthy();
@@ -775,7 +772,9 @@ describe('O4: Präsentation', () => {
     const d = await oeffnen();
     // In den Kacheln gibt es Listen – also auch den Filter, mit derselben gemerkten Wahl wie im Reiter.
     expect(within(d).getByRole('button', { name: 'Welche Rollen: 2 von 3' })).toBeTruthy();
-    expect(within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen')).toBeTruthy();
+    expect(
+      within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen (nicht alle geladen)'),
+    ).toBeTruthy();
     fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
     const technik = within(d).getByRole('region', { name: 'Technik' });
     expect(
@@ -811,7 +810,7 @@ describe('O4: Präsentation', () => {
 
   it('Tastatur: Pfeile, Bild auf/ab, Pos1, Esc zurück zur Übersicht und dort schließen', async () => {
     const d = await oeffnen();
-    const taste = (key: string) => fireEvent.keyDown(window, { key });
+    const taste = (key: string) => fireEvent.keyDown(document.body, { key });
     taste('ArrowRight');
     expect(wo(d)).toBe('1 von 3 · Gottesdienst');
     taste('PageDown');
@@ -830,6 +829,44 @@ describe('O4: Präsentation', () => {
     expect(wo(d)).toBe('Übersicht');
     taste('Escape');
     expect(screen.queryByRole('dialog', { name: 'Präsentation' })).toBeNull();
+  });
+
+  it('ein Aussetzer heißt nicht „nicht sichtbar“: Café (gerade nicht geladen) sagt es, Stream (kein Recht) auch', async () => {
+    const d = await oeffnen();
+    expect(within(d).getByRole('button', { name: /Café/ }).textContent).toContain(
+      'Mitglieder gerade nicht geladen',
+    );
+    fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+    fireEvent.click(d.querySelector('summary')!);
+    expect(within(d).getByText('Mitglieder nicht sichtbar')).toBeTruthy();
+    fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+    expect(within(d).getAllByText('Mitglieder gerade nicht geladen').length).toBeGreaterThan(0);
+  });
+
+  it('Esc bei offenem „Welche Rollen“ schließt nur das Menü, nicht die Präsentation', async () => {
+    const d = await oeffnen();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    fireEvent.click(within(d).getByRole('button', { name: /^Welche Rollen/ }));
+    expect(within(d).getByRole('group', { name: 'Welche Rollen' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(within(d).queryByRole('group', { name: 'Welche Rollen' })).toBeNull();
+    expect(wo(d)).toBe('1 von 3 · Gottesdienst');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(wo(d)).toBe('Übersicht');
+  });
+
+  it('die Leertaste bedient Häkchen und „Untergruppen“ selbst – auf „Weiter“ blättert sie', async () => {
+    const d = await oeffnen();
+    fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+    expect(wo(d)).toBe('1 von 3 · Gottesdienst');
+    // `false` hieße: jemand hat die Taste abgefangen – dann schaltet der Browser das Häkchen nicht um.
+    const leer = (el: Element) => fireEvent.keyDown(el, { key: ' ' });
+    fireEvent.click(within(d).getByRole('button', { name: /^Welche Rollen/ }));
+    expect(leer(within(d).getAllByRole('checkbox')[0])).toBe(true);
+    expect(leer(d.querySelector('summary')!)).toBe(true);
+    expect(wo(d)).toBe('1 von 3 · Gottesdienst');
+    expect(leer(within(d).getByRole('button', { name: 'Weiter ›' }))).toBe(false);
+    expect(wo(d)).toBe('2 von 3 · Café');
   });
 
   describe('O7b-6b: Personen in den Diagrammen', () => {
@@ -948,7 +985,9 @@ describe('O4: Präsentation', () => {
     await vi.waitFor(() => expect((knopf as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(knopf);
     const d = await screen.findByRole('dialog', { name: 'Präsentation' });
-    expect(within(d).getByText('2 Bereiche · 1 Gruppe · 4 Personen')).toBeTruthy();
+    expect(
+      within(d).getByText('2 Bereiche · 1 Gruppe · 4 Personen (nicht alle geladen)'),
+    ).toBeTruthy();
     expect(within(d).queryByRole('heading', { name: 'Infos' })).toBeNull();
   });
 
@@ -1016,6 +1055,30 @@ describe('O7-4: Präsentation „Neue Gliederung | Heute“', () => {
     expect(within(d).queryByRole('heading', { name: 'Gemeinschaft' })).toBeNull();
     expect(within(d).getAllByText('Technik').length).toBeGreaterThan(0);
     expect(d.querySelector('[aria-live]')?.textContent).toBe('Übersicht');
+  });
+
+  it('Diagramm: nach dem Wechsel auf „Heute“ sind auch die Bereiche offen, die im Plan keine sind', async () => {
+    // Im Plan hängt Gottesdienst unter dem neuen Bereich „Gemeinschaft“ – heute ist er selbst ein Bereich.
+    vi.mocked(ladePlan).mockResolvedValueOnce({
+      ok: true,
+      daten: {
+        version: 1,
+        zeit: 'z',
+        von: { personId: 1, name: 'Alwin' },
+        inhalt: {
+          neu: [{ id: 'n1', name: 'Gemeinschaft', typId: 2, eltern: null }],
+          eltern: { '10': 'n1' },
+          namen: {},
+          archiv: [],
+        },
+      },
+    });
+    const d = await oeffnen();
+    fireEvent.click(within(d).getByRole('button', { name: 'Von oben' }));
+    const bild = () => within(within(d).getByRole('group', { name: 'Organigramm' }));
+    expect(bild().queryByText('Technik')).toBeNull();
+    fireEvent.click(within(d).getByRole('button', { name: 'Heute' }));
+    expect(bild().getAllByText('Technik').length).toBeGreaterThan(0);
   });
 
   it('ohne Plan, ohne Admin-Recht oder wenn der Plan gerade nicht lesbar ist: nur „Heute“, ohne Umschalter', async () => {
@@ -1289,6 +1352,45 @@ describe('O5: Gruppen umhängen und anlegen', () => {
     // Die Seite steht noch (kein Fehler für alles), und Rückgängig ist da
     expect(knopf('Rückgängig')).toBeTruthy();
   });
+
+  it('Untergruppe angelegt, während die Mitglieder noch laden: Ihre Mitglieder werden danach geholt', async () => {
+    let fertig: (d: MitgliederDaten) => void = () => {};
+    mitgliederLaden.mockReturnValueOnce(new Promise((r) => (fertig = r)));
+    const mitNeuer = start({ gruppen: [...GRUPPEN, g(300, 'Kamera')] });
+    laden.mockResolvedValueOnce(start()).mockResolvedValue(mitNeuer);
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(zeile('Technik'));
+    fireEvent.click(knopf('＋ Untergruppe anlegen'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Kamera' },
+    });
+    fireEvent.click(knopf('Anlegen'));
+    await screen.findByText('„Kamera“ ist angelegt.');
+    expect(mitgliederLaden).toHaveBeenCalledTimes(1);
+    act(() => fertig(MITGLIEDER));
+    await vi.waitFor(() => expect(mitgliederLaden).toHaveBeenLastCalledWith([300]));
+  });
+
+  it('… und auch, wenn das erste Laden fertig wird, während die Struktur gerade neu gelesen wird', async () => {
+    let fertig: (d: MitgliederDaten) => void = () => {};
+    mitgliederLaden.mockReturnValueOnce(new Promise((r) => (fertig = r)));
+    let strukturDa: (s: Start) => void = () => {};
+    laden.mockResolvedValueOnce(start()).mockReturnValueOnce(new Promise((r) => (strukturDa = r)));
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(zeile('Technik'));
+    fireEvent.click(knopf('＋ Untergruppe anlegen'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Kamera' },
+    });
+    fireEvent.click(knopf('Anlegen'));
+    await vi.waitFor(() => expect(laden).toHaveBeenCalledTimes(2));
+    await act(async () => fertig(MITGLIEDER));
+    expect(mitgliederLaden).toHaveBeenCalledTimes(1);
+    await act(async () => strukturDa(start({ gruppen: [...GRUPPEN, g(300, 'Kamera')] })));
+    await vi.waitFor(() => expect(mitgliederLaden).toHaveBeenLastCalledWith([300]));
+  });
 });
 
 describe('O6: Leitung und Mitglieder', () => {
@@ -1317,6 +1419,56 @@ describe('O6: Leitung und Mitglieder', () => {
     expect(knopf('Rolle von Carl Clau')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Carl Clau austragen' })).toBeNull();
     expect(vi.mocked(ladeGruppenRechte)).toHaveBeenCalledWith(7);
+  });
+
+  it('eine langsame Antwort von „Erneut versuchen“ stellt nicht die alte Liste wieder her', async () => {
+    cm.m.set(3, { rolleId: 15, status: 'active', ende: null });
+    await technikOeffnen();
+    // „Erneut versuchen“ (Café) läuft noch …
+    let spaet: (d: MitgliederDaten) => void = () => {};
+    mitgliederLaden.mockReturnValueOnce(new Promise((r) => (spaet = r)));
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen', hidden: true }));
+    // … währenddessen wird Carl aus Technik ausgetragen, ChurchTools liefert die Gruppe ohne ihn.
+    const je = new Map(MITGLIEDER.je);
+    const technik = je.get(7)!;
+    if (technik.art !== 'sichtbar') throw new Error('Testdaten');
+    mitgliederLaden.mockResolvedValueOnce({
+      je: new Map([
+        [7, { ...technik, mitglieder: technik.mitglieder.filter((m) => m.personId !== 3) }],
+      ]),
+      personen: new Map(),
+    });
+    fireEvent.click(knopf('Carl Clau austragen'));
+    fireEvent.click(knopf('Austragen'));
+    await screen.findByRole('button', { name: 'Rückgängig' });
+    expect(screen.queryByRole('button', { name: 'Rolle von Carl Clau' })).toBeNull();
+    await act(async () => {
+      spaet({ je: new Map([[47, { art: 'verborgen' }]]), personen: new Map() });
+      await Promise.resolve();
+    });
+    // Die übrigen stehen noch da, nur Carl nicht.
+    expect(knopf('Rolle von Alwin Friesen')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rolle von Carl Clau' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen', hidden: true })).toBeNull();
+  });
+
+  it('nicht bekannte Rolle: das Feld zeigt sie als „(jetzt)“ statt der ersten der Liste', async () => {
+    const je = new Map(MITGLIEDER.je);
+    const technik = je.get(7)!;
+    if (technik.art !== 'sichtbar') throw new Error('Testdaten');
+    je.set(7, {
+      ...technik,
+      mitglieder: technik.mitglieder.map((m) => (m.personId === 3 ? { ...m, rolleId: 999 } : m)),
+    });
+    mitgliederLaden.mockResolvedValue({ ...MITGLIEDER, je });
+    await technikOeffnen();
+    fireEvent.click(knopf('Rolle von Carl Clau'));
+    const feld = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Rolle' });
+    expect(feld.selectedOptions[0].textContent).toBe('unbekannte Rolle (jetzt)');
+    expect(feld.selectedOptions[0].disabled).toBe(true);
+    expect((knopf('Ändern') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(feld, { target: { value: '16' } });
+    expect((knopf('Ändern') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('nur Mitglied: keine Knöpfe; Rechte nicht ladbar → Hinweis, Knöpfe bleiben zu', async () => {
@@ -1379,7 +1531,7 @@ describe('O6: Leitung und Mitglieder', () => {
     ).toBeTruthy();
     expect(cm.m.get(5)).toEqual({ rolleId: 15, status: 'active', ende: null });
     // nur DIESE Gruppe neu laden, nicht alle
-    expect(vi.mocked(gruppenNachladen)).toHaveBeenLastCalledWith(expect.anything(), [7]);
+    expect(mitgliederLaden).toHaveBeenLastCalledWith([7]);
     fireEvent.click(knopf('Rückgängig'));
     await screen.findByText('Rückgängig gemacht.');
     expect(cm.log.at(-1)).toBe('entfernen 5');
@@ -1815,6 +1967,27 @@ describe('O7b-7: Was das Organigramm für alle zeigt', () => {
     fireEvent.click(within(hinweis).getByRole('button', { name: 'Erneut versuchen' }));
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Infos' })).toBeNull());
     expect(screen.queryByText(/ließ sich gerade nicht laden/)).toBeNull();
+  });
+
+  it('gespeichert, aber nicht lesbar: sagt genau das – und Personen bleiben für andere ohne Namen', async () => {
+    sichtbarkeitLaden.mockResolvedValue({ ok: false, grund: 'unlesbar', version: 4 });
+    const { unmount } = render(<App />);
+    await screen.findByRole('region', { name: 'Infos' });
+    expect(
+      screen.getByText(/ist gespeichert, aber diese Fassung der Erweiterung kann es nicht lesen/)
+        .textContent,
+    ).toContain('Bitte die neueste Fassung der Erweiterung installieren');
+    // Im Fenster: Speichern ersetzt den unlesbaren Wert – mit dessen Version, sonst käme ein falscher Konflikt.
+    fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.getByText(/lässt sich nicht lesen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() =>
+      expect(sichtbarkeitSpeichern).toHaveBeenCalledWith(expect.anything(), expect.anything(), 4),
+    );
+    unmount();
+    laden.mockResolvedValue(start({ rechte: rechte() }));
+    render(<App />);
+    expect(await screen.findByText(/Personen vorsichtshalber ohne Namen/)).toBeTruthy();
   });
 
   it('„Einstellungen“ gibt es nur für Gruppen-Admins', async () => {
@@ -2884,7 +3057,7 @@ describe('O9-2: Reiter „Kinder & Jugend“', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Kinder & Jugend' }));
     expect(await screen.findByRole('heading', { name: 'Übersicht' })).toBeTruthy();
     expect(
-      screen.getByText(`4 Kinder und Jugendliche · 1 wechseln · 1 ohne Geburtstag`, {
+      screen.getByText(`4 Kinder und Jugendliche · 1 wechselt · 1 ohne Geburtstag`, {
         exact: false,
       }),
     ).toBeTruthy();

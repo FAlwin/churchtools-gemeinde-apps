@@ -100,7 +100,7 @@ describe('Zustand je Person (zugangZustand)', () => {
     expect(zugangRelevant({ einladungGruppe: 899 })).toBe(true);
   });
 
-  it('wer in der Einladungsgruppe „möchte“: aktive Mitglieder, ohne Leitung und ohne Wartende', () => {
+  it('wer in der Einladungsgruppe „möchte“: aktive Mitglieder, ohne Leitung, Wartende und Beendete', () => {
     const ids = moechteZugangIds(
       [
         { personId: 1, groupTypeRoleId: 32, groupMemberStatus: 'active' },
@@ -108,6 +108,12 @@ describe('Zustand je Person (zugangZustand)', () => {
         { personId: 3, groupTypeRoleId: 35, groupMemberStatus: 'active' },
         { personId: 4, groupTypeRoleId: 32, groupMemberStatus: 'requested' },
         { groupTypeRoleId: 32, groupMemberStatus: 'active' },
+        {
+          personId: 5,
+          groupTypeRoleId: 32,
+          groupMemberStatus: 'active',
+          memberEndDate: '2026-10-20',
+        },
       ],
       new Set([35]),
     );

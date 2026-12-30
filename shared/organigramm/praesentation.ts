@@ -12,7 +12,7 @@
  * nur dann darf die Oberfläche bei null Personen „gesucht“ sagen, sonst „nicht sichtbar“.
  * „Neue Gliederung“ (O7-4): derselbe Aufbau aus dem Plan – `planAlsBaum` liefert die Knoten, hier wird nichts nachgebaut.
  */
-import { nachfahren, type Knoten } from './gruppen';
+import { direkteGruppen, nachfahren, type Knoten } from './gruppen';
 import { rollenRang, type Mitglied, type Rolle } from './mitglieder';
 import {
   gezeigtePersonen,
@@ -79,7 +79,7 @@ export interface Praesentation {
   bereiche: PBereich[];
   /** Wie viele davon echte Bereiche sind – ein Kasten für eine unsichtbare Obergruppe (`verborgen`) ist keiner. */
   echteBereiche: number;
-  /** Gruppen direkt unter den Bereichen, zusammengezählt. */
+  /** Gruppen direkt unter den Bereichen, jede einmal (auch wenn sie unter zwei Bereichen steht). */
   gruppen: number;
   /** Personen in allen Bereichen, jede einmal. */
   personen: number;
@@ -154,7 +154,8 @@ export function praesentationAus(
   return {
     bereiche,
     echteBereiche: bereiche.filter((b) => !b.knoten.verborgen).length,
-    gruppen: bereiche.reduce((n, b) => n + b.knoten.kinder.length, 0),
+    gruppen: new Set(bereiche.flatMap((b) => direkteGruppen(b.knoten).map((k) => k.gruppe.id)))
+      .size,
     personen: alle.size,
   };
 }

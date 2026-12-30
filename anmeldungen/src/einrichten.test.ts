@@ -29,6 +29,7 @@ import {
   anmeldenVorbereiten,
   anmeldeBedingungen,
   leitungsKandidaten,
+  leitungVon,
   logoEntfernen,
   logoHochladen,
   logoListe,
@@ -147,6 +148,7 @@ let aufrufe: string[];
 /** Mitglieder je Gruppe; `403`/`502` = so antwortet ChurchTools auf `/members`. */
 interface Mitglied {
   groupMemberStatus: string;
+  memberEndDate?: string | null;
   personId?: number;
   groupTypeRoleId?: number;
   person?: { domainAttributes?: { firstName?: string; lastName?: string } };
@@ -290,6 +292,8 @@ function ct() {
         personId: Number(r[2]),
         groupTypeRoleId: Number(body.groupTypeRoleId),
         groupMemberStatus: String(body.groupMemberStatus),
+        // Nicht Geschicktes bleibt stehen (gemessen) – auch das Enddatum.
+        ...('memberEndDate' in body ? { memberEndDate: body.memberEndDate as string | null } : {}),
         person: da?.person ?? { domainAttributes: { firstName: `P${r[2]}`, lastName: 'Test' } },
       };
       if (!schlucken.has('LEITUNG'))
@@ -772,6 +776,36 @@ describe('kopiereVeranstaltung', () => {
   });
 });
 
+describe('Kopie einer Veranstaltung mit „höchstens … Anmeldungen“ (G3)', () => {
+  const volle = async (personen: number | null) => {
+    const id = await legeVeranstaltungAn({
+      name: 'Voll',
+      teamId: 7,
+      artId: 5,
+      vorlage: 'freizeit',
+    });
+    await aendereEinstellungen(id, (e) => ({ ...e, begrenzung: { anmeldungen: 20, personen } }));
+    // In ChurchTools steht die Sperrzahl.
+    gruppen.get(id)!.settings.maxMembers = 20;
+    return id;
+  };
+
+  it('beginnt mit der eigenen Grenze, nie mit der Sperrzahl', async () => {
+    for (const personen of [null, 60]) {
+      const kopie = await kopiereVeranstaltung(await volle(personen), 'Neu');
+      expect(gruppen.get(kopie)!.settings.maxMembers).toBe(personen);
+      expect((await einstellungenVon(kopie)).begrenzung).toEqual({ anmeldungen: 20, personen });
+    }
+  });
+
+  it('nach Personen begrenzt: Die Grenze kommt aus der Vorlage', async () => {
+    const id = await legeVeranstaltungAn({ name: 'P', teamId: 7, artId: 5, vorlage: 'einfach' });
+    gruppen.get(id)!.settings.maxMembers = 30;
+    const kopie = await kopiereVeranstaltung(id, 'Neu');
+    expect(gruppen.get(kopie)!.settings.maxMembers).toBe(30);
+  });
+});
+
 describe('Standard-Mail von ChurchTools (Sicherheit 15.12.2026)', () => {
   it('übernimmt ChurchTools das Abschalten beim Anlegen nicht → Fehler statt eines stillen „aus“', async () => {
     schlucken.add('STANDARDMAIL');
@@ -1029,6 +1063,7 @@ describe('Preise und Bezahlung (A4)', () => {
       person('active', 'AAAAAA', null),
       person('waiting', 'BBBBBB', '4-Bett'), // nur Warteliste → kein Zimmer
       person('active', 'CCCCCC', '2-Bett'),
+      { ...person('active', 'DDDDDD', '2-Bett'), memberEndDate: '2026-10-20' }, // beendet → Zimmer wieder frei
       { groupMemberStatus: 'active', fields: [] }, // Leitung
     ]);
     expect(await belegungNachziehen(id)).toBe(true);
@@ -2094,6 +2129,49 @@ describe('Anmelden vorbereiten (A6-2, #548)', () => {
       [1, 35],
       [4, 35],
     ]);
+  });
+
+  it('Leitung, deren Mitgliedschaft beendet ist: Das Enddatum wird geleert – sonst wäre sie gleich wieder draußen', async () => {
+    const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
+    mitglieder.set(id, [
+      {
+        personId: 4,
+        groupTypeRoleId: 35,
+        groupMemberStatus: 'active',
+        memberEndDate: '2026-10-20',
+      },
+    ]);
+    expect(await leitungVon(id)).toEqual([]);
+    await anmeldenVorbereiten(id, [4], V);
+    expect(mitglieder.get(id)).toMatchObject([{ personId: 4, memberEndDate: null }]);
+    expect(await leitungVon(id)).toEqual([4]);
+  });
+
+  it('bleibt das Enddatum der Leitung stehen → Fehler statt „freigegeben“', async () => {
+    const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
+    mitglieder.set(id, [
+      {
+        personId: 4,
+        groupTypeRoleId: 35,
+        groupMemberStatus: 'active',
+        memberEndDate: '2026-10-20',
+      },
+    ]);
+    schlucken.add('LEITUNG');
+    await expect(anmeldenVorbereiten(id, [4], V)).rejects.toThrow(/Leitung/);
+  });
+
+  it('Leitungs-Kandidaten: Beendete im Team fehlen, eine beendete Leitung ist nicht vorgewählt', async () => {
+    const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
+    const m = (personId: number, vor: string, mehr: Partial<Mitglied> = {}): Mitglied => ({
+      personId,
+      groupMemberStatus: 'active',
+      person: { domainAttributes: { firstName: vor, lastName: 'T' } },
+      ...mehr,
+    });
+    mitglieder.set(7, [m(4, 'Bea'), m(5, 'Cleo', { memberEndDate: '2026-10-20' })]);
+    mitglieder.set(id, [m(4, 'Bea', { groupTypeRoleId: 35, memberEndDate: '2026-10-20' })]);
+    expect(await leitungsKandidaten(id)).toEqual([{ personId: 4, name: 'Bea T', leitung: false }]);
   });
 
   it('ohne Leitung → abgelehnt, bevor etwas geschrieben wird', async () => {

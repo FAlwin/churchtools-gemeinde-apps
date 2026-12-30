@@ -37,6 +37,10 @@ describe('„Nach Updates suchen“', () => {
     expect(text).not.toContain('neueste');
   });
 
+  it('noch beim Laden: das steht da, nicht „neueste Version“', async () => {
+    expect(await suche('laedt')).toContain('wird noch geladen');
+  });
+
   it('erschienen, aber auf dem Server noch nicht eingespielt: das steht da', async () => {
     update = { available: true, latest: '9.9.9', url: null };
     expect(await suche('aktuell')).toContain('Version 9.9.9 ist erschienen');

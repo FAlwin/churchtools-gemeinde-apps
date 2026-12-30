@@ -94,13 +94,20 @@ Fehler stehen als Satz im Fenster, mit „Erneut versuchen“. Eine schon gezeig
    bleibt.
 4. Netz an, **Erneut versuchen**: Ihre Ebenen erscheinen.
 5. Zurück zu den Personen, eine Person antippen und das Fenster **sofort schließen**: Danach springt nichts um.
+6. Notizen einer Person ansehen, dann über „Andere Person“ eine zweite antippen und das Fenster **ohne Wahl** einer
+   Ebene schließen: Es bleiben vollständig die Notizen und die Ansicht der ersten.
+7. Lässt sich eine einzelne teilende Person gerade nicht lesen (ChurchTools bremst), steht „Nicht alle geteilten Notizen
+   konnten geladen werden.“ mit „Erneut versuchen“ – nie „teilt niemand“. Von Hand schwer herzustellen, automatisiert
+   geprüft.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/components/SharersSheet.tsx`, `client/src/services/teamNotes.ts`
+- **Betrifft:** `client/src/hooks/useTeamNotesImport.ts`, `client/src/components/SharersSheet.tsx`, `client/src/services/teamNotes.ts`, `shared/ct/teilen.ts`, `server/src/services/ctTeilenServer.ts`
 - **Automatisiert:** ja – `client/src/hooks/useTeamNotesImport.test.ts`, `client/src/components/SharersSheet.test.tsx`,
-  `client/src/services/teamNotes.spiegel.test.ts`
+  `client/src/services/teamNotes.spiegel.test.ts`,
+  `client/src/hooks/useTeamNotesImport.spiegel.test.ts`, `client/src/services/ctTeilen.test.ts`,
+  `server/src/services/ctTeilenServer.test.ts`
 - **Historie:** –
 
 </details>
@@ -470,12 +477,15 @@ neue Versionsnummer.
 1. Nach einem Release die App öffnen (oder offen lassen).
 2. Im Hinweis unten auf **Jetzt laden** tippen.
 3. Unten auf **Einstellungen** und ganz unten die Versionsnummer ansehen.
+4. Beim nächsten Release: App offen lassen, kurz in eine andere App und zurück, etwas warten → der Hinweis kommt von
+   selbst. **Später** tippen, dann **Einstellungen** → **Nach Updates suchen**: „Neue Version gefunden“, der Hinweis ist
+   wieder da, **Jetzt laden** lädt die neue Version.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
-- **Betrifft:** `client/src/hooks/useUpdateCheck.ts`, `client/src/components/UpdateBanner.tsx`, `server/src/services/updateCheck.ts`
-- **Automatisiert:** teilweise – `server/src/services/updateCheck.test.ts`
+- **Betrifft:** `client/src/hooks/useUpdateCheck.ts`, `client/src/hooks/useSwUpdate.tsx`, `client/src/components/UpdateBanner.tsx`, `server/src/services/updateCheck.ts`
+- **Automatisiert:** teilweise – `server/src/services/updateCheck.test.ts`, `client/src/hooks/useSwUpdate.test.tsx`
 - **Historie:** –
 
 </details>

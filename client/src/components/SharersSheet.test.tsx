@@ -33,6 +33,7 @@ function setup(
     laedtPerson?: number | null;
     personFehler?: { id: number; name: string } | null;
     arrangementName?: (id: number | null) => string | null;
+    unvollstaendig?: boolean;
   } = {},
 ) {
   const handlers = {
@@ -46,6 +47,7 @@ function setup(
     <SharersSheet
       songTitle="Testlied"
       stand={over.stand ?? 'da'}
+      unvollstaendig={over.unvollstaendig}
       laedtPerson={over.laedtPerson ?? null}
       personFehler={over.personFehler ?? null}
       sharers={over.sharers ?? [{ ...PERSON, songs: [7] }]}
@@ -194,5 +196,28 @@ describe('SharersSheet – Stufe 2: Ebene wählen', () => {
   it('der Titel nennt die Person, sobald eine gewählt ist', () => {
     setup({ pickerPerson: PERSON });
     expect(screen.getByText('Notizen von Anna')).toBeTruthy();
+  });
+});
+
+describe('SharersSheet – nicht alle Ablagen lesbar', () => {
+  const satz = 'Nicht alle geteilten Notizen konnten geladen werden.';
+
+  it('sagt es statt „teilt niemand“ und lädt auf „Erneut versuchen“ neu', () => {
+    const h = setup({ sharers: [], unvollstaendig: true });
+    expect(screen.getByRole('alert').textContent).toContain(satz);
+    expect(screen.queryByText(/teilt niemand/)).toBeNull();
+    screen.getByText('Erneut versuchen').click();
+    expect(h.onErneut).toHaveBeenCalledTimes(1);
+  });
+
+  it('zeigt die lesbaren Personen weiter', () => {
+    setup({ unvollstaendig: true });
+    expect(screen.getByText('Anna')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toContain(satz);
+  });
+
+  it('scheitert die ganze Liste, steht nur dieser eine Satz', () => {
+    setup({ unvollstaendig: true, stand: 'fehler' });
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
   });
 });

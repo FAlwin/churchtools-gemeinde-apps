@@ -23,6 +23,7 @@ import { ApiError, Entzogen, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
 import { mitgliedAendern, mitgliedAnlegen, mitgliedEntfernen } from '@ui/ct/mitglieder';
 import { ctId } from '@shared/ct/ctId';
+import { istAktiveMitgliedschaft, wiederOffen } from '@shared/ct/gruppen';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { gruppenartRollen, gruppenartSuchen, type CtPort } from '@shared/ct/gruppenart';
 import {
@@ -122,7 +123,7 @@ function gruppenDerArt(typId: number): Promise<GruppeRoh[]> {
 }
 
 const istLeitung = (m: MitgliedRoh, leiterRolle: number | null) =>
-  leiterRolle !== null && m.groupTypeRoleId === leiterRolle && m.groupMemberStatus === 'active';
+  leiterRolle !== null && m.groupTypeRoleId === leiterRolle && istAktiveMitgliedschaft(m);
 
 /** Die Vertrauenspersonen (aktive Leiter) einer Gruppe; `null` bei 403 – alles andere wirft. */
 async function vertrauenspersonen(
@@ -528,6 +529,7 @@ async function leitungSichern(
     await (m ? mitgliedAendern : mitgliedAnlegen)(id, personId, {
       groupTypeRoleId: leiterRolle,
       groupMemberStatus: 'active',
+      ...wiederOffen(m),
     });
   }
   for (const personId of entfernen)

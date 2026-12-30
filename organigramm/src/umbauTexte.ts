@@ -1,4 +1,8 @@
+import { listeAuf } from '@shared/organigramm/einrichtungStand';
 import type { PlanGruppe, Ref, Schritt } from '@shared/organigramm/plan';
+
+/** Von einer Obergruppe, die man nicht sehen darf, kann die Erweiterung nicht lösen – das soll dort stehen. */
+const VERBORGEN = ' · bleibt auch unter einer Gruppe, die du nicht sehen kannst';
 
 /**
  * **Was ein Umbau-Schritt sagt** (O7-3, Entwurf `o7-plan-v1`): Titel, darunter wo bzw. worauf er wartet. Namen von
@@ -19,9 +23,11 @@ export function schrittText(
   const warten =
     s.wartetAuf !== null
       ? `wartet auf „${name(s.wartetAuf)}“ (Schritt oben)`
-      : s.art === 'arch' && !s.erledigt && s.untergruppen.length > 0
-        ? `wartet: erst ${s.untergruppen.map((u) => `„${heuteName(u)}“`).join(', ')} woanders einhängen`
-        : null;
+      : (s.art === 'neu' || s.art === 'um') && s.zielFehlt
+        ? 'geht nicht: Die Obergruppe aus dem Plan gibt es nicht mehr – im Plan eine andere wählen'
+        : s.art === 'arch' && !s.erledigt && s.untergruppen.length > 0
+          ? `wartet: erst ${s.untergruppen.map((u) => `„${heuteName(u)}“`).join(', ')} woanders einhängen`
+          : null;
   if (s.erledigt) {
     // Erledigt: ChurchTools sieht schon so aus – „vorher“ ist dann nicht mehr bekannt, also in der Vergangenheit.
     switch (s.art) {
@@ -40,7 +46,7 @@ export function schrittText(
       case 'um':
         return {
           titel: `„${heuteName(s.id)}“ umgehängt`,
-          wo: s.eltern === null ? 'jetzt eigener Bereich' : `jetzt unter ${ort(s.eltern)}`,
+          wo: `${s.eltern === null ? 'jetzt eigener Bereich' : `jetzt unter ${ort(s.eltern)}`}${s.verborgen ? VERBORGEN : ''}`,
         };
       case 'name':
         return { titel: `umbenannt in „${s.name}“`, wo: '' };
@@ -60,12 +66,13 @@ export function schrittText(
           `${typName(s.typId)} · ${s.eltern === null ? 'als eigener Bereich' : `unter ${ort(s.eltern)}`}`,
       };
     case 'um': {
-      const vorher = nach.get(s.id)?.heute?.eltern ?? null;
+      // Hängt sie schon (auch) unter dem Ziel, bleibt sie dort – gelöst wird nur von den anderen.
+      const weg = s.vorher.filter((v) => v !== s.eltern);
+      const von =
+        weg.length === 0 ? 'eigener Bereich' : listeAuf(weg.map((v) => `„${heuteName(v)}“`));
       return {
         titel: `„${heuteName(s.id)}“ umhängen`,
-        wo:
-          warten ??
-          `von ${vorher === null ? 'eigener Bereich' : `„${heuteName(vorher)}“`} nach ${ort(s.eltern)}`,
+        wo: warten ?? `von ${von} nach ${ort(s.eltern)}${s.verborgen ? VERBORGEN : ''}`,
       };
     }
     case 'name':

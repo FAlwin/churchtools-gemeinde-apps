@@ -41,6 +41,8 @@ export interface ProtokollTeilenProps {
   /** Das Protokoll – im Editor der Stand im Editor, auch wenn er noch nicht gespeichert ist. */
   dokument: readonly Block[];
   aufgaben: readonly Aufgabe[];
+  /** Block-IDs der vertagten Tagesordnungspunkte – im PDF „(vertagt)“. */
+  vertagt?: ReadonlySet<string>;
   /** Die freigegebenen Protokolle der Gruppe (für „Letztes Protokoll“). */
   protokolle: readonly Sitzung[];
   /** Beginn der nächsten Sitzung (ISO) – `null`, wenn keine festgelegt ist. */
@@ -106,6 +108,7 @@ function BlattFenster({
   kopf,
   dokument,
   aufgaben,
+  vertagt,
   protokolle,
   naechste,
   zeitzone,
@@ -129,6 +132,7 @@ function BlattFenster({
         kopf,
         dokument,
         aufgaben,
+        vertagt,
         themenreihen,
         name: nameAusListe(daten.mitglieder, { person: ich.person, name: ich.name }),
         heute: heuteImKalender(),
@@ -147,6 +151,7 @@ function BlattFenster({
       kopf,
       dokument,
       aufgaben,
+      vertagt,
       themenreihen,
       protokolle,
       naechste,

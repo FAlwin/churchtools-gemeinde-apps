@@ -137,11 +137,20 @@ export function startDokument(vorlage: Vorlage, neueId: () => string): Block[] {
 
 /**
  * **„Wie letztes Mal“** – dieselben Tagesordnungspunkte und festen Verweise, aber ohne die Notizen, Beschlüsse,
- * Aufgaben und Termine der letzten Sitzung (die gehören zu ihr; offene Aufgaben erscheinen über den Verweis).
+ * Aufgaben und Termine der letzten Sitzung (die gehören zu ihr; offene Aufgaben erscheinen über den Verweis). Punkte, die
+ * dort vertagt wurden (`vertagt`, Block-IDs), fallen samt Abschnitt weg – sie kommen als Vorschlag und stünden sonst doppelt.
  */
-export function wieLetztesMal(letztes: readonly Block[], neueId: () => string): Block[] {
+export function wieLetztesMal(
+  letztes: readonly Block[],
+  neueId: () => string,
+  vertagt: ReadonlySet<string> = new Set(),
+): Block[] {
+  let weg = false;
   const behalten = letztes
-    .filter((b) => punktEbene(b) === 0 || b.type === BLOCK.verweis)
+    .filter((b) => {
+      if (punktEbene(b) === 0) weg = vertagt.has(b.id);
+      return !weg && (punktEbene(b) === 0 || b.type === BLOCK.verweis);
+    })
     .map((b) => ({
       id: b.id,
       type: b.type,

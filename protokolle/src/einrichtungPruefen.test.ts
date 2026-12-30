@@ -134,6 +134,8 @@ describe('gruppenPruefen', () => {
         rechte: 1,
       },
     ]);
+    // Ein Hinweis ist kein Urteil: Die Gruppe stimmt trotzdem.
+    expect(p.gruppen.flatMap((g) => [...g.abweichungen, ...g.ungeprueft])).toEqual([]);
     statt((pfad) =>
       pfad === `/permissions/group_role/${TEILNEHMER}` ? json(200, { data: {} }) : null,
     );

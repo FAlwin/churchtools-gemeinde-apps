@@ -318,7 +318,7 @@ function Jahresband({ jahr, phase }: { jahr: Wechseljahr; phase: Phase }) {
   return (
     <section className={styles.jahr} aria-label="Ablauf im Jahr">
       <div className={phase === 'angekuendigt' ? styles.jetzt : undefined}>
-        <b>Angekündigt</b>
+        <b>{phase === 'ruhig' ? 'Ankündigung' : 'Angekündigt'}</b>
         <span>
           {phase === 'ruhig' ? 'am' : 'seit'} {tagPunkt(jahr.ankuendigung)}
         </span>

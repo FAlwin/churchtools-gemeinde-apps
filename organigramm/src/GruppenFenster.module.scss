@@ -123,6 +123,11 @@
   }
 }
 
+// Darunter die Trennlinie des nächsten Abschnitts – ohne Abstand klebte „＋ Person aufnehmen“ daran.
+.dazu + .abschnitt {
+  margin-top: 8px;
+}
+
 .schritt {
   padding: 10px 0;
   border-top: 1px solid var(--hair);

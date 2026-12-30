@@ -1,7 +1,12 @@
 import type { ChordProSection, SetlistSong, SongDocument } from '@shared/types/index';
 import type { SongSettings } from './chartSettings';
 import { parseChordPro } from '@shared/lieder/chordpro';
-import { availableVersions, notierteTonart, type ResolvedVersion } from './songVersions';
+import {
+  availableVersions,
+  klingendeTonart,
+  notierteTonart,
+  type ResolvedVersion,
+} from './songVersions';
 import { shiftKey } from '@shared/lieder/transpose';
 import { chordproVorlage } from '@ui/lied/liedFormular';
 
@@ -59,7 +64,7 @@ export interface ActiveSongView {
 }
 
 export function deriveActiveSongView(song: SetlistSong, set: SongSettings): ActiveSongView {
-  const curKey = set.key || song.targetKey;
+  const curKey = klingendeTonart(song, set.versionKey, set.key);
   const shapeKey = shiftKey(curKey, -set.capo);
 
   const versions = availableVersions(song);

@@ -13,6 +13,10 @@ import {
   akkordLesen,
   akkordTeile,
   tonartAkkorde,
+  mitB,
+  tonartFuersBlatt,
+  GAENGIG_DUR,
+  GAENGIG_MOLL,
 } from './transpose';
 
 describe('transposeChord', () => {
@@ -281,5 +285,71 @@ describe('inTonartUmschreiben (#1235)', () => {
       false,
       false,
     ]);
+  });
+});
+
+/** Schreibweise mit b (30.12.2026): Transponierte Blätter schrieben immer Kreuze – Ziel Eb ergab D#, G#, A#. */
+describe('Schreibweise mit b', () => {
+  it('F, Bb, Eb, Ab, Db, Gb und die Moll-Parallelen mit b, alle anderen mit Kreuz', () => {
+    for (const k of ['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb', 'Dm', 'Gm', 'Cm', 'Fm', 'Bbm', 'Ebm'])
+      expect(mitB(k), k).toBe(true);
+    for (const k of [
+      'C',
+      'G',
+      'D',
+      'A',
+      'E',
+      'B',
+      'F#',
+      'Am',
+      'Em',
+      'Bm',
+      'F#m',
+      'C#m',
+      'G#m',
+      'D#m',
+    ])
+      expect(mitB(k), k).toBe(false);
+    for (const k of ['', '?', 'H7']) expect(mitB(k), k).toBe(false);
+  });
+
+  it('die Akkord-Leiste schreibt nach derselben Regel', () => {
+    for (const k of [...GAENGIG_DUR, ...GAENGIG_MOLL, 'Gb', 'Ebm'])
+      expect(
+        tonartAkkorde(k).some((a) => /^[A-G]b/.test(a)),
+        k,
+      ).toBe(mitB(k));
+  });
+
+  it('shiftKey nennt die gängige Tonart; F#/Gb und D#m/Ebm nach der Ausgangstonart', () => {
+    expect(['C', 'G', 'F', 'A'].map((k) => shiftKey(k, 3))).toEqual(['Eb', 'Bb', 'Ab', 'C']);
+    expect([shiftKey('Am', 1), shiftKey('Am', 6), shiftKey('Am', -4)]).toEqual([
+      'Bbm',
+      'D#m',
+      'Fm',
+    ]);
+    expect([shiftKey('F', 1), shiftKey('G', -1), shiftKey('Dm', 1)]).toEqual(['Gb', 'F#', 'Ebm']);
+    expect(shiftKey('A#', 0)).toBe('A#');
+  });
+
+  it('gleicheTonart vergleicht den Ton, nicht die Schreibweise', () => {
+    expect([
+      gleicheTonart('Eb', 'D#'),
+      gleicheTonart('Ebm', 'D#m'),
+      gleicheTonart('Gb', 'F#'),
+    ]).toEqual([true, true, true]);
+    expect([gleicheTonart('Eb', 'Ebm'), gleicheTonart('E', 'Eb')]).toEqual([false, false]);
+  });
+
+  it('tonartFuersBlatt: D# heißt Eb – außer der Text steht selbst in D#', () => {
+    expect(['D#', 'G#', 'A#', 'A#m'].map((k) => tonartFuersBlatt(k, 'G'))).toEqual([
+      'Eb',
+      'Ab',
+      'Bb',
+      'Bbm',
+    ]);
+    for (const k of ['F#', 'Gb', 'C#', 'Db', 'D#m', 'Ebm', 'G'])
+      expect(tonartFuersBlatt(k, 'G')).toBe(k);
+    expect(tonartFuersBlatt('D#', 'D#')).toBe('D#');
   });
 });

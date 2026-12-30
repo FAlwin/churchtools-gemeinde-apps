@@ -107,15 +107,16 @@ describe('PdfPreview – Tonart im Kopf beim Transponieren', () => {
   it.each([
     ['Dur', 'G', 2, 'A'],
     ['Moll', 'Am', 2, 'Bm'],
-    ['b-Tonart, wie die Akkorde mit Kreuz', 'Bb', 1, 'B'],
+    ['aus Bb wird B', 'Bb', 1, 'B'],
     ['abwärts', 'G', -2, 'F'],
-    ['Halbton mit Kreuz', 'G', 1, 'G#'],
+    ['Halbton mit b', 'G', 1, 'Ab'],
+    ['b-Tonart bleibt mit b', 'F', 1, 'Gb'],
   ])('%s: {key: %s} um %i → %s', (_name, key, semitones, ziel) => {
     const o = optionenFuer(`{key: ${key}}\n[${key}]Zeile`, semitones);
     expect(o.displayKey).toBe(ziel);
     expect(o.originalImKopf).toBe(key);
     // Dieselbe Schreibweise wie der Akkord darunter.
-    expect(o.displayKey).toBe(transposeChord(key, semitones));
+    expect(o.displayKey).toBe(transposeChord(key, semitones, !!o.mitB?.griff?.includes(0)));
   });
 
   it.each([

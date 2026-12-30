@@ -8,7 +8,8 @@ import {
 } from '@shared/lieder/chordpro';
 import { ablaufKuerzel as ablaufKuerzelVon } from '@shared/lieder/ablaufKuerzel';
 import { metaWerte } from '@shared/ct/chordproMeta';
-import { transposeChord } from '@shared/lieder/transpose';
+import { shiftKey, transposeChord } from '@shared/lieder/transpose';
+import type { MitB } from './schreibweise';
 import type { SetlistSong } from '@shared/types/index';
 import { akkordTeile, KLEIN_ANTEIL, type OhneKapo } from './ohneKapo';
 import { farbeRgb } from './blattFarben';
@@ -38,8 +39,8 @@ export interface ChordPdfOptions {
   fontPt?: number;
   /** Nur Text (Akkorde ausblenden). */
   lyricsOnly?: boolean;
-  /** Mit Flats statt Sharps spelling. */
-  flat?: boolean;
+  /** Wo die Akkorde mit b statt # stehen (`schreibweiseFuer`); fehlt es, überall mit Kreuz. */
+  mitB?: MitB;
   /** Zusätzlicher Halbton-Versatz je Abschnitts-Index (Issue #16). */
   sectionSemitones?: Record<number, number>;
   /** Anzuzeigende Tonart im Kopf (z. B. transponiert). Fällt auf targetKey/originalKey zurück. */
@@ -248,16 +249,16 @@ export function chartHead(song: Pick<SetlistSong, 'title' | 'author' | 'chordpro
  */
 export function kopfAngaben(
   song: Pick<SetlistSong, 'targetKey' | 'originalKey' | 'timeSig' | 'bpm'>,
-  opts: Pick<ChordPdfOptions, 'displayKey' | 'originalImKopf' | 'kapo' | 'flat'>,
+  opts: Pick<ChordPdfOptions, 'displayKey' | 'originalImKopf' | 'kapo'>,
 ): string[] {
-  const { displayKey, originalImKopf, kapo = 0, flat = false } = opts;
+  const { displayKey, originalImKopf, kapo = 0 } = opts;
   const headKey = displayKey || song.targetKey || song.originalKey || '';
   const teile: string[] = [];
   const original = originalImKopf ? ` (Original ${originalImKopf})` : '';
   if (headKey) teile.push(`Tonart ${headKey}${original}`);
   // Mit Kapo steht die KLINGENDE Tonart oben, die Akkorde aber gegriffen – der Kopf nennt deshalb beides (OS5):
   // „Tonart G · Kapo 2 (F)“. Ein Teil mehr in derselben Zeile – kein Zeilenvorschub mehr (`kopfHoehe.test.ts`).
-  if (headKey && kapo > 0) teile.push(`Kapo ${kapo} (${transposeChord(headKey, -kapo, flat)})`);
+  if (headKey && kapo > 0) teile.push(`Kapo ${kapo} (${shiftKey(headKey, -kapo)})`);
   if (song.timeSig) teile.push(`Takt ${song.timeSig}`);
   if (song.bpm) teile.push(`${song.bpm} BPM`);
   return teile;
@@ -331,7 +332,7 @@ export function generateChordPdf(
     cols: gewaehlteSpalten = 1,
     fontPt = 11,
     lyricsOnly = false,
-    flat = false,
+    mitB,
     sectionSemitones,
     logo,
     rolle = false,
@@ -1019,7 +1020,10 @@ export function generateChordPdf(
       if (teil > 0) y += UEBER_DEM_TEIL;
     }
     // Die Abschnitts-Transponierung hängt am Teil im ORIGINAL – auch wenn er im Flow wiederkehrt.
-    const secSemi = semitones + (sectionSemitones?.[sec.index] ?? 0);
+    const eigen = sectionSemitones?.[sec.index] ?? 0;
+    const secSemi = semitones + eigen;
+    const griffB = !!mitB?.griff?.includes(eigen);
+    const klingB = !!mitB?.kling?.includes(eigen);
 
     // Sektion vorab umbrechen + Gesamthöhe berechnen (Label + Zeilen/Leerzeilen).
     const blocks: ({ gap: true } | { rows: Pair[][] })[] = [];
@@ -1035,10 +1039,10 @@ export function generateChordPdf(
         rows = lyricRows(rawLine);
       } else {
         const pairs = parseLine(rawLine).map((p) => ({
-          chord: p.chord ? transposeChord(p.chord, secSemi, flat) : null,
+          chord: p.chord ? transposeChord(p.chord, secSemi, griffB) : null,
           text: p.text,
           // Klingend = gegriffen + Kapo (der Kapo ist in `semitones` schon abgezogen).
-          kling: mitKling && p.chord ? transposeChord(p.chord, secSemi + kapo, flat) : null,
+          kling: mitKling && p.chord ? transposeChord(p.chord, secSemi + kapo, klingB) : null,
         }));
         rows = wrapLine(pairs);
       }
@@ -1234,7 +1238,7 @@ const SETZT_DEN_SATZ: Record<keyof ChordPdfOptions, boolean> = {
   cols: true,
   fontPt: true,
   lyricsOnly: true,
-  flat: true, // ♭ statt ♯: andere Breite
+  mitB: true, // b statt #: andere Breite
   sectionSemitones: true,
   eigenerAblauf: true, // Reihenfolge und Zahl der Teile
   eigeneImBlatt: true, // eine schmale Zeile mehr zwischen den Teilen

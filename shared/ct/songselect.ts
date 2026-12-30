@@ -36,6 +36,7 @@ import { arrangementAus, type CtSchreiber } from './schreibKern';
 import type { CtVerwalter } from './liedVerwaltung';
 import { liedinfoBeimImport } from './liedinfoImport';
 import { liedtextZuChordPro } from '../lieder/liedtextBlatt';
+import { GAENGIG_DUR, GAENGIG_MOLL } from '../lieder/transpose';
 import { arrangementTonart, type CtArrangementFile, type CtSong } from './typen';
 
 /**
@@ -296,36 +297,6 @@ export function istCcliTonart(tonart: unknown): tonart is CcliTonart {
   return typeof tonart === 'string' && (CCLI_TONARTEN as readonly string[]).includes(tonart);
 }
 
-/** Die gängigen Tonarten, in der Reihenfolge der Tonleiter – die Auswahl im Fenster „Akkordblatt aus SongSelect“. */
-const GAENGIG_DUR: readonly CcliTonart[] = [
-  'C',
-  'Db',
-  'D',
-  'Eb',
-  'E',
-  'F',
-  'F#',
-  'G',
-  'Ab',
-  'A',
-  'Bb',
-  'B',
-];
-const GAENGIG_MOLL: readonly CcliTonart[] = [
-  'Cm',
-  'C#m',
-  'Dm',
-  'D#m',
-  'Em',
-  'Fm',
-  'F#m',
-  'Gm',
-  'G#m',
-  'Am',
-  'Bbm',
-  'Bm',
-];
-
 /** Ist es eine Moll-Tonart? (`Am`, `Bbm` … – in der Liste der erlaubten Tonarten endet Moll immer auf `m`.) */
 function istMoll(tonart: string): boolean {
   return tonart.endsWith('m');
@@ -338,7 +309,7 @@ function istMoll(tonart: string): boolean {
  */
 export function ccliTonartenAuswahl(vorgabe: string | null): CcliTonart[] {
   const moll = vorgabe !== null && istMoll(vorgabe);
-  const liste = [...(moll ? GAENGIG_MOLL : GAENGIG_DUR)];
+  const liste: CcliTonart[] = [...(moll ? GAENGIG_MOLL : GAENGIG_DUR)];
   if (istCcliTonart(vorgabe) && !liste.includes(vorgabe)) liste.push(vorgabe);
   return liste;
 }

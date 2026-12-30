@@ -346,3 +346,122 @@ describe('„Eigene Einträge auch im Blatt“ (24.12.2026)', () => {
     expect(loadSongPdfOpts(LIED).eigeneImBlatt).toBe(true);
   });
 });
+
+/**
+ * Schreibweise mit b (30.12.2026), geprüft an dem, was wirklich aufs Blatt geschrieben wird – über denselben Weg wie
+ * Bildschirm, Rolle, Teilen und Ablauf-PDF.
+ */
+describe('b-Tonarten mit b (Ziel Eb statt D#)', () => {
+  beforeEach(() => localStorage.clear());
+  const TEXT = '{comment: Vers 1}\n[G]a [C/E]b [D]c\n{comment: Chorus}\n[G]d [D/F#]e';
+  const lied = (over: Partial<SetlistSong> = {}) =>
+    song({ title: 'T', author: '', originalKey: 'G', targetKey: 'G', chordpro: TEXT, ...over });
+
+  /** Alle Akkorde des Blatts in Lesereihenfolge und die Kopfzeilen mit Tonart/Kapo. */
+  function blatt(s: SetlistSong, st: SongSettings) {
+    const d = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+    const texte: string[] = [];
+    const echt = d.text.bind(d);
+    vi.spyOn(d, 'text').mockImplementation(((t: string, ...rest: unknown[]) => {
+      texte.push(String(t));
+      return (echt as (...a: unknown[]) => jsPDF)(t, ...rest);
+    }) as typeof d.text);
+    generateChordPdf(s, pdfOptionsForSong(s, st), d);
+    return {
+      akkorde: texte.filter((t) => /^[A-G][#b]?(\/[A-G][#b]?)?$/.test(t)),
+      kopf: texte.filter((t) => /^(Tonart|Kapo) /.test(t)),
+    };
+  }
+
+  it.each(['Eb', 'D#'])('Ziel %s: Kopf und Akkorde mit b, auch der Bass', (key) => {
+    expect(blatt(lied(), settings({ key }))).toEqual({
+      akkorde: ['Eb', 'Ab/C', 'Bb', 'Eb', 'Bb/D'],
+      kopf: ['Tonart Eb'],
+    });
+    expect(blatt(lied({ targetKey: key }), settings()).akkorde[0]).toBe('Eb');
+  });
+
+  it('Gb bleibt Gb, F# bleibt F#', () => {
+    expect(blatt(lied(), settings({ key: 'Gb' })).akkorde.slice(0, 3)).toEqual([
+      'Gb',
+      'B/Eb',
+      'Db',
+    ]);
+    expect(blatt(lied(), settings({ key: 'F#' })).akkorde.slice(0, 3)).toEqual([
+      'F#',
+      'B/D#',
+      'C#',
+    ]);
+  });
+
+  it('0 Halbtöne: jeder Akkord wie in der Datei, auch gemischt geschrieben', () => {
+    const s = lied({
+      originalKey: 'D#',
+      targetKey: 'D#',
+      chordpro: '{comment: V}\n[D#]a [Ab]b [A#]c',
+    });
+    expect(blatt(s, settings())).toEqual({ akkorde: ['D#', 'Ab', 'A#'], kopf: ['Tonart D#'] });
+    expect(pdfOptionsForSong(s, settings()).mitB).toBeUndefined();
+  });
+
+  it('Kapo: die gegriffene Tonart entscheidet (E, Kapo 1 → Eb; F, Kapo 3 → D)', () => {
+    expect(blatt(lied(), settings({ key: 'E', capo: 1 }))).toEqual({
+      akkorde: ['Eb', 'Ab/C', 'Bb', 'Eb', 'Bb/D'],
+      kopf: ['Tonart E', 'Kapo 1 (Eb)'],
+    });
+    expect(blatt(lied(), settings({ key: 'F', capo: 3 })).akkorde.slice(3)).toEqual(['D', 'A/C#']);
+  });
+
+  it('„Akkord ohne Kapo“: der klingende in seiner eigenen Tonart', async () => {
+    const { setOhneKapo } = await import('./ohneKapo');
+    setOhneKapo({ stelle: 'dahinter', klammer: false });
+    // klingt Eb, gegriffen D
+    expect(blatt(lied(), settings({ key: 'Eb', capo: 1 })).akkorde.slice(-4)).toEqual([
+      'D',
+      'Eb',
+      'A/C#',
+      'Bb/D',
+    ]);
+    // klingt E, gegriffen Eb
+    expect(blatt(lied(), settings({ key: 'E', capo: 1 })).akkorde.slice(-4)).toEqual([
+      'Eb',
+      'E',
+      'Bb/D',
+      'B/D#',
+    ]);
+  });
+
+  it('ein eigens transponierter Teil hat seine eigene Schreibweise', () => {
+    expect(blatt(lied(), settings({ key: 'D', secShift: { 1: 1 } })).akkorde).toEqual([
+      'D',
+      'G/B',
+      'A',
+      'Eb',
+      'Bb/D',
+    ]);
+    // umgekehrt: Lied in Eb, Teil einen Halbton höher in E – dort mit Kreuz
+    expect(blatt(lied(), settings({ key: 'Eb', secShift: { 1: 1 } })).akkorde).toEqual([
+      'Eb',
+      'Ab/C',
+      'Bb',
+      'E',
+      'B/D#',
+    ]);
+  });
+
+  it('der Lage-Stempel ändert sich nur, wo mit b umgeschrieben wird', () => {
+    const wieBisher = (st: SongSettings) => {
+      const { mitB: _weg, ...ohne } = pdfOptionsForSong(lied(), st);
+      return lageStempel(ohne, 'x') === lageStempel(pdfOptionsForSong(lied(), st), 'x');
+    };
+    for (const st of [
+      settings(),
+      settings({ key: 'A' }),
+      settings({ key: 'F#' }),
+      settings({ key: 'Eb', lyricsOnly: true }),
+      settings({ key: 'Bb', capo: 3 }),
+    ])
+      expect(wieBisher(st), JSON.stringify(st)).toBe(true);
+    expect(wieBisher(settings({ key: 'Eb' }))).toBe(false);
+  });
+});

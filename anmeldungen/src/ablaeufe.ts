@@ -28,6 +28,7 @@
  *   ausgeschalteter Bestätigung und fälligen Erinnerungen ohne Mail bis zum nächsten Warten.
  */
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { hatMitgliedStatus } from '@shared/ct/gruppen';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { tagPunkt } from '@shared/ct/datum';
 import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
@@ -68,6 +69,7 @@ import {
   meineId,
   systemfelderNachziehen,
   teilnehmerRolle,
+  type MitgliedRoh,
 } from './einrichten';
 import { ctFelderLesen } from './formularFelder';
 import { platzhalterLaden } from './rundmail';
@@ -802,17 +804,13 @@ export async function vorschauPerson(
   ersatz: number,
 ): Promise<{ personId: number; echt: boolean }> {
   const [mitglieder, rolle] = await Promise.all([
-    ctAlleSeiten<{ personId?: number; groupTypeRoleId?: number; groupMemberStatus?: string }>(
-      `/groups/${id}/members`,
-    ),
+    ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`),
     teilnehmerRolle(id),
   ]);
   const status = ROUTINEN.find((r) => r.art === art)!.status;
   const m = mitglieder.find(
     (x) =>
-      typeof x.personId === 'number' &&
-      x.groupTypeRoleId === rolle &&
-      x.groupMemberStatus === status,
+      typeof x.personId === 'number' && x.groupTypeRoleId === rolle && hatMitgliedStatus(x, status),
   );
   return m?.personId ? { personId: m.personId, echt: true } : { personId: ersatz, echt: false };
 }

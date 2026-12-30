@@ -84,7 +84,12 @@ class FalschesEintragCt {
   ]);
   mitglieder = new Map<
     number,
-    { personId: number; groupTypeRoleId: number; groupMemberStatus: string }[]
+    {
+      personId: number;
+      groupTypeRoleId: number;
+      groupMemberStatus: string;
+      memberEndDate?: string | null;
+    }[]
   >([
     [FZ, [{ personId: ICH, groupTypeRoleId: LEITER, groupMemberStatus: 'active' }]],
     [JU, [{ personId: 1, groupTypeRoleId: LEITER, groupMemberStatus: 'active' }]],
@@ -317,6 +322,44 @@ describe('nachweiseEintragen – Vertrauensperson', () => {
     expect(ct.angaben().get(FZ)!.eingetragen.get(V1)).toEqual([10, 11, 20]);
   });
 
+  it('in der Nachweis-Gruppe beendet: nicht eingetragen und NICHT als erledigt gemerkt – ist sie weg, trägt der nächste Lauf sie ein', async () => {
+    const beendet = {
+      personId: 11,
+      groupTypeRoleId: TEILNEHMER,
+      groupMemberStatus: 'active',
+      memberEndDate: '2026-10-31',
+    };
+    ct.mitglieder.get(FZ)!.push(beendet);
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(eingetragen()).toEqual(['61:10', '61:20']);
+    expect(ct.angaben().get(FZ)!.eingetragen.get(V1)).toEqual([10, 20]);
+    ct.mitglieder.set(
+      FZ,
+      ct.mitglieder.get(FZ)!.filter((m) => m !== beendet),
+    );
+    ct.angelegt = [];
+    await lauf();
+    expect(eingetragen()).toEqual(['61:11']);
+  });
+
+  it('Anmeldung beendet: braucht keinen Nachweis mehr', async () => {
+    const roh = anmeldungenRoh().map((m) =>
+      m.personId === 11 ? { ...m, memberEndDate: '2026-10-31' } : m,
+    );
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh });
+    await lauf();
+    expect(eingetragen()).toEqual(['61:10', '61:20']);
+  });
+
+  it('als Vertrauensperson beendet: die Art gehört nicht mehr dazu', async () => {
+    ct.mitglieder.get(FZ)![0].memberEndDate = '2026-10-31';
+    ct.veranstaltungen.set(V1, { e: mit(alle(FZ)), roh: anmeldungenRoh() });
+    const r = await lauf();
+    expect(r.arten).toEqual([]);
+    expect(eingetragen()).toEqual([]);
+  });
+
   it('vorbei (Ende vor heute): nichts', async () => {
     const x = mit(alle(FZ));
     x.termin = { ...x.termin!, beginn: '2026-10-01T10:00', ende: '2026-10-02T12:00' };
@@ -547,6 +590,18 @@ describe('„Zuletzt dabei“ (N5b) – das Ende der Veranstaltung in den Angabe
     expect(eingetragen()).toEqual([]);
     expect(zuletzt(11)).toEqual(Z);
     expect(zuletzt(10)).toBeNull();
+  });
+
+  it('in der Nachweis-Gruppe beendet: kein „zuletzt dabei“', async () => {
+    ct.mitglieder.get(FZ)!.push({
+      personId: 11,
+      groupTypeRoleId: TEILNEHMER,
+      groupMemberStatus: 'active',
+      memberEndDate: '2026-10-31',
+    });
+    ct.veranstaltungen.set(V1, { e: mit(nurFotoJa(FZ)), roh: anmeldungenRoh() });
+    await lauf();
+    expect(zuletzt(11)).toBeNull();
   });
 
   it('wartet in der Veranstaltung: kein „zuletzt dabei“ – auch wer schon Teilnehmer der Art ist', async () => {

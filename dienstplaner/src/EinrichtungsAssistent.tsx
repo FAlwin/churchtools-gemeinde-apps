@@ -22,7 +22,8 @@ import {
   pruefen,
   type EinrichtungsStand,
 } from './einrichtungDaten';
-import { mehrAnfang, mehrBereit, MehrFrage, planendeGruppen } from './MehrFrage';
+import { MehrFrage } from './MehrFrage';
+import { mehrAnfang, mehrBereit, planendeGruppen } from './mehrWahl';
 import type { Start } from './start';
 import styles from './Einrichtung.module.scss';
 

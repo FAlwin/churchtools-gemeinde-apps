@@ -68,6 +68,8 @@ beforeEach(() => {
 describe('„Wer darf noch mehr?“', () => {
   it('nichts vorausgewählt, die Warnungen stehen da; gewählt wird nur aus „Wer plant?“, je Gruppe einmal', async () => {
     await oeffnen(stand());
+    // Nur diese Frage braucht die Kalender.
+    expect(vi.mocked(ladeStand).mock.calls[0][1]).toBe(true);
     expect(screen.getAllByRole('checkbox').map((c) => (c as HTMLInputElement).checked)).toEqual([
       false,
       false,
@@ -136,6 +138,7 @@ describe('„Wer darf noch mehr?“', () => {
     ['„Beheben …“', null, 0],
   ])('%s: erfinden keine Antwort', async (_, schritt, fragen) => {
     await oeffnen(stand(), schritt);
+    expect(vi.mocked(ladeStand).mock.calls[0][1]).toBe(false);
     for (let i = 0; i < fragen; i++) await klick(weiter());
     await klick(screen.getByRole('button', { name: 'Fertig' }));
     expect('mehr' in vi.mocked(einrichten).mock.calls[0][0].auswahl).toBe(false);

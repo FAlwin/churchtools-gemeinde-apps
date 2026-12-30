@@ -2659,7 +2659,7 @@ jeweils **Einstellungen › Einrichtung**. Die Gruppe „Fürbitte“ gehört do
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/dienstplan/einrichtungMehr.ts`, `shared/dienstplan/einrichtungKacheln.ts`, `dienstplaner/src/MehrFrage.tsx`, `dienstplaner/src/EinrichtungsAssistent.tsx`, `dienstplaner/src/Einrichtung.tsx`, `dienstplaner/src/einrichtungDaten.ts`
+- **Betrifft:** `shared/dienstplan/einrichtungMehr.ts`, `shared/dienstplan/einrichtungKacheln.ts`, `dienstplaner/src/MehrFrage.tsx`, `dienstplaner/src/mehrWahl.ts`, `dienstplaner/src/EinrichtungsAssistent.tsx`, `dienstplaner/src/Einrichtung.tsx`, `dienstplaner/src/einrichtungDaten.ts`
 - **Automatisiert:** teilweise – `shared/dienstplan/einrichtungMehr.test.ts`, `dienstplaner/src/einrichtungDaten.test.ts`, `dienstplaner/src/EinrichtungsAssistent.test.tsx`, `dienstplaner/src/Einrichtung.test.tsx`; von Hand bleibt der Lauf gegen das echte ChurchTools
 - **Historie:** 30.12.2026 (ER-4a)
 

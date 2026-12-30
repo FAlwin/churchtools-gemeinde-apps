@@ -7,6 +7,23 @@
   gap: 12px;
 }
 
+// Vier Unterreiter passen am Handy nicht nebeneinander (die ganze Seite ließ sich seitlich aus dem Bild schieben) – dort
+// zwei mal zwei. Bis zu drei bleiben in einer Reihe, nur enger.
+.unterreiter {
+  @media (max-width: 600px) {
+    > button {
+      padding: 0 6px;
+    }
+  }
+}
+
+.vierUnterreiter {
+  @media (max-width: 600px) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .kopf {
   display: flex;
   flex-wrap: wrap;
@@ -181,6 +198,29 @@
   gap: 4px;
 }
 
+// Am Handy steht das Etikett unter dem Namen – daneben blieb für Name und Geburtstag kaum Breite.
+@media (max-width: 600px) {
+  .zeile {
+    flex-wrap: wrap;
+    row-gap: 4px; // waagerecht bleiben die 13px aus `list-row`
+
+    > .mitte {
+      flex-basis: calc(100% - 32px - 16px - 2 * 13px);
+    }
+
+    > .chips {
+      order: 1;
+      flex-basis: 100%;
+      justify-content: flex-start;
+      padding-left: calc(32px + 13px);
+
+      &:empty {
+        display: none;
+      }
+    }
+  }
+}
+
 // Übersicht: je Stufe eine Kachel.
 .kacheln {
   display: grid;
@@ -293,6 +333,14 @@
     padding: 10px 14px;
     text-align: left;
     white-space: nowrap;
+
+    @media (max-width: 600px) {
+      padding: 10px 8px;
+
+      &:first-child {
+        padding-left: 14px;
+      }
+    }
   }
 
   th {

@@ -90,12 +90,22 @@ export function Diagramm({
   // Neue Ansicht, neue Spitze oder andere Personen-Wahl (die Kästchen werden viel größer oder kleiner) → der Blick
   // fängt neu an; Auf- und Zuklappen lässt ihn stehen.
   const wofuer = `${art}|${sicht.schluessel}|${personen?.wahl ?? 'aus'}`;
-  const [eingepasst, setEingepasst] = useState<string | null>(null);
+  // Eine Suche zeigt einen anderen, meist viel kleineren Baum – mit dem alten Blick klebte das Ergebnis in einer Ecke. Neue
+  // Treffer → neu einpassen; ist die Suche zu Ende, steht der Blick wieder dort, wo er vorher war.
+  const gesucht = suche ? [...suche.treffer].join(' ') : null;
+  const [eingepasst, setEingepasst] = useState<{ wofuer: string; gesucht: string | null } | null>(
+    null,
+  );
+  const vorSuche = useRef<{ wofuer: string; blick: Blick } | null>(null);
   useLayoutEffect(() => {
-    if (eingepasst === wofuer) return;
-    setBlick(anfang(anordnung, flaeche()));
-    setEingepasst(wofuer);
-  }, [wofuer, eingepasst, anordnung]);
+    if (eingepasst?.wofuer === wofuer && eingepasst.gesucht === gesucht) return;
+    if (gesucht !== null && eingepasst?.gesucht === null)
+      vorSuche.current = { wofuer: eingepasst.wofuer, blick };
+    const zurueck = gesucht === null && vorSuche.current?.wofuer === wofuer;
+    setBlick(zurueck ? vorSuche.current!.blick : anfang(anordnung, flaeche()));
+    if (gesucht === null) vorSuche.current = null;
+    setEingepasst({ wofuer, gesucht });
+  }, [wofuer, gesucht, eingepasst, anordnung, blick]);
 
   // „Dorthin“ (O10-2): zur Stelle springen, Zoom bleibt. Läuft nach dem Einpassen oben (derselbe Durchgang, später), und nur
   // einmal je Sprung – danach lässt der Blick sich wieder frei verschieben.

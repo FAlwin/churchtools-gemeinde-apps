@@ -25,6 +25,7 @@ export function useWerkzeugSteuerung(p: {
     resetZoomSignal,
     onAppearance: () => p.setOverlay('appearance'),
     onTempo: () => p.setOverlay('tempo'),
+    onAnhoeren: () => p.setOverlay('anhoeren'),
     onResetZoom: () => {
       p.setOverlay(null);
       setResetZoomSignal((n) => n + 1);

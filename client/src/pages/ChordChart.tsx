@@ -46,6 +46,8 @@ import {
 } from '../utils/onboarding';
 import { SharersSheet } from '../components/SharersSheet';
 import type { FensterAnker } from '../components/WerkzeugFenster';
+import { AnhoerenFenster } from '../components/AnhoerenFenster';
+import { aufnahmenAus } from '../utils/anhoeren';
 import { useNachDemMalen } from '../hooks/useNachDemMalen';
 import { hatNotizenWahl } from '../utils/werkzeuge';
 import { Toast } from '../components/Toast';
@@ -388,6 +390,7 @@ export function ChordChart({
 
   const activeSongIdx = owners[activeIdx]?.songIdx ?? 0;
   const song = songs[activeSongIdx] ?? songs[songs.length - 1];
+  const aufnahmen = aufnahmenAus(song);
 
   /**
    * Die Arrangements des AKTIVEN Lieds – nur geladen, wenn es überhaupt mehrere hat (#320).
@@ -896,6 +899,7 @@ export function ChordChart({
              */
             onAppearance={werkzeug.onAppearance}
             onTempo={werkzeug.onTempo}
+            onAnhoeren={aufnahmen.length > 0 ? werkzeug.onAnhoeren : undefined}
             onResetZoom={werkzeug.onResetZoom}
             onToggleTeamNotes={werkzeug.onToggleTeamNotes}
             onToggleDraw={werkzeug.onToggleDraw}
@@ -938,6 +942,14 @@ export function ChordChart({
             personName={viewing.name}
             levelText={beschreibeEbene(viewing, ebenenNamen).einzeilig}
             otherVersion={(settings[song.id]?.versionKey ?? 'original') !== viewing.versionKey}
+          />
+        )}
+
+        {overlay === 'anhoeren' && (
+          <AnhoerenFenster
+            titel={leistenLieder[activeSongIdx]?.titel ?? song.title}
+            aufnahmen={aufnahmen}
+            onClose={() => setOverlay(null)}
           />
         )}
 

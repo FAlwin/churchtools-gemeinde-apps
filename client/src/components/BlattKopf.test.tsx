@@ -376,6 +376,7 @@ describe('BlattKopf – breit: Fläche und knappe Beschriftung (Variante A)', ()
       ansehen: false,
       gezoomt: true,
       teamNotizen: true,
+      aufnahmen: true,
     });
     for (const id of KNAPP_NUR_SYMBOL) expect(alle).toContain(id);
   });
@@ -524,7 +525,13 @@ describe('BlattKopf – gemessene Unterkante für die Fenster darunter', () => {
 });
 
 describe('verfuegbareWerkzeuge – die eine Regel', () => {
-  const basis = { zeigtDokument: false, ansehen: false, gezoomt: false, teamNotizen: false };
+  const basis = {
+    zeigtDokument: false,
+    ansehen: false,
+    gezoomt: false,
+    teamNotizen: false,
+    aufnahmen: false,
+  };
   it('Akkorde: Aussehen, Tempo, Anmerken', () => {
     expect(verfuegbareWerkzeuge(basis)).toEqual(['aussehen', 'tempo', 'anmerken']);
   });
@@ -548,6 +555,33 @@ describe('verfuegbareWerkzeuge – die eine Regel', () => {
     ]);
   });
   it('beim Ansehen fremder Notizen nur der Weg zurück', () => {
-    expect(verfuegbareWerkzeuge({ ...basis, ansehen: true, teamNotizen: true })).toEqual(['team']);
+    expect(
+      verfuegbareWerkzeuge({ ...basis, ansehen: true, teamNotizen: true, aufnahmen: true }),
+    ).toEqual(['team']);
+  });
+  it('mit Aufnahmen steht „Anhören“ hinter Tempo – auch am Dokument', () => {
+    expect(verfuegbareWerkzeuge({ ...basis, aufnahmen: true })).toEqual([
+      'aussehen',
+      'tempo',
+      'anhoeren',
+      'anmerken',
+    ]);
+    expect(verfuegbareWerkzeuge({ ...basis, zeigtDokument: true, aufnahmen: true })).toEqual([
+      'tempo',
+      'anhoeren',
+      'anmerken',
+    ]);
+  });
+});
+
+describe('BlattKopf – „Anhören“', () => {
+  it('gibt es nur, wenn das Lied Aufnahmen hat; ein Tipp öffnet das Fenster', () => {
+    const { container, unmount } = zeige();
+    expect(knoepfe(container)).not.toContain('Anhören');
+    unmount();
+    const onAnhoeren = vi.fn();
+    zeige({ onAnhoeren });
+    fireEvent.click(screen.getByRole('button', { name: 'Anhören' }));
+    expect(onAnhoeren).toHaveBeenCalledTimes(1);
   });
 });

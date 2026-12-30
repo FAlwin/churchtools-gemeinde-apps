@@ -20,12 +20,13 @@ function aufbau(viewing = false) {
 }
 
 describe('useWerkzeugSteuerung', () => {
-  it('Aussehen/Tempo öffnen ihr Fenster mit EINEM Setzen', () => {
+  it('Aussehen/Tempo/Anhören öffnen ihr Fenster mit EINEM Setzen', () => {
     const p = aufbau();
     const { result } = renderHook(() => useWerkzeugSteuerung(p));
     act(() => result.current.onAppearance());
     act(() => result.current.onTempo());
-    expect(p.setOverlay.mock.calls).toEqual([['appearance'], ['tempo']]);
+    act(() => result.current.onAnhoeren());
+    expect(p.setOverlay.mock.calls).toEqual([['appearance'], ['tempo'], ['anhoeren']]);
   });
 
   it('Anmerken schließt das Fenster und schaltet um; Zoom zurück erhöht das Signal', () => {

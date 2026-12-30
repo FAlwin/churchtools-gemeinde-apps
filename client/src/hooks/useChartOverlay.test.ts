@@ -8,6 +8,7 @@ describe('fensterAnsicht', () => {
       expect(fensterAnsicht(eigen).chartOverlay).toBe(eigen);
     for (const fremd of [
       'tempo',
+      'anhoeren',
       'files',
       'stammdaten',
       'notenblatt',
@@ -20,6 +21,7 @@ describe('fensterAnsicht', () => {
   it('Werkzeug-Fenster: Aussehen, Tempo (das Werkzeuge-Menü gibt es seit Scheibe B1 nicht mehr)', () => {
     expect(fensterAnsicht('appearance').offenesWerkzeug).toBe('aussehen');
     expect(fensterAnsicht('tempo').offenesWerkzeug).toBe('tempo');
+    expect(fensterAnsicht('anhoeren').offenesWerkzeug).toBe('anhoeren');
     expect(fensterAnsicht('menu').offenesWerkzeug).toBeNull();
   });
 
@@ -36,7 +38,7 @@ describe('fensterAnsicht', () => {
       'anmerkungen',
     ] as const)
       expect(fensterAnsicht(o).liedFensterOffen).toBe(true);
-    for (const o of ['appearance', 'tempo', null] as const)
+    for (const o of ['appearance', 'tempo', 'anhoeren', null] as const)
       expect(fensterAnsicht(o).liedFensterOffen).toBe(false);
   });
 });

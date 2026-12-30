@@ -6,6 +6,7 @@ import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { Unklar } from '@ui/ct/fehler';
 import type { Hinweis } from '@shared/protokolle/freigabe';
 import type { Beitrag } from '@shared/protokolle/beitrag';
+import { malText, type OhneNotiz } from '@shared/protokolle/vertagen';
 import felder from './Fensterfelder.module.scss';
 import styles from './Freigabe.module.scss';
 
@@ -15,6 +16,16 @@ export interface FreigabeFolge {
   treffen?: () => Promise<void>;
   /** Beitrag in der Gruppe (S6-2); fehlt ohne Häkchen. */
   beitrag?: () => Promise<void>;
+}
+
+/** Was zum Vertagen angeboten wird (V2). */
+export interface FreigabeVertagen {
+  /** Die Vorlagen werden noch gelesen. */
+  laedt: boolean;
+  /** Punkte ohne Notiz; `mal`: wie oft schon vertagt. */
+  punkte: (OhneNotiz & { mal: number })[];
+  /** Titel der schon vertagten Punkte. */
+  schon: string[];
 }
 
 type Schritt = keyof FreigabeFolge;
@@ -62,6 +73,7 @@ export function FreigabeFenster({
   laedt,
   gruppe,
   beitrag,
+  vertagen = null,
   onAnsehen,
   onFreigeben,
   onFertig,
@@ -77,9 +89,11 @@ export function FreigabeFenster({
   gruppe: string;
   /** Der Beitrag, wenn man in der Gruppe schreiben darf – sonst kein Häkchen. */
   beitrag: Beitrag | null;
+  /** Punkte ohne Notiz – `null`: hier lässt sich nicht vertagen. */
+  vertagen?: FreigabeVertagen | null;
   onAnsehen: (ziel: string) => void;
-  /** `bescheid` = Häkchen „In der Gruppe Bescheid geben“ an. */
-  onFreigeben: (bescheid: boolean) => Promise<FreigabeFolge>;
+  /** `bescheid` = Häkchen „In der Gruppe Bescheid geben“ an; `punkte` = angehakt zum Vertagen (Block-IDs). */
+  onFreigeben: (bescheid: boolean, punkte: string[]) => Promise<FreigabeFolge>;
   /** Freigegeben und alles erledigt (oder bewusst so gelassen) – das Fenster geht zu. */
   onFertig: () => void;
   onClose: () => void;
@@ -87,6 +101,8 @@ export function FreigabeFenster({
   const [laeuft, setLaeuft] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
   const [bescheid, setBescheid] = useState(true);
+  // Zum Vertagen ist nichts angehakt (Alwin) – das entscheidet man bewusst.
+  const [angehakt, setAngehakt] = useState<ReadonlySet<string>>(new Set());
   // Freigegeben, aber ein Folgeschritt scheiterte.
   const [rest, setRest] = useState<Rest[] | null>(null);
 
@@ -104,7 +120,10 @@ export function FreigabeFenster({
     setFehler(null);
     let f: FreigabeFolge;
     try {
-      f = await onFreigeben(!!beitrag && bescheid);
+      f = await onFreigeben(
+        !!beitrag && bescheid,
+        (vertagen?.punkte ?? []).map((p) => p.blockId).filter((id) => angehakt.has(id)),
+      );
     } catch (e) {
       setFehler(fehlerMeldung(e).text);
       setLaeuft(false);
@@ -183,6 +202,19 @@ export function FreigabeFenster({
           <span className={styles.text}>{zusammenfassung}</span>
         </li>
       </ul>
+      {vertagen && (
+        <VertagenAbschnitt
+          vertagen={vertagen}
+          angehakt={angehakt}
+          gesperrt={laeuft}
+          onHaken={(id, an) => {
+            const neu = new Set(angehakt);
+            if (an) neu.add(id);
+            else neu.delete(id);
+            setAngehakt(neu);
+          }}
+        />
+      )}
       <p className={styles.info}>
         Danach ist das Protokoll <b>fest</b>.
         {mitTreffen && (
@@ -221,6 +253,62 @@ export function FreigabeFenster({
         </p>
       )}
     </Sheet>
+  );
+}
+
+/** Die Punkte ohne Notiz mit Häkchen, darunter ruhig, was schon vertagt ist. */
+function VertagenAbschnitt({
+  vertagen: { laedt, punkte, schon },
+  angehakt,
+  gesperrt,
+  onHaken,
+}: {
+  vertagen: FreigabeVertagen;
+  angehakt: ReadonlySet<string>;
+  gesperrt: boolean;
+  onHaken: (blockId: string, an: boolean) => void;
+}) {
+  if (!laedt && !punkte.length && !schon.length) return null;
+  return (
+    <section className={styles.vertagen} aria-label="Punkte vertagen">
+      {laedt && <p className={felder.leise}>Punkte ohne Notiz werden geladen …</p>}
+      {punkte.length > 0 && (
+        <>
+          <h3>
+            {punkte.length === 1
+              ? '1 Punkt hat keine Notiz'
+              : `${punkte.length} Punkte haben keine Notiz`}
+          </h3>
+          <p className={felder.leise}>
+            Angehakte kommen in die nächste Sitzung und stehen hier als „vertagt“.
+          </p>
+          {punkte.map((p) => {
+            const dazu = [
+              p.mitgebracht ? 'nur Notizen vom letzten Mal' : '',
+              p.mal ? `${malText(p.mal)} vertagt` : '',
+            ]
+              .filter(Boolean)
+              .join(' · ');
+            return (
+              <label key={p.blockId} className={felder.schalter}>
+                <input
+                  type="checkbox"
+                  className={felder.haken}
+                  checked={angehakt.has(p.blockId)}
+                  disabled={gesperrt}
+                  onChange={(e) => onHaken(p.blockId, e.target.checked)}
+                />
+                <span>
+                  {p.titel}
+                  {dazu && <small>{dazu}</small>}
+                </span>
+              </label>
+            );
+          })}
+        </>
+      )}
+      {schon.length > 0 && <p className={felder.leise}>Schon vertagt: {schon.join(' · ')}</p>}
+    </section>
   );
 }
 

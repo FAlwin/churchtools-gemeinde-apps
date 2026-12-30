@@ -29,6 +29,7 @@ import * as BS from './beitragSchreiben';
 import { Unklar } from '@ui/ct/fehler';
 import * as LO from './loeschen';
 import * as TS from './terminStandSchreiben';
+import * as VL from './vorlagen';
 import { ProtokollSchreiben } from './ProtokollSchreiben';
 import type { FestePunkteWert } from './festePunkteKontext';
 
@@ -46,12 +47,18 @@ const E = vi.hoisted(() => ({
 // Vorschläge in „Mitarbeit“: die Regel wird auf den gespeicherten Stand angewendet, wie bei ChurchTools.
 const VS = vi.hoisted(() => ({ stand: new Map<string, unknown>() }));
 vi.mock('./vorschlaegeSchreiben', () => ({
+  vertagtSchreiben: vi.fn((_o: unknown, id: string, f: (v: unknown) => unknown) => {
+    const neu = f(VS.stand.get(id));
+    VS.stand.set(id, neu);
+    return Promise.resolve(neu);
+  }),
   vorschlagSchreiben: vi.fn((_o: unknown, id: string, f: (v: unknown) => unknown) => {
     const neu = f(VS.stand.get(id));
     VS.stand.set(id, neu);
     return Promise.resolve(neu);
   }),
 }));
+vi.mock('./vorlagen', () => ({ ladeVorlagen: vi.fn() }));
 vi.mock('./schreiben', () => ({
   freigeben: vi.fn(),
   protokollLesen: vi.fn(),
@@ -248,6 +255,8 @@ const zeige = (onZurueck = vi.fn(), onBearbeiten?: () => void, onGeloescht?: () 
 };
 
 beforeEach(() => {
+  // Ohne Vorlagen kommt nichts „jedes Mal“ (V2).
+  vi.mocked(VL.ladeVorlagen).mockResolvedValue({ kategorie: null, vorlagen: [] });
   lesen.mockResolvedValue({ kopf: KOPF, dokument: DOK });
   E.zusatz.length = 0;
   E.ersetzt.length = 0;
@@ -879,6 +888,121 @@ describe('Freigeben (S6-1)', () => {
     zeigeFrei();
     await screen.findByText('Johann schreibt gerade.');
     expect(screen.queryByRole('button', { name: 'Protokoll freigeben' })).toBeNull();
+  });
+
+  describe('Punkte ohne Notiz vertagen (V2)', () => {
+    const punkt = (id: string, titel: string) => ({
+      id,
+      type: 'heading',
+      props: { level: 1 },
+      content: titel,
+      children: [],
+    });
+    const DREI = [punkt('p1', 'Parkplatz'), punkt('p2', 'Andacht'), punkt('p3', 'Dach')];
+    const ANDACHT = {
+      wert: 1,
+      vorlage: {
+        art: 'vorlage' as const,
+        fassung: 1 as const,
+        id: 'v',
+        name: 'V',
+        bloecke: [punkt('x', 'Andacht')],
+      },
+    };
+    const haken = (d: HTMLElement, name: RegExp) =>
+      within(d).findByRole<HTMLInputElement>('checkbox', { name });
+    const vertagte = () => [...VS.stand.values()] as Vorschlag[];
+
+    beforeEach(() => {
+      E.zusatz.push(...DREI);
+      vi.mocked(VL.ladeVorlagen).mockResolvedValue({ kategorie: 5, vorlagen: [ANDACHT] });
+      vi.mocked(S.freigeben).mockResolvedValue({
+        art: 'ok',
+        kopf: { ...MIT_TREFFEN, status: 'frei' },
+      });
+    });
+
+    it('nichts ist angehakt, was jedes Mal kommt fehlt; ohne Haken wird nichts vertagt', async () => {
+      const fertig = zeigeFrei();
+      const d = await oeffnen();
+      expect(await haken(d, /Parkplatz/)).toHaveProperty('checked', false);
+      expect(await haken(d, /Dach/)).toHaveProperty('checked', false);
+      expect(within(d).queryByRole('checkbox', { name: /Andacht/ })).toBeNull();
+      expect(within(d).getByRole('heading', { name: '2 Punkte haben keine Notiz' })).toBeTruthy();
+      await freigabeKlick();
+      await waitFor(() => expect(fertig).toHaveBeenCalled());
+      expect(vertagte()).toEqual([]);
+    });
+
+    it('Vorlagen unlesbar: alle Punkte ohne Notiz', async () => {
+      vi.mocked(VL.ladeVorlagen).mockRejectedValue(new Error('weg'));
+      zeigeFrei();
+      const d = await oeffnen();
+      expect(await haken(d, /Andacht/)).toHaveProperty('checked', false);
+      expect(within(d).getByRole('heading', { name: '3 Punkte haben keine Notiz' })).toBeTruthy();
+    });
+
+    it('Vorlagen kommen nicht: „wird geladen“, „Freigeben“ geht trotzdem', async () => {
+      vi.mocked(VL.ladeVorlagen).mockReturnValue(new Promise(() => {}));
+      const fertig = zeigeFrei();
+      const d = await oeffnen();
+      expect(within(d).getByText('Punkte ohne Notiz werden geladen …')).toBeTruthy();
+      await freigabeKlick();
+      await waitFor(() => expect(fertig).toHaveBeenCalled());
+    });
+
+    it('angehakt: erst vertagen, dann freigeben', async () => {
+      const fertig = zeigeFrei();
+      const d = await oeffnen();
+      fireEvent.click(await haken(d, /Parkplatz/));
+      await freigabeKlick();
+      await waitFor(() => expect(fertig).toHaveBeenCalled());
+      expect(vertagte().map((v) => v.titel)).toEqual(['Parkplatz']);
+      expect(vi.mocked(V.vertagtSchreiben).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(S.freigeben).mock.invocationCallOrder[0],
+      );
+    });
+
+    it('Vertagen scheitert beim zweiten: nicht freigegeben, der Haken bleibt; nochmal legt nichts doppelt an', async () => {
+      const echt = vi.mocked(V.vertagtSchreiben).getMockImplementation()!;
+      vi.mocked(V.vertagtSchreiben)
+        .mockImplementationOnce(echt)
+        .mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const fertig = zeigeFrei();
+      const d = await oeffnen();
+      fireEvent.click(await haken(d, /Parkplatz/));
+      fireEvent.click(await haken(d, /Dach/));
+      await freigabeKlick();
+      expect(await within(d).findByText(/Das Vertagen hat nicht geklappt/)).toBeTruthy();
+      expect(S.freigeben).not.toHaveBeenCalled();
+      expect(within(d).getByText('Schon vertagt: Parkplatz')).toBeTruthy();
+      expect(await haken(d, /Dach/)).toHaveProperty('checked', true);
+      await freigabeKlick();
+      await waitFor(() => expect(fertig).toHaveBeenCalled());
+      expect(vertagte().map((v) => v.titel)).toEqual(['Parkplatz', 'Dach']);
+      expect(V.vertagtSchreiben).toHaveBeenCalledTimes(3);
+    });
+
+    it('Freigeben scheitert danach: die Meldung sagt, dass schon vertagt ist', async () => {
+      vi.mocked(S.freigeben).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      zeigeFrei();
+      const d = await oeffnen();
+      fireEvent.click(await haken(d, /Parkplatz/));
+      await freigabeKlick();
+      expect(await within(d).findByText(/Punkte sind trotzdem schon vertagt/)).toBeTruthy();
+      expect(within(d).getByText('Schon vertagt: Parkplatz')).toBeTruthy();
+    });
+
+    it('nichts mehr vertagbar: das Freigeben läuft trotzdem', async () => {
+      // Der Editor hat den Punkt inzwischen nicht mehr.
+      const fertig = zeigeFrei();
+      const d = await oeffnen();
+      fireEvent.click(await haken(d, /Parkplatz/));
+      E.zusatz.length = 0;
+      await freigabeKlick();
+      await waitFor(() => expect(fertig).toHaveBeenCalled());
+      expect(vertagte()).toEqual([]);
+    });
   });
 
   describe('Beitrag in der Gruppe (S6-2)', () => {

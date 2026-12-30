@@ -562,7 +562,11 @@ export function ProtokollSchreiben({
     showToast,
   });
 
-  const { freigabe, setFreigabe, freigabeOeffnen, freigebenJetzt } = useFreigabe({
+  const { freigabe, setFreigabe, freigabeOeffnen, freigebenJetzt, vertagenAngebot } = useFreigabe({
+    mOrt,
+    vorschlaege,
+    vertagt,
+    vertage,
     sitzung,
     gruppeId,
     ort,
@@ -933,6 +937,7 @@ export function ProtokollSchreiben({
             laedt={freigabe.laedtAnwesenheit || freigabe.laedtBeitrag}
             gruppe={gruppe}
             beitrag={freigabe.beitrag}
+            vertagen={vertagenAngebot}
             onAnsehen={zurStelle}
             onFreigeben={freigebenJetzt}
             onFertig={() => {

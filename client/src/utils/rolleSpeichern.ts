@@ -75,15 +75,21 @@ function freigeben(c: HTMLCanvasElement) {
 
 function leinwandAus(bild: RollenBild, x: number, y: number, w: number, h: number) {
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  c.getContext('2d')?.drawImage(bild, x, y, w, h, 0, 0, w, h);
-  return c;
+  try {
+    c.width = w;
+    c.height = h;
+    c.getContext('2d')?.drawImage(bild, x, y, w, h, 0, 0, w, h);
+    return c;
+  } catch (e) {
+    freigeben(c);
+    throw e;
+  }
 }
 
 /**
  * Die Rolle, wie sie gespeichert wird, wenn etwas in der Luft steht: an seinen Teil gerückt, auf einer eigenen Leinwand
  * (danach `freigeben`). `null` = dort steht nichts, der Normalfall – dafür wird nur die Luft angesehen, nicht das große Bild.
+ * Wirft, wenn der Speicher nicht reicht – darum nur über `ausDerLuftOderNicht`.
  */
 function ausDerLuft(rolle: RollenBild, liste: Streifen[]): HTMLCanvasElement | null {
   const { width, height } = rolle;
@@ -91,21 +97,44 @@ function ausDerLuft(rolle: RollenBild, liste: Streifen[]): HTMLCanvasElement | n
   const b = bloecke(liste, height, mm);
   const steht = nebenBloecken(b, width, height).some((r) => {
     const probe = leinwandAus(rolle, r.x, r.y, r.w, r.h);
-    const etwas = hatInhalt(probe);
-    freigeben(probe);
-    return etwas;
+    try {
+      return hatInhalt(probe);
+    } finally {
+      freigeben(probe);
+    }
   });
   if (!steht) return null;
   const c = leinwandAus(rolle, 0, 0, width, height);
-  const ctx = c.getContext('2d');
-  if (!ctx) return null;
-  const umzuege = stricheAusDerLuft(ctx.getImageData(0, 0, width, height), b, mm);
-  // Erst alles wegnehmen, dann aus dem Original an die neue Stelle – ein Umzug darf keinen anderen überschreiben.
-  for (const u of umzuege) for (const r of u.rechtecke) ctx.clearRect(r.x, r.y, r.w, r.h);
-  for (const u of umzuege)
-    for (const r of u.rechtecke)
-      ctx.drawImage(rolle, r.x, r.y, r.w, r.h, r.x + u.dx, r.y + u.dy, r.w, r.h);
-  return c;
+  try {
+    const ctx = c.getContext('2d');
+    if (!ctx) throw new Error('keine Zeichenfläche');
+    const umzuege = stricheAusDerLuft(ctx.getImageData(0, 0, width, height), b, mm);
+    // Erst alles wegnehmen, dann aus dem Original an die neue Stelle – ein Umzug darf keinen anderen überschreiben.
+    for (const u of umzuege) for (const r of u.rechtecke) ctx.clearRect(r.x, r.y, r.w, r.h);
+    for (const u of umzuege)
+      for (const r of u.rechtecke)
+        ctx.drawImage(rolle, r.x, r.y, r.w, r.h, r.x + u.dx, r.y + u.dy, r.w, r.h);
+    return c;
+  } catch (e) {
+    freigeben(c);
+    throw e;
+  }
+}
+
+/**
+ * Das Rücken ist eine Zugabe: Scheitert es (am iPad etwa am Speicher), werden die Striche ungerückt gespeichert –
+ * sonst ginge die ganze Änderung verloren, nicht nur der Strich in der Luft.
+ */
+function ausDerLuftOderNicht(rolle: RollenBild, liste: Streifen[]): HTMLCanvasElement | null {
+  try {
+    return ausDerLuft(rolle, liste);
+  } catch (e) {
+    console.warn(
+      '[rolle] Striche zwischen den Teilen nicht gerückt:',
+      e instanceof Error ? e.name : 'Fehler',
+    );
+    return null;
+  }
 }
 
 /**
@@ -128,27 +157,30 @@ export async function stricheZurueck(
 ): Promise<void> {
   let quelle: RollenBild;
   const bild = await bildLaden(rolle);
-  const gerueckt = bild && ausDerLuft(bild, liste);
-  if (bild) quelle = gerueckt ?? bild;
-  else {
-    // Leere Rolle in derselben Größe – die Kerne werden dann einfach geleert.
-    const leer = document.createElement('canvas');
-    leer.width = rollenBreite;
-    leer.height = rollenHoehe;
-    quelle = leer;
+  const gerueckt = bild && ausDerLuftOderNicht(bild, liste);
+  try {
+    if (bild) quelle = gerueckt ?? bild;
+    else {
+      // Leere Rolle in derselben Größe – die Kerne werden dann einfach geleert.
+      const leer = document.createElement('canvas');
+      leer.width = rollenBreite;
+      leer.height = rollenHoehe;
+      quelle = leer;
+    }
+    const alt = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
+    eigene.forEach((key, seite) => {
+      if (!key) return;
+      const vorher = alt[seite];
+      const c = a4Leinwand(vorher?.width ?? rollenBreite);
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      if (vorher) ctx.drawImage(vorher, 0, 0, c.width, c.height);
+      kerneAufSeite(ctx, quelle, liste, seite, c.width);
+      stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz);
+    });
+  } finally {
+    if (gerueckt) freigeben(gerueckt);
   }
-  const alt = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
-  eigene.forEach((key, seite) => {
-    if (!key) return;
-    const vorher = alt[seite];
-    const c = a4Leinwand(vorher?.width ?? rollenBreite);
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-    if (vorher) ctx.drawImage(vorher, 0, 0, c.width, c.height);
-    kerneAufSeite(ctx, quelle, liste, seite, c.width);
-    stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz);
-  });
-  if (gerueckt) freigeben(gerueckt);
 }
 
 /**

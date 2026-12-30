@@ -1214,6 +1214,11 @@ an (höchstens einmal je Minute); nimmt ChurchTools ihn nicht mehr, steht „Anm
 Ablauf der 24 Stunden lädt sie neu. Fehlt die Verbindung, bleibt der letzte Stand stehen und unten erscheint ein rotes Band „Keine
 Verbindung · Stand HH:MM“. **Offen:** der echte Lauf über mehr als 24 Stunden (Neuladen und Neuanmeldung über Nacht).
 
+**Von der Brücke (A17-6g):** `http://127.0.0.1:47817/buehne` zeigt dieselbe Fläche (`ui/buehne/`) mit den Rohdaten von
+`/buehne/stand`. Die Quelle ist `bruecke/src/buehne.ts`: eine ChurchTools-Abfrage für alle Seiten, alle 2,5 s, solange in den letzten
+10 s eine gefragt hat. Was hinausgeht, ist eine feste Feldliste (Test „Was hinausgeht“), ohne Notizen, darum ohne `infos`. Die Seite baut
+`bruecke/buehneBauen.mjs` (esbuild); im Paket steckt sie fertig in `bruecke.cjs`, aus dem Repo entsteht sie beim ersten Aufruf.
+
 **Entwickeln:** `npm run dev -w dienstplaner` → `http://localhost:5178/ccm/dienstplaner/?demo#/buehne` (Termin „Live-Probe“) und
 `?demo#/buehne?zustaende` (alle acht Zustände in den Größen, dazu „Ablauf“ in beiden Aufbauten). Testfälle TF-ABLAUF-61 und
 TF-ABLAUF-62.

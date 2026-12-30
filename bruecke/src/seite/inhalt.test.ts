@@ -133,3 +133,17 @@ describe('Rückfrage auf der Seite', () => {
     expect(el('f-los').disabled).toBe(false);
   });
 });
+
+describe('Bühne für ProPresenter', () => {
+  it('nennt die Adresse der Bühne und kopiert genau sie', async () => {
+    const kopiert: string[] = [];
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: (t: string) => Promise.resolve(void kopiert.push(t)) },
+    });
+    expect(el('b-adresse').textContent).toBe('http://127.0.0.1:47817/buehne');
+    el('b-kopieren').click();
+    await ruhe();
+    vi.unstubAllGlobals();
+    expect(kopiert).toEqual(['http://127.0.0.1:47817/buehne']);
+  });
+});

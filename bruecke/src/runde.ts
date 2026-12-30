@@ -74,6 +74,8 @@ import { stoerungen } from './stoerungen';
 
 /** Termine werden so oft neu gelesen (ms). */
 export const TERMINE_MS = 10 * 60_000;
+/** So lange gilt für die Bühne „kein Termin“ aus der letzten Suche (ms) – die Runde sucht jede Minute neu. */
+export const OHNE_TERMIN_MS = 90_000;
 /** So lange gelten Lieder-Katalog und Arrangements aus ProPresenter (ms). */
 export const KATALOG_MS = 5 * 60_000;
 /** Spätestens so oft schreibt die Brücke ihr Lebenszeichen, auch ohne Änderung (ms). */
@@ -175,6 +177,10 @@ export function bruecke(u: RundeUmgebung) {
   let letzterHinweis = '';
   const stoerung = stoerungen(u.log);
   let ohneTermin: OhneTermin | null = null;
+  /** Wann zuletzt nach einem Termin gesucht wurde – „keiner“ gilt für die Bühne bis zur nächsten Runde. */
+  let gesuchtUm = -Infinity;
+  /** Die laufende Suche – Runde und Bühne (A17-6g) teilen sie. */
+  let suche: Promise<Gewaehlt | null> | null = null;
   let laeuft = false;
   /** Fand die letzte Runde die Ablage nicht (für die Einrichtungsseite)? */
   let ablageFehlt = false;
@@ -241,6 +247,11 @@ export function bruecke(u: RundeUmgebung) {
     ) {
       return gewaehlt;
     }
+    suche ??= terminNeu(jetzt).finally(() => (suche = null));
+    return suche;
+  }
+
+  async function terminNeu(jetzt: number): Promise<Gewaehlt | null> {
     const { von, bis } = terminZeitraum(heuteImKalender(new Date(jetzt), u.zeitzone()));
     const alle = (await u.ct.daten<CtEvent[]>(`/events?from=${von}&to=${bis}`)) ?? [];
     const kandidaten = terminKandidaten(alle, jetzt);
@@ -261,6 +272,7 @@ export function bruecke(u: RundeUmgebung) {
     if (!e && gewaehlt) u.log('Kein Termin mit Ablauf gefunden');
     ohneTermin = e ? null : grundOhneTermin(kandidaten, gesperrt, jetzt);
     gewaehlt = e ? { e, alle, geholt: jetzt } : null;
+    gesuchtUm = jetzt;
     return gewaehlt;
   }
 
@@ -608,9 +620,19 @@ export function bruecke(u: RundeUmgebung) {
   return {
     runde,
     auftragPruefen,
+    /**
+     * Der Termin für die Bühne (A17-6g) – dieselbe Wahl und dieselbe gemerkte Liste wie die Runde. Sucht selbst nur, wenn die
+     * Runde es nicht getan hat (sie wartet z. B. noch auf ihre Ablage).
+     */
+    async buehnenTermin(): Promise<CtEvent | null> {
+      const jetzt = u.ct.ctJetzt();
+      if (!gewaehlt && ohneTermin && jetzt - gesuchtUm < OHNE_TERMIN_MS) return null;
+      return (await termin(jetzt))?.e ?? null;
+    },
     /** Nach dem Aufwachen: Termin neu bestimmen. */
     vergessen(): void {
       gewaehlt = null;
+      gesuchtUm = -Infinity;
     },
     /** Was die Einrichtungsseite zeigt (A17-5) – nur gelesen, ohne Anfrage. */
     stand: (): RundeStand => ({

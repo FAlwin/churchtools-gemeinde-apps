@@ -1,7 +1,7 @@
 import { request } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { afterEach, describe, expect, it } from 'vitest';
-import { RUMPF_MAX, seitenServer, type Route, type SeitenServer } from './server';
+import { BUEHNEN_CSP, RUMPF_MAX, seitenServer, type Route, type SeitenServer } from './server';
 
 interface Ergebnis {
   status: number;
@@ -109,6 +109,40 @@ describe('seitenServer – Sicherheitsköpfe', () => {
       expect(r.kopf['cache-control']).toBe('no-store');
       expect(r.kopf['access-control-allow-origin']).toBeUndefined();
     }
+  });
+});
+
+describe('seitenServer – Bühne', () => {
+  const BUEHNE: Route[] = [
+    ...ROUTEN,
+    { methode: 'GET', pfad: '/buehne', tu: () => ({ text: 'B', typ: 'html', csp: BUEHNEN_CSP }) },
+    { methode: 'GET', pfad: '/buehne/stand', tu: () => ({ json: { roh: null } }) },
+    { methode: 'GET', pfad: '/x.woff2', tu: () => ({ text: Buffer.from('wOF2'), typ: 'woff2' }) },
+  ];
+
+  it('nur ihre Antwort erlaubt die eigene Schrift; Einbetten und fremde Skripte bleiben verboten', async () => {
+    const s = await starten(BUEHNE);
+    const csp = async (pfad: string) =>
+      String((await anfrage({ port: s.port(), pfad })).kopf['content-security-policy']);
+    const buehne = await csp('/buehne?ansicht=klein');
+    expect(buehne).toContain("font-src 'self'");
+    for (const teil of ["default-src 'none'", "script-src 'self';", "frame-ancestors 'none'"])
+      expect(buehne).toContain(teil);
+    expect(buehne).not.toContain('unsafe');
+    expect(await csp('/')).not.toContain('font-src');
+    expect((await anfrage({ port: s.port(), pfad: '/x.woff2' })).kopf['content-type']).toBe(
+      'font/woff2',
+    );
+  });
+
+  it('ein fremder Host bekommt den Stand nicht, und CORS gibt es nicht', async () => {
+    const s = await starten(BUEHNE);
+    const fremd = await anfrage({ port: s.port(), host: 'boese.example', pfad: '/buehne/stand' });
+    expect(fremd.status).toBe(403);
+    expect(fremd.text).not.toContain('roh');
+    const ok = await anfrage({ port: s.port(), pfad: '/buehne/stand' });
+    expect(ok.status).toBe(200);
+    expect(ok.kopf['access-control-allow-origin']).toBeUndefined();
   });
 });
 

@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  msBisTakt,
   uhrAbgleich,
   uhrMessung,
   type LiveGrund,
   type LiveStand,
   type UhrMessung,
 } from '@shared/ct/liveAgenda';
+import { useSekundenTakt } from '@ui/buehne/useSekundenTakt';
 import { ladeLive } from './ladeLive';
 
 /** Wie oft nachgefragt wird – so oft wie die Live-Agenda von ChurchTools (gemessen 02.11.2026, Alwin: „wie CT“). */
@@ -25,8 +25,7 @@ export interface LiveZustand {
   /** Der letzte Fehler, `null` nach einem Erfolg. */
   fehler: LiveGrund | null;
   /**
-   * Jetzt, in der Uhr des Geräts – springt jede Sekunde, und zwar NUR im Sekundentakt (`msBisTakt`), nie nach einer Abfrage
-   * oder einem Klick: sonst stünde eine Sekunde mal 0,5 s, mal 1,5 s (Fund 20.12.2026).
+   * Jetzt, in der Uhr des Geräts – springt nur im Sekundentakt (`useSekundenTakt`), nie nach einer Abfrage oder einem Klick.
    */
   jetzt: number;
   /**
@@ -53,26 +52,11 @@ export function useLive(
     gelesenUm: number | null;
     fehler: LiveGrund | null;
   }>({ stand: null, uhr: null, gelesenUm: null, fehler: null });
-  const [jetzt, setJetzt] = useState(() => Date.now());
   // Zählt jedes `uebernehmen`: Eine Abfrage, die davor losging, bringt einen älteren Stand – sie wird verworfen.
   const uebernommen = useRef(0);
   const versatz = zustand.uhr?.versatz ?? 0;
 
-  // Der Sekundentakt – mittig zwischen den Sprüngen der Anzeige, nach jedem Takt neu ausgerichtet (kein Weglaufen).
-  useEffect(() => {
-    let timer: number | undefined;
-    const naechster = () => {
-      timer = window.setTimeout(
-        () => {
-          setJetzt(Date.now());
-          naechster();
-        },
-        msBisTakt(Date.now(), versatz),
-      );
-    };
-    naechster();
-    return () => window.clearTimeout(timer);
-  }, [versatz]);
+  const jetzt = useSekundenTakt(versatz);
 
   useEffect(() => {
     let aus = false;

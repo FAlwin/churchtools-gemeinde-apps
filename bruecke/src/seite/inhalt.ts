@@ -54,8 +54,8 @@ export const SEITE_HTML = `<!DOCTYPE html>
       <div class="karte">
         <h2><span class="nr">3</span>Diese Seite</h2>
         <label class="feld schmal"><span>Port dieser Seite</span><input id="f-port" inputmode="numeric"></label>
-        <p class="leise">Unter <b id="f-adresse"></b> findet ihr die Seite wieder – später auch die Bühnenansicht für
-          ProPresenter. Nur ändern, wenn ein anderes Programm den Port braucht.</p>
+        <p class="leise">Unter <b id="f-adresse"></b> findet ihr die Seite wieder, unter <b>/buehne</b> dahinter die
+          Bühne für ProPresenter. Nur ändern, wenn ein anderes Programm den Port braucht.</p>
       </div>
       <div class="unten"><button id="f-los" class="knopf haupt" type="submit">Anmelden und starten</button></div>
     </form>
@@ -74,6 +74,8 @@ export const SEITE_HTML = `<!DOCTYPE html>
   <section id="laeuft" hidden>
     <p class="leise">Diese Seite darf zu bleiben – die Brücke läuft im Hintergrund weiter.</p>
     <div id="zeilen" class="zeilen"></div>
+    <div class="zeilen abstand"><div class="zeile"><span class="w">Bühne für ProPresenter<small id="b-adresse"></small></span>
+      <button type="button" id="b-kopieren" class="knopf still">Kopieren</button></div></div>
   </section>
   <div class="karte">
     <h2>Protokoll <span class="klein">· die letzten 200 Zeilen, Schlüssel und Passwort nie</span></h2>
@@ -129,6 +131,20 @@ export const SEITE_HTML = `<!DOCTYPE html>
 </html>
 `;
 
+/** Die Bühne (A17-6g) – leer, bis `ui/buehne/brueckenSeite.tsx` zeichnet. */
+export const BUEHNE_HTML = `<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bühne</title>
+<link rel="stylesheet" href="/buehne/seite.css">
+<script src="/buehne/seite.js" defer></script>
+</head>
+<body><div id="buehne"></div></body>
+</html>
+`;
+
 /**
  * Eigenes kleines Stylesheet: Die Seite läuft ohne Vite und SCSS. Farben und Rundungen tragen dieselben Namen und Werte
  * wie in `ui/design/_variables.scss` (`--r-card`/`--r-tile`/`--r-ctrl`), damit eine Rundung nur an einer Stelle steht.
@@ -149,6 +165,7 @@ h2{margin:0 0 8px;font-size:14px}
 .zeilen{border:1px solid var(--line);border-radius:var(--r-tile);background:#fff}
 .zeile{display:flex;gap:10px;align-items:center;padding:9px 12px}
 .zeile+.zeile{border-top:1px solid var(--line)}
+.abstand{margin-top:12px}
 .zeile .w{flex:1;min-width:0}
 .zeile small{display:block;color:var(--t2);font-size:12px}
 .etikett{display:inline-block;font-size:11.5px;font-weight:700;border-radius:var(--r-ctrl);padding:1px 7px;white-space:nowrap}
@@ -286,6 +303,7 @@ export const SEITE_JS = `"use strict";
       var e = document.createElement("span"); etikett(e, z.etikett);
       zeile.appendChild(w); zeile.appendChild(e); box.appendChild(zeile);
     });
+    $("b-adresse").textContent = s.adresse + "/buehne";
     letzteZeilen = s.protokoll || [];
     var p = $("protokoll");
     var unten = p.scrollTop + p.clientHeight >= p.scrollHeight - 4;
@@ -404,6 +422,9 @@ export const SEITE_JS = `"use strict";
   document.addEventListener("DOMContentLoaded", function () {
     $("kopieren").addEventListener("click", function () {
       if (navigator.clipboard) void navigator.clipboard.writeText(letzteZeilen.join("\\n"));
+    });
+    $("b-kopieren").addEventListener("click", function () {
+      if (navigator.clipboard) void navigator.clipboard.writeText($("b-adresse").textContent);
     });
     $("anmelden").addEventListener("submit", anmelden);
     $("c-form").addEventListener("submit", codeSenden);

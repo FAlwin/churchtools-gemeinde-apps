@@ -10,10 +10,23 @@
 import { build } from 'esbuild';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
+import { buehneBauen } from './buehneBauen.mjs';
 
 const HIER = dirname(fileURLToPath(import.meta.url));
 /** Node-Version, für die gebaut wird – die älteste, mit der die Brücke laufen muss (CI: 22, Paket: 26). */
 export const ZIEL_NODE = 'node22';
+
+/** Setzt die fertig gebaute Bühnenseite (A17-6g) an die Stelle von `src/buehneSeite.ts`, das sie im Repo erst baut. */
+const buehneEinsetzen = {
+  name: 'buehne-einsetzen',
+  setup(b) {
+    b.onLoad({ filter: /[\\/]bruecke[\\/]src[\\/]buehneSeite\.ts$/ }, async () => ({
+      contents: `const dateien = ${JSON.stringify(await buehneBauen())};
+export const buehneDateien = () => Promise.resolve(dateien);`,
+      loader: 'js',
+    }));
+  },
+};
 
 /** Bündelt `src/start.ts` nach `ziel`. `version` ist Pflicht – ein Bündel ohne Version gibt es nicht. */
 export async function buendeln({ version, ziel = join(HIER, 'dist', 'bruecke.cjs') }) {
@@ -27,6 +40,7 @@ export async function buendeln({ version, ziel = join(HIER, 'dist', 'bruecke.cjs
     target: ZIEL_NODE,
     tsconfig: join(HIER, 'tsconfig.json'),
     define: { __BRUECKE_VERSION__: JSON.stringify(version) },
+    plugins: [buehneEinsetzen],
     legalComments: 'none',
     // Warnungen prüft der Block darunter selbst.
     logLevel: 'error',

@@ -10,9 +10,13 @@
  *   sonst wiche die Seite bei belegtem Port nie mehr aus.
  * - **Port ändern** (`/port`): neu öffnen → in `einstellungen.json` speichern → umleiten → den alten erst danach schließen.
  * - **Abmelden** (`/abmelden`): Betrieb anhalten, nur `token` löschen, nachlesen.
+ * - **Bühne** (`/buehne`, `/buehne/stand`, A17-6g): nur lesen. Ohne Betrieb (nicht eingerichtet, abgemeldet) heißt der Stand
+ *   „abgelaufen“ – die Seite zeigt dann nichts Altes.
  */
 import { z } from 'zod';
+import type { BuehnenQuelle } from '../../../ui/buehne/buehnenStand';
 import type { BetriebStand } from '../betrieb';
+import type { SeitenDateien } from '../buehneSeite';
 import type { Einrichten, EinrichtenErgebnis } from '../einrichten';
 import {
   einstellungenText,
@@ -24,8 +28,8 @@ import {
   tokenLoeschen,
 } from '../einstellungen';
 import type { PpFund } from '../ppSuchen';
-import { SEITE_CSS, SEITE_HTML, SEITE_JS } from './inhalt';
-import type { Antwort, Route, SeitenServer } from './server';
+import { BUEHNE_HTML, SEITE_CSS, SEITE_HTML, SEITE_JS } from './inhalt';
+import { BUEHNEN_CSP, type Antwort, type Route, type SeitenServer } from './server';
 import { gesamtEtikett, standZeilen } from './stand';
 
 export interface WegeUmgebung {
@@ -40,6 +44,8 @@ export interface WegeUmgebung {
   betrieb: {
     /** Stand des laufenden Betriebs – `null`: keiner. */
     stand(): BetriebStand | null;
+    /** Die Rohdaten der Bühne – `null`: kein Betrieb. */
+    buehne(): BuehnenQuelle | null;
     /** Den Betrieb aus den Dateien starten (oder sagen, was fehlt). */
     starten(): void;
     anhalten(): Promise<void>;
@@ -52,7 +58,19 @@ export interface WegeUmgebung {
     tauschen(neu: SeitenServer): void;
   };
   ppSuchen: () => Promise<PpFund | null>;
+  /** Die gebauten Dateien der Bühnenseite (`buehneSeite.ts`). */
+  buehneDateien: () => Promise<SeitenDateien>;
 }
+
+/** Was die Bühnenseite nachlädt (`buehneBauen.mjs`). */
+export const BUEHNEN_DATEIEN = [
+  'seite.js',
+  'seite.css',
+  'lato-latin-400-normal.woff2',
+  'lato-latin-700-normal.woff2',
+  'lato-latin-ext-400-normal.woff2',
+  'lato-latin-ext-700-normal.woff2',
+] as const;
 
 const portSchema = z.number().int().min(PORT_MIN).max(PORT_MAX);
 const einrichtenSchema = z.object({
@@ -143,6 +161,26 @@ export function wege(u: WegeUmgebung): Route[] {
     { methode: 'GET', pfad: '/seite.js', tu: () => ({ text: SEITE_JS, typ: 'js' }) },
     { methode: 'GET', pfad: '/seite.css', tu: () => ({ text: SEITE_CSS, typ: 'css' }) },
     { methode: 'GET', pfad: '/zustand', tu: () => ({ json: zustand() }) },
+    {
+      methode: 'GET',
+      pfad: '/buehne',
+      tu: () => ({ text: BUEHNE_HTML, typ: 'html', csp: BUEHNEN_CSP }),
+    },
+    {
+      methode: 'GET',
+      pfad: '/buehne/stand',
+      tu: () => ({ json: u.betrieb.buehne() ?? { roh: null, verbindung: 'abgelaufen' } }),
+    },
+    ...BUEHNEN_DATEIEN.map(
+      (name): Route => ({
+        methode: 'GET',
+        pfad: `/buehne/${name}`,
+        tu: async () => ({
+          text: Buffer.from((await u.buehneDateien())[name], 'base64'),
+          typ: name.endsWith('.js') ? 'js' : name.endsWith('.css') ? 'css' : 'woff2',
+        }),
+      }),
+    ),
     {
       methode: 'POST',
       pfad: '/pruefen',

@@ -8,7 +8,7 @@ Der Dienstplaner kann mit **ProPresenter** zusammenarbeiten – auf zwei Wegen:
    dem Ablauf aus ChurchTools an, hält sie aktuell und kann die **Live-Ansicht** des Dienstplaners mitschalten lassen, wenn in
    ProPresenter ein Eintrag live geht.
 2. **Die Bühne** (eine Web-Adresse, die in ProPresenter oder auf einem Bildschirm läuft): zeigt, was gerade dran ist und wie lange
-   noch. Sie braucht **keine Brücke** – siehe [Bühne und Bildschirme](#bühne-und-bildschirme-auch-ohne-brücke).
+   noch. Mit der Brücke ist sie schon dabei, sie geht aber auch **ohne Brücke** – siehe [Bühne und Bildschirme](#bühne-und-bildschirme-auch-ohne-brücke).
 
 ## Voraussetzungen
 
@@ -121,7 +121,33 @@ Alle drei Zeilen gelten **zusätzlich** zu den Rechten aus [DIENSTPLANER.md › 
 ## Bühne und Bildschirme (auch ohne Brücke)
 
 Die Bühne läuft **durchsichtig über dem Bühnen-Layout von ProPresenter** oder auf einem **Bildschirm am Bühnenrand** (Browser im
-Vollbild). Sie braucht nur das Konto „Bühne“ (Nr. 16), keine Brücke.
+Vollbild). Es gibt zwei Wege, sie sieht auf beiden gleich aus:
+
+| Wo soll sie laufen?                                                       | Weg                 | Was du brauchst                                      |
+| ------------------------------------------------------------------------- | ------------------- | ---------------------------------------------------- |
+| In ProPresenter, auf dem Rechner mit der Brücke                           | **von der Brücke**  | nur eine Adresse, kein Konto „Bühne“, kein Schlüssel |
+| Auf einem anderen Gerät, ohne Brücke oder mit den Infos der Dienstgruppen | **aus ChurchTools** | das Konto „Bühne“ (Nr. 16) und seinen Schlüssel      |
+
+### Von der Brücke
+
+1. Auf dem ProPresenter-Rechner die Seite der Brücke öffnen (nach dem Einrichten `http://127.0.0.1:47817`). Unter dem Stand steht
+   **„Bühne für ProPresenter“** mit der Adresse: **„Kopieren“**.
+2. **In ProPresenter:** im **Bühnen-Layout** eine Form anlegen, **Füllen › Web**, die Adresse eintragen, zum Beispiel
+   `http://127.0.0.1:47817/buehne`.
+
+- **Nur auf diesem Rechner:** Andere Geräte erreichen die Adresse nicht. Für einen Raspberry Pi oder Infoscreen den Weg aus
+  ChurchTools nehmen.
+- **Ansichten** hängst du hinter ein `?`: `…/buehne?ansicht=klein`, `…/buehne?ansicht=ablauf&aufbau=liste`. Es gelten dieselben Angaben
+  wie auf dem anderen Weg, nur `infos` nicht: Die Notizen der Dienstgruppen gibt die Brücke nicht heraus.
+- **Mehrere Formen oder Fenster** sind kein Problem: Die Brücke fragt ChurchTools für alle zusammen nur einmal.
+- **Eine Änderung am Termin selbst** (neuer Termin, andere Zeit) kommt nach höchstens zehn Minuten an, eine am Ablauf nach einer
+  Minute, ein Klick in der Live-Ansicht nach wenigen Sekunden.
+- **Port:** Nimmt die Seite wegen eines belegten Ports einen anderen, erst unten auf der Seite mit „Port dieser Seite ändern …“ einen
+  festen wählen und dann die Adresse eintragen. Sonst stimmt sie nach dem nächsten Start nicht mehr.
+- Steht dort **„Anmeldung abgelaufen“**, ist die Brücke abgemeldet oder ChurchTools lehnt ihren Schlüssel ab: auf ihrer Seite neu
+  anmelden. Die Adresse in ProPresenter bleibt.
+
+### Aus ChurchTools
 
 1. Konto **„Bühne“** in ChurchTools anlegen: eine eigene Person, keine echte, **ohne E-Mail-Adresse** (dann geht keine Einladung
    raus), mit Benutzername und Passwort – **erst dann** gibt ChurchTools einen Login-Token heraus. Status wie beim Konto der Brücke
@@ -250,3 +276,4 @@ Das steht ehrlich offen:
   deshalb ab.
 - Kein Fenster unter Windows nach der Anmeldung, Autostart nach einem echten Neustart, ältere Systeme (macOS 13.5/14, Windows 10).
 - Die Bühne über mehr als 24 Stunden am Stück.
+- **Die Bühne von der Brücke** in ProPresenter selbst und mit einem echten Gottesdienst (bisher nur mit nachgebauten Daten).

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BetriebStand } from '../betrieb';
 import type { Anmeldedaten, EinrichtenErgebnis } from '../einrichten';
 import type { Antwort, SeitenServer } from './server';
-import { wege, type WegeUmgebung } from './wege';
+import { SICHERHEITS_KOPF } from './server';
+import { BUEHNEN_DATEIEN, wege, type WegeUmgebung } from './wege';
 
 const TEST_INSTANZ = 'https://test-ecg-donrath.church.tools';
 
@@ -109,6 +110,7 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
     },
     betrieb: {
       stand: () => laufend,
+      buehne: () => laufend && { roh: null, verbindung: 'ok' },
       starten: () => {
         z.gestartet++;
         laufend = stand();
@@ -133,6 +135,7 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
       },
     },
     ppSuchen: () => Promise.resolve(null),
+    buehneDateien: () => Promise.resolve(Object.fromEntries(BUEHNEN_DATEIEN.map((n) => [n, btoa(n)]))),
   };
   const routen = wege(u);
   const rufe = async (pfad: string, rumpf: unknown = {}): Promise<Antwort> => {
@@ -165,6 +168,35 @@ describe('Rückfrage vor dem Passwort', () => {
     z.setzeBetrieb(stand(false));
     expect((await json('/pruefen', { churchtools: TEST_INSTANZ })).status).toBe(400);
     expect(z.geprueft).toEqual([]);
+  });
+});
+
+describe('Bühne', () => {
+  it('die Seite darf zusätzlich nur eigene Schriften laden, die Einrichtungsseite nicht', async () => {
+    const { rufe } = aufbau();
+    expect(await rufe('/buehne')).toMatchObject({
+      typ: 'html',
+      csp: `${SICHERHEITS_KOPF['Content-Security-Policy']}; font-src 'self'`,
+    });
+    expect(await rufe('/')).not.toHaveProperty('csp');
+  });
+
+  it('liefert jede Datei mit ihrem Typ', async () => {
+    const { rufe } = aufbau();
+    const typen = [];
+    for (const n of BUEHNEN_DATEIEN) {
+      const a = (await rufe(`/buehne/${n}`)) as { text: Buffer; typ: string };
+      expect(a.text.toString()).toBe(n);
+      typen.push(a.typ);
+    }
+    expect(typen).toEqual(['js', 'css', 'woff2', 'woff2', 'woff2', 'woff2']);
+  });
+
+  it('/buehne/stand: der Stand des Betriebs; ohne Betrieb „abgelaufen“ statt eines alten Stands', async () => {
+    const { z, json } = aufbau();
+    expect((await json('/buehne/stand')).json).toEqual({ roh: null, verbindung: 'abgelaufen' });
+    z.setzeBetrieb(stand());
+    expect((await json('/buehne/stand')).json).toEqual({ roh: null, verbindung: 'ok' });
   });
 });
 

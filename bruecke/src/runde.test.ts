@@ -1213,3 +1213,38 @@ describe('Sperre fürs Mitschalten (A17-2c-2)', () => {
     expect(b.mitschaltLage().sperreBis).toBe(nach);
   });
 });
+
+describe('Termin für die Bühne (A17-6g)', () => {
+  it('nimmt die gemerkte Liste der Runde – keine eigene Suche', async () => {
+    const { b, ct } = aufbau();
+    await b.runde();
+    expect((await b.buehnenTermin())?.id).toBe(397);
+    expect(ct.termineGelesen).toBe(1);
+  });
+
+  it('findet den Termin auch, wenn die Runde auf ihre Ablage wartet', async () => {
+    const { b, ct, speicher } = aufbau();
+    speicher.kategorie = false;
+    await b.runde();
+    expect(ct.termineGelesen).toBe(0);
+    expect((await b.buehnenTermin())?.id).toBe(397);
+  });
+
+  it('Runde und Bühne zugleich: eine Suche', async () => {
+    const { b, ct } = aufbau();
+    await Promise.all([b.buehnenTermin(), b.buehnenTermin(), b.runde()]);
+    expect(ct.termineGelesen).toBe(1);
+  });
+
+  it('„kein Termin“ aus der Runde gilt bis zur nächsten, nach dem Aufwachen nicht mehr', async () => {
+    const { b, ct } = aufbau();
+    ct.ablaeufe.clear();
+    await b.runde();
+    ct.jetzt += 60_000;
+    expect(await b.buehnenTermin()).toBeNull();
+    expect(ct.termineGelesen).toBe(1);
+    b.vergessen();
+    expect(await b.buehnenTermin()).toBeNull();
+    expect(ct.termineGelesen).toBe(2);
+  });
+});

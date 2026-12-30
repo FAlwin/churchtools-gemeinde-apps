@@ -9,6 +9,7 @@ import { ctVerbindung } from '@shared/ct/ctVerbindung';
 import { PP_VERWEIGERT } from '@shared/propresenter/ablage';
 import { ablageZugang } from './ablage';
 import { aufwachen } from './aufwachen';
+import { buehnenQuelle } from './buehne';
 import type { Einstellungen } from './einstellungen';
 import { mitschalten } from './mitschalten';
 import { PLANER_SCHALTER_MS, planerSchalter } from './planerSchalter';
@@ -59,6 +60,19 @@ export function betriebStarten(u: BetriebUmgebung) {
     name: e.name,
     rechner: e.rechner,
     version: u.version,
+    zeitzone: () => u.zone.lesen(),
+    log,
+  });
+  const buehne = buehnenQuelle({
+    ct,
+    alt,
+    speicher,
+    wer,
+    // Erst nach dem Anmelden und der Zeitzone – sonst rechnete die erste Terminsuche mit der Uhr des Rechners.
+    termin: async () => {
+      await anlauf;
+      return b.buehnenTermin();
+    },
     zeitzone: () => u.zone.lesen(),
     log,
   });
@@ -133,8 +147,11 @@ export function betriebStarten(u: BetriebUmgebung) {
       pp: { adresse: e.propresenter, verbunden: strom.verbunden() },
       runde: b.stand(),
     }),
+    /** Die Rohdaten der Bühne (A17-6g). */
+    buehne: () => buehne.stand(),
     async stoppen(): Promise<void> {
       gestoppt = true;
+      buehne.stoppen();
       await anlauf;
       aufwachenAus();
       for (const t of [takt, planerTakt, auftragTakt]) if (t) clearInterval(t);

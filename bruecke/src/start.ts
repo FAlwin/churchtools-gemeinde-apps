@@ -13,6 +13,7 @@
  * `merkliste.json` (Spiegel, A17-6a), `laeuft.json` und `protokoll.txt` (A17-6b).
  */
 import { datumUhrText, geraeteZeitzone, uhrText } from '@shared/ct/zeit';
+import { buehneDateien } from './buehneSeite';
 import { betriebStarten, type Betrieb } from './betrieb';
 import { einrichten } from './einrichten';
 import {
@@ -107,6 +108,7 @@ async function main(): Promise<void> {
       anmeldung,
       betrieb: {
         stand: () => betrieb?.stand() ?? null,
+        buehne: () => betrieb?.buehne() ?? null,
         starten: einrichtungPruefen,
         async anhalten() {
           const b = betrieb;
@@ -130,6 +132,7 @@ async function main(): Promise<void> {
         },
       },
       ppSuchen: () => ppSuchen(),
+      buehneDateien,
     }),
     programmRoute(() => ({ id, version: VERSION })),
   ];

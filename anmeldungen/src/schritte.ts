@@ -7,8 +7,8 @@ import { nurText, type Feld, type OeffentlicheEinstellungen } from '@shared/anme
 import { kannEtwasKosten, wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 import { fristAmProblem, schlussTag } from '@shared/anmeldung/zahlungsziel';
+import { anmeldeBeginnText } from '@shared/anmeldung/termin';
 import { datumText } from '@shared/ct/datum';
-import { tagAusIso } from '@shared/ct/zeit';
 import type { AnmeldeEinstellungen } from './einrichten';
 import { geburtsdatumHinweis } from './geburtsdatumHinweis';
 
@@ -54,7 +54,7 @@ export function schritteBisZurFreigabe(
     {
       id: 'anmeldung',
       titel: 'Anmeldung',
-      text: a.ab ? `ab ${datumText(tagAusIso(a.ab, zeitzone))}` : 'Beginn fehlt',
+      text: a.ab ? `ab ${anmeldeBeginnText(a.ab, zeitzone)}` : 'Beginn fehlt',
       fertig: !!a.ab,
     },
     {

@@ -118,6 +118,10 @@ jemand, rückt in ChurchTools niemand von selbst nach, auch wenn ihr Plätze daz
 hinten an. Das zeigen seit U2-1 die blaue Kachel „Warteliste“ und der Reiter „Warteliste“ im Bereich „Anmeldungen“
 (dort mit „… nachrücken lassen“) – die Nachprüfung wiederholt es nicht mehr.
 
+**Anmeldestart mit Uhrzeit:** Karte „Anmeldung“, „Anmeldung ab“ samt „Uhrzeit“ (Vorgabe 00:00 = ab Beginn des Tages). Der Anmeldeschluss
+bleibt ein ganzer Tag. Das öffentliche Formular nennt den Start **nicht**: ChurchTools gibt ihn ohne Login nicht heraus. Schreibt die
+Uhrzeit also in eure Einladung. Wer die Seite schon vor dem Start offen hat, muss sie danach neu laden.
+
 **Höchstens … Anmeldungen:** Unter „Vorbereiten“, Karte „Anmeldung“, wählt ihr „Begrenzen nach: Personen | Anmeldungen“.
 „Anmeldungen“ passt, wenn Familien zusammen kommen und nicht die Zahl der Personen zählt, sondern die der Familien. Dazu
 könnt ihr eine Grenze für Personen setzen.

@@ -8,6 +8,7 @@ import { tagAusIso } from '@shared/ct/zeit';
 import { begrenzungText } from '@shared/anmeldung/begrenzung';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import {
+  anmeldeBeginnText,
   anmeldeLink,
   ortszeitAus,
   terminWann,
@@ -180,7 +181,7 @@ export function Vorbereiten(p: VorbereitenProps) {
             </Karte>
             <Karte titel="Anmeldung" onBearbeiten={bearbeiten('anmeldung')}>
               <Zeile titel="Zeitraum">
-                {a.ab ? `ab ${zeit(a.ab)}` : 'noch nicht geöffnet'}
+                {a.ab ? `ab ${anmeldeBeginnText(a.ab, p.zeitzone)}` : 'noch nicht geöffnet'}
                 {a.bis ? ` bis ${zeit(a.bis)}` : ''}
               </Zeile>
               <Zeile titel={e.begrenzung ? 'Begrenzung' : 'Plätze'}>

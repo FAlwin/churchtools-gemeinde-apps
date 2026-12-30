@@ -202,14 +202,18 @@ Kopfzeile wackelt dabei nicht.
 4. **Die Eins** ist am Punkt größer als die übrigen Schläge.
 5. Zu einem Lied **ohne** Tempo blättern: Der Punkt steht still. Im Fenster ist das Feld leer, der Startknopf grau,
    darunter steht „Kein Tempo eingestellt“. Mit **+** oder **Tippen** lässt sich eins einstellen, ohne zu speichern.
-6. Das Liederheft verlassen und neu öffnen: Es läuft nichts.
+6. Takt laufen lassen und aufs Blatt tippen (Leisten aus): Der Punkt schlägt jetzt klein links oben im leeren Rand, neben
+   dem Text – auf hellem und dunklem Blatt, beim Blättern und Scrollen, am Handy unter der Uhr. Leisten wieder an: Der
+   Punkt am Rand ist weg. Ist **Puls** aus oder steht der Takt, erscheint er nicht.
+7. Das Liederheft verlassen und neu öffnen: Es läuft nichts.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/KlickAnzeigen.tsx`, `client/src/utils/schlagAnzeige.ts`, `client/src/utils/bpmPulse.ts`, `client/src/components/BlattKopf.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/utils/activeSongView.ts`
 - **Automatisiert:** weitgehend – `useMetronome.test.ts` (Raster mit gestellter Uhr, auch ohne Ton), `schlagAnzeige.test.ts`,
-  `BlattKopf.test.tsx`. Von Hand bleibt der Abgleich gegen ein echtes Metronom.
+  `BlattKopf.test.tsx`, `e2e/chart-puls.spec.ts` (Punkt am Rand ohne Leisten: Lage, wann er erscheint). Von Hand bleibt der
+  Abgleich gegen ein echtes Metronom.
 - **Historie:** #145; seit 24.12.2026 ist der Puls ein Signal des Klicks statt eines eigenen Schalters
 
 </details>
@@ -479,7 +483,9 @@ Einstellung gilt nur auf diesem Gerät.
    oben; keine Zeile fehlt, keine ist angeschnitten (OS2). Rückwärts mit dem anderen Pedal (↑ /
    Umschalt+Leertaste) an den Anfang des Teils.
 4. Einmal aufs Blatt tippen → Leisten weg; nochmal → Leisten da.
-5. Ein anderes Lied in der Ablauf-Leiste oben antippen → dieses Lied steht oben (seit B3 statt der Punkte unten).
+5. Ein anderes Lied in der Ablauf-Leiste oben antippen → dieses Lied steht oben (seit B3 statt der Punkte unten) und ist
+   in der Leiste gewählt – auch ein **kurzes**, unter dem schon das nächste zu sehen ist. Ebenso mit Pedal, Pfeil und
+   Sprungleiste. Erst wenn man mit dem Finger weiterscrollt, gilt wieder das Lied in der Bildmitte.
 6. Ein Lied, das beim Blättern zwei Seiten hat: Beim Scrollen läuft es ohne Lücke durch. Was man beim
    Blättern auf Seite 1 UND Seite 2 gemalt oder geschrieben hat, steht beim Scrollen am selben Teil (#614).
    Etwas in die leere Lücke am Ende von Seite 1 malen → beim Scrollen am Ende des Teils davor. Im
@@ -489,7 +495,8 @@ Einstellung gilt nur auf diesem Gerät.
    Strich bricht dabei ab, wie beim Zoomen). Marker, Radierer, Text (iPhone-Tastatur: das Lied springt dabei
    NICHT an den Anfang), Rückgängig, „Alles löschen" ausprobieren. Stift aus → das Gemalte bleibt. Auf
    **Blättern** umstellen → es steht dort am selben Teil, auch auf Seite 2.
-8. Das iPad drehen: Hoch- und Querformat zeigen jeweils eine Seite in voller Breite.
+8. Das iPad drehen: Hoch- und Querformat zeigen jeweils eine Seite in voller Breite. Oben steht danach dieselbe Stelle wie
+   vorher – besonders in einem **mehrseitigen Notenblatt (PDF)**, z. B. mitten auf Seite 3.
 9. **Liedansicht: Blättern** wählen → alles wie bisher. Auf einem zweiten Gerät bleibt die eigene Wahl.
 
 <details><summary>Technisches</summary>
@@ -498,11 +505,12 @@ Einstellung gilt nur auf diesem Gerät.
 - **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/components/RollenMalen.tsx`, `client/src/utils/rolleSpeichern.ts`, `client/src/hooks/useTextEingabe.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/pages/ChordChart.tsx`, `client/src/utils/pedalTasten.ts`, `client/src/utils/pedalSchritt.ts`, `client/src/hooks/useChartNavigation.ts`, `client/src/components/PageDeck.tsx`, `client/src/utils/devicePrefs.ts`, `client/src/pages/Settings.tsx`
 - **Automatisiert:** weitgehend – `e2e/chart-scrollen.spec.ts` (Seiten nahtlos und voll breit, Pedal Teil für
   Teil samt Zeile für Zeile bei langen Teilen und Halt am `----`,
-  Kopfzeile folgt der Mitte, Tipp, Lied in der Leiste, Fußpfeil, `blatt-leiste.spec.ts` (Leiste folgt und scrollt mit,
+  Kopfzeile folgt der Mitte, Tipp, Lied in der Leiste, angesprungenes kurzes Lied bleibt gewählt, Fußpfeil, `blatt-leiste.spec.ts` (Leiste folgt und scrollt mit,
   Ende = letztes Lied), `scrollPosition.test.ts` (Rand-Regel), Malen einzeln und zurück an dieselbe Stelle, quer
   eine Seite, je Lied eine Rolle), `chordPdf.test.ts` (Rolle), `pedalTasten.test.ts`, `pedalSchritt.test.ts`, `ScrollDeck.test.tsx`,
-  `useChartNavigation.test.ts`. Von Hand bleiben
-  ein echtes Pedal, das Wischen mit dem Finger und das Drehen
+  `useChartNavigation.test.ts`, `e2e/chart-scrollen-noten.spec.ts` (Stelle im mehrseitigen PDF nach dem Drehen und wenn
+  ein Lied davor mehr Seiten bekommt). Von Hand bleiben
+  ein echtes Pedal, das Wischen mit dem Finger und das Drehen am Gerät
 - **Historie:** #551 (ChurchTools-Dev-Stammtisch, 14.10.2026), #607 (eine lange Seite je Lied, 17.10.2026),
   #614 (gemeinsame Anmerkungen), #608 (Malen auf der langen Seite), #609 (Pedal Teil für Teil)
 
@@ -802,24 +810,28 @@ beim **Teilen als PDF** ändert sich nichts.
 8. Auf dem iPhone: die Einstellungen sind dort noch auf der Vorgabe (je Gerät). Sprungleiste und Balken wie am iPad.
 9. Etwas auf einen Teil malen und schreiben (Anmerken) → beim **Blättern** steht es an derselben Stelle wie vorher.
    **Lied teilen → PDF:** keine Balken, keine zusätzliche Luft zwischen den Teilen.
+10. **In die Luft malen:** Anmerken, zwischen zwei Teile dicht unter den Balken „2x“ schreiben und daneben einen Pfeil
+    malen. Solange der Stift an ist, bleibt beides, wo es ist; Radierer und Rückgängig wirken. **Anmerken beenden** → beides
+    rückt gemeinsam ein kleines Stück an den näheren Teil und bleibt da, auch nach dem Neuladen und beim **Blättern**.
+    Dasselbe am `----`.
+11. Danach noch zweimal anderswo etwas malen und beenden → „2x“ und Pfeil rücken nicht weiter.
+12. Einen langen Strich von einem Teil über den Balken in den nächsten ziehen, beenden → beide Enden stehen genau, wo du sie
+    gemalt hast; nur zwischen den Teilen ist eine Lücke. Beim **Blättern** ist der Strich durchgehend.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/teilFuerTeil.ts`, `client/src/utils/pedalSchritt.ts`, `ui/lied/Sprungleiste.tsx`, `ui/lied/chordPdf.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/utils/devicePrefs.ts`, `client/src/hooks/useTeilFuerTeil.ts`, `client/src/pages/Settings.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/utils/onboarding.ts`
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/teilFuerTeil.ts`, `client/src/utils/pedalSchritt.ts`, `ui/lied/Sprungleiste.tsx`, `ui/lied/chordPdf.ts`, `ui/lied/strichLuft.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/utils/devicePrefs.ts`, `client/src/hooks/useTeilFuerTeil.ts`, `client/src/pages/Settings.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/utils/onboarding.ts`
 - **Automatisiert:** weitgehend – `chordPdf.test.ts` (Luft zwischen den Teilen, Bereiche und Zeilen nur auf der Rolle,
   A4 unverändert), `rollenAbbildung.test.ts` (Anmerkungen je Stück umgerechnet, `----` mitten im Teil), `kopfHoehe.test.ts`
   (A4-Kopf unverändert), `pedalSchritt.test.ts` (Zeile für Zeile), `teilFuerTeil.test.ts` (Bereiche, Sprungleiste),
   `ScrollDeck.test.tsx` (Balken, Markierung, Leiste, Aufleuchten, Sofort, Rand), `Settings.test.tsx`,
   `devicePrefs.teilFuerTeil.test.ts`, `e2e/chart-scrollen.spec.ts` (Zeile für Zeile im langen Lied),
-  `e2e/blatt-einfuehrung.spec.ts` (kurze Einführung einmal). Von Hand bleiben echtes Pedal, Apple TV und das Gefühl
+  `e2e/blatt-einfuehrung.spec.ts` (kurze Einführung einmal), `strichLuft.test.ts` und `e2e/chart-rolle-luft.spec.ts`
+  (Striche in der Luft). Von Hand bleiben echtes Pedal, Apple TV und das Gefühl
   beim Gleiten
-- **Bekannte Grenze (Alwin, 18.12.2026: so lassen, mit OSN neu ansehen):** Die Luft zwischen den Teilen gibt es nur auf der Rolle, nicht auf A4. Ein
-  **Strich** dort geht beim Speichern verloren (im Browser nachgestellt: ein Strich in die Luft über „Vers 2“ und einer auf
-  den Text von Vers 2, Anmerken aus, neu laden → der auf dem Text bleibt, der in der Luft ist weg); ein **Text** dort rückt
-  laut Code (`rolleNachA4`) an den nächstgelegenen Teil davor oder danach (nicht im Browser geprüft). Also nicht in die
-  Luft malen.
-- **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
+- **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Striche in der Luft gingen bis 30.12.2026
+  beim Speichern verloren (Schritte 10–12)
 
 ### TF-CHART-26 · Dunkles Blatt: weiß auf fast Schwarz, Rand sichtbar, Teilen bleibt hell
 
@@ -1198,9 +1210,7 @@ hören. Sonst startet nichts von selbst.
    startet nichts. Noch einmal **Weiter** (Knopf, Wisch, Pedal): Das Blatt bleibt stehen, das rechte Lied ist gewählt und
    zählt ein. Ein weiteres Weiter tut nichts.
 
-**Bekannt:** Mit **Live** an geht „Weiter“ am Ende wie bei TF-CHART-35: Das rechte Lied wird nur gewählt, wenn Live beim
-linken steht.
-Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
+**Bekannt:** Mit **Live** an geht „Weiter“ am Ende wie bei TF-CHART-35. Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
 vorigen stehen.
 
 <details><summary>Technisches</summary>
@@ -1232,27 +1242,34 @@ Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, scha
 5. **Rückgängig** in der Meldung unten antippen: Beides geht zurück. Dasselbe, wenn du innerhalb von 8 Sekunden
    zurückblätterst. Später zurückgeblättert bewegt sich nur das Blatt, oben steht „Du schaust nur“.
 6. **iPad quer:** Am letzten Paar bleibt das Blatt stehen, die Markierung springt nach rechts, danach kommt der letzte Punkt.
+   Läuft dort gerade Gebet oder Predigt, wählt **Weiter** nur das rechte Lied und schaltet nichts.
 7. **iPad:** Menü **Ablauf** → Tipp auf ein Lied öffnet nur das Blatt, **Live hierher** schaltet.
 8. **Handy:** Unten den Ablauf durchwischen: Es schaltet nichts und dreht von selbst zurück. Ein Tipp auf „Gebet“ schaltet.
 9. Mit dem **Fußpedal** weiterblättern, auch gleich nachdem du „Lied beginnt“ angetippt hast.
 10. Auf dem **zweiten Gerät** weiterschalten: Dein Blatt bleibt stehen, das Band sagt, was läuft.
 11. Liedansicht **Scrollen**: Pedal und Finger scrollen nur. Der rote Knopf **Live weiter: …** schaltet.
 12. **WLAN aus**, weiterblättern: Das Blatt geht weiter, eine Meldung mit **Nochmal** erscheint. Von selbst wird nichts
-    nachgeschaltet.
+    nachgeschaltet. Blätterst du weiter, verschwindet die Meldung. Hängt das WLAN nur (verbunden, aber ohne Internet), kommt
+    die Meldung nach 20 Sekunden; WLAN wieder da: Der rote Punkt kommt zurück, ohne aus- und einzuschalten.
 13. **Anmerken** an und weiterblättern: Es schaltet nichts.
 14. Als jemand **ohne** Dienst mit „Live-Agenda steuern“: kein Knopf „Live“.
 15. Einen Schritt weiterblättern (Live geht mit), innerhalb von 8 Sekunden die Schrift ändern (**A+**), dann
     zurückblättern: Blatt und Live-Ansicht gehen beide zum vorigen Lied.
 16. Mit langsamem Netz **Live** antippen und sofort die Schrift ändern: Sobald der Stand da ist, springt das Blatt trotzdem
     zum laufenden Lied.
+17. Auf dem zweiten Gerät im Ablauf vor dem laufenden Lied ein Lied einfügen und am Blatt neu laden: Schon während die
+    Seiten neu entstehen, öffnet ein Tipp im Menü **Ablauf** das richtige Lied, und **Live hierher** trifft das gezeigte.
+18. **iPad:** Weiterblättern (Live geht mit), innerhalb von 8 Sekunden drehen und zurückblättern: Live geht mit zurück. In
+    beide Richtungen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Warum:** Zwei Geräte, echtes ChurchTools und das Fußpedal gibt es im Test nur nachgebaut
-- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`, `client/src/utils/seiteNachUmbau.ts`
+- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`, `client/src/utils/seiteNachUmbau.ts`, `client/src/hooks/useHeftSeiten.ts`, `client/src/utils/heft.ts`
 - **Automatisiert:** weitgehend – `liveBlatt.test.ts`, `liveSteuerung.test.ts`, `useLiveBlatt.test.tsx` (ganzer Ablauf = dieselben
-  Wechsel wie mit Klicks), `liveMitschalten.test.ts`, `TextRad.test.tsx`, `e2e/chart-live.spec.ts`. Von Hand bleiben echtes
+  Wechsel wie mit Klicks), `liveMitschalten.test.ts`, `liveMitschalten.server.test.ts` (Zeitgrenzen), `useHeftSeiten.test.ts` (geänderter Ablauf),
+  `TextRad.test.tsx`, `e2e/chart-live.spec.ts`. Von Hand bleiben echtes
   ChurchTools, das Pedal und die Bedienung am Gerät.
 - **Historie:** LK1/LK2 (26.12.2026)
 
@@ -1321,5 +1338,30 @@ schließt es nur, wenn etwas anderes aufgeht oder ein Kürzel zum Teil springt.
   `useChartNavigation.test.ts` (selbes Lied nach jedem Neuaufbau), `ScrollDeck.test.tsx` (kürzer gewordenes Lied bleibt in
   der Mitte), `e2e/chart-arrangement-wechsel.spec.ts`. Von Hand bleiben das iPad und das echte zweite Arrangement
 - **Historie:** 28.12.2026 (Muster Pages/Keynote) – das Menü war nach jeder Auswahl weg
+
+</details>
+
+### TF-CHART-38 · Anhören: Links zu den Aufnahmen
+
+**Das brauchst du:** ein Lied, an dessen Arrangement in ChurchTools Links stehen (z. B. Spotify, YouTube und eine andere Seite), und
+eins ohne Links. iPad und Handy.
+
+**Das muss passieren:** Der Knopf steht nur bei dem Lied mit Links. Ein Tipp auf eine Zeile öffnet die Aufnahme außerhalb der App.
+
+1. Lied mit Links öffnen → in der Leiste steht **Anhören** (Kopfhörer). Zum Lied ohne Links blättern → der Knopf ist weg.
+2. **Anhören** antippen → ein Fenster hängt unter dem Knopf und nennt je Aufnahme den Namen und wo sie sich öffnet. Am Handy
+   quer und hochkant ist alles zu lesen.
+3. Eine Zeile antippen → die Aufnahme öffnet in einem neuen Tab bzw. in der App des Anbieters. Zurück in der Musik-App steht
+   das Liedblatt noch da.
+4. Tipp daneben und Escape (Tastatur) schließen das Fenster.
+5. Dasselbe in der Erweiterung (ChurchTools im Browser und in der ChurchTools-App).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/AnhoerenFenster.tsx`, `client/src/utils/anhoeren.ts`, `client/src/components/BlattKopf.tsx`, `client/src/utils/werkzeuge.ts`, `shared/ct/arrangementLinks.ts`
+- **Automatisiert:** weitgehend – `anhoeren.test.ts`, `AnhoerenFenster.test.tsx`, `BlattKopf.test.tsx`, `arrangementLinks.test.ts`.
+  Von Hand bleiben ein echter Link aus ChurchTools und das Öffnen in der App des Anbieters.
+- **Historie:** 30.12.2026 (Entwurf „Audio je Lied“, Stufe a)
 
 </details>

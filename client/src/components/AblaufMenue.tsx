@@ -3,6 +3,7 @@ import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { Sheet } from '@ui/fenster/Sheet';
 import type { SetlistSong } from '@shared/types/index';
 import type { AblaufPunkt } from '../utils/blattAblauf';
+import { klingendeTonart } from '../utils/songVersions';
 import styles from './AblaufMenue.module.scss';
 
 /**
@@ -53,7 +54,10 @@ export function AblaufMenue({
                 <span>
                   {nr + 1} {lied.title}
                   <small>
-                    {[lied.targetKey || lied.originalKey, lied.bpm && `${lied.bpm} bpm`]
+                    {[
+                      klingendeTonart(lied, 'original') || lied.originalKey,
+                      lied.bpm && `${lied.bpm} bpm`,
+                    ]
                       .filter(Boolean)
                       .join(' · ')}
                   </small>

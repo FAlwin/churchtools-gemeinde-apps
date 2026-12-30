@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { EMPFOHLEN, bausteinFeld } from '@shared/anmeldung/baukasten';
 import { BAUSTEINE, standardFormular, type Formular } from '@shared/anmeldung/formular';
+import { folge, mitFolge } from '@shared/anmeldung/mischen';
 import {
   EMPFOHLEN_GRUPPE,
   SYMBOL_EMPFOHLEN,
@@ -96,5 +97,14 @@ describe('empfohlenBaustein', () => {
     expect(b.feld).toMatchObject({ id: 'birth', zustand: 'pflicht', frage: 'Geboren am' });
     expect(empfohlenBaustein(birth).feld).toBe(birth.feld);
     expect(b.bereich).toBe('person');
+  });
+
+  it('frei gemischt (G2): in der Reihenfolge der Mischung', () => {
+    const f = formularMit();
+    const ids = folge(f).map((x) => x.id);
+    const ohne = ids.filter((id) => id !== 'note');
+    const i = ohne.indexOf('birth') + 1;
+    const neu = mitFolge(f, [...ohne.slice(0, i), 'note', ...ohne.slice(i)]);
+    expect(namen(neu)).toEqual(['Geburtsdatum', 'Bemerkungen', 'Allergien & Essen']);
   });
 });

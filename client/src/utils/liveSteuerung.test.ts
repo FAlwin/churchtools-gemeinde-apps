@@ -219,6 +219,62 @@ describe('Schalten', () => {
     expect(s.lesen()).toMatchObject({ meldung: null, stand: { stelle: 3 } });
   });
 
+  it('kommt der abgelaufene Versuch erst nach dem Nachsehen an, räumt die nächste Abfrage die Meldung weg', async () => {
+    const { ct, s } = await bereit();
+    ct.antwort = { art: 'fehler', grund: 'voruebergehend' };
+    s.schalte(LISTE[2]);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ct.fragen).toBe(2); // sofort nachgesehen – da stand Live noch auf dem alten Punkt
+    expect(s.lesen()).toMatchObject({ meldung: { nochmal: true }, stand: { stelle: 2 } });
+    ct.schalte(3);
+    await vi.advanceTimersByTimeAsync(LIVE_TAKT_MS);
+    expect(s.lesen()).toMatchObject({ meldung: null, stand: { stelle: 3 } });
+  });
+
+  it('„Nochmal“, und der erste Versuch kam inzwischen an: nicht noch einmal geschaltet, keine Meldung', async () => {
+    const { ct, s } = await bereit();
+    ct.antwort = { art: 'fehler', grund: 'voruebergehend' };
+    s.schalte(LISTE[2]);
+    await vi.advanceTimersByTimeAsync(0);
+    ct.schalte(3);
+    const { seit } = ct.stand();
+    s.nochmal();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(ct.stand().seit).toBe(seit);
+    expect(s.lesen()).toMatchObject({ meldung: null, rueck: null, stand: { stelle: 3 } });
+  });
+
+  it('scheitert es, nachdem weitergeblättert wurde: ohne „Nochmal“, aber sofort nachgesehen', async () => {
+    const { ct, s } = await bereit();
+    const stelleBlatt = { links: 0, aktiv: 0 };
+    ct.halten = true;
+    ct.antwort = { art: 'fehler', grund: 'voruebergehend' };
+    s.schalte(LISTE[2], { vorher: stelleBlatt, nachher: { links: 1, aktiv: 1 } });
+    s.geblaettert(2); // der Schritt selbst und noch einer
+    await ct.frei();
+    expect(s.lesen().meldung).toMatchObject({ art: 'fehler', nochmal: false });
+    expect(ct.fragen).toBe(2);
+  });
+
+  it('scheitert „Rückgängig“, bleibt „Nochmal“, obwohl das Blatt dabei zurückging', async () => {
+    const { ct, s } = await bereit();
+    s.schalte(LISTE[2], { vorher: { links: 0, aktiv: 0 }, nachher: { links: 1, aktiv: 1 } });
+    s.geblaettert(1);
+    await vi.advanceTimersByTimeAsync(0);
+    ct.antwort = { art: 'fehler', grund: 'voruebergehend' };
+    s.zurueck();
+    s.geblaettert(1);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.lesen().meldung).toMatchObject({ nochmal: true });
+    // Auch der zweite Versuch gilt für diese Stelle.
+    ct.antwort = { art: 'fehler', grund: 'voruebergehend' };
+    s.nochmal();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.lesen().meldung).toMatchObject({ nochmal: true });
+    s.geblaettert(1);
+    expect(s.lesen().meldung).toBeNull();
+  });
+
   it('nicht gespeicherte Wechsel gehen beim nächsten Schalten wieder mit, auch nach einem Fehler', async () => {
     const { ct, s } = await bereit();
     const offen = [{ um: 1 }] as unknown as MitschaltAuftrag['offen'];

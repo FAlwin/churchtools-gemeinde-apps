@@ -12,14 +12,20 @@ import {
 } from '@shared/protokolle/vorlagen';
 import { FESTE_PUNKTE } from './anzeige';
 import { vorlageLoeschen, vorlageSpeichern, type GespeicherteVorlage } from './vorlagen';
+import felder from './Fensterfelder.module.scss';
 import styles from './VorlageBearbeiten.module.scss';
 
 /** Eine neue Vorlage beginnt wie im Entwurf mit „Gebet“ und „Offene To-Dos“. */
 const NEUE_VORLAGE: VorlagenFormular = {
   name: '',
   punkte: [
-    { titel: 'Gebet', text: '', verweis: null },
-    { titel: FESTE_PUNKTE['offene-aufgaben'].titel, text: '', verweis: 'offene-aufgaben' },
+    { titel: 'Gebet', text: '', verweis: null, jedesMal: true },
+    {
+      titel: FESTE_PUNKTE['offene-aufgaben'].titel,
+      text: '',
+      verweis: 'offene-aufgaben',
+      jedesMal: true,
+    },
   ],
   aufgaben: [],
 };
@@ -101,6 +107,9 @@ export function VorlageBearbeiten({
 
       <div className={styles.abschnitt}>
         <span className={styles.titel}>Tagesordnungspunkte</span>
+        <small className={styles.klein}>
+          Ausgeschaltete Punkte bietet das Freigeben zum Vertagen an, wenn nichts dazu notiert ist.
+        </small>
         <ol className={styles.punkte}>
           {f.punkte.map((p, i) => (
             <li key={i} className={styles.punkt}>
@@ -153,6 +162,19 @@ export function VorlageBearbeiten({
                   onChange={(e) => punktAendern(i, { text: e.target.value })}
                 />
               )}
+              {!p.verweis && (
+                <label className={styles.jedesMal}>
+                  <input
+                    type="checkbox"
+                    className={felder.haken}
+                    checked={p.jedesMal}
+                    aria-label={`Punkt ${i + 1} kommt jedes Mal`}
+                    disabled={laeuft}
+                    onChange={(e) => punktAendern(i, { jedesMal: e.target.checked })}
+                  />
+                  Kommt jedes Mal
+                </label>
+              )}
             </li>
           ))}
         </ol>
@@ -162,7 +184,10 @@ export function VorlageBearbeiten({
             className={styles.kleinKnopf}
             disabled={laeuft}
             onClick={() =>
-              setF({ ...f, punkte: [...f.punkte, { titel: '', text: '', verweis: null }] })
+              setF({
+                ...f,
+                punkte: [...f.punkte, { titel: '', text: '', verweis: null, jedesMal: true }],
+              })
             }
           >
             <Icon name="plus" size={15} />
@@ -177,7 +202,10 @@ export function VorlageBearbeiten({
               onClick={() =>
                 setF({
                   ...f,
-                  punkte: [...f.punkte, { titel: FESTE_PUNKTE[art].titel, text: '', verweis: art }],
+                  punkte: [
+                    ...f.punkte,
+                    { titel: FESTE_PUNKTE[art].titel, text: '', verweis: art, jedesMal: true },
+                  ],
                 })
               }
             >

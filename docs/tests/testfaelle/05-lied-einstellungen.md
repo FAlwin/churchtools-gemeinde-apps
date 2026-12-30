@@ -18,15 +18,21 @@ entsprechend verschoben.
    (z. B. von G nach A) und das Menü schließen.
 4. Wieder auf den Titel tippen.
 5. Die Kachel **Kapo** antippen, mit **+** auf „Bund 2“ stellen und das Fenster schließen.
+6. **Mit b:** Kapo wieder auf „Ohne Kapo“, Tonart **Eb** wählen. Kopf, Lied-Leiste und Lied-Menü sagen „Eb“, die
+   Akkorde heißen Eb, Ab, Bb – nirgends D#, G#, A#. Dasselbe in **Als PDF teilen**.
+7. Tonart **E**, Kapo **Bund 1** → „Kapo 1 (Eb)“, gegriffen wird mit b. Tonart zurücksetzen: Die Akkorde stehen wieder
+   genau wie in der Datei.
+8. Ein Lied mit eigenen Notizen und Strichen nach **Eb** stellen: Sie stehen weiter bei ihrer Zeile.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** kritisch
-- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/SongMenu.tsx`, `client/src/utils/chartSettings.ts`, `shared/lieder/transpose.ts`, `client/src/components/KeyPicker.tsx`, `client/src/components/KapoSeite.tsx`, `ui/lied/chordPdf.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/utils/activeSongView.ts`, `client/src/components/ChartOverlays.tsx`
+- **Betrifft:** `client/src/pages/ChordChart.tsx`, `client/src/components/SongMenu.tsx`, `client/src/utils/chartSettings.ts`, `shared/lieder/transpose.ts`, `client/src/components/KeyPicker.tsx`, `client/src/components/KapoSeite.tsx`, `ui/lied/chordPdf.ts`, `ui/lied/schreibweise.ts`, `client/src/hooks/useSongSettings.ts`, `client/src/utils/activeSongView.ts`, `client/src/components/ChartOverlays.tsx`
 - **Automatisiert:** teilweise – `shared/lieder/transpose.test.ts`, `client/src/hooks/useSongSettings.test.tsx`
   und seit #314 `client/src/utils/activeSongView.test.ts` (Kapo wird ABGEZOGEN – „klingt A, Kapo 2 →
-  Griff G"; dazu die Info-Zeile im Kopf)
-- **Historie:** –
+  Griff G"; dazu die Info-Zeile im Kopf), `client/src/utils/chartPdfOptions.test.ts` (Schreibweise mit b auf dem Blatt),
+  `client/src/utils/schreibweiseAnmerkungen.test.ts` (Notizen und Striche bei anderem Umbruch)
+- **Historie:** Schreibweise mit b 30.12.2026
 
 </details>
 
@@ -878,7 +884,7 @@ Liedblatt selbst bleibt, wie es war.
    „Tonart G“ (bzw. die Tonart des Lieds).
 2. Bei **Transponieren** zweimal **+** → Kopf: „Tonart A (Original G)“, die Akkorde darunter in A.
 3. Zurück auf **±0** → wieder nur „Tonart G“. Ein Lied in Bb zeigt bei ±0 „Bb“, nicht „A#“.
-4. Zweimal **−** → „Tonart F (Original G)“. Ein Moll-Lied in Am, zweimal **+** → „Tonart Bm (Original Am)“.
+4. Zweimal **−** → „Tonart F (Original G)“, einmal **+** → „Tonart Ab (Original G)“ mit Ab, Db, Eb. Ein Moll-Lied in Am, zweimal **+** → „Tonart Bm (Original Am)“.
 5. iPad hochkant und Handy, Lied mit langem Autor, Takt und Tempo: Die Zeile wird etwas kleiner, der Autor bleibt
    lesbar (erst bei sehr langen Namenslisten endet er mit „…“).
 6. **Abbrechen** (ohne zu speichern), Lied-Menü › Tonart umstellen → auf dem Liedblatt und in **Als PDF teilen** steht

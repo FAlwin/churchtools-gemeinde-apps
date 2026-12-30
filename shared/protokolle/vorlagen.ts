@@ -22,6 +22,11 @@ export interface Vorlage {
   id: string;
   name: string;
   bloecke: Block[];
+  /**
+   * Block-IDs der Punkte, die **nicht** jedes Mal kommen (V2: „Kommt jedes Mal“ ausgeschaltet). Fehlt es, kommen alle
+   * jedes Mal. Steht an der Vorlage, nicht an der Überschrift – deren `props` würden ins Protokoll kopiert.
+   */
+  einmalig?: string[];
 }
 
 const text = (t: string): Block['content'] => (t ? [{ type: 'text', text: t, styles: {} }] : []);
@@ -168,11 +173,42 @@ export function wieLetztesMal(
  */
 export interface VorlagenFormular {
   name: string;
-  punkte: { titel: string; text: string; verweis: VerweisArt | null }[];
+  punkte: { titel: string; text: string; verweis: VerweisArt | null; jedesMal: boolean }[];
   aufgaben: string[];
 }
 
 export type { VerweisArt };
+
+/** Die ausgeschalteten Punkte – ein kaputtes Feld zählt wie ein fehlendes (alle kommen jedes Mal). */
+function einmaligAus(v: Vorlage): ReadonlySet<string> {
+  const x: unknown = v.einmalig;
+  return new Set(Array.isArray(x) && x.every((id) => typeof id === 'string') ? x : []);
+}
+
+const vergleichbar = (titel: string): string =>
+  titel.trim().normalize('NFC').toLocaleLowerCase('de');
+
+/**
+ * **Kommt ein Punkt dieses Titels jedes Mal?** Verglichen wird über den Titel gegen alle Vorlagen der Gemeinde – ein
+ * Protokoll speichert nicht, aus welcher es stammt. Ja, sobald eine Vorlage ihn mit eingeschaltetem Schalter führt.
+ */
+export function kommtJedesMal(vorlagen: readonly Vorlage[], titel: string): boolean {
+  const t = vergleichbar(titel);
+  return vorlagen.some((v) =>
+    alsFormular(v).punkte.some((p) => p.jedesMal && vergleichbar(p.titel) === t),
+  );
+}
+
+/** **Steht dieser Absatz wörtlich so in einer Vorlage unter diesem Punkt?** Vorbereiteter Text ist keine Notiz. */
+export function ausVorlage(vorlagen: readonly Vorlage[], titel: string, absatz: string): boolean {
+  const t = vergleichbar(titel);
+  const a = absatz.trim();
+  return vorlagen.some((v) =>
+    alsFormular(v).punkte.some(
+      (p) => vergleichbar(p.titel) === t && p.text.split('\n').some((z) => z.trim() === a),
+    ),
+  );
+}
 
 /**
  * Vorlage → Formular. Jede Überschrift (Ebene 1) beginnt einen Punkt, Absätze darunter werden sein Text (eine Zeile
@@ -181,19 +217,27 @@ export type { VerweisArt };
  */
 export function alsFormular(v: Vorlage): VorlagenFormular {
   const f: VorlagenFormular = { name: v.name, punkte: [], aufgaben: [] };
+  const einmalig = einmaligAus(v);
   const aktuell = (): VorlagenFormular['punkte'][number] => {
-    if (!f.punkte.length) f.punkte.push({ titel: '', text: '', verweis: null });
+    if (!f.punkte.length) f.punkte.push({ titel: '', text: '', verweis: null, jedesMal: true });
     return f.punkte[f.punkte.length - 1];
   };
   for (const b of v.bloecke) {
-    if (punktEbene(b) === 0) f.punkte.push({ titel: textAus(b.content), text: '', verweis: null });
+    if (punktEbene(b) === 0)
+      f.punkte.push({
+        titel: textAus(b.content),
+        text: '',
+        verweis: null,
+        jedesMal: !einmalig.has(b.id),
+      });
     else if (b.type === 'paragraph') {
       const p = aktuell();
       const t = textAus(b.content);
       if (t) p.text = p.text ? `${p.text}\n${t}` : t;
     } else if (b.type === BLOCK.verweis) {
       const art = b.props?.art;
-      if (istVerweisArt(art)) aktuell().verweis = art;
+      // Ein fester Punkt füllt sich selbst und hat keinen Schalter.
+      if (istVerweisArt(art)) Object.assign(aktuell(), { verweis: art, jedesMal: true });
     } else if (b.type === BLOCK.aufgabe) {
       const t = textAus(b.content);
       if (t) f.aufgaben.push(t);
@@ -217,16 +261,26 @@ export function formularPruefen(f: VorlagenFormular): string[] {
  */
 export function ausFormular(f: VorlagenFormular, id: string, neueId: () => string): Vorlage {
   const bloecke: Block[] = [];
+  const einmalig: string[] = [];
   for (const p of f.punkte) {
     const titel = p.titel.trim();
     if (!titel) continue;
-    bloecke.push(punkt(neueId(), titel));
+    const kopf = punkt(neueId(), titel);
+    bloecke.push(kopf);
+    if (!p.jedesMal && !p.verweis) einmalig.push(kopf.id);
     if (p.verweis) bloecke.push(verweis(neueId(), p.verweis));
     for (const zeile of p.text.split('\n').map((z) => z.trim()))
       if (zeile) bloecke.push(absatz(neueId(), zeile));
   }
   for (const a of f.aufgaben.map((x) => x.trim())) if (a) bloecke.push(aufgabe(neueId(), a));
-  return { art: 'vorlage', fassung: 1, id, name: f.name.trim(), bloecke };
+  return {
+    art: 'vorlage',
+    fassung: 1,
+    id,
+    name: f.name.trim(),
+    bloecke,
+    ...(einmalig.length ? { einmalig } : {}),
+  };
 }
 
 export function istVorlage(x: unknown): x is Vorlage {

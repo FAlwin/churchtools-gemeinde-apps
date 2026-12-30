@@ -26,6 +26,9 @@ import {
 export const vertagId = (sitzung: string, punkt: string): string =>
   `vertagt-${sitzung}-${pruefsumme(punkt)}`;
 
+/** „2‑mal“ mit geschütztem Bindestrich – am Handy brach es sonst dahinter um. (Im PDF ein normaler, `pdfSatz.ts`.) */
+export const malText = (n: number): string => `${n}\u2011mal`;
+
 /**
  * **Wie oft vertagt** – `mal` beim Anlegen, dazu jedes spätere „Nächstes Mal“ (`verschoben`). Zurückgezogene Runden zählen
  * nicht: gezählt wird erst ab dem letzten Vertagen. Kein vertagter Punkt: 0.
@@ -147,11 +150,13 @@ export interface OhneNotiz {
 
 /**
  * **Die Tagesordnungspunkte ohne Notiz** dieses Protokolls (`sitzung`) – feste und schon vertagte sind nicht dabei.
+ * `vorbereitet` sagt, ob ein Absatz wörtlich aus einer Vorlage kommt (`ausVorlage`) – der ist keine Notiz.
  */
 export function ohneNotiz(
   dokument: readonly Block[],
   vorschlaege: readonly Vorschlag[],
   sitzung: string,
+  vorbereitet: (titel: string, text: string) => boolean = () => false,
 ): OhneNotiz[] {
   const vertagt = vertagtePunkte(vorschlaege, sitzung);
   const texte = new Map(vorschlaege.map((v) => [`${vorschlagBlockId(v)}-text`, v.text]));
@@ -169,7 +174,8 @@ export function ohneNotiz(
         b.type === 'divider' ||
         (punktEbene(b) ?? 0) > 0 ||
         VERMERK.test(b.id) ||
-        (texte.has(b.id) && texte.get(b.id)!.trim() === text);
+        (texte.has(b.id) && texte.get(b.id)!.trim() === text) ||
+        (b.type === 'paragraph' && vorbereitet(titel, text));
       if (!keine) {
         if (MITGEBRACHT.test(b.id)) mitgebracht = true;
         else notiz = true;
@@ -275,7 +281,7 @@ export function vertagtBloecke(
     },
     zeile(
       `${id}-von`,
-      `vertagt aus der Sitzung vom ${vom} ${tag.slice(0, 4)}${mal > 1 ? ` · ${mal}-mal vertagt` : ''}`,
+      `vertagt aus der Sitzung vom ${vom} ${tag.slice(0, 4)}${mal > 1 ? ` · ${malText(mal)} vertagt` : ''}`,
       { italic: true },
     ),
     ...notizen,

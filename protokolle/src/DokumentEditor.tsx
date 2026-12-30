@@ -36,6 +36,7 @@ import { useThema } from '@ui/design/useThema';
 import { aufgabenIdsSetzen, schema, TABELLEN, type ProtokollEditor } from './editorSchema';
 import { blockInhalt, griffVersatz } from './griffLage';
 import { FestePunkteKontext } from './festePunkteKontext';
+import { PunktMenues, type PunktVertagen } from './PunktMenues';
 import { festeImMenue } from './festeImMenue';
 import { reiheImMenue } from './reiheEinfuegen';
 import { ReiheKontext } from './themenreiheKontext';
@@ -192,6 +193,7 @@ export function DokumentEditor({
   onAenderung,
   griff,
   fremdeAufgabe = () => false,
+  vertagen,
 }: {
   start: readonly Block[];
   bearbeitbar: boolean;
@@ -199,6 +201,8 @@ export function DokumentEditor({
   griff: Ref<EditorGriff>;
   /** Gehört diese To-Do-ID einer anderen Sitzung? (dann bekommt die Aufgabe eine neue, `aufgabenIdsVergeben`) */
   fremdeAufgabe?: (id: string) => boolean;
+  /** „⋯“ am Punkt und Vermerk „vertagt“ (V1b). */
+  vertagen?: PunktVertagen;
 }) {
   const feste = useContext(FestePunkteKontext);
   const reihe = useContext(ReiheKontext);
@@ -312,6 +316,7 @@ export function DokumentEditor({
           {bearbeitbar && <SideMenuController sideMenu={Griff} floatingUIOptions={GRIFF_LAGE} />}
           {bearbeitbar && <TableHandlesController tableHandle={TabellenGriff} />}
         </BlockNoteView>
+        {vertagen && <PunktMenues editor={editor} bearbeitbar={bearbeitbar} vertagen={vertagen} />}
       </div>
     </>
   );

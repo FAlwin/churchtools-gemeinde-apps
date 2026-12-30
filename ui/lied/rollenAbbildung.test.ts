@@ -7,7 +7,6 @@ import {
   pedalHalte,
   rollenUnterkante,
   rolleNachA4,
-  rahmenAufKernen,
   textAufSeite,
   stricheAufRolle,
   streifen,
@@ -300,29 +299,6 @@ describe('kerneAufSeite / stricheAufRolle(nur) – Striche zurückschreiben (#60
   });
 });
 
-describe('rahmenAufKernen – wo das Lasso auf der Rolle ablegen darf (#615)', () => {
-  it('mitten im Lied ja, unter dem letzten Teil auch (#626) – aber nicht tiefer, als A4 Platz hat', () => {
-    const a = abb();
-    const st = streifen(a);
-    const letzter = a.rolle.stuecke[a.rolle.stuecke.length - 1];
-    expect(rahmenAufKernen(st, { x: 20, y: letzter.y0 + 2, w: 60, h: 10 })).toBe(true);
-    // Unter dem letzten Teil: Der Platz bis zum Ende der A4-Seite steht auf der Rolle genauso darunter.
-    const platz = PAGE_H - a.a4.stuecke[a.a4.stuecke.length - 1].y1;
-    expect(rahmenAufKernen(st, { x: 20, y: letzter.y1 - 9, w: 60, h: 10 })).toBe(true);
-    expect(rahmenAufKernen(st, { x: 20, y: letzter.y1 + platz - 11, w: 60, h: 10 })).toBe(true);
-    // Reicht 1 mm über das Ende dieses Platzes hinaus: nicht mehr.
-    expect(rahmenAufKernen(st, { x: 20, y: letzter.y1 + platz - 9, w: 60, h: 10 })).toBe(false);
-  });
-
-  it('zwei Spalten: rechts neben dem schmalen Streifen nein', () => {
-    const st = streifen(abb({ cols: 2 }));
-    const kern = st.find((s) => s.art === 'kern' && s.seite === 0 && s.quelle.y > 40)!;
-    const y = kern.ziel.y + 1;
-    expect(rahmenAufKernen(st, { x: kern.ziel.x + 1, y, w: kern.quelle.w - 2, h: 1 })).toBe(true);
-    expect(rahmenAufKernen(st, { x: kern.ziel.x + kern.quelle.w + 5, y, w: 20, h: 1 })).toBe(false);
-  });
-});
-
 describe('pedalHalte – wo das Pedal auf der Rolle anhält (#609, OS2)', () => {
   // Drei Teile, im zweiten ein Weiterschalt-Punkt nach der zweiten Zeile.
   const MIT_TRENNER = lied(
@@ -418,12 +394,10 @@ describe('---- mitten im Teil (OS2): Anmerkungen darunter verrutschen nicht', ()
     }
   });
 
-  it('in der Luft um den Balken steht kein Kern – das Lasso legt dort nicht ab', () => {
+  it('ein Text in der Luft um den Balken rückt an den nächsten Kern (Striche: `strichLuft.test.ts`)', () => {
     const a = abb({}, lang);
     const st = streifen(a);
     const balken = a.rolle.teile!.find((t) => t.fort)!.y0;
-    expect(rahmenAufKernen(st, { x: 20, y: balken, w: 60, h: TRENNBALKEN })).toBe(false);
-    // Ein Text dort wird beim Speichern an den nächsten Kern geklemmt (wie rechts neben 2 Spalten).
     expect(rolleNachA4(st, 30, balken)).not.toBeNull();
   });
 });

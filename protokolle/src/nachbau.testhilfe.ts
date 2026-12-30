@@ -913,6 +913,8 @@ export function nachbauStarten(): Nachbau {
           { id: 9, nameTranslated: 'Alt', isActive: false },
         ],
       });
+    // Am Gruppentyp steht nichts zusätzlich – gelesen wird das, wenn an der Gruppenrolle etwas fehlt (ER-7b).
+    if (/^\/permissions\/group_type_role\/\d+$/.test(pfad)) return json(200, { data: [] });
     const r = /^\/permissions\/group_role\/(\d+)$/.exec(pfad);
     if (r) {
       const rolle = Number(r[1]);

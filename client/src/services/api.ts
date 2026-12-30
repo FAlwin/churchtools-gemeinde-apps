@@ -86,8 +86,9 @@ export async function apiFetch<T>(
     });
   } catch (e) {
     // fetch wirft nur bei echten Netzwerkfehlern (Server nicht erreichbar) – NICHT bei HTTP-Fehlern.
-    // Verlässliches „offline/Server weg"-Signal, auch im WLAN ohne Internet (Saal-Fall, #32).
-    markReachable(false);
+    // Verlässliches „offline/Server weg"-Signal, auch im WLAN ohne Internet (Saal-Fall, #32). Hat der Aufrufer selbst
+    // abgebrochen (eigene Zeitgrenze), sagt das nichts über den Server.
+    if (!options.signal?.aborted) markReachable(false);
     throw e;
   }
   let body: unknown = null;

@@ -3,7 +3,6 @@ import { useLaden } from '@ui/ct/useLaden';
 import { Icon } from '@ui/icons/icons';
 import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
-import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { ReiterLeiste } from '@ui/bedienung/ReiterLeiste';
 import { Sheet } from '@ui/fenster/Sheet';
 import { AnmeldeFormular, type BaukastenHaken } from '@ui/anmeldeformular/AnmeldeFormular';
@@ -18,18 +17,14 @@ import {
   type OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
 import {
-  BEREICH_FEST,
   EMPFOHLEN,
   bereichVon,
   beantworteteIds,
   darf as darfDorthin,
-  einordnen,
   hakenSperre,
   kastenAnwenden,
   kastenSperre,
-  naechsteId,
   neueFeldKennung,
-  standardStelle,
   type Bereich,
   type Lage,
 } from '@shared/anmeldung/baukasten';
@@ -37,17 +32,23 @@ import {
   bedingungenNachziehen,
   feldName,
   regelGruppen,
-  regelSetzen,
-  verschiebenSperre,
   type AntwortBedingung,
   type Bedingung,
   type RegelGruppe,
   type RegelZiel,
   weggefallenText,
 } from '@shared/anmeldung/bedingungen';
+import {
+  darfVerlegen,
+  freiSortierbar,
+  naechsteIn,
+  regelAnwenden,
+  verlegen,
+  verlegenSperre,
+} from '@shared/anmeldung/sortieren';
 import { mitSchritten, schrittImBaukasten } from '@shared/anmeldung/formularSchritte';
 import { freiName } from '@shared/anmeldung/freieAntwort';
-import { kastenVon, reihe, type Kasten } from '@shared/anmeldung/teilnehmende';
+import { kastenVon, type Kasten } from '@shared/anmeldung/teilnehmende';
 import {
   antwortenZaehlen,
   feldEinordnen,
@@ -72,11 +73,26 @@ import { empfohlenBaustein, type NeuerBaustein } from './bausteinGruppen';
 import { geburtsdatumHinweis, type GeburtsHinweis } from './geburtsdatumHinweis';
 import { DesignTafel } from './DesignTafel';
 import { useFarbFavoriten } from './farbFavoriten';
-import { HERVOR_MS, darfEntfernen, ersetzeFeld, istFest, mitAntworten } from './baukastenEntwurf';
+import { KastenHuelle } from './KastenHuelle';
+import {
+  HERVOR_MS,
+  darfEntfernen,
+  ersetzeFeld,
+  inert,
+  istFest,
+  mitAntworten,
+} from './baukastenEntwurf';
 import { BausteinSymbol } from './bausteinIcons';
 import { useSchlange } from './useSchlange';
 import { hinweisUnter, useHinweise } from './useHinweise';
-import { kastenPfeilZiel, lueckeNach, lueckeVor, pfeil, sichtbar } from './baukastenReihe';
+import {
+  einfuegeStelle,
+  kastenPfeilZiel,
+  lueckeNach,
+  lueckeVor,
+  pfeil,
+  ziehSperre,
+} from './baukastenReihe';
 import { KASTEN_TEXT } from './anzeige';
 import { wozuGeburtsdatum } from '@shared/anmeldung/preis';
 import { FeldWerkzeug } from './FeldWerkzeug';
@@ -111,9 +127,6 @@ function hoeheAnpassen(el: HTMLTextAreaElement | null) {
 function mitMaus(): boolean {
   return typeof matchMedia !== 'function' || !matchMedia('(pointer: coarse)').matches;
 }
-
-/** Setzt `inert`: Die Felder im Baukasten zeigen nur, wie es aussieht – Klicks gehen an die Hülle. */
-const inert = (el: HTMLElement | null) => el?.setAttribute('inert', '');
 
 /** **Ein Schritt im Baukasten** (F2c, Entwurf `f2-schritte-v1`): ein Balken „Schritt 2 · Name“ zwischen den Feldern. */
 function SchrittBalken({ nr, name, leer }: { nr: number; name: string; leer: boolean }) {
@@ -182,6 +195,10 @@ export function Baukasten({
   // Refs für die Zeitgeber: Sie feuern später und brauchen den Stand von dann, nicht den beim Anlegen.
   const formularRef = useRef(formular);
   formularRef.current = formular;
+  const werRef = useRef(wer);
+  werRef.current = wer;
+  /** Alle Felder frei mischbar (G2)? Nur ohne „Weitere Personen“/„Kinder anmelden“. */
+  const frei = freiSortierbar(wer);
   /**
    * Zwischenstand setzen – und gleich lesbar machen (F1c): Wird erst ein Feld gesichert und im selben Klick verschoben
    * oder entfernt, liest der zweite Schritt sonst den Stand vom letzten Zeichnen, ohne den ersten. Dann fehlte in der
@@ -208,7 +225,7 @@ export function Baukasten({
     typAendern,
     verwerfen,
     bedingungenAuffrischen,
-  } = useFeldEntwurf({ id, tun, auftraege, formularRef, setLokalF, ctFelder: e.ctFelder });
+  } = useFeldEntwurf({ id, tun, auftraege, formularRef, werRef, setLokalF, ctFelder: e.ctFelder });
   const { designWartet, designSichern, gestalten } = useDesignEntwurf({ id, tun, setLokalG });
   const bildDatei = useRef<HTMLInputElement>(null);
   /** Ein neu eingefügtes Feld nach dem Zeichnen ins Bild holen (beim Antippen liegt es oft außer Sicht). */
@@ -264,7 +281,7 @@ export function Baukasten({
   ).stand;
   const beantwortet = beantwortetStand.art === 'fertig' ? beantwortetStand.daten : undefined;
   /** Die Lage für `darf`: der Stand von jetzt (nicht der vom letzten Zeichnen) und die beantworteten Fragen. */
-  const lageJetzt = (): Lage => ({ wer, formular: formularRef.current, beantwortet });
+  const lageJetzt = () => ({ wer, formular: formularRef.current, beantwortet }) satisfies Lage;
 
   // Neuer gespeicherter Stand: den Zwischenstand verwerfen – aber nur, wenn nichts mehr läuft oder wartet.
   useEffect(() => {
@@ -383,20 +400,23 @@ export function Baukasten({
   function einfuegen(b: NeuerBaustein, wohin?: { bereich: Bereich; vorId: string | null }) {
     feldSichern();
     const fo = formularRef.current;
-    const da = aktiv ? bereichVon(fo, aktiv) : null;
     // Die Kennung erst jetzt vergeben: Zwei Bausteine kurz nacheinander dürfen sich nicht in die Quere kommen.
     const feld = b.feld.art === 'eigen' ? { ...b.feld, id: neueFeldKennung(fo) } : b.feld;
-    // Ohne Ziel (Antippen): in den Bereich, in den das Feld gehört (`BEREICH_FEST`), sonst dorthin, wo das gewählte
-    // Feld steht – gleich darunter, steht dort nichts Passendes, an die Standardstelle.
-    const bereich = wohin?.bereich ?? BEREICH_FEST[feld.id] ?? da ?? b.bereich;
-    const vorId = wohin
-      ? wohin.vorId
-      : aktiv && da === bereich
-        ? naechsteId(fo, aktiv)
-        : standardStelle(fo, bereich, feld.id);
-    // Verboten ist hier nichts: Beim Ziehen sperrt `darf` schon die Lücke, beim Antippen kommt der Baustein in seinen
-    // Bereich (`BEREICH_FEST`) – und `einordnen` lässt ein verbotenes Ziel ohnehin unverändert.
-    const neu = einordnen(ersetzeFeld(fo, feld), feld.id, bereich, vorId, feld);
+    const { bereich, vorId } = einfuegeStelle({ wer, formular: fo }, feld, b.bereich, aktiv, wohin);
+    // Verboten ist hier nichts: Beim Ziehen sperrt `ziehSperre` schon die Lücke, beim Antippen kommt der Baustein in
+    // seinen Bereich – und `verlegen` lässt ein verbotenes Ziel ohnehin unverändert.
+    const neu = verlegen(
+      { wer, formular: ersetzeFeld(fo, feld) },
+      feld.id,
+      { bereich, vorId },
+      feld,
+    );
+    // Eine ausgeblendete Frage kommt zurück – vor die Frage, von der sie abhängt?
+    const gesperrt = verlegenSperre({ wer, formular: fo }, neu);
+    if (gesperrt) {
+      setSperre(gesperrt);
+      return;
+    }
     // Die Grenze je Teil (`FELDER_MAX`) – ausgeblendete Felder zählen mit, sie stehen weiter in den Einstellungen.
     if (neu[bereich].length > FELDER_MAX) {
       setSperre(
@@ -417,20 +437,23 @@ export function Baukasten({
     );
   }
 
-  function verschieben(feldId: string, bereich: Bereich, vorId: string | null) {
+  /** Ohne `vorId` wechselt nur der Bereich (Adresse), die Stelle bleibt – das gibt es frei sortiert (G2). */
+  function verschieben(feldId: string, wohin: Bereich, vorId: string | null | undefined) {
     if (vorId === feldId) return;
     feldSichern();
     const fo = formularRef.current;
+    // Frei sortiert bleibt der Bereich – und so wird er auch gespeichert, falls inzwischen ein Baustein dazukam.
+    const bereich = frei && vorId !== undefined ? (bereichVon(fo, feldId) ?? wohin) : wohin;
     const feld = [...fo.anmeldung, ...fo.person].find((x) => x.id === feldId);
-    const verbot = feld ? darfDorthin(lageJetzt(), feld, { bereich, vorId }) : null;
+    const verbot = feld ? darfVerlegen(lageJetzt(), feld, { bereich, vorId }) : null;
     if (verbot) {
       setSperre(`Nicht hier: ${verbot}`);
       return;
     }
-    const neu = einordnen(fo, feldId, bereich, vorId);
+    const neu = verlegen({ wer, formular: fo }, feldId, { bereich, vorId });
     if (JSON.stringify(neu) === JSON.stringify(fo)) return;
     // Stünde eine Quelle danach hinter ihrer Bedingung, bleibt alles, wie es ist (Alwin, 12.11.2026).
-    const gesperrt = verschiebenSperre(fo, neu);
+    const gesperrt = verlegenSperre({ wer, formular: fo }, neu);
     setSperre(gesperrt);
     if (gesperrt) return;
     setLokalF(neu);
@@ -489,7 +512,10 @@ export function Baukasten({
     delete kopie.unterKasten;
     einfuegen(
       { name: kopie.frage || 'Trennlinie', feld: kopie, bereich: bereichVon(fo, f.id) ?? 'person' },
-      { bereich: bereichVon(fo, f.id) ?? 'person', vorId: naechsteId(fo, f.id) },
+      {
+        bereich: bereichVon(fo, f.id) ?? 'person',
+        vorId: naechsteIn({ wer, formular: fo }, f.id),
+      },
     );
   }
 
@@ -510,7 +536,7 @@ export function Baukasten({
     bed: Bedingung | AntwortBedingung | null,
   ) {
     setRegelOffen(null);
-    setLokalF(regelSetzen(formularRef.current, alt, ziele, bed));
+    setLokalF(regelAnwenden({ wer, formular: formularRef.current }, alt, ziele, bed));
     void tun(bed ? 'Regel gespeichert.' : 'Regel entfernt.', () =>
       regelSpeichern(id, alt, ziele, bed),
     );
@@ -526,10 +552,11 @@ export function Baukasten({
   const { ziehtFeld, ziel, grund, buehneRef, ueberBuehne, loslassen, ziehenBeginnen, ziehenEnde } =
     useZiehen({
       formularRef,
+      frei,
       einfuegen,
       verschieben,
       kastenAblegen: kastenAendern,
-      pruefen: (was, z) => darfDorthin(lageJetzt(), was, z),
+      pruefen: (was, z) => ziehSperre(lageJetzt(), was, z),
     });
   /** Wird gerade der Kasten gezogen (nicht ein Feld)? Dann gilt die Lücke „vor diesem Feld“, nicht „Ende der oberen Fragen“. */
   const ziehtKasten = ziehtFeld === KASTEN_ID;
@@ -597,7 +624,7 @@ export function Baukasten({
     const fest = istFest(f);
     const istAktiv = aktiv === f.id && (fest || entwurf?.feld.id === f.id);
     const aufbau = { wer, formular };
-    const hierLuecke = !!ziel && ziel.bereich === bereich;
+    const hierLuecke = !!ziel && (frei || ziel.bereich === bereich);
     const lueckeDavor = hierLuecke && lueckeVor(aufbau, ziel, f.id, ziehtKasten);
     const lueckeDanach = hierLuecke && lueckeNach(aufbau, ziel, ziehtKasten) === f.id;
     const entfernt = info && info.feldId === f.id ? info : null;
@@ -661,6 +688,7 @@ export function Baukasten({
             schrittNr={schritt?.nr}
             entwurf={entwurf}
             formular={anzeigeFormular}
+            lage={lageJetzt()}
             onAendern={aendern}
             onSofortSichern={feldSichern}
             speicherFehler={feldFehler[f.id]}
@@ -671,7 +699,9 @@ export function Baukasten({
             onTyp={typAendern}
             bereich={bereich}
             // F4: Die Adresse lässt sich zwischen „einmal je Anmeldung“ und „je Person“ umsetzen (Entwurf f4-adresse-v1).
-            onBereich={f.typ === 'adresse' ? (b) => verschieben(f.id, b, null) : undefined}
+            onBereich={
+              f.typ === 'adresse' ? (b) => verschieben(f.id, b, frei ? undefined : null) : undefined
+            }
           />
         ) : (
           <>
@@ -713,139 +743,31 @@ export function Baukasten({
     ];
   }
 
-  /**
-   * **Der Kasten „Weitere Personen“/„Kinder“ als eigenes Element** (A2-4): ziehbar, wählbar (dann seine Bearbeitung mit
-   * den Haken „Für jede weitere Person fragen“), ✕ beim Darüberfahren entfernt den Baustein. Bei „Weitere Personen“
-   * steckt eine Vorschau ohne `data-feld` darin (`inert`) – die echten Felder stehen oben bei „Deine Angaben“, jede
-   * Kennung nur einmal; bei „Kinder“ liegen die echten Felder mit ihren Hüllen im Kasten.
-   */
-  function kastenHuelle(art: 'weitere' | 'kinder', inhalt: ReactNode): ReactNode {
-    const name = KASTEN_TEXT[art][0];
-    const ziehbar = !kastenOffen && ziehenAn;
-    const { oben, unten } = reihe(formular);
-    const eigeneFragen = formular.person.filter(
-      (f) => sichtbar(f) && f.id !== 'pname' && f.typ !== 'schritt',
-    );
-    const bearbeitung = (
-      <div className={k.kastenBearbeiten} onClick={(ev) => ev.stopPropagation()}>
-        <b>{art === 'weitere' ? 'Für jede weitere Person fragen' : 'Für jedes Kind fragen'}</b>
-        <p className={k.kastenText}>
-          {art === 'weitere'
-            ? 'Die erste Person ist, wer das Formular ausfüllt. Für jede weitere kommen die angehakten Fragen noch einmal.'
-            : 'Ein Elternteil meldet seine Kinder an und nimmt selbst nicht teil. Jedes Kind bekommt die Fragen in diesem Kasten.'}
-        </p>
-        {art === 'weitere' && (
-          <ul className={k.kastenHaken}>
-            {eigeneFragen.map((f) => {
-              const sperre = hakenSperre(lageJetzt(), f);
-              return (
-                <li key={f.id}>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={!f.nurErste}
-                      disabled={!darf || !!sperre}
-                      onChange={() => hakenUmschalten(f.id)}
-                    />
-                    <span>{feldName(f).replace(/[„“]/g, '')}</span>
-                  </label>
-                  {sperre && <small className={k.kastenGrund}>{sperre}</small>}
-                </li>
-              );
-            })}
-            <li>
-              <label>
-                <input type="checkbox" checked disabled />
-                <span>Name</span>
-              </label>
-              <small className={k.kastenGrund}>Der Name wird immer gefragt.</small>
-            </li>
-          </ul>
-        )}
-        {art === 'weitere' && !eigeneFragen.length && (
-          <p className={k.kastenText}>
-            Ziehe oben im Formular erst Fragen wie Anrede oder Geburtsdatum hinein, dann kannst du
-            sie hier anhaken.
-          </p>
-        )}
-        <div className={k.kastenFuss}>
-          <span className={k.werkzeugUnten}>
-            <ZeilenKnopf
-              label={`${name} nach oben`}
-              disabled={!oben.some(sichtbar)}
-              onClick={() => kastenHochRunter(-1)}
-            >
-              <Icon name="chev-down" size={16} style={{ transform: 'rotate(180deg)' }} />
-            </ZeilenKnopf>
-            <ZeilenKnopf
-              label={`${name} nach unten`}
-              disabled={!unten.some(sichtbar)}
-              onClick={() => kastenHochRunter(1)}
-            >
-              <Icon name="chev-down" size={16} />
-            </ZeilenKnopf>
-          </span>
-          <TextKnopf kompakt onClick={kastenEntfernen}>
-            Entfernen
-          </TextKnopf>
-          <TextKnopf kompakt onClick={() => setKastenOffen(false)}>
-            Fertig
-          </TextKnopf>
-        </div>
-        {kastenGrund && <small className={k.kastenGrund}>{kastenGrund}</small>}
-      </div>
-    );
-    return (
-      <div
-        key="kasten"
-        className={`${k.kastenHuelle} ${kastenOffen ? k.aktiv : ''} ${ziehbar ? k.ziehbar : ''} ${ziehtKasten ? k.wirdGezogen : ''}`}
-        data-kasten={art}
-        // Nur wo er keine eigenen Felder trägt, ist der Kasten selbst ein Platz beim Ziehen eines Felds.
-        data-kasten-platz={art === 'weitere' ? '' : undefined}
-        draggable={ziehbar}
-        onClick={(ev) => {
-          ev.stopPropagation();
-          setSperre(null);
-          if (!darf) return;
-          waehlen(null);
-          setKastenOffen(true);
-        }}
-        onDragStart={(ev) => {
-          if (!ziehbar || ev.target !== ev.currentTarget) return;
-          ev.stopPropagation();
-          ev.dataTransfer.effectAllowed = 'move';
-          ev.dataTransfer.setData('text/plain', name);
-          ev.dataTransfer.setDragImage(ev.currentTarget, 24, 24);
-          ziehenBeginnen({ art: 'kasten', kasten: art });
-        }}
-        onDragEnd={ziehenEnde}
-      >
-        {art === 'weitere' ? (
-          <div ref={inert} className={k.inhalt}>
-            {inhalt}
-          </div>
-        ) : (
-          inhalt
-        )}
-        {kastenOffen && bearbeitung}
-        {/* ✕ beim Darüberfahren (am Handy: sobald der Kasten gewählt ist) – derselbe Weg wie „Entfernen“. */}
-        {darf && (
-          <button
-            type="button"
-            className={k.entfernen}
-            aria-label={`Baustein entfernen: ${name}`}
-            title="Entfernen"
-            onClick={(ev) => {
-              ev.stopPropagation();
-              kastenEntfernen();
-            }}
-          >
-            <Icon name="x" size={14} stroke={2.2} />
-          </button>
-        )}
-      </div>
-    );
-  }
+  /** Der Kasten „Weitere Personen“/„Kinder“ als eigenes Element (`KastenHuelle`). */
+  const kastenHuelle = (art: 'weitere' | 'kinder', inhalt: ReactNode) => (
+    <KastenHuelle
+      art={art}
+      inhalt={inhalt}
+      lage={lageJetzt()}
+      darf={darf}
+      offen={kastenOffen}
+      grund={kastenGrund}
+      ziehenAn={ziehenAn}
+      wirdGezogen={ziehtKasten}
+      onWaehlen={() => {
+        setSperre(null);
+        if (!darf) return;
+        waehlen(null);
+        setKastenOffen(true);
+      }}
+      onFertig={() => setKastenOffen(false)}
+      onHaken={hakenUmschalten}
+      onHochRunter={kastenHochRunter}
+      onEntfernen={kastenEntfernen}
+      onZiehen={() => ziehenBeginnen({ art: 'kasten', kasten: art })}
+      onZiehenEnde={ziehenEnde}
+    />
+  );
 
   const ansicht = {
     basis: ctBasis(),
@@ -877,7 +799,10 @@ export function Baukasten({
       baustein.feld = { ...baustein.feld };
       delete baustein.feld.nurErste;
     }
-    einfuegen(baustein, bereich ? { bereich, vorId: naechsteId(fo, 'birth') } : undefined);
+    einfuegen(
+      baustein,
+      bereich ? { bereich, vorId: naechsteIn({ wer, formular: fo }, 'birth') } : undefined,
+    );
   }
   const geburtsHinweis = geburtsdatumHinweis(formular, wozuGeburtsdatum(e.preis), wer);
   const hinweisZeile = (h: GeburtsHinweis | null) =>
@@ -1125,6 +1050,7 @@ export function Baukasten({
       {!zeigeVorschau && blick === 'bedingungen' ? (
         <RegelListe
           formular={formular}
+          lage={lageJetzt()}
           darf={darf}
           onBearbeiten={(gruppe) => setRegelOffen({ gruppe })}
         />
@@ -1193,6 +1119,7 @@ export function Baukasten({
       {regelOffen && (
         <RegelFenster
           formular={formular}
+          lage={lageJetzt()}
           gruppe={regelOffen.gruppe}
           onSpeichern={regelSichern}
           onClose={() => setRegelOffen(null)}

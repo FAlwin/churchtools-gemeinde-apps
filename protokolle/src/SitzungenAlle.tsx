@@ -110,6 +110,7 @@ export function SitzungenAlle({
         <div className={styles.links}>
           {titelWahl}
           <FilterKnopf
+            still
             abschnitte={[
               gruppenAbschnitt(
                 gruppen.map((g) => ({ wert: String(g.id), text: g.name })),

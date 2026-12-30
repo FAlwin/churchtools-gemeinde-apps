@@ -48,6 +48,8 @@ function werkzeugSymbol(
           <KlickPunkt an={puls} />
         </span>
       );
+    case 'anhoeren':
+      return <Icon name="kopfhoerer" size={s} stroke={2} />;
     case 'zoom':
       return null; // eigener Knopf (`ZoomKnopf`)
     case 'team':
@@ -117,7 +119,7 @@ interface BlattKopfProps {
   /** Lied-Menü oder eines seiner Fenster (Tonart, Kapo, Dateien …) offen. */
   liedFensterOffen: boolean;
   /** Welches Werkzeug-Fenster gerade offen ist – sein Knopf ist dann hellblau. */
-  offenesWerkzeug: 'aussehen' | 'tempo' | 'team' | null;
+  offenesWerkzeug: 'aussehen' | 'tempo' | 'anhoeren' | 'team' | null;
   /** Es werden gerade fremde Notizen angesehen. */
   viewing: boolean;
   /** Statt der Akkorde wird ein hochgeladenes Dokument gezeigt. */
@@ -139,6 +141,8 @@ interface BlattKopfProps {
    */
   onAppearance: () => void;
   onTempo: () => void;
+  /** „Anhören“ – nur gesetzt, wenn das gewählte Lied Links zu Aufnahmen hat; sonst kein Knopf. */
+  onAnhoeren?: () => void;
   onResetZoom: () => void;
   onToggleTeamNotes: () => void;
   onToggleDraw: () => void;
@@ -196,6 +200,7 @@ export function BlattKopf({
   onBack,
   onAppearance,
   onTempo,
+  onAnhoeren,
   onResetZoom,
   onToggleTeamNotes,
   onToggleDraw,
@@ -295,9 +300,10 @@ export function BlattKopf({
     ) : null;
 
   // ── Knöpfe ──
-  const aktion: Record<WerkzeugId, () => void> = {
+  const aktion: Record<WerkzeugId, (() => void) | undefined> = {
     aussehen: onAppearance,
     tempo: onTempo,
+    anhoeren: onAnhoeren,
     zoom: onResetZoom,
     team: onToggleTeamNotes,
     anmerken: onToggleDraw,
@@ -312,6 +318,7 @@ export function BlattKopf({
     ansehen: viewing,
     gezoomt: zoomed,
     teamNotizen: canUseGlobalNotes,
+    aufnahmen: onAnhoeren !== undefined,
   });
   /** Beschriftung je Zustand: Beim Zeichnen und beim Ansehen fremder Notizen führt der Knopf wieder heraus. */
   const beschriftung = (id: WerkzeugId): { label: string; kurz: string } =>
@@ -380,7 +387,7 @@ export function BlattKopf({
         const knopf = (
           <KopfKnopf
             key={id}
-            onClick={aktion[id]}
+            onClick={() => aktion[id]?.()}
             // Knapp (iPad hochkant) zeigt „Aussehen“ nur „Aa“ – der volle Name bleibt im Tooltip.
             label={zahl ?? label}
             title={label}
@@ -423,7 +430,7 @@ export function BlattKopf({
   );
 
   /**
-   * **Aussehen und Tempo öffnen unter IHREM Knopf.** Die Mitte wird gemessen und als Variable gesetzt (`.appMenu`); am
+   * **Aussehen, Tempo und Anhören öffnen unter IHREM Knopf.** Die Mitte wird gemessen und als Variable gesetzt (`.appMenu`); am
    * Rand begrenzt das CSS. Der Zeiger des Fensters (`WerkzeugFenster`) zeigt trotzdem auf die echte Knopfmitte
    * (`--werkzeug-zeiger`). Am Handy ist das Klick-Fenster so breit wie der Kopf. Neu gemessen wird auch bei
    * Größenänderung: Beim Drehen des iPads bleibt der Aufbau „breit“, der Knopf wandert trotzdem.
@@ -448,7 +455,7 @@ export function BlattKopf({
       const mitte = r.left + r.width / 2 - kopfRect.left;
       const voll = offenesWerkzeug === 'tempo' && aufbau !== 'breit';
       // „Notizen von …“ ist eine schmale Liste (`.notizenFenster`) – mit den Maßen von „Aussehen“ zeigte die Spitze daneben.
-      const breite = { tempo: 340, team: 300, aussehen: 320 }[offenesWerkzeug];
+      const breite = { tempo: 340, team: 300, anhoeren: 300, aussehen: 320 }[offenesWerkzeug];
       const halb = offenesWerkzeug === 'aussehen' ? 180 : breite / 2 + 8;
       // Dieselbe Begrenzung wie im `clamp` darunter – daraus folgt, wie weit der Zeiger neben der Fenstermitte sitzt.
       const fensterMitte = Math.min(Math.max(mitte, halb), kopfRect.width - halb);

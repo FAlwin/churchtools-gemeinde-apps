@@ -28,6 +28,7 @@ import {
   zielSitzung,
   type Vorschlag,
 } from './vorschlaege';
+import { ausFormular, ausVorlage } from './vorlagen';
 
 const ICH = { person: 1, name: 'Alwin Friesen' };
 const AM = '2027-02-02T20:00:00Z';
@@ -245,7 +246,7 @@ describe('Vertagen – das Dokument', () => {
     );
     expect(zeilen).toEqual([
       'Thema',
-      'vertagt aus der Sitzung vom 2. Februar 2027 · 3-mal vertagt',
+      'vertagt aus der Sitzung vom 2. Februar 2027 · 3\u2011mal vertagt',
       'vorgeschlagen von Peter',
       '',
     ]);
@@ -277,6 +278,32 @@ describe('Vertagen – das Dokument', () => {
     expect(ohneNotiz(geaendert, [mitText], 's9')).toEqual([]);
     // Schon vertagt: nicht dabei.
     expect(ohneNotiz(DOK, [vertagt({ punkt: 'p3' })], 's1')).toEqual([]);
+  });
+
+  it('Text wörtlich aus der Vorlage ist keine Notiz – ergänzt oder unter einem anderen Punkt schon', () => {
+    const vorlage = ausFormular(
+      {
+        name: 'V',
+        punkte: [{ titel: 'Bau', text: 'Stand?\nKosten?', verweis: null, jedesMal: false }],
+        aufgaben: [],
+      },
+      'v',
+      (() => {
+        let n = 0;
+        return () => `v${++n}`;
+      })(),
+    );
+    const frage = (titel: string, ...absaetze: string[]) =>
+      ohneNotiz(
+        [top('p', titel), ...absaetze.map((a, i) => b(`a${i}`, 'paragraph', a))],
+        [],
+        's1',
+        (x, y) => ausVorlage([vorlage], x, y),
+      ).map((p) => p.titel);
+    expect(frage('Bau', 'Stand?', 'Kosten?')).toEqual(['Bau']);
+    expect(frage('Bau', 'Stand? Läuft.')).toEqual([]);
+    expect(frage('Bau', 'Stand?', 'Läuft.')).toEqual([]);
+    expect(frage('Technik', 'Stand?')).toEqual([]);
   });
 
   it('„Wie letztes Mal“ lässt vertagte Punkte samt Abschnitt weg', () => {

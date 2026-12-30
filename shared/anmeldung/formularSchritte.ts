@@ -7,8 +7,8 @@
  *   Fragen je Person. Eine Seite zeigt ihren Teil der Kontakt-Fragen und ihren Teil der Fragen je Person (für alle
  *   Personen untereinander).
  * - Vor dem ersten Baustein steht Schritt 1; sein Name steht in den Einstellungen (`ersterSchritt`).
- * - Die Seiten folgen der Reihenfolge des Formulars (`reihe`): Anmeldungsfragen oben, Personen, Anmeldungsfragen unten
- *   (`unten`, unter dem Kasten). Preis und Datenschutz stehen an ihrer Stelle (A2-3a, E84) – liegt ihre Seite hinter
+ * - Die Seiten folgen der Reihenfolge des Formulars (`folge`): Anmeldungsfragen oben, Personen, Anmeldungsfragen unten
+ *   (`unten`, unter dem Kasten) – oder gemischt, wenn sich jede Person selbst anmeldet (G2). Preis und Datenschutz stehen an ihrer Stelle (A2-3a, E84) – liegt ihre Seite hinter
  *   einer Bedingung, die nicht erfüllt ist, rücken sie auf die nächste gezeigte Seite, sonst auf die letzte (`seiteVon`).
  * - Hat ein Schritt eine Bedingung, wird er übersprungen, solange sie nicht erfüllt ist. Dass dann auch seine Felder
  *   nicht zu sehen sind, regelt `feldSichtbar` (`schrittVon` in `bedingungen.ts`) – so gilt es auch beim Leeren vor
@@ -23,6 +23,7 @@ import {
   type OeffentlicheEinstellungen,
 } from './formular';
 import { schrittGezeigt } from './bedingungen';
+import { folge } from './mischen';
 import { nieUebersprungen, reihe } from './reihe';
 
 /**
@@ -44,22 +45,19 @@ export function mitSchritten(f: Formular): boolean {
 }
 
 /**
- * **Die Seiten** in ihrer Reihenfolge – ohne Schritte genau eine. Gezählt wird in der Reihenfolge von `reihe`, der
+ * **Die Seiten** in ihrer Reihenfolge – ohne Schritte genau eine. Gezählt wird in der Reihenfolge von `folge`, der
  * einen Quelle für das Zeichnen und die Seiten. Die Bausteine „Neuer Schritt“ selbst stehen auf keiner Seite.
  */
 export function seiten(f: Formular): Seite[] {
   const aus: Seite[] = [{ schritt: null, anmeldung: [], person: [], unten: [] }];
   const r = reihe(f);
-  const teile = [
-    ['anmeldung', r.oben],
-    ['person', r.person],
-    ['unten', r.unten],
-  ] as const;
-  for (const [teil, liste] of teile)
-    for (const x of liste) {
-      if (istSchritt(x)) aus.push({ schritt: x, anmeldung: [], person: [], unten: [] });
-      else if (x.typ !== 'schritt') aus.at(-1)![teil].push(x);
-    }
+  const person = new Set(r.person);
+  const unten = new Set(r.unten);
+  for (const x of folge(f)) {
+    const teil = person.has(x) ? 'person' : unten.has(x) ? 'unten' : 'anmeldung';
+    if (istSchritt(x)) aus.push({ schritt: x, anmeldung: [], person: [], unten: [] });
+    else if (x.typ !== 'schritt') aus.at(-1)![teil].push(x);
+  }
   return aus;
 }
 

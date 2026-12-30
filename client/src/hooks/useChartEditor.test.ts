@@ -111,6 +111,23 @@ describe('useChartEditor – öffnet in der Tonart des Blatts (#398)', () => {
     expect(result.current.editor.text).toBe('{key: D}\n[D]Herr [A]du');
   });
 
+  it('eine b-Tonart schreibt der Start-Text mit b (G → Eb), auch den Bass', () => {
+    const { result } = starte({
+      displayedChordpro: '{key: G}\n[G]Herr [C/E]du [D]bist',
+      notierteTonart: 'G',
+      curKey: 'Eb',
+    });
+    act(() => result.current.openEditCurrent());
+    expect(result.current.editor.text).toBe('{key: Eb}\n[Eb]Herr [Ab/C]du [Bb]bist');
+  });
+
+  it('nicht verschoben, nur anders geschrieben: kein Zeichen ändert sich, auch {key} nicht', () => {
+    const text = '{key: A#}\n[A#]Herr [D#]du';
+    const { result } = starte({ displayedChordpro: text, notierteTonart: 'A#', curKey: 'Bb' });
+    act(() => result.current.openEditCurrent());
+    expect(result.current.editor.text).toBe(text);
+  });
+
   it('auch beim Bearbeiten einer benannten Version', () => {
     const { result } = starte({
       isOriginal: false,
@@ -156,6 +173,36 @@ describe('useChartEditor – die gewählte Tonart geht in die neue Version mit (
     act(() => result.current.openNewVersion());
     await act(async () => {
       await result.current.handleEditorSave('[C]Neu', 'Akustik');
+    });
+    expect(uebernimmTonart).not.toHaveBeenCalled();
+  });
+
+  it('„Db“ gegen „C#“ ist eine Wahl: sonst stünde „Tonart C#“ über den b-Akkorden der neuen Version', async () => {
+    const uebernimmTonart = vi.fn();
+    const { result } = starte({
+      song: { ...song, targetKey: 'C#' },
+      curKey: 'Db',
+      notierteTonart: 'C',
+      uebernimmTonart,
+    });
+    act(() => result.current.openNewVersion());
+    await act(async () => {
+      await result.current.handleEditorSave('{key: Db}\n[Db]Neu', 'Akustik');
+    });
+    expect(uebernimmTonart).toHaveBeenCalledWith(12, 'Db');
+  });
+
+  it('„Eb“ gegen „D#“ aus ChurchTools ist keine neue Tonart-Wahl', async () => {
+    const uebernimmTonart = vi.fn();
+    const { result } = starte({
+      song: { ...song, targetKey: 'D#' },
+      curKey: 'Eb',
+      notierteTonart: 'C',
+      uebernimmTonart,
+    });
+    act(() => result.current.openNewVersion());
+    await act(async () => {
+      await result.current.handleEditorSave('{key: Eb}\n[Eb]Neu', 'Akustik');
     });
     expect(uebernimmTonart).not.toHaveBeenCalled();
   });

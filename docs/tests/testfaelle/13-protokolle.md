@@ -1513,30 +1513,105 @@ vormerken“ wartet ohne Sitzung; aus einem To-Do wird erst vorgeschlagen, dann 
 
 </details>
 
+### TF-PROT-41 · „Alle prüfen“ über alle Gruppen
+
+**Das brauchst du:** In der Test-Instanz ein **Admin**-Konto und mindestens drei eingerichtete Gruppen, davon eine
+versteckte. Vorbereiten darfst du nur an diesen Test-Gruppen: in einer eine neue Rolle ohne Stufe anlegen, in einer
+anderen einer Rolle ein Recht an der Ablage „Mitarbeit“ wegnehmen.
+
+**Das muss passieren:** Die Seite nennt genau die vorbereiteten Abweichungen, ändert selbst nichts und zeigt nach dem
+Speichern im Fenster die Gruppe neu.
+
+1. **Einstellungen** → **Gruppen** → **Alle prüfen**: Erst „Wird geprüft … n von m“ mit **Anhalten**, dann die
+   Zusammenfassung („3 Gruppen geprüft · 2 mit Abweichung“). Gruppen mit Abweichung stehen oben, die stimmigen
+   zusammengeklappt.
+2. Die Gruppen mit Abweichung aufklappen: je ein verständlicher Satz („… noch keine Stufe“, „Rolle „…“ (Stufe „…“): Es
+   fehlt …“). Steht oben „… kann ChurchTools hier nicht nennen“? Das bitte melden (mit den Namen der Rechte).
+3. **Gruppe öffnen …** → Fenster schließen ohne Speichern: Nichts wird neu geprüft.
+4. **Gruppe öffnen …** → **Speichern**: Nur diese Gruppe zeigt „wird geprüft …“ und danach „stimmt“.
+5. **Noch einmal prüfen**, dabei **Anhalten**: „Angehalten …“, **Weiter prüfen** fängt von vorn an.
+6. **‹ Gruppen**: zurück in die Liste.
+7. Eine Rolle in „Gruppe einrichten“ auf **Kein Zugriff** stellen und ihr in ChurchTools von Hand „Daten sehen“ an der
+   Ablage „Protokolle“ geben: Nach **Noch einmal prüfen** steht das unten unter „Zur Kenntnis“, die Gruppe stimmt
+   trotzdem.
+8. Hell und dunkel, PC und 375 px: nichts läuft über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `protokolle/src/AllePruefen.tsx`, `protokolle/src/einrichtungPruefen.ts`, `protokolle/src/pruefSaetze.ts`, `shared/protokolle/einrichtungSoll.ts`, `protokolle/src/Verwaltung.tsx`, `protokolle/src/demoPruefen.ts`
+- **Automatisiert:** größtenteils – `protokolle/src/einrichtungPruefen.test.ts`, `protokolle/src/AllePruefen.test.tsx`, `shared/protokolle/einrichtungSoll.test.ts`; **nur von Hand:** echtes ChurchTools (ob es die Gruppenrechte nennt, Zahl und Dauer der Abrufe), Aussehen
+- **Historie:** 30.12.2026 angelegt (ER-7b); in der Demo `?demo=pruefen` durchgeklickt, in der Test-Instanz noch nicht.
+
+</details>
+
 ### TF-PROT-42 · Vertagte Punkte: Vorschlag, Übernehmen mit Notizen, Vermerk „vertagt“
 
-**Das brauchst du:** Vorerst die **Demo** (den Knopf „Vertagen“ am Punkt gibt es noch nicht): im normalen Fall stehen die im
-September vertagten Punkte „Technik“ und „Saal streichen“ als Vorschläge für den Entwurf vom 21.10. bereit.
+**Das brauchst du:** Ein Konto, das schreiben darf, und einen Entwurf mit eigenen Punkten. In der **Demo** stehen dazu die im
+September vertagten Punkte „Technik“ und „Neue Stühle für den Saal“ als Vorschläge für den Entwurf vom 21.10. bereit.
 
 **Das muss passieren:** Der vertagte Punkt trägt im alten Protokoll den Vermerk, kommt mit seinen Notizen ins neue und steht
 nirgends doppelt.
 
-1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Saal streichen“ steht das graue Etikett **vertagt**, bei den
+1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Neue Stühle für den Saal“ steht das graue Etikett **vertagt**, bei den
    anderen Punkten nicht.
 2. **Teilen / PDF** dort: Hinter den beiden Titeln steht dezent **(vertagt)**, nicht fett.
-3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom 9. September“ (bei „Saal streichen“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
+3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom 9. September“ (bei „Neue Stühle für den Saal“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
    Sitzung kommen beim Übernehmen mit.“, die Knöpfe **Übernehmen · Nächstes Mal · Streichen**.
-4. **Übernehmen** bei „Saal streichen“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
+4. **Übernehmen** bei „Neue Stühle für den Saal“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
    beide Aufzählungspunkte, eine leere Zeile. Bei „Technik“ steht der Beschluss als „Beschluss vom 9. September: …“ (kein
    zweiter Beschluss in der Liste unter dem Protokoll).
 5. **Streichen** bei einem (nach dem Neuladen): Das Fenster heißt „Punkt streichen“. Im September-Protokoll bleibt das
-   Etikett stehen.
+   Etikett stehen; im Reiter „Sitzungen“ trägt der Punkt unter „Abgelehnt“ das Etikett **gestrichen**.
+6. **Am Punkt vertagen:** Im Entwurf rechts neben „Gemeindefreizeit 2027 – Haus anfragen“ auf **⋯** tippen, **Aufs nächste
+   Mal**. Hinter dem Titel steht **vertagt**, der Titel ist etwas blasser, unten erscheint „… kommt in die nächste Sitzung.“ mit
+   **Rückgängig**. Neben „Offene To-Dos“ und den anderen festen Punkten gibt es kein ⋯.
+7. **Rückgängig** tippen: Der Vermerk ist weg. Noch einmal vertagen und über **⋯ → Doch heute besprechen** zurückholen.
+8. **Weiterschreiben (iPad und iPhone, Safari):** Den Punkt vertagen, ans Titelende tippen und weiterschreiben, mit Enter
+   teilen, mit der Rücktaste löschen – der Cursor springt nicht, Vermerk und ⋯ bleiben am richtigen Punkt. Auch nach **Punkte
+   ordnen**. Ein langer Titel läuft nicht unter das ⋯.
+9. Seite verlassen und den Entwurf neu öffnen: Der Vermerk ist noch da, auch unter **Lesen**.
+10. **Ohne Netz** (Flugmodus) vertagen: Unten steht der Fehler mit **Erneut versuchen**, kein „kommt in die nächste Sitzung“.
+11. Gruppe mit **„Direkt eintragen“**, Reiter „Sitzungen“: Ein vertagter Punkt hat aufgeklappt **Nächstes Mal** (wer schreibt)
+    und **Streichen** (Leitung), aber kein **Übernehmen**.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
-- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`; **nur von Hand:** Aussehen, PDF, echtes ChurchTools (erst mit dem Knopf)
-- **Historie:** 30.12.2026 neu (Scheibe V1a).
+- **Betrifft:** `protokolle/src/PunktMenues.tsx`, `protokolle/src/punktMarken.ts`, `protokolle/src/usePunktVertagen.ts`, `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
+- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`, „⋯“ und Vermerk `protokolle/src/PunktMenues.test.tsx`, Rückmeldung `protokolle/src/usePunktVertagen.test.ts`; **nur von Hand:** Aussehen, PDF, Cursor in Safari, echtes ChurchTools
+- **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt).
+
+</details>
+
+---
+
+### TF-PROT-43 · Freigeben: Punkte ohne Notiz vertagen, „Kommt jedes Mal“ in der Vorlage
+
+**Das brauchst du:** Ein Konto mit **Leitung** und Admin-Rechten und einen Entwurf, in dem ein Punkt leer ist. In der
+**Demo** ist das der Entwurf vom 21.10. mit „Bauvorhaben“ (in der Vorlage „Leitungssitzung“ ausgeschaltet, darunter
+steht nur der Satz aus der Vorlage – der zählt nicht als Notiz),
+„Schlüsselausgabe“ (nur mitgebrachte Notiz) und „Andacht & Gebet“ (kommt jedes Mal).
+
+**Das muss passieren:** Nur angehakte Punkte werden vertagt; angehakt ist von selbst nichts.
+
+1. Den Entwurf öffnen, **Freigeben**: Im Fenster steht „3 Punkte haben keine Notiz“ mit dem beim Öffnen
+   eingefügten Vorschlag „Gemeindefreizeit 2027 – Haus anfragen“, **Bauvorhaben** und
+   **Schlüsselausgabe** (darunter „nur Notizen vom letzten Mal“), alle **nicht angehakt**. „Andacht & Gebet“ fehlt.
+2. **Bauvorhaben** anhaken, **Freigeben**: Das Protokoll ist frei, hinter „Bauvorhaben“ steht **vertagt**, hinter
+   „Schlüsselausgabe“ nicht. In der nächsten Sitzung steht „Bauvorhaben“ unter den Vorschlägen.
+3. **Freigabe zurücknehmen**: Der Vermerk **vertagt** bleibt. Beim erneuten **Freigeben** steht unten „Schon vertagt:
+   Bauvorhaben“.
+4. **Einstellungen → Vorlagen → Leitungssitzung**: Je normalem Punkt steht „Kommt jedes Mal“, bei den festen Punkten
+   nicht. Bei „Andacht & Gebet“ ausschalten, **Speichern**, neu öffnen: Der Haken ist noch aus. Ein Entwurf mit leerem
+   „Andacht & Gebet“ bietet den Punkt jetzt beim Freigeben an. Danach wieder einschalten.
+5. Am **iPhone**: Fenster „Protokoll freigeben?“ und „Vorlage“ sind ganz zu sehen und lassen sich bis unten schieben.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `protokolle/src/useFreigabe.ts`, `protokolle/src/FreigabeFenster.tsx`, `protokolle/src/VorlageBearbeiten.tsx`, `shared/protokolle/vorlagen.ts`, `shared/protokolle/vertagen.ts`
+- **Automatisiert:** Fenster und Reihenfolge `protokolle/src/ProtokollSchreiben.test.tsx`, Regel „jedes Mal“ `shared/protokolle/vorlagen.test.ts`, Schalter `protokolle/src/VorlageBearbeiten.test.tsx`; **nur von Hand:** Aussehen, echtes ChurchTools
+- **Historie:** 30.12.2026 neu (Scheibe V2).
 
 </details>

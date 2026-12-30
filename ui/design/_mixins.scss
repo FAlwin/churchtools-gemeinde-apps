@@ -407,3 +407,22 @@
   background: color-mix(in srgb, var(--red) 14%, var(--surface2));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--red) 30%, transparent);
 }
+
+/**
+ * **Das Status-Etikett im neutralen Ton** (R9) – die Form von `ui/bedienung/Etikett`. Als Mixin nur für Stellen, an denen
+ * keine Komponente stehen kann (Vermerk „vertagt“ im Protokoll-Editor, V1b); sonst immer `<Etikett>`.
+ */
+@mixin etikett {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--surface3);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+}

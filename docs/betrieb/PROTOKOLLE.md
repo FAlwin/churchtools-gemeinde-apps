@@ -73,6 +73,11 @@ geschützt, nicht nur in der Oberfläche (gemessen 16.10.2026):
   die Leitungsknöpfe (Handtest TF-PROT-33, 25.11.2026). Beobachtet im selben Test: Ohne Sicht auf die Gruppe ließ
   ChurchTools „Schreibt mit“ trotz „Gruppentreffen durchführen“ die Gruppentreffen nicht lesen – die Anwesenheit zeigt
   dann den Stand aus dem Protokoll; eintragen ließ sie sich so nicht (Ursache nicht geklärt).
+- **„Alle prüfen“** (Einstellungen → Gruppen, nur für Admins) sieht nach, ob jede eingerichtete Gruppe noch stimmt:
+  Ablagen, Einstellung, die Rechte je Rolle, Rollen ohne Stufe. Sie **liest nur** – geändert wird im Fenster „Gruppe
+  einrichten“ („Gruppe öffnen …“ auf der Seite), danach wird diese eine Gruppe neu geprüft. „Nicht prüfbar“ heißt:
+  Ob etwas fehlt, ist offen. „Kein Zugriff, hat aber noch Rechte“ ist nur ein Hinweis. Kann ChurchTools ein Recht gar
+  nicht nennen, steht das einmal oben – dieses dort selbst nachsehen.
 - Wird eine Rolle herabgestuft, entzieht das Einrichten die Rechte auf die eigenen Kategorien **sofort wirksam**.
   Kalender-Rechte und „versteckte Gruppe sehen“ entzieht es nur, wenn die Einstellungen sie **selbst gesetzt** haben
   (sie merkt sich das in der Einstellung der Gruppe); was ein Admin vorher von Hand gesetzt hatte, bleibt.
@@ -86,6 +91,34 @@ geschützt, nicht nur in der Oberfläche (gemessen 16.10.2026):
   ChurchTools Beiträge schreiben darf – der **Gruppentyp** muss Beiträge erlauben (Typ „Anmeldung“ tut es nicht) und
   die Rolle braucht das gruppeninterne Recht **„Beitrag gruppenintern erstellen“**. Das Einrichten vergibt es **nicht**
   (Entscheidung 11.11.2026) – ein Admin setzt es in ChurchTools selbst, wo es gewünscht ist.
+
+### Die Rechte je Stufe
+
+Das setzt „Gruppe einrichten“ an jede Rolle der Gruppe. Die Schlüssel stehen so in den Rechte-Definitionen von
+ChurchTools; wer ein Recht von Hand prüft, sucht danach.
+
+| Recht                  | Wo          | Leitung | Schreibt mit | Lesen + eigene To-Dos |
+| ---------------------- | ----------- | :-----: | :----------: | :-------------------: |
+| `view`                 | Erweiterung |    ✓    |      ✓       |           ✓           |
+| `view custom category` | Protokolle  |    ✓    |      ✓       |           ✓           |
+| `view custom category` | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `view custom category` | Vorlagen    |    ✓    |      ✓       |           ✓           |
+| `view custom data`     | Protokolle  |    ✓    |      ✓       |           ✓           |
+| `view custom data`     | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `view custom data`     | Vorlagen    |    ✓    |      ✓       |           ✓           |
+| `create custom data`   | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `edit custom data`     | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `create custom data`   | Protokolle  |    ✓    |      ✓       |                       |
+| `edit custom data`     | Protokolle  |    ✓    |      ✓       |                       |
+| `delete custom data`   | Protokolle  |    ✓    |      ✓       |                       |
+| `view category`        | Kalender    |    ✓    |      ✓       |           ✓           |
+| `edit category`        | Kalender    |    ✓    |              |                       |
+| `+do group meeting`    | Gruppe      |    ✓    |      ✓       |                       |
+| `+admin meetings`      | Gruppe      |    ✓    |              |                       |
+| `+see hidden group`    | Gruppe      |    ✓    |      ✓       |           ✓           |
+
+Die Kalender-Rechte gibt es nur, wenn die Gruppe einen Kalender gewählt hat, „versteckte Gruppe sehen“
+(`+see hidden group`) nur bei versteckten Gruppen. „Kein Zugriff“ bekommt nichts.
 
 **Vorlagen** (Reiter „Einstellungen“, Karte „Vorlagen“): gelten für alle Gruppen. Beim ersten Einrichten einer Gruppe
 entstehen drei zum Anpassen (Leitungssitzung, Teamtreffen, Klausur). Je Vorlage: Name, Tagesordnungspunkte mit

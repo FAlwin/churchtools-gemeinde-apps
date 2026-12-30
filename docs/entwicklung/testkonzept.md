@@ -97,8 +97,8 @@ Genau in diesem Bereich lagen die teuersten Fehler dieses Projekts – #186, #21
   `keepalive`. Dazu an den Diensten: Einstellungen in EINEM Upload, Anmerkungen „neuer Strich gewinnt, alter Zoom
   bleibt“ bei Weiterzeichnen während eines scheiternden Uploads. Gegenprobe je Regel; einzig das Timer-Räumen beim
   Weglegen ist nicht beobachtbar (der alte Timer fände eine leere Schlange)
-- `shared/ct/sichereAdresse` – die eine Prüfung für Adressen aus Daten (#849): http(s) ja, `javascript:`/`data:`/
-  `vbscript:` und Verkleidungen (Großschreibung, Leerraum, Tab) nie, `mailto` nur auf Wunsch; `adresseInInstanz` gegen
+- `shared/ct/sichereAdresse` – die eine Prüfung für Adressen aus Daten (#849): http(s) mit `//` ja, `javascript:`/`data:`/
+  `vbscript:` und Verkleidungen (Großschreibung, Leerraum, Tab) nie, `mailto`/`tel` nur auf Wunsch; `adresseInInstanz` gegen
   ähnliche Hosts, anderes Protokoll und `user@host`. Dazu an den Stellen: Lied-Ansicht im Dienstplaner (`javascript:` wird
   kein Link), Formular-Logo (fremder Host → keins), Protokoll-Links (mailto bleibt). Server `apiEingang`: schreibend
   von `same-site`/`cross-site` → 403, `same-origin` und ohne Kopf durch, lesen von überall. Gegenprobe je Teil

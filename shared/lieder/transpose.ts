@@ -94,6 +94,64 @@ export function akkordLesen(eingabe: string): string | null {
 const B_DUR = new Set([5, 10, 3, 8, 1]);
 
 /**
+ * **Schreibt man in dieser Tonart mit b?** F, Bb, Eb, Ab, Db und ihre Moll-Parallelen ja, die übrigen mit Kreuz. Ein
+ * Vorzeichen in der Tonart selbst entscheidet: Gb/Ebm mit b, F#/D#m mit Kreuz. EINE Regel für Blatt, Teilen, Editor
+ * und Akkord-Leiste – wer Akkorde in eine Tonart schreibt, fragt hier.
+ */
+export function mitB(key: string): boolean {
+  const k = key.trim();
+  const grund = k.replace(/m$/, '');
+  const i = noteToIndex(grund);
+  if (i === -1) return false;
+  return (
+    grund.includes('b') || (!grund.includes('#') && B_DUR.has((i + (k.endsWith('m') ? 3 : 0)) % 12))
+  );
+}
+
+/** Die gängigen Tonarten in der Reihenfolge der Tonleiter – die Auswahl beim Transponieren und bei SongSelect. */
+export const GAENGIG_DUR = [
+  'C',
+  'Db',
+  'D',
+  'Eb',
+  'E',
+  'F',
+  'F#',
+  'G',
+  'Ab',
+  'A',
+  'Bb',
+  'B',
+] as const;
+export const GAENGIG_MOLL = [
+  'Cm',
+  'C#m',
+  'Dm',
+  'D#m',
+  'Em',
+  'Fm',
+  'F#m',
+  'Gm',
+  'G#m',
+  'Am',
+  'Bbm',
+  'Bm',
+] as const;
+
+/** Tonarten, die es mit Kreuz nicht gibt (acht und mehr Kreuze, A#m sieben) – so bot sie das Raster früher an. */
+const UMBENANNT: Record<string, string> = { 'D#': 'Eb', 'G#': 'Ab', 'A#': 'Bb', 'A#m': 'Bbm' };
+
+/**
+ * **Wie das Blatt seine Tonart nennt:** D# → Eb, G# → Ab, A# → Bb, A#m → Bbm; alles andere bleibt, wie es geschrieben
+ * ist (F#, Gb, C# …). Steht der Text schon genau so da (`notiert`), bleibt auch D# – seine Akkorde werden dann nicht
+ * angefasst, und Kopf und Akkorde sollen gleich heißen. Nur Anzeige: Gespeichert wird der Wert nicht umgeschrieben.
+ */
+export function tonartFuersBlatt(ziel: string, notiert?: string | null): string {
+  if (notiert?.trim() === ziel.trim()) return ziel;
+  return UMBENANNT[ziel.trim()] ?? ziel;
+}
+
+/**
  * **Die Akkorde einer Tonart** (L5: die Leiste „Tonart E“) – die Stufen, mit denen die meisten Lieder auskommen:
  * in Dur I ii iii IV V vi (E → E F#m G#m A B C#m), in Moll i III iv v VI VII. Schreibweise wie die Tonart:
  * F → Bb, E → G#, Dm → Bb. Leer, wenn die Tonart nicht lesbar ist.
@@ -103,8 +161,7 @@ export function tonartAkkorde(key: string): string[] {
   const grund = key.trim().replace(/m$/, '');
   const i = noteToIndex(grund);
   if (i === -1) return [];
-  const durIndex = (i + (moll ? 3 : 0)) % 12;
-  const flat = grund.includes('b') || (!grund.includes('#') && B_DUR.has(durIndex));
+  const flat = mitB(key);
   const stufen: [number, string][] = moll
     ? [
         [0, 'm'],
@@ -132,21 +189,34 @@ export function getSemitoneOffset(fromKey: string, toKey: string): number {
   return a === -1 || b === -1 ? 0 : (b - a + 12) % 12;
 }
 
-/** Verschiebt eine Tonart (inkl. Dur/Moll-Erhalt) um `semitones`. */
+/** Halbton und Geschlecht einer Tonart – `null`, wenn sie nicht lesbar ist. */
+function tonartTeile(key: string): { index: number; moll: boolean } | null {
+  const index = noteToIndex(key.trim().replace(/m$/, ''));
+  return index === -1 ? null : { index, moll: key.trim().endsWith('m') };
+}
+
+/**
+ * Verschiebt eine Tonart (inkl. Dur/Moll-Erhalt) um `semitones` und nennt sie gängig (Eb, nicht D#). F# und D#m gibt
+ * es mit beiden Vorzeichen: Von einer b-Tonart aus werden sie Gb und Ebm. Bei 0 bleibt die Schreibweise stehen.
+ */
 export function shiftKey(key: string, semitones: number): string {
-  const isMinor = key.endsWith('m');
-  const base = noteToIndex(key.replace('m', ''));
-  if (base === -1) return key;
-  return indexToNote(base + semitones, false) + (isMinor ? 'm' : '');
+  const t = tonartTeile(key);
+  if (!t || semitones % 12 === 0) return key;
+  const n = (((t.index + semitones) % 12) + 12) % 12;
+  const name = (t.moll ? GAENGIG_MOLL : GAENGIG_DUR)[n];
+  if (!mitB(key)) return name;
+  return name === 'F#' ? 'Gb' : name === 'D#m' ? 'Ebm' : name;
 }
 
 /**
  * Gleiche Tonart, egal ob mit # oder b geschrieben (Bb = A#, Ebm = D#m) – für die Markierung im Fenster „Tonart wählen“
- * (`ui/lied/TonartFenster`). Eine unlesbare Angabe ist nur sich selbst gleich – `shiftKey` gibt sie unverändert zurück.
+ * (`ui/lied/TonartFenster`). Eine unlesbare Angabe ist nur sich selbst gleich.
  */
 export function gleicheTonart(a: string, b: string): boolean {
   if (!a || !b) return false;
-  return shiftKey(a.trim(), 0) === shiftKey(b.trim(), 0);
+  const [x, y] = [tonartTeile(a), tonartTeile(b)];
+  if (!x || !y) return a.trim() === b.trim();
+  return x.index === y.index && x.moll === y.moll;
 }
 
 export const ALL_KEYS_MAJOR = [...CHROM];
@@ -236,6 +306,5 @@ export function inTonartUmschreiben(
   if (halbtoene === 0) return null;
   // Vorzeichen wie die Tonart selbst: F-Dur schreibt „Bb“, nicht „A#“ – dieselbe Schreibweise wie die Akkord-Leiste
   // des Editors (`tonartAkkorde`), sonst stünden im Text andere Namen als darüber.
-  const mitB = tonartAkkorde(ziel).some((a) => /^[A-G]b/.test(a));
-  return mitTonart(transposeChordpro(text, halbtoene, mitB), ziel);
+  return mitTonart(transposeChordpro(text, halbtoene, mitB(ziel)), ziel);
 }

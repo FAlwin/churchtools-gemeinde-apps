@@ -15,7 +15,8 @@ import {
   type AngezeigterText,
   type Seitenlage,
 } from '../utils/teilNotizen';
-import { rahmenAufKernen, streifen, type Anmerkungsquelle } from '@ui/lied/rollenAbbildung';
+import { streifen, type Anmerkungsquelle } from '@ui/lied/rollenAbbildung';
+import { bloecke, lassoAblegbar } from '@ui/lied/strichLuft';
 import { PAGE_W } from '@ui/lied/blattMasse';
 import {
   bildLaden,
@@ -307,15 +308,12 @@ export function RollenMalen({
     return { texte: [], striche };
   }
 
-  /** Nur über dem Lied ablegen – darunter gäbe es keine A4-Stelle (#615). */
+  const liedBloecke = useMemo(() => (liste ? bloecke(liste, hoeheMm) : null), [liste, hoeheMm]);
+  /** Dieselbe Regel wie beim Speichern: in der Luft zwischen zwei Teilen ja, neben dem 2-Spalten-Streifen nein (#615). */
   function ablegbar(z: Rahmen): boolean {
-    if (!liste) return true;
-    return rahmenAufKernen(liste, {
-      x: z.x * PAGE_W,
-      y: z.y * hoeheMm,
-      w: z.w * PAGE_W,
-      h: z.h * hoeheMm,
-    });
+    if (!liedBloecke) return true;
+    const r = { x: z.x * PAGE_W, y: z.y * hoeheMm, w: z.w * PAGE_W, h: z.h * hoeheMm };
+    return lassoAblegbar(liedBloecke, r, hoeheMm);
   }
 
   const text = useTextEingabe({

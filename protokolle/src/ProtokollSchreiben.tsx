@@ -3,7 +3,6 @@ import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
 import { useLaden } from '@ui/ct/useLaden';
-import { ApiError } from '@ui/ct/fehler';
 import { Icon } from '@ui/icons/icons';
 import { Segment } from '@ui/bedienung/Segment';
 import { Toast } from '@ui/fenster/Toast';
@@ -27,7 +26,7 @@ import {
   type HakenSchritt,
 } from '@shared/protokolle/aufgaben';
 import type { Person } from '@shared/organigramm/mitglieder';
-import { gemeindeZeitzone, heuteImKalender, tagAusIso } from '@shared/ct/zeit';
+import { tagAusIso } from '@shared/ct/zeit';
 import {
   aufsNaechsteMal,
   ablehnen,
@@ -45,6 +44,7 @@ import { aufgabenAusRoh, derArt, mitarbeitRoh } from './mitarbeitWerte';
 import { termineAbgleichen } from './terminStandSchreiben';
 import { vorschlagSchreiben } from './vorschlaegeSchreiben';
 import { useProtokollVorschlaege } from './useProtokollVorschlaege';
+import { usePunktVertagen } from './usePunktVertagen';
 import { VorschlaegeKasten } from './Vorschlaege';
 import { VorschlagAblehnen } from './VorschlagFenster';
 import vorschlagStil from './Vorschlaege.module.scss';
@@ -57,7 +57,6 @@ import { FestePunkteRahmen } from './FestePunkteRahmen';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { ProtokollAnsicht } from './ProtokollAnsicht';
 import {
-  freigeben,
   protokollLesen,
   schreibenUebernehmen,
   speichern,
@@ -67,22 +66,15 @@ import {
   type ProtokollOrt,
 } from './schreiben';
 import { treffenAnlegen } from './planen';
-import { anwesenheitLesen, treffenAbschliessen } from './anwesenheitSchreiben';
-import { FreigabeFenster, type FreigabeFolge } from './FreigabeFenster';
+import { FreigabeFenster } from './FreigabeFenster';
+import { useFreigabe } from './useFreigabe';
 import { ZurueckVermerk } from './FreigabeVermerk';
 import { ProtokollTeilen, TeilenKnopf, type TeilenRahmen } from './ProtokollTeilen';
 import { ReiheAnbieter } from './ReiheAnbieter';
 import { KiFuellen, KiKnopf } from './KiFuellen';
 import { ProtokollLoeschen } from './ProtokollLoeschen';
 import { loeschbar } from '@shared/protokolle/loeschen';
-import { festhaltenFuerFreigabe } from '@shared/protokolle/festePunkte';
-import { freigabeHinweise, type Hinweis } from '@shared/protokolle/freigabe';
-import { freigabeBeitrag, type Beitrag } from '@shared/protokolle/beitrag';
-import { ctBasis } from '@ui/ct/verbindung';
-import { modulPort } from '@ui/ct/modulPort';
-import { beitragMoeglich, beitragSchritt } from './beitragSchreiben';
-import { sitzungsLink } from './reiter';
-import { nurSchnappschussAnders, type TreffenStand } from '@shared/protokolle/anwesenheit';
+import { nurSchnappschussAnders } from '@shared/protokolle/anwesenheit';
 import { SchreibSteuerung, type SteuerZustand } from './schreibSteuerung';
 import { MITLESEN_MS, useMitlesen } from './useMitlesen';
 import ansicht from './SitzungAnsicht.module.scss';
@@ -197,7 +189,7 @@ export function ProtokollSchreiben({
   const [kiOffen, setKiOffen] = useState(false);
   // „Löschen“ (W6): die Rückfrage.
   const [loeschenOffen, setLoeschenOffen] = useState(false);
-  const { toast, showToast } = useToast();
+  const { toast, aktion, showToast } = useToast();
   const [dok, setDok] = useState<Block[]>([]);
   const [frage, setFrage] = useState<'uebernehmen' | 'verlassen' | null>(null);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
@@ -228,6 +220,8 @@ export function ProtokollSchreiben({
   const {
     vorschlaege,
     vertagt,
+    vertage,
+    holeZurueck,
     vorschlaegeNeu,
     vorschlaegeGelesen,
     vorschlagNeu,
@@ -559,99 +553,37 @@ export function ProtokollSchreiben({
     return id;
   }, [gruppeId, sitzung.beginn, sitzung.ende, zeitzone, ort]);
 
-  const zone = gemeindeZeitzone();
   const vertagtIds = useMemo(() => new Set(vertagt.keys()), [vertagt]);
+  const vertagen = usePunktVertagen({
+    moeglich: !!mOrt,
+    vertagt: vertagtIds,
+    vertage,
+    holeZurueck,
+    showToast,
+  });
 
-  // Freigeben (S6-1): Hinweise im Fenster – die Anwesenheit kommt frisch aus ChurchTools nach. Ob ein Beitrag in der
-  // Gruppe geht (S6-2), ebenso; bis beides da ist, wartet „Freigeben“.
-  const [freigabe, setFreigabe] = useState<{
-    laedtAnwesenheit: boolean;
-    laedtBeitrag: boolean;
-    hinweise: Hinweis[];
-    zusammenfassung: string;
-    treffen: number | null;
-    beitrag: Beitrag | null;
-    /** Die frisch gelesene Anwesenheit – kommt beim Freigeben als Schnappschuss ins Protokoll (W16). */
-    anwesenheit: TreffenStand | null;
-  } | null>(null);
-  const freigabeOeffnen = () => {
-    const d = editor.current?.dokument() ?? dok;
-    const treffen =
-      neuesTreffenId.current ??
-      (laden.art === 'bereit' ? laden.kopf.treffen : null) ??
-      sitzung.treffen;
-    const mit = (anwesenheit: TreffenStand | null) =>
-      freigabeHinweise({
-        dokument: d,
-        aufgaben: todosRef.current,
-        anwesenheit,
-        offeneVorschlaege,
-      });
-    setFreigabe({
-      laedtAnwesenheit: treffen !== null,
-      laedtBeitrag: true,
-      treffen,
-      beitrag: null,
-      anwesenheit: null,
-      ...mit(null),
-    });
-    if (treffen !== null)
-      anwesenheitLesen(gruppeId, treffen).then(
-        (a) =>
-          setFreigabe((f) => f && { ...f, laedtAnwesenheit: false, anwesenheit: a, ...mit(a) }),
-        // Lesen gescheitert: ohne Anwesenheits-Hinweis weiter – Freigeben bleibt möglich.
-        () => setFreigabe((f) => f && { ...f, laedtAnwesenheit: false }),
-      );
-    const beitrag = freigabeBeitrag({
-      titel: laden.art === 'bereit' ? laden.kopf.titel : sitzung.titel,
-      beginn: sitzung.beginn,
-      zeitzone,
-      link: sitzungsLink(ctBasis(), modulPort.kuerzel() ?? 'protokolle', gruppeId, ort.sitzung),
-    });
-    beitragMoeglich(gruppeId).then(
-      (ja) => setFreigabe((f) => f && { ...f, laedtBeitrag: false, beitrag: ja ? beitrag : null }),
-      // Nicht feststellbar: ohne Häkchen weiter – Freigeben bleibt möglich, der Beitrag ist Beiwerk.
-      () => setFreigabe((f) => f && { ...f, laedtBeitrag: false }),
-    );
-  };
-  const freigebenJetzt = async (bescheid: boolean): Promise<FreigabeFolge> => {
-    const st = steuerung.current;
-    if (!st || !(await st.jetzt()))
-      throw new ApiError(
-        409,
-        'Die letzten Änderungen sind noch nicht gespeichert – bitte gleich noch einmal versuchen.',
-      );
-    const d = festhaltenFuerFreigabe(editor.current?.dokument() ?? dok, {
-      aufgaben: [...todosRef.current.values()],
-      gruppe: gruppeId,
-      sitzung: { beginn: sitzung.beginn, kopf: { sitzung: ort.sitzung, status: 'entwurf' } },
-      protokolle,
-      heute: heuteImKalender(new Date(), zone),
-      anwesenheit: freigabe?.anwesenheit,
-    });
-    const r = await freigeben(ort, schreiber, st.basisStand, d, ichV, new Date(), abgleich(d));
-    if (r.art !== 'ok')
-      throw new ApiError(
-        409,
-        r.art === 'gesperrt'
-          ? `${r.sperre.name} schreibt gerade – freigeben geht erst danach.`
-          : r.art === 'veraendert'
-            ? 'Inzwischen hat jemand anderes gespeichert – bitte den aktuellen Stand laden.'
-            : r.art === 'fest'
-              ? 'Das Protokoll ist schon freigegeben.'
-              : 'Dieses Protokoll gibt es nicht mehr.',
-      );
-    // Frei: dieses Fenster schreibt nicht mehr (und gibt beim Schließen keine Sperre frei).
-    st.stoppen();
-    steuerung.current = null;
-    gespeichert.current = true;
-    const t = r.kopf.treffen;
-    const b = bescheid ? freigabe?.beitrag : null;
-    return {
-      ...(t !== null ? { treffen: () => treffenAbschliessen(gruppeId, t) } : {}),
-      ...(b ? { beitrag: beitragSchritt(gruppeId, b) } : {}),
-    };
-  };
+  const { freigabe, setFreigabe, freigabeOeffnen, freigebenJetzt, vertagenAngebot } = useFreigabe({
+    mOrt,
+    vorschlaege,
+    vertagt,
+    vertage,
+    sitzung,
+    gruppeId,
+    ort,
+    schreiber,
+    ichV,
+    zeitzone,
+    protokolle,
+    offeneVorschlaege,
+    geladenerKopf: laden.art === 'bereit' ? laden.kopf : null,
+    dok,
+    editor,
+    steuerung,
+    gespeichert,
+    neuesTreffenId,
+    todosRef,
+    abgleich,
+  });
   const zurStelle = (ziel: string) => {
     setFreigabe(null);
     setLesen(false);
@@ -779,7 +711,8 @@ export function ProtokollSchreiben({
         )}
       </header>
       <ZurueckVermerk kopf={laden.art === 'bereit' ? laden.kopf : null} zeitzone={zeitzone} />
-      {toast && <Toast message={toast} />}
+      {/* Nicht über dem Freigabe-Fenster: „Rückgängig“ läge dort genau auf „Freigeben“. */}
+      {toast && !freigabe && <Toast message={toast} aktion={aktion} />}
       {loeschenOffen && onGeloescht && (
         <ProtokollLoeschen
           sitzung={sitzung}
@@ -1005,6 +938,7 @@ export function ProtokollSchreiben({
             laedt={freigabe.laedtAnwesenheit || freigabe.laedtBeitrag}
             gruppe={gruppe}
             beitrag={freigabe.beitrag}
+            vertagen={vertagenAngebot}
             onAnsehen={zurStelle}
             onFreigeben={freigebenJetzt}
             onFertig={() => {
@@ -1041,6 +975,7 @@ export function ProtokollSchreiben({
                   bearbeitbar={bearbeitbar}
                   griff={editor}
                   fremdeAufgabe={fremdeAufgabe}
+                  vertagen={vertagen}
                   onAenderung={(d) => {
                     // Nur ein Schnappschuss der Anwesenheit (W16): keine Eingabe – kein Speichern, keine Sperre. Er fährt mit
                     // dem nächsten Speichern mit.

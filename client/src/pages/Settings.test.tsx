@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { Fragment, StrictMode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, fireEvent, within, waitFor, act } from '@testing-library/react';
 import { DEFAULT_SITE_CONFIG, type SiteConfig } from '@shared/types/index';
@@ -91,29 +92,33 @@ function zeige(
     siteGeladen?: boolean;
     /** Zusätzliche Eigenschaften, die die Seite NICHT mehr kennt (alte Aufrufer) – sie müssen wirkungslos bleiben. */
     alt?: object;
+    streng?: boolean;
   } = {},
 ) {
   const onToggleWake = vi.fn();
   const onLogout = vi.fn();
   const onReplayIntro = vi.fn();
+  const Huelle = p.streng ? StrictMode : Fragment;
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MitSeite
-        site={SITE}
-        siteGeladen={p.siteGeladen ?? true}
-        theme="light"
-        themePref="system"
-        setThemePref={vi.fn()}
-        wakePref={false}
-        onToggleWake={onToggleWake}
-        isAdmin={p.isAdmin ?? false}
-        canUseGlobalNotes={p.canUseGlobalNotes ?? false}
-        userName="Alwin Friesen"
-        onLogout={onLogout}
-        onReplayIntro={onReplayIntro}
-        {...p.alt}
-      />
-    </QueryClientProvider>,
+    <Huelle>
+      <QueryClientProvider client={new QueryClient()}>
+        <MitSeite
+          site={SITE}
+          siteGeladen={p.siteGeladen ?? true}
+          theme="light"
+          themePref="system"
+          setThemePref={vi.fn()}
+          wakePref={false}
+          onToggleWake={onToggleWake}
+          isAdmin={p.isAdmin ?? false}
+          canUseGlobalNotes={p.canUseGlobalNotes ?? false}
+          userName="Alwin Friesen"
+          onLogout={onLogout}
+          onReplayIntro={onReplayIntro}
+          {...p.alt}
+        />
+      </QueryClientProvider>
+    </Huelle>,
   );
   return { onToggleWake, onLogout, onReplayIntro };
 }
@@ -513,10 +518,10 @@ describe('Einstellungen – vom breiten Fenster auf Handybreite gedreht', () => 
     };
   }
 
-  it('holt den Verlaufseintrag genau einmal nach, auch nach Hin- und Herdrehen', () => {
+  it('holt den Verlaufseintrag genau einmal nach, „Zurück“ führt zur Übersicht (StrictMode)', async () => {
     const drehe = drehbar();
     const push = vi.spyOn(window.history, 'pushState');
-    zeige();
+    zeige({ streng: true });
     bereich('Liedblatt');
     expect(push).not.toHaveBeenCalled();
     drehe(true);
@@ -525,5 +530,8 @@ describe('Einstellungen – vom breiten Fenster auf Handybreite gedreht', () => 
     drehe(false);
     drehe(true);
     expect(push).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: /^Aussehen/ })).toBeNull();
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Aussehen/ })).toBeTruthy());
   });
 });

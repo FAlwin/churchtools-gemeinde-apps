@@ -84,7 +84,8 @@ export const linkSchema = z.discriminatedUnion('art', [
   z.object({
     art: z.literal('extern'),
     url: z.string().refine(istErlaubteAdresse, {
-      message: 'Erlaubt sind nur Adressen mit https:, http:, mailto: oder tel: (ohne Leerzeichen).',
+      message:
+        'Erlaubt sind nur Adressen mit https://, http://, mailto: oder tel: (ohne Leerzeichen).',
     }),
   }),
 ]);

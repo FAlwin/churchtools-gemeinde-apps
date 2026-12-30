@@ -588,7 +588,7 @@ function KnopfFelder({
                 {(!istErlaubteAdresse(k.ziel.url) ||
                   sichererLink(k.ziel.url, { mailto: true, tel: true }) === null) && (
                   <p role="alert" className={styles.fehler}>
-                    Erlaubt sind nur Adressen mit https:, http:, mailto: oder tel: (ohne
+                    Erlaubt sind nur Adressen mit https://, http://, mailto: oder tel: (ohne
                     Leerzeichen).
                   </p>
                 )}

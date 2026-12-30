@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { Einrichtung, EinrichtungsKarte } from './Einrichtung';
 import { ladeErstEinrichtung, ladePruefung } from './einrichtungDaten';
+import type { MehrZeile } from '@shared/dienstplan/einrichtungMehr';
 import { planbareDienstgruppen, type Start } from './start';
 
 vi.mock('./einrichtungDaten', () => ({ ladeErstEinrichtung: vi.fn(), ladePruefung: vi.fn() }));
@@ -65,13 +66,14 @@ describe('Einstellungen › Einrichtung', () => {
     },
   );
 
-  const pruefung = (teil: object, mehr?: object) =>
+  const pruefung = (teil: object, mehr?: MehrZeile[]) =>
     vi.mocked(ladePruefung).mockResolvedValue({
       befunde: [],
-      auswahl: { dienstgruppen: [], weggelassen: [], fertig: true, ...(mehr && { mehr }) },
+      auswahl: { dienstgruppen: [], weggelassen: [], fertig: true },
       ohneAuswahl: false,
       neu: false,
       namen: { dienstgruppe: String, gruppe: String, rolle: () => null },
+      mehr,
       ...teil,
     });
   const zeigen = async () => {
@@ -80,23 +82,34 @@ describe('Einstellungen › Einrichtung', () => {
     return screen.getByRole('region', { name: 'Wer darf noch mehr?' });
   };
   const FREIWILLIG = /^Freiwillig: Manche Planer/;
-  const NIEMAND = 'Niemand bekommt zusätzliche Rechte.';
+  const NIEMAND =
+    'Hier ist nichts ausgewählt. Schon vergebene Rechte gelten in ChurchTools weiter.';
 
   it('„Wer darf noch mehr?“: nie gefragt, niemand, gewählt', async () => {
     pruefung({});
     let k = within(await zeigen());
     expect(k.getByText(FREIWILLIG)).toBeTruthy();
+    expect(k.queryByText(NIEMAND)).toBeNull();
     expect(k.getByRole('button', { name: 'Festlegen …' })).toBeTruthy();
     cleanup();
-    pruefung({}, {});
+    pruefung({}, []);
     k = within(await zeigen());
     expect(k.getByText(NIEMAND)).toBeTruthy();
     expect(k.getByRole('button', { name: 'Ändern …' })).toBeTruthy();
     cleanup();
-    pruefung({}, { abwesenheiten: { rollen: [1] } });
+    pruefung({}, [
+      { titel: 'Abläufe schreiben', wer: ['Ton: Leiter', 'Band: Leiter'], kalender: ['A', 'B'] },
+      { titel: 'Infos', wer: ['Ton: Leiter'], kalender: null },
+      { titel: 'Abwesenheiten', wer: ['Ton: Leiter'] },
+    ]);
     k = within(await zeigen());
     expect(k.queryByText(NIEMAND)).toBeNull();
     expect(k.queryByText(FREIWILLIG)).toBeNull();
+    expect(k.getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      'Abläufe schreibenTon: LeiterBand: LeiterKalender: A, B',
+      'InfosTon: LeiterDie Kalender ließen sich nicht lesen.',
+      'AbwesenheitenTon: Leiter',
+    ]);
     // Was von Hand vergeben ist, steht nicht in der Liste – das muss immer dastehen.
     expect(k.getByText(/^Geprüft wird nur, was du hier wählst/)).toBeTruthy();
   });

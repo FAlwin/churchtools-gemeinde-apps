@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { Befund, Punkt } from '../ct/einrichtung';
 import { gemeinsame, kachelUebersicht } from '../ct/einrichtungKacheln';
 import { dienstgruppenKacheln } from './einrichtungKacheln';
-import { MEHR_ARTEN, MEHR_LUECKEN, mehrAus, mehrPunkte, type MehrWahl } from './einrichtungMehr';
+import {
+  MEHR_ARTEN,
+  MEHR_LUECKEN,
+  mehrAus,
+  mehrPunkte,
+  mehrZeilen,
+  type MehrWahl,
+} from './einrichtungMehr';
 import { auswahlAus, rollenLagen, type Auswahl, type Namen } from './einrichtungSoll';
 
 const NAMEN: Namen = {
@@ -116,6 +123,40 @@ describe('Punkte', () => {
   it('Kalender nicht lesbar: Der Punkt bleibt, sein Recht lässt sich nicht bestimmen', async () => {
     const [p] = punkte({ infos: { rollen: [71], kalender: [2] } }, null);
     await expect(fremde(p)[0].auswahl!.lesen()).rejects.toMatchObject({ art: 'unlesbar' });
+  });
+});
+
+describe('Übersicht im Kasten', () => {
+  const zeilen = (mehr: MehrWahl, kalender: typeof KALENDER | null = KALENDER) =>
+    mehrZeilen(mehr, rollenLagen(auswahl(), NAMEN), NAMEN, kalender);
+  it('je Häkchen eine Zeile: Rollen nach Gruppe, Kalender mit Namen', () => {
+    expect(zeilen({ ...ALLES, abwesenheiten: { rollen: [71, 73] } })).toEqual([
+      {
+        titel: 'Abläufe schreiben, auch Ablaufvorlagen',
+        wer: ['Ton: Leiter'],
+        kalender: ['Gottesdienste', 'Jugend'],
+      },
+      { titel: 'Infos und Dateien an Terminen ändern', wer: ['Ton: Leiter'], kalender: ['Jugend'] },
+      { titel: 'Abwesenheiten aller sehen und pflegen', wer: ['Ton: Leiter, Organisator'] },
+    ]);
+    expect(zeilen({ ablauf: { ...ALLES.ablauf!, vorlagen: false } })[0].titel).toBe(
+      'Abläufe schreiben',
+    );
+  });
+  it('zeigt nichts, wofür es auch keinen Punkt gibt', () => {
+    for (const mehr of [
+      {},
+      { abwesenheiten: { rollen: [72] } },
+      { infos: { rollen: [71], kalender: [9] } },
+    ]) {
+      expect(zeilen(mehr)).toEqual([]);
+      expect(punkte(mehr)).toEqual([]);
+    }
+  });
+  it('Kalender nicht lesbar: Die Wahl bleibt sichtbar', () => {
+    expect(zeilen({ infos: ALLES.infos }, null)).toMatchObject([
+      { wer: ['Ton: Leiter'], kalender: null },
+    ]);
   });
 });
 

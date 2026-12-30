@@ -7,7 +7,7 @@ import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { useLauf } from '@ui/einrichtung/useLauf';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { dienstgruppenKacheln } from '@shared/dienstplan/einrichtungKacheln';
-import type { MehrWahl } from '@shared/dienstplan/einrichtungMehr';
+import type { MehrZeile } from '@shared/dienstplan/einrichtungMehr';
 import { ablagenFuer, DIENSTPLANER_ANLEITUNG } from '@shared/dienstplan/einrichtungSoll';
 import {
   EinrichtungsAssistent,
@@ -104,7 +104,7 @@ function Liste(p: EinrichtungProps) {
 }
 
 function PrueflisteMit({
-  daten: { befunde, auswahl, ohneAuswahl, neu: nieFertig, namen },
+  daten: { befunde, auswahl, ohneAuswahl, neu: nieFertig, namen, mehr },
   onNeu,
   onAssistent,
   planbar,
@@ -147,7 +147,7 @@ function PrueflisteMit({
         </p>
       )}
       <WerDarfNochMehr
-        mehr={auswahl.mehr}
+        mehr={mehr}
         festgelegt={!ohneAuswahl && !nieFertig}
         onFestlegen={() => onAssistent(FRAGE_MEHR)}
       />
@@ -169,7 +169,8 @@ function WerDarfNochMehr({
   festgelegt,
   onFestlegen,
 }: {
-  mehr: MehrWahl | undefined;
+  /** Was gewählt ist. Fehlt es, hat noch niemand die Frage beantwortet. */
+  mehr: readonly MehrZeile[] | undefined;
   /** Die drei Fragen sind beantwortet und gespeichert – sonst käme der nie bestätigte Vorschlag mit ins Gespeicherte. */
   festgelegt: boolean;
   onFestlegen: () => void;
@@ -183,7 +184,28 @@ function WerDarfNochMehr({
           Abwesenheiten aller pflegen. Das könnt ihr hier festlegen.
         </p>
       )}
-      {mehr && Object.keys(mehr).length === 0 && <p>Niemand bekommt zusätzliche Rechte.</p>}
+      {mehr?.length === 0 && (
+        <p>Hier ist nichts ausgewählt. Schon vergebene Rechte gelten in ChurchTools weiter.</p>
+      )}
+      {mehr && mehr.length > 0 && (
+        <ul className={styles.gewaehlt}>
+          {mehr.map((z) => (
+            <li key={z.titel}>
+              <b>{z.titel}</b>
+              {z.wer.map((w) => (
+                <span key={w}>{w}</span>
+              ))}
+              {z.kalender !== undefined && (
+                <small>
+                  {z.kalender
+                    ? `Kalender: ${z.kalender.join(', ')}`
+                    : 'Die Kalender ließen sich nicht lesen.'}
+                </small>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
       <p className={styles.hinweis}>
         Geprüft wird nur, was du hier wählst. Was ihr in ChurchTools von Hand vergeben habt, gilt
         weiter, steht hier aber nicht.

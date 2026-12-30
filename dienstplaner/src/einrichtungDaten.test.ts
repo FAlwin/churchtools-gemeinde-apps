@@ -358,6 +358,7 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
       /ablauf:|vorlagen:|infos:|abwesenheiten:/,
     );
     expect('mehr' in (await gespeichert())).toBe(false);
+    expect((await ladePruefung(start)).mehr).toBeUndefined();
     expect(n()).toBe(0);
     schreibend = [];
     await lauf();
@@ -387,6 +388,7 @@ describe('Einrichtung gegen das nachgespielte ChurchTools', () => {
     await lauf((a) => ({ ...a, mehr: {} }));
     expect(schreibend.filter((x) => x.was.includes('/permissions/'))).toEqual([]);
     expect((await gespeichert()).mehr).toEqual({});
+    expect((await ladePruefung(start)).mehr).toEqual([]);
   });
 
   it('abgewählt in der Vorschau: bleibt weggelassen', async () => {

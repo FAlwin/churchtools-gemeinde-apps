@@ -206,7 +206,7 @@ offene Punkte; „Beheben …“ ergänzt sie. Stehen die Rechte schon am Gruppe
 
 **Wer darf noch mehr?** (freiwillig, eigener Kasten unter der Prüfliste, erst nach den drei Fragen): Einzelne Rollen aus „Wer plant?“
 können zusätzliche Rechte bekommen. Nichts ist vorausgewählt, und Kalender wählst du einzeln, nie „Alle“. Was du hier nicht wählst, prüft die
-App auch nicht: Von Hand vergebene Rechte gelten weiter, stehen dort aber nicht. Nimmst du etwas aus der Auswahl, bleibt das Recht in
+App auch nicht: Von Hand vergebene Rechte gelten weiter, stehen dort aber nicht. Der Kasten zeigt, wer was bekommen soll. Nimmst du etwas aus der Auswahl, bleibt das Recht in
 ChurchTools bestehen; wegnehmen kannst du es nur dort.
 
 **Das setzt der Assistent auf Wunsch** (an der Rolle der Gruppe; auch diese Tabelle vergleicht ein Test mit dem Code):

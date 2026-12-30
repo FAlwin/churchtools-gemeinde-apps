@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { WahlZeile } from '@ui/einrichtung/WahlZeile';
 import type { Eintrag } from '@shared/ct/einrichtungAuswahl';
-import type { MehrWahl } from '@shared/dienstplan/einrichtungMehr';
+import { MEHR_TITEL, type MehrWahl } from '@shared/dienstplan/einrichtungMehr';
 import type { PlanendeGruppe } from './mehrWahl';
 import styles from './Einrichtung.module.scss';
 
@@ -107,7 +107,7 @@ export function MehrFrage({
         </p>
       )}
       <Recht
-        titel="Abläufe schreiben"
+        titel={MEHR_TITEL.ablauf}
         satz="Gilt für alle Termine im gewählten Kalender, auch in ChurchTools selbst."
         an={!!ablauf}
         gesperrt={kalender === null}
@@ -136,7 +136,7 @@ export function MehrFrage({
         )}
       </Recht>
       <Recht
-        titel="Infos und Dateien an Terminen ändern"
+        titel={MEHR_TITEL.infos}
         satz="ChurchTools nennt das „Events bearbeiten“. Es gilt auch in ChurchTools selbst und umfasst dort mehr als Infos und Dateien."
         an={!!infos}
         gesperrt={kalender === null}
@@ -155,7 +155,7 @@ export function MehrFrage({
         )}
       </Recht>
       <Recht
-        titel="Abwesenheiten aller sehen und pflegen"
+        titel={MEHR_TITEL.abwesenheiten}
         satz="Achtung: Diese Personen sehen und ändern die Abwesenheiten der ganzen Gemeinde, nicht nur ihres Teams."
         an={!!abwesenheiten}
         onWechsel={(an) => onWahl({ ...wahl, abwesenheiten: an ? { rollen: [] } : undefined })}

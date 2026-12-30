@@ -58,6 +58,55 @@ export const MEHR_LUECKEN = {
 export type MehrArt = keyof typeof MEHR_LUECKEN;
 export const MEHR_ARTEN = Object.keys(MEHR_LUECKEN) as MehrArt[];
 
+// Ohne Namen ist die Rolle nur gerade nicht lesbar – Gelöschte hat die App vorher herausgenommen. Sie bleibt sichtbar.
+const rollenName = (namen: Pick<Namen, 'rolle'>, l: RollenLage) =>
+  namen.rolle(l.gruppe, l.rolle)?.name ?? `Rolle ${l.rolle}`;
+
+/** Wie die Häkchen heißen – in der Frage und in der Übersicht darunter. */
+export const MEHR_TITEL = {
+  ablauf: 'Abläufe schreiben',
+  infos: 'Infos und Dateien an Terminen ändern',
+  abwesenheiten: 'Abwesenheiten aller sehen und pflegen',
+} as const;
+
+export interface MehrZeile {
+  titel: string;
+  /** Je Gruppe die gewählten Rollen: „Ton: Leiter, Co-Leiter“. */
+  wer: string[];
+  /** Namen der Kalender; `null` = gerade nicht lesbar, fehlt bei Rechten ohne Kalender. */
+  kalender?: string[] | null;
+}
+
+/** Wer was bekommen soll, zum Lesen. Wie bei den Punkten zählen nur Rollen, die planen, und Kalender, die es gibt. */
+export function mehrZeilen(
+  mehr: MehrWahl,
+  lagen: readonly RollenLage[],
+  namen: Pick<Namen, 'gruppe' | 'rolle'>,
+  kalender: readonly Eintrag[] | null,
+): MehrZeile[] {
+  const zeile = (titel: string, w?: { rollen: number[]; kalender?: number[] }): MehrZeile[] => {
+    const je = new Map<number, string[]>();
+    for (const l of lagen)
+      if (w?.rollen.includes(l.rolle) && l.planer.length > 0)
+        je.set(l.gruppe, [...(je.get(l.gruppe) ?? []), rollenName(namen, l)]);
+    const gewaehlt = w?.kalender;
+    const dazu =
+      gewaehlt && (kalender?.filter((k) => gewaehlt.includes(k.id)).map((k) => k.name) ?? null);
+    if (je.size === 0 || dazu?.length === 0) return [];
+    const wer = [...je].map(([g, rollen]) => `${namen.gruppe(g)}: ${rollen.join(', ')}`);
+    return [{ titel, wer, ...(dazu !== undefined && { kalender: dazu }) }];
+  };
+  const { ablauf, infos, abwesenheiten } = mehr;
+  return [
+    ...zeile(
+      ablauf?.vorlagen ? `${MEHR_TITEL.ablauf}, auch Ablaufvorlagen` : MEHR_TITEL.ablauf,
+      ablauf,
+    ),
+    ...zeile(MEHR_TITEL.infos, infos),
+    ...zeile(MEHR_TITEL.abwesenheiten, abwesenheiten),
+  ];
+}
+
 /** Die Punkte dazu. `kalender: null` = nicht lesbar: Dann bleibt der Punkt „nicht prüfbar“, geschrieben wird nichts. */
 export function mehrPunkte(
   mehr: MehrWahl,
@@ -88,8 +137,7 @@ export function mehrPunkte(
 
   return lagen.flatMap((l): Punkt[] => {
     if (l.planer.length === 0) return [];
-    // Ohne Namen ist die Rolle nur gerade nicht lesbar – Gelöschte hat die App vorher herausgenommen. Der Punkt bleibt sichtbar.
-    const rolle = namen.rolle(l.gruppe, l.rolle)?.name ?? `Rolle ${l.rolle}`;
+    const rolle = rollenName(namen, l);
     const punkt = (art: MehrArt, was: string, zweck: string, rechte: FremdesRecht[]): Punkt[] =>
       // Ohne ein einziges Recht wäre der Punkt immer „in Ordnung“.
       rechte.length === 0

@@ -2686,10 +2686,11 @@ mit erfundenen Antworten und einem Konto mit dem Recht „Abwesenheiten verwalte
 1. **Einstellungen › Einrichtung** einer bestehenden Gemeinde: Unten steht der Kasten **„Wer darf noch mehr?“** mit „Festlegen …“. In der
    Prüfliste ist dadurch nichts Neues offen.
 2. **„Festlegen …“:** Drei Häkchen, alle aus, jedes mit einem Satz, was es bewirkt. „Weiter“ ohne Häkchen und „Fertig“: Danach steht dort
-   „Niemand bekommt zusätzliche Rechte.“ In ChurchTools hat sich kein Recht geändert.
+   „Hier ist nichts ausgewählt. Schon vergebene Rechte gelten in ChurchTools weiter.“ In ChurchTools hat sich kein Recht geändert.
 3. **„Ändern …“**, „Abläufe schreiben“ anhaken: Rollen und Kalender klappen auf, nichts ist gewählt, „Weiter“ ist grau. Zur Wahl stehen nur
    Rollen aus „Wer plant?“. Eine Rolle und einen Kalender wählen, dazu „Auch Ablaufvorlagen ändern“.
 4. **Vorschau:** Unter „Einzeln ansehen und wählen“ stehen „Abläufe: …“ und „Ablaufvorlagen: …“, unter „Mehr“ der gewählte Kalender. Einrichten.
+   Danach steht im Kasten, welche Rolle was in welchem Kalender bekommt.
 5. In ChurchTools: Die zwei Rechte stehen an der Rolle dieser Gruppe, nur für den gewählten Kalender. Eine Person mit dieser Rolle kann im
    Dienstplaner den Ablauf eines Termins in diesem Kalender ändern, in einem anderen nicht.
 6. Dasselbe mit „Infos und Dateien an Terminen ändern“ und „Abwesenheiten aller sehen und pflegen“.

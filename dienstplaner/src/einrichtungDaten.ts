@@ -33,7 +33,7 @@ import {
   PLANER_RECHT,
   planerRechtPfad,
 } from '@shared/dienstplan/abfrageAutomatik';
-import { mehrPunkte } from '@shared/dienstplan/einrichtungMehr';
+import { mehrPunkte, mehrZeilen, type MehrZeile } from '@shared/dienstplan/einrichtungMehr';
 import {
   auswahlAus,
   erstEinrichtung,
@@ -539,12 +539,15 @@ export interface PruefStand {
   /** Noch nie (fertig) eingerichtet: „Beheben …“ stellt dann erst die Fragen. */
   neu: boolean;
   namen: Namen;
+  /** Die gewählten zusätzlichen Rechte zum Lesen. `undefined`: noch nie danach gefragt. */
+  mehr: MehrZeile[] | undefined;
 }
 
 /** Für die Prüfliste – liest nur, frisch. */
 export async function ladePruefung(start: Start, lauf: Lauf = OHNE_WARTEN): Promise<PruefStand> {
   const s = await lauf.lesen(() => ladeStand(start));
   const befunde = await pruefen(allePunkte(s, s.auswahl), s.auswahl.weggelassen, lauf);
+  const namen = namenAus(s);
   return {
     befunde,
     auswahl: s.auswahl,
@@ -552,6 +555,9 @@ export async function ladePruefung(start: Start, lauf: Lauf = OHNE_WARTEN): Prom
     neu: s.gespeichert
       ? !s.auswahl.fertig
       : !befunde.some((b) => b.punkt.art === 'ablage' && b.stand.art === 'ok'),
-    namen: namenAus(s),
+    namen,
+    mehr:
+      s.auswahl.mehr &&
+      mehrZeilen(s.auswahl.mehr, rollenLagen(s.auswahl, namen), namen, s.kalender),
   };
 }

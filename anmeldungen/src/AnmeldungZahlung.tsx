@@ -25,6 +25,7 @@ export function AnmeldungZahlung({
   heute,
   darf,
   onGeaendert,
+  nurAngefragt = false,
 }: {
   id: number;
   zahlung: Zahlung;
@@ -37,6 +38,8 @@ export function AnmeldungZahlung({
   heute: string;
   darf: boolean;
   onGeaendert: (a: Aenderung) => void;
+  /** Noch niemand aus der Anmeldung ist bestätigt (H3) – dann gibt es noch nichts zu bezahlen. */
+  nurAngefragt?: boolean;
 }) {
   const [art, setArt] = useState(
     zahlung.zahlart && zahlarten.includes(zahlung.zahlart) ? zahlung.zahlart : zahlarten[0],
@@ -91,6 +94,8 @@ export function AnmeldungZahlung({
                 Zurücksetzen
               </button>
             </div>
+          ) : nurAngefragt ? (
+            <p className={a.leise}>Gezahlt wird erst, wenn die Anmeldung bestätigt ist.</p>
           ) : (
             zahlung.betragCent !== null &&
             zahlung.betragCent > 0 && (

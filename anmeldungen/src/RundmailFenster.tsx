@@ -315,6 +315,10 @@ export function RundmailFenster({
               { value: 'alle', label: `Alle Anmeldungen ${zahl('alle')}` },
               { value: 'offen', label: `Zahlung offen ${zahl('offen')}` },
               { value: 'warte', label: `Warteliste ${zahl('warte')}` },
+              // H3: nur, wo es Anfragen gibt.
+              ...(zahl('angefragt') || startFilter === 'angefragt'
+                ? [{ value: 'angefragt' as const, label: `Angefragt ${zahl('angefragt')}` }]
+                : []),
             ]}
             onChange={setFilter}
             ariaLabel="An"

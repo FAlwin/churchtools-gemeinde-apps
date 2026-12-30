@@ -225,6 +225,11 @@ describe('Plätze und Auswahl', () => {
     ]);
     expect(n.hinweise).toBe(1);
     expect(nachpruefen(kinder15(), [], PLAETZE).auswahl).toBeNull();
+    // H3: Eine Anfrage belegt die Auswahl nur, wenn sie ihren Platz hält.
+    const anfrage = person('E', 'angefragt', { nr: 'E', auswahl: 'Zwei' });
+    const zwei = (haelt: boolean) =>
+      nachpruefen(e, [anfrage], PLAETZE, [], { haelt }).auswahl!.optionen[0].belegt;
+    expect([zwei(true), zwei(false)]).toEqual([1, 0]);
   });
 });
 

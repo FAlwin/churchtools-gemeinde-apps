@@ -192,6 +192,28 @@ describe('ladeUebersicht', () => {
     );
   });
 
+  it('H3: Ob Anfragen ihren Platz halten, kommt aus den Einstellungen der Gruppe', async () => {
+    const belegung = async (zaehlt: string[]) => {
+      const a = standard();
+      a['/groups?ids[]=40&ids[]=43&ids[]=46&ids[]=52'] = () =>
+        seite([
+          { id: 40, settings: { autoAccept: false, statusesCountedTowardsSeats: zaehlt } },
+          ...[43, 46, 52].map((id) => ({ id, settings: {} })),
+        ]);
+      a['/groups/40/members'] = () =>
+        seite([mitglied('active'), mitglied('requested'), mitglied('requested')]);
+      ct(a);
+      const u = await ladeUebersicht([LOBPREIS, TECHNIK], JETZT);
+      return u.einteilung.anstehend.find((v) => v.id === 40)!.belegung;
+    };
+    expect(await belegung(['active', 'requested'])).toMatchObject({
+      aktiv: 1,
+      angefragt: 2,
+      haelt: true,
+    });
+    expect(await belegung(['active'])).not.toHaveProperty('haelt');
+  });
+
   it('fremde Untergruppen zählen nicht als Veranstaltung', async () => {
     const a = standard();
     a['/groups?ids[]=40&ids[]=43&ids[]=46'] = a['/groups?ids[]=40&ids[]=43&ids[]=46&ids[]=52'];

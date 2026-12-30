@@ -28,6 +28,8 @@ const ct = vi.hoisted(() => ({
   },
   log: [] as string[],
   darf: true,
+  /** Hält eine Anfrage ihren Platz frei (H3)? */
+  haelt: false,
   /** Sieht man alle Anmeldungen? Sonst liefert ChurchTools 200 mit leerer Liste. */
   sieht: true,
   /** Diese Schreibaufrufe scheitern. */
@@ -53,6 +55,7 @@ vi.mock('./einrichten', () => {
   };
   return {
     einstellungenVon: vi.fn(async () => ct.e),
+    anfrageRegelVon: vi.fn(async () => ({ an: true, haelt: ct.haelt })),
     anmeldungVon: vi.fn(async () => ct.a),
     leitungsRollen: vi.fn(async () => new Set([35])),
     darfVeranstaltungEinrichten: vi.fn(async () => ct.darf),
@@ -114,6 +117,7 @@ const A: AnmeldeEinstellungen = { maxPlaetze: null, warteliste: true, ab: 'AB', 
 beforeEach(() => {
   ct.log = [];
   ct.darf = true;
+  ct.haelt = false;
   ct.sieht = true;
   ct.kaputt.clear();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -147,6 +151,19 @@ describe('begrenzungNachziehen', () => {
     leute([4, 3], 1);
     await begrenzungNachziehen(9);
     expect(ct.a.maxPlaetze).toBe(2);
+  });
+
+  it('H3: Anfragen füllen die Grenze nur, wenn sie ihren Platz halten', async () => {
+    const angefragt = async () => {
+      stelle(e({ anmeldungen: 2, personen: 30 }), 30);
+      leute([2, 2]);
+      const m = await V.ctAlleSeiten<object>('', 200);
+      alleSeiten.mockResolvedValue(m.map((x) => ({ ...x, groupMemberStatus: 'requested' })));
+      return (await begrenzungNachziehen(9))?.maxPlaetze;
+    };
+    expect(await angefragt()).toBe(30);
+    ct.haelt = true;
+    expect(await angefragt()).toBe(2);
   });
 
   it('die Leitung zählt nicht', async () => {

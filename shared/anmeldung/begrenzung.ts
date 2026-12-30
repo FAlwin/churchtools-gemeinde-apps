@@ -21,7 +21,10 @@ export interface Begrenzung {
 
 type MitBegrenzung = Pick<OeffentlicheEinstellungen, 'begrenzung' | 'wer'>;
 
-/** Was gezählt wird (`listenZahlen`) – immer ohne Leitung. */
+/**
+ * Was gezählt wird (`listenZahlen`) – immer ohne Leitung. „Mit Platz“ heißt: so, wie ChurchTools zählt. Hält eine Anfrage
+ * ihren Platz frei (H3), zählen Angefragte mit, sonst nicht.
+ */
 export interface GrenzZahlen {
   /** Anmeldungen mit mindestens einer Person mit Platz. */
   anmeldungen: number;
@@ -31,6 +34,9 @@ export interface GrenzZahlen {
   wartend: number;
   /** Davon: aus einer Anmeldung, in der schon jemand einen Platz hat (halb nachgerückte Familie). */
   nachzuegler?: number;
+  /** Personen, die erst angefragt haben (H3) – in `belegt` enthalten, wenn `haelt`. */
+  angefragt?: number;
+  haelt?: boolean;
 }
 
 /**

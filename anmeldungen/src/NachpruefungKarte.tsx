@@ -1,6 +1,7 @@
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Icon } from '@ui/icons/icons';
 import { personLink } from '@ui/ct/links';
+import { angefragtText } from '@shared/anmeldung/anfragen';
 import { euroText } from '@shared/anmeldung/preis';
 import type {
   Betragsbefund,
@@ -35,6 +36,10 @@ function BetragsZeile({ b }: { b: Betragsbefund }) {
       <span className={v.pruefInfo}>
         {b.auswahl ? `Die Auswahl „${b.auswahl}“ gibt es nicht mehr` : 'Keine Auswahl gespeichert'}{' '}
         – nachrechnen geht nicht. Wurden die Preise nach der Anmeldung umgestellt?
+      </span>
+    ) : b.grund === 'teil' ? (
+      <span className={v.pruefInfo}>
+        Erst ein Teil ist bestätigt, der Betrag gilt noch für die ganze Anmeldung
       </span>
     ) : b.grund === 'weniger' ? (
       <span className={v.pruefInfo}>Weniger als gemeldet – hat jemand abgesagt?</span>
@@ -187,6 +192,7 @@ export function NachpruefungKarte({
                     ? n.plaetze.belegt
                     : `${n.plaetze.belegt} von ${n.plaetze.max}`}
                 </b>
+                {angefragtText(n.plaetze) && ` · ${angefragtText(n.plaetze)}`}
               </dd>
               <dt>Warteliste</dt>
               <dd className={n.plaetze.wartend ? v.pruefInfo : undefined}>

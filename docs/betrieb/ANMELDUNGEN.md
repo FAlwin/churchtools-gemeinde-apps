@@ -146,6 +146,17 @@ könnt ihr eine Grenze für Personen setzen.
 - Meldet eine Familie später über das Formular noch jemanden an, zählt das als weitere Anmeldung. „Person dazu“ im Fenster
   der Anmeldung zählt nicht.
 
+**Erst angefragt** (H3, im Bau): ChurchTools kann neue Anmeldungen zuerst als „angefragt“ führen, bis die Leitung sie bestätigt. In der
+Erweiterung gibt es den Schalter dafür noch nicht. Steht eine Veranstaltung in ChurchTools schon so, gilt:
+
+- Im Bereich „Anmeldungen“ heißt „Alle“ dann „Bestätigt“, daneben steht „Angefragt“. In den Drucklisten, in eigenen Ansichten und in der
+  Rundmail an alle stehen nur Bestätigte und Wartende.
+- Ob eine Anfrage ihren Platz frei hält, bestimmt ChurchTools. Die Erweiterung zählt genauso und nennt die Angefragten extra.
+- Bestätigen und ablehnen geht zurzeit nur in ChurchTools. Solange in einer Anmeldung eine Anfrage offen ist, lässt sich dort niemand
+  nachrücken, absagen, dazunehmen oder zurückholen, weil der Betrag noch nicht feststeht. Wird nur ein Teil bestätigt, meldet die
+  Nachprüfung, dass der Betrag noch für alle gilt.
+- Wer über den Link in der Mail absagt, steht sofort unter „Abgesagt“, auch wenn ChurchTools die Person noch zum Löschen vorgemerkt führt.
+
 **Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
 (`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,
 Fragen und die Mail ans Team. Sperren lässt sich die Seite nicht, ohne auch das eigene Formular zu sperren (beide nutzen

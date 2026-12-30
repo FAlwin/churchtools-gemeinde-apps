@@ -20,6 +20,8 @@ import { personLink } from '@ui/ct/links';
 import { Sheet } from '@ui/fenster/Sheet';
 import { UnterschriftBild } from '@ui/anmeldeformular/Bausteine';
 import type { GrenzLage } from '@shared/anmeldung/begrenzung';
+import { hatAnfrage } from '@shared/anmeldung/anfragen';
+import { statusText } from '@shared/anmeldung/zellTexte';
 import { aufzaehlung } from '@shared/anmeldung/fuerWen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { euroText } from '@shared/anmeldung/preis';
@@ -70,7 +72,7 @@ import { RueckgaengigImFenster, type Aenderung } from './Rueckgaengig';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
-import { absageText, ganzerName } from './anmeldungText';
+import { ANFRAGE_OFFEN, absageText, ganzerName } from './anmeldungText';
 
 export function Antworten({ zeilen }: { zeilen: AntwortZeile[] }) {
   if (zeilen.length === 0) return null;
@@ -144,8 +146,8 @@ export function ListeTabelle({ g }: { g: ListeGelesen }) {
 }
 
 function PersonPille({ p }: { p: ListenPerson }) {
-  return p.status === 'wartet' ? (
-    <Etikett ton="blau">Warteliste{p.warteplatz ? ` ${p.warteplatz}` : ''}</Etikett>
+  return p.status !== 'aktiv' ? (
+    <Etikett ton="blau">{statusText(p)}</Etikett>
   ) : (
     <Etikett ton="gruen">hat einen Platz</Etikett>
   );
@@ -242,6 +244,10 @@ export function AnmeldungAnsehen({
   /** Darf die Person hier zu ChurchTools einladen (L5, E117)? Dann gibt es „Zu ChurchTools einladen“ im ⋯ der Person. */
   darfEinladen?: boolean;
 }) {
+  // H3: Ist noch eine Anfrage offen, gäbe es für Nachrücken und Absagen keinen verlässlichen Betrag – dann nur ansehen.
+  const anfrageOffen = hatAnfrage(x);
+  const nurAngefragt = anfrageOffen && !x.personen.some((p) => p.status === 'aktiv');
+  const bewegen = darf && !anfrageOffen;
   const [modus, setModus] = useState<FensterModus>(start);
   const handy = useMedienAbfrage(HANDY_BREITE);
   /** F4b: Fragt das Formular nach der Adresse? Dieselbe Regel wie Tabelle und Druckliste (`fragen`). */
@@ -478,7 +484,11 @@ export function AnmeldungAnsehen({
                 Anmelde-Nr. <span className={v.nr}>{x.nr}</span> ·{' '}
               </>
             )}
-            {x.angemeldetAm && <>angemeldet am {lang(x.angemeldetAm)}</>}
+            {x.angemeldetAm && (
+              <>
+                {nurAngefragt ? 'angefragt' : 'angemeldet'} am {lang(x.angemeldetAm)}
+              </>
+            )}
             {x.vonHand && <> · von Hand</>}
             {x.email && <> · {x.email}</>}
           </p>
@@ -523,7 +533,8 @@ export function AnmeldungAnsehen({
 
           <section className={a.teil}>
             <h3>{x.personen.length === 1 ? 'Person' : 'Personen'}</h3>
-            {darf && wartendeVon(x).length > 1 && (
+            {darf && anfrageOffen && <p className={a.hinweisBlau}>{ANFRAGE_OFFEN}</p>}
+            {bewegen && wartendeVon(x).length > 1 && (
               <p className={`${a.warteHinweis} ${a.warteImFenster}`}>
                 <span>{wartendeVon(x).length} Personen aus dieser Anmeldung warten.</span>
                 <FensterKnopf art="hell" onClick={() => setModus({ art: 'familie' })}>
@@ -559,7 +570,7 @@ export function AnmeldungAnsehen({
                   ]}
                 />
                 <div className={a.personAktionen}>
-                  {darf && p.status === 'wartet' && (
+                  {bewegen && p.status === 'wartet' && (
                     <FensterKnopf
                       art="hell"
                       onClick={() => setModus({ art: 'nach', personId: p.personId })}
@@ -571,7 +582,7 @@ export function AnmeldungAnsehen({
                     In ChurchTools
                     <Icon name="external" size={13} />
                   </a>
-                  {darf && (
+                  {bewegen && (
                     <button
                       type="button"
                       className={a.absagenLink}
@@ -588,7 +599,7 @@ export function AnmeldungAnsehen({
                 </div>
               </div>
             ))}
-            {onPersonDazu && (
+            {onPersonDazu && !anfrageOffen && (
               <button type="button" className={a.linkKnopf} onClick={onPersonDazu}>
                 ＋ Person dazu
               </button>
@@ -606,6 +617,7 @@ export function AnmeldungAnsehen({
                     zahlung={z}
                     wer={x.wer}
                     titel={zahlungTitel(z)}
+                    nurAngefragt={nurAngefragt}
                     zahlarten={zahlarten}
                     heute={heute}
                     darf={darf}
@@ -623,6 +635,7 @@ export function AnmeldungAnsehen({
                   key={`${x.zahlungen[0].personId}-${x.zahlungen[0].betragCent}-${x.zahlungen[0].bezahlt}`}
                   id={id}
                   zahlung={x.zahlungen[0]}
+                  nurAngefragt={nurAngefragt}
                   wer={x.wer}
                   zahlarten={zahlarten}
                   heute={heute}
@@ -638,7 +651,7 @@ export function AnmeldungAnsehen({
               {x.abgesagt.map((b) => (
                 <p key={b.personId} className={a.leise}>
                   {b.name} – {absageText(b)}
-                  {onZurueckholen && (
+                  {onZurueckholen && !anfrageOffen && (
                     <>
                       {' '}
                       <button

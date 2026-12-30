@@ -79,10 +79,11 @@ describe('listenAnsicht', () => {
     const { liste, absagen } = lage();
     const r = listenAnsicht(e(), liste, absagen, wahl({ filter: 'offen', jePerson: true }));
     expect(r.personenGezeigt.map((y) => y.p.personId)).toEqual([10, 11]);
-    expect(r.zahlen).toEqual({ alle: 4, offen: 2, warte: 3 });
+    expect(r.zahlen).toEqual({ alle: 4, angefragt: 0, offen: 2, warte: 3 });
     // Je Anmeldung zählen die Reiter Anmeldungen.
     expect(listenAnsicht(e(), liste, absagen, wahl()).zahlen).toEqual({
       alle: 2,
+      angefragt: 0,
       offen: 1,
       warte: 2,
     });
@@ -111,5 +112,44 @@ describe('listenAnsicht', () => {
       wahl({ jePerson: true, oben: new Set([personSchluessel(letzte)]) }),
     );
     expect(angeheftet.personenGezeigt[0]).toEqual(letzte);
+  });
+});
+
+describe('Die Leitung bestätigt (H3)', () => {
+  /** A: Jonas bestätigt, Lena angefragt. B: beide angefragt. */
+  const mitAnfragen = () => {
+    const status = (roh: ReturnType<typeof mitglieder>, ...s: string[]) =>
+      roh.map((m, i) => ({ ...m, groupMemberStatus: s[i], waitinglistPosition: null }));
+    const st = stand([
+      ...status(mitglieder('AAAAAA', [true, true], 10), 'active', 'requested'),
+      ...status(mitglieder('BBBBBB', [true, true], 20), 'requested', 'requested'),
+    ]);
+    return anmeldungenAus(e(), st, STICHTAG);
+  };
+  const sicht = (w: Partial<ListenWahl>) =>
+    listenAnsicht(e(), mitAnfragen(), [], wahl({ bestaetigen: true, ...w }));
+
+  it('„Bestätigt“: nur Anmeldungen und Personen mit Platz', () => {
+    expect(sicht({}).zeilen.map((x) => x.nr)).toEqual(['AAAAAA']);
+    expect(sicht({ jePerson: true }).personenGezeigt.map((y) => y.p.personId)).toEqual([10]);
+  });
+
+  it('„Angefragt“: jede Anmeldung mit offener Anfrage, je Person nur die Angefragten', () => {
+    expect(sicht({ filter: 'angefragt' }).zeilen.map((x) => x.nr)).toEqual(['AAAAAA', 'BBBBBB']);
+    const r = sicht({ filter: 'angefragt', jePerson: true });
+    expect(r.personenGezeigt.map((y) => y.p.personId)).toEqual([11, 20, 21]);
+    expect(r.zahlen).toEqual({ alle: 1, angefragt: 3, offen: 2, warte: 0 });
+  });
+
+  it('eigene Ansichten zeigen keine Angefragten, auch nicht aus halb bestätigten Anmeldungen', () => {
+    const r = sicht({ filter: 'ansicht' });
+    expect(r.zeilen.map((x) => x.personen.map((p) => p.personId))).toEqual([[10]]);
+    expect(
+      sicht({ filter: 'ansicht', jePerson: true }).personenGezeigt.map((y) => y.p.personId),
+    ).toEqual([10]);
+  });
+
+  it('ohne Bestätigen zeigt „Alle“ weiter alle', () => {
+    expect(sicht({ bestaetigen: false }).zeilen).toHaveLength(2);
   });
 });

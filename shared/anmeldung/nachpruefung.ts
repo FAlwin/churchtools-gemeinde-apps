@@ -10,7 +10,9 @@
  */
 import { grenzLage, type GrenzLage } from './begrenzung';
 import type { OeffentlicheEinstellungen } from './formular';
+import { SOFORT_DABEI, belegtPlatz, zaehltImBetrag, type AnfrageRegel } from './anfragen';
 import { optionenBelegt } from './kontingent';
+import type { TeilnahmeStatus } from './mitgliederstand';
 import { centAusEuroText, kannEtwasKosten } from './preis';
 import { istEigeneZahlung, vonHandBetrag } from './zahlung';
 import { sollBetrag } from './sollbetrag';
@@ -21,7 +23,7 @@ import { bedingungsBefunde, type Bedingungsbefund } from './antwortenAusListe';
 export interface PruefMitglied {
   personId: number;
   name: string;
-  status: 'aktiv' | 'wartet' | 'sonst';
+  status: TeilnahmeStatus | 'sonst';
   /** Seit wann Mitglied (`YYYY-MM-DD`) – der Anmeldetag. */
   seit: string | null;
   geburtstag: string | null;
@@ -36,13 +38,23 @@ export interface PlatzZahlen {
   belegt: number;
   wartend: number;
   max: number | null;
+  /** Erst angefragt (H3) – in `belegt` enthalten, wenn `haelt`. */
+  angefragt?: number;
+  haelt?: boolean;
 }
 
 /**
  * `auswahl`: Die gespeicherte Auswahl gibt es nicht (mehr) – nachrechnen geht nicht (echter Test 17.10.2026: Preise von
  * „fest“ auf „nach Auswahl“ umgestellt, ältere Anmeldungen haben keine Auswahl). Keine geratene Zahl.
+ * `teil`: Erst ein Teil der Anmeldung ist bestätigt, der Betrag gilt noch für alle (H3).
  */
-export type BetragsGrund = 'nachgerueckt' | 'preise' | 'weniger' | 'abweichend' | 'auswahl';
+export type BetragsGrund =
+  | 'nachgerueckt'
+  | 'preise'
+  | 'weniger'
+  | 'abweichend'
+  | 'auswahl'
+  | 'teil';
 
 export interface Betragsbefund {
   grund: BetragsGrund;
@@ -139,6 +151,8 @@ export function nachpruefen(
   plaetze: PlatzZahlen,
   /** Die Anmeldungen wie in der Liste – für die Bedingungen (F1e). */
   anmeldungen: ListenAnmeldung[] = [],
+  /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
+  { haelt }: Pick<AnfrageRegel, 'haelt'> = SOFORT_DABEI,
 ): Nachpruefung {
   // Belegung je Auswahl – dieselbe Zählung, die das Formular sperren lässt.
   const g = e.preis.grundpreis;
@@ -147,7 +161,7 @@ export function nachpruefen(
     const belegt = optionenBelegt(
       g.optionen,
       mitglieder.map((m) => ({
-        aktiv: m.status === 'aktiv',
+        aktiv: belegtPlatz(m.status, haelt),
         nr: m.felder.nr ?? null,
         auswahl: m.felder.auswahl ?? null,
       })),
@@ -193,8 +207,10 @@ export function nachpruefen(
           .filter((s): s is string => !!s)
           .sort()[0] ?? null;
       if (!angemeldetAm) continue;
+      // Solange niemand bestätigt ist, gilt der Betrag für die Angefragten (H3).
+      const zaehlt = zaehltImBetrag(reihe);
       const s = sollBetrag(e, {
-        personen: reihe.map((p) => ({ geburtstag: p.geburtstag, mitPlatz: p.status === 'aktiv' })),
+        personen: reihe.map((p) => ({ geburtstag: p.geburtstag, mitPlatz: zaehlt(p) })),
         auswahl: erste.felder.auswahl,
         extras: erste.felder.extras,
         angemeldetAm,
@@ -226,17 +242,21 @@ export function nachpruefen(
       const nachgerueckt = wartendeAus(erste.felder.aufschluesselung).filter((name) =>
         reihe.some((p) => p.status === 'aktiv' && p.name === name),
       );
+      const teil =
+        reihe.some((p) => p.status === 'aktiv') && reihe.some((p) => p.status === 'angefragt');
       const spaeterePreise = !!e.preiseGeaendert && e.preiseGeaendert > angemeldetAm;
       const grund: BetragsGrund =
         nachgerueckt.length > 0 && !unbekannt
           ? 'nachgerueckt'
-          : spaeterePreise
-            ? 'preise'
-            : unbekannt
-              ? 'auswahl'
-              : gemeldet !== null && gemeldet > soll
-                ? 'weniger'
-                : 'abweichend';
+          : teil && !unbekannt
+            ? 'teil'
+            : spaeterePreise
+              ? 'preise'
+              : unbekannt
+                ? 'auswahl'
+                : gemeldet !== null && gemeldet > soll
+                  ? 'weniger'
+                  : 'abweichend';
       betraege.push({
         grund,
         nr,
@@ -268,7 +288,7 @@ export function nachpruefen(
         {
           belegt: plaetze.belegt,
           wartend: plaetze.wartend,
-          anmeldungen: listenZahlen(e, anmeldungen).anmeldungen,
+          anmeldungen: listenZahlen(e, anmeldungen, haelt).anmeldungen,
         },
         plaetze.max,
       )

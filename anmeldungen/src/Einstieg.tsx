@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { Icon } from '@ui/icons/icons';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
+import { SOFORT_DABEI, angefragtText, type AnfrageRegel } from '@shared/anmeldung/anfragen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { anmeldungenAus, listenZahlen } from '@shared/anmeldung/liste';
 import { freiText, grenzLage, nachrueckText } from '@shared/anmeldung/begrenzung';
@@ -105,6 +106,7 @@ export function Kennzahlen({
   zeitzone,
   onAnsicht,
   onAnmeldung,
+  anfragen = SOFORT_DABEI,
 }: {
   einstellungen: OeffentlicheEinstellungen;
   zustand: MitgliederZustand | null;
@@ -117,6 +119,8 @@ export function Kennzahlen({
   onAnsicht: (f: ListenFilter) => void;
   /** Fenster „Anmeldung“ – nur, wer einrichten darf. */
   onAnmeldung?: () => void;
+  /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
+  anfragen?: AnfrageRegel;
 }) {
   // Beim Neuladen bleibt der letzte Stand stehen, wie in der Liste – sonst flackern die Zahlen.
   const letzter = useRef<GeladenerStand | null>(null);
@@ -124,8 +128,14 @@ export function Kennzahlen({
   const stand = zustand?.art === 'fertig' ? zustand.stand : letzter.current;
   const z = useMemo(
     () =>
-      stand ? listenZahlen(einstellungen, anmeldungenAus(einstellungen, stand, stichtag)) : null,
-    [einstellungen, stand, stichtag],
+      stand
+        ? listenZahlen(
+            einstellungen,
+            anmeldungenAus(einstellungen, stand, stichtag),
+            anfragen.haelt,
+          )
+        : null,
+    [einstellungen, stand, stichtag, anfragen.haelt],
   );
   if (zustand?.art === 'verboten') return null;
   // Scheitert das Laden, steht der Fehler bei der Liste – hier dann nur der Strich, nicht „Wird geladen …“.
@@ -141,6 +151,7 @@ export function Kennzahlen({
     return { wert: datumText(tag), unter: rest < 0 ? 'vorbei' : restText(rest) };
   })();
   const ohne = '–';
+  const angefragt = z && angefragtText(z);
 
   return (
     <section className={e.kacheln} aria-label="Kennzahlen">
@@ -149,11 +160,11 @@ export function Kennzahlen({
         <Kachel
           titel="Anmeldungen"
           wert={`${l.anmeldungen} von ${l.grenze}`}
-          unter={
-            l.zuViel > 0
-              ? `${l.zuViel} zu viel · ${anzahlText(l.belegt, 'Person', 'Personen')}`
-              : `${anzahlText(l.belegt, 'Person', 'Personen')}${l.personen === null ? '' : ` von ${l.personen}`}`
-          }
+          unter={[
+            ...(l.zuViel > 0 ? [`${l.zuViel} zu viel`] : []),
+            `${anzahlText(l.belegt, 'Person', 'Personen')}${l.zuViel > 0 || l.personen === null ? '' : ` von ${l.personen}`}`,
+            ...(angefragt ? [angefragt] : []),
+          ].join(' · ')}
           hervor={l.zuViel > 0}
           onClick={() => onAnsicht('alle')}
         />
@@ -165,7 +176,12 @@ export function Kennzahlen({
           }
           unter={
             z
-              ? anzahlText(z.anmeldungen, 'Anmeldung', 'Anmeldungen')
+              ? // H3: Halten Anfragen ihren Platz, stecken sie in der Zahl darüber – dann steht hier, wer schon fest ist.
+                angefragt
+                ? z.haelt
+                  ? `${z.belegt - z.angefragt} fest · ${z.angefragt} angefragt`
+                  : angefragt
+                : anzahlText(z.anmeldungen, 'Anmeldung', 'Anmeldungen')
               : laedt
                 ? 'Wird geladen …'
                 : ''

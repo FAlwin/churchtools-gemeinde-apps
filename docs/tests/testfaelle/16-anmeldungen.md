@@ -1332,3 +1332,55 @@ und eine Anmeldung mit zwei erfundenen Kindern, beide mit Platz (12 €). Mails 
 - **Historie:** neu am 30.12.2026 (Alwin: beim Absagen fragen)
 
 </details>
+
+### TF-ANM-45 · Angefragte sehen und richtig zählen
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**) und eine Wegwerf-Veranstaltung mit 10 Plätzen und einem festen Preis, die in
+ChurchTools selbst auf „angefragt“ gestellt ist (Gruppe, Einstellungen, neue Anmeldungen bestätigen). Drei erfundene Anmeldungen: eine ganz bestätigt, eine
+mit zwei Personen, von denen nur eine bestätigt ist, eine ganz angefragt. Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Angefragte sind überall zu erkennen und stehen nirgends unter denen, die kommen.
+
+1. **Anmeldungen** öffnen: Die Reiter heißen „Bestätigt“ und „Angefragt“. „Bestätigt“ zeigt zwei Anmeldungen, „Angefragt“ auch zwei, mit der Spalte
+   „Angefragt am“. Unter der Liste steht, ob Anfragen ihren Platz frei halten.
+2. **Je Person**: In „Bestätigt“ stehen nur Personen mit Platz, in „Angefragt“ nur Angefragte.
+3. Auf der Startseite und in der Kachel „Plätze“ nachzählen: Halten Anfragen ihren Platz, sind sie in der Zahl enthalten („fest · angefragt“). Sonst steht „dazu … angefragt“.
+   Die Zahl stimmt mit der in ChurchTools überein. Danach in ChurchTools die andere Zählweise einstellen und noch einmal vergleichen.
+4. **Druckliste** und eine eigene Ansicht: keine Angefragten. **Rundmail**: „Alle Anmeldungen“ lässt die reine Anfrage aus, „Angefragt“ gibt es als eigene Wahl
+   (nur ansehen, nicht senden).
+5. Die halb bestätigte Anmeldung öffnen: ein Hinweis auf die offene Anfrage, kein „Absagen“, kein „Person dazu“. Die **Nachprüfung** sagt, dass der Betrag noch für die
+   ganze Anmeldung gilt.
+6. Die ganz angefragte Anmeldung öffnen: „angefragt am …“, kein „Als bezahlt markieren“.
+7. In ChurchTools die offene Person bestätigen, neu laden: Der Hinweis ist weg, alle Knöpfe sind da.
+8. Eine Veranstaltung **ohne** Bestätigen öffnen: Alles sieht aus wie vorher („Alle“, kein „Angefragt“).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/anfragen.ts`, `shared/anmeldung/mitgliederstand.ts`, `shared/anmeldung/listenZahlen.ts`, `shared/anmeldung/uebersicht.ts`, `shared/anmeldung/nachpruefung.ts`, `anmeldungen/src/listenAnsicht.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/Einstieg.tsx`
+- **Automatisiert:** ja – `shared/anmeldung/anfragen.test.ts` (Regel, Zählen mit beiden Einstellungen, Betrag, Listen), `AnmeldungenReiter.angefragt.test.tsx` (Reiter, Druckliste, Excel, Rundmail, gesperrte Knöpfe), `listenAnsicht.test.ts`, `Einstieg.test.tsx`, `begrenzungNachziehen.test.ts`, `einrichten.test.ts`. Von Hand bleibt der Vergleich mit den Zahlen in ChurchTools
+- **Historie:** neu am 30.12.2026 (H3, PR 1)
+
+</details>
+
+### TF-ANM-46 · Absage über den Link, wenn die Leitung bestätigt
+
+**Das brauchst du:** Die Veranstaltung aus TF-ANM-45 in der Test-Instanz (**nie live**) und den Link „Deine Anmeldung“ aus der Mail einer angefragten und einer
+bestätigten erfundenen Person.
+
+**Das muss passieren:** Wer über den Link absagt, ist in der Erweiterung sofort abgesagt, auch wenn ChurchTools die Person erst zum Löschen vormerkt.
+
+1. Mit der angefragten Person über den Link absagen und **Anmeldungen** neu laden: Sie steht unter „Abgesagt“ mit dem heutigen Tag und „Anfrage selbst
+   zurückgezogen“, nicht mehr unter „Angefragt“. Ihr Platz ist frei.
+2. Mit der bestätigten Person absagen: „selbst abgesagt“, nicht mehr unter „Bestätigt“.
+3. In ChurchTools die vorgemerkte Person ganz entfernen, neu laden: Unter „Abgesagt“ bleiben derselbe Tag und „selbst“.
+4. Eine noch vorgemerkte Person **Zurückholen**: Das klappt, sie hat wieder einen Platz und ihre alten Antworten.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/mitgliederstand.ts`, `anmeldungen/src/anmeldungText.ts`, `anmeldungen/src/vonHand.ts`, `anmeldungen/src/ZurueckFenster.tsx`
+- **Automatisiert:** ja – `shared/anmeldung/anfragen.test.ts` (vorgemerkt, entfernt, Verlauf nicht lesbar), `vonHand.test.ts` (Wieder-Aufnehmen), `AnmeldungenReiter.angefragt.test.tsx`. Von Hand bleibt der Weg über den echten Link
+- **Historie:** neu am 30.12.2026 (H3, PR 1)
+
+</details>

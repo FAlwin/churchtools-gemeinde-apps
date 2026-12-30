@@ -31,6 +31,7 @@ import { spaltenKatalog, summenFrage, zahlAus, ZUGANG_SPALTE } from './tabelle';
 import { ZUGANG_TEXT, ZUGANG_ZUSTAENDE, zugangRelevant } from './zugangStatus';
 import { listeGelesenText } from './zeilenListe';
 import { zahlText } from './feldwert';
+import { statusText } from './zellTexte';
 import { AMPEL_TEXT, ampelDerPerson, nachweisArtVon, type AmpelWert } from './nachweisAmpel';
 
 export type { SpaltenFilter };
@@ -183,7 +184,7 @@ function antwortenVon(
 ): string[] {
   if (spalte === 'bezahlt')
     return x.bezahlt && (x.betragCent ?? 0) > 0 ? ['bezahlt'] : x.zahlungOffen ? ['offen'] : [];
-  if (spalte === 'status') return p ? [p.status === 'wartet' ? 'Warteliste' : 'Platz'] : [];
+  if (spalte === 'status') return p ? [p.status === 'wartet' ? 'Warteliste' : statusText(p)] : [];
   if (spalte === ZUGANG_SPALTE) return p?.zugang ? [ZUGANG_TEXT[p.zugang]] : [];
   if (nachweisArtVon(spalte) !== null) {
     const a = p ? ampelDerPerson(e.nachweisLage, spalte, p.personId) : null;

@@ -26,6 +26,7 @@ import {
 import { letzterTagVon, loeschDatum } from './termin';
 import { hatMitgliedStatus, istAktiveMitgliedschaft } from '../ct/gruppen';
 import { grenzLage, type GrenzLage } from './begrenzung';
+import { SOFORT_DABEI, type AnfrageRegel } from './anfragen';
 import { preisKurz } from './preis';
 import { istEinladungGruppe } from './einladung';
 
@@ -54,8 +55,13 @@ export interface VeranstaltungDetails {
 
 /** Gezählt aus den Mitgliedern (`GET /groups/{id}/members`). */
 export interface Belegung {
+  /** Bestätigte – ohne Angefragte. */
   aktiv: number;
   wartend: number;
+  /** Personen, die erst angefragt haben (H3) – fehlt, wenn es keine gibt. */
+  angefragt?: number;
+  /** Eine Anfrage hält ihren Platz frei (`AnfrageRegel`) – fehlt, wenn nicht. */
+  haelt?: true;
   /**
    * Anmeldungen mit offener Zahlung – gezählt wie in der Liste und den Kennzahlen (`listenZahlen`). `null`, wenn es kein
    * Feld „bezahlt“ gibt – dann gibt es auch nichts zu zahlen.
@@ -153,13 +159,23 @@ const lageAus = (
   grenzLage(
     e,
     {
-      belegt: b.aktiv,
-      wartend: b.wartend,
+      ...belegungZahlen(b),
       anmeldungen: b.anmeldungen ?? 0,
       nachzuegler: b.nachzuegler ?? 0,
     },
     maxPlaetze,
   );
+
+/** Belegte Plätze, Wartende und Angefragte einer Veranstaltung – so, wie ChurchTools zählt. */
+export const belegungZahlen = (b: Belegung) => ({
+  belegt: b.aktiv + (b.haelt ? (b.angefragt ?? 0) : 0),
+  wartend: b.wartend,
+  angefragt: b.angefragt ?? 0,
+  haelt: b.haelt ?? false,
+});
+
+/** Alle, die sich angemeldet haben: bestätigt, angefragt oder auf der Warteliste. */
+export const alleAngemeldeten = (b: Belegung) => b.aktiv + b.wartend + (b.angefragt ?? 0);
 
 /** **Wie voll eine Veranstaltung ist** (`grenzLage`) – `null`, wenn die Mitglieder nicht gelesen wurden. */
 export function lageVon(
@@ -202,16 +218,26 @@ export function belegungAus(
   e: OeffentlicheEinstellungen | undefined,
   leitung: ReadonlySet<number>,
   stichtag = '',
+  /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
+  { haelt }: Pick<AnfrageRegel, 'haelt'> = SOFORT_DABEI,
 ): Belegung {
   let aktiv = 0;
   let wartend = 0;
+  let angefragt = 0;
   for (const m of mitglieder) {
     if (m.groupTypeRoleId !== undefined && leitung.has(m.groupTypeRoleId)) continue;
     // Beendet zählt nicht mit, der Status bleibt dabei stehen – eine beendete Wartende hielte sonst die Anmeldung zu (G3).
     if (hatMitgliedStatus(m, 'waiting')) wartend++;
+    if (hatMitgliedStatus(m, 'requested')) angefragt++;
     if (istAktiveMitgliedschaft(m)) aktiv++;
   }
-  if (!e) return { aktiv, wartend, unbezahlt: null };
+  const personen = {
+    aktiv,
+    wartend,
+    ...(angefragt ? { angefragt } : {}),
+    ...(haelt ? { haelt: true as const } : {}),
+  };
+  if (!e) return { ...personen, unbezahlt: null };
   // Ohne Verlauf: Anmeldetag = Eintrittsdatum – reicht für `ohneFormular` (nur der Stichtag der Anmelde-Nr. zählt).
   const anmeldungen = anmeldungenAus(
     e,
@@ -219,10 +245,9 @@ export function belegungAus(
     stichtag,
   );
   const ohne = anmeldungen.filter((a) => ohneFormular(e, a)).length;
-  const zahlen = listenZahlen(e, anmeldungen);
+  const zahlen = listenZahlen(e, anmeldungen, haelt);
   return {
-    aktiv,
-    wartend,
+    ...personen,
     unbezahlt: e.ctFelder.bezahlt === undefined ? null : zahlen.offen,
     ...(ohne > 0 ? { ohneFormular: ohne } : {}),
     ...(e.begrenzung ? { anmeldungen: zahlen.anmeldungen, nachzuegler: zahlen.nachzuegler } : {}),
@@ -365,7 +390,7 @@ export function aufmerksamkeit(
  * nie – sonst hieße es „gelöscht“, obwohl noch jemand da sein kann.
  */
 export function abgelaufen(v: Veranstaltung, heute: string): string | null {
-  if (v.phase !== 'vorbei' || !v.belegung || v.belegung.aktiv + v.belegung.wartend > 0) return null;
+  if (v.phase !== 'vorbei' || !v.belegung || alleAngemeldeten(v.belegung) > 0) return null;
   const datum = loeschDatum(v.einstellungen);
   return datum !== null && datum <= heute ? datum : null;
 }

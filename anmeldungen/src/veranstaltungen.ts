@@ -46,6 +46,7 @@ import {
   reparieren,
 } from './einrichten';
 import { loeschDatum } from '@shared/anmeldung/termin';
+import { anfrageRegelAus } from '@shared/anmeldung/anfragen';
 import { imHinweisFenster } from '@shared/anmeldung/nachweisAmpelLage';
 import type { MitgliedRoh } from '@shared/anmeldung/liste';
 import { nachweisHinweiseLesen, type HinweisKandidat } from './nachweisHinweis';
@@ -74,6 +75,8 @@ interface GruppeRoh {
     signUpOpeningDate?: string | null;
     signUpClosingDate?: string | null;
     allowWaitinglist?: boolean;
+    autoAccept?: boolean;
+    statusesCountedTowardsSeats?: string[] | null;
   };
 }
 
@@ -174,7 +177,16 @@ export async function ladeUebersicht(
   await mapLimit(zuZaehlen, PARALLEL, async ({ r, e: einstellungen }) => {
     try {
       const mitglieder = await ctAlleSeiten<MitgliedRoh>(`/groups/${r.id}/members`, 200);
-      belegung.set(r.id, belegungAus(mitglieder, einstellungen, leitung, heute));
+      belegung.set(
+        r.id,
+        belegungAus(
+          mitglieder,
+          einstellungen,
+          leitung,
+          heute,
+          anfrageRegelAus(details.get(r.id)?.settings),
+        ),
+      );
       if (
         leitungIn.has(r.gruppeId) &&
         phaseVon(r.statusId, einstellungen.termin, heute) === 'anstehend' &&

@@ -14,11 +14,17 @@ import {
   type GrenzZahlen,
 } from '@shared/anmeldung/begrenzung';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { belegungAus, lageVon, type Veranstaltung } from '@shared/anmeldung/uebersicht';
+import {
+  belegungAus,
+  belegungZahlen,
+  lageVon,
+  type Veranstaltung,
+} from '@shared/anmeldung/uebersicht';
 import { ApiError } from '@ui/ct/fehler';
 import { ctAlleSeiten } from '@ui/ct/verbindung';
 import {
   aendereEinstellungen,
+  anfrageRegelVon,
   anmeldungVon,
   darfVeranstaltungEinrichten,
   einstellungenVon,
@@ -49,9 +55,10 @@ export function nacheinander<T>(id: number, tun: () => Promise<T>): Promise<T> {
  * und wenn man nicht alle Anmeldungen sieht: ChurchTools antwortet dann mit einer leeren Liste, nicht mit einem Fehler.
  */
 export async function zaehlen(id: number, e: OeffentlicheEinstellungen): Promise<GrenzZahlen> {
-  const [mitglieder, leitung] = await Promise.all([
+  const [mitglieder, leitung, anfragen] = await Promise.all([
     ctAlleSeiten<Parameters<typeof belegungAus>[0][number]>(`/groups/${id}/members`, 200),
     leitungsRollen(),
+    anfrageRegelVon(id),
   ]);
   // Ohne „Gruppenmitgliedsfelder sehen“ kommen alle ohne Felder, also ohne Anmelde-Nr.
   const dabei = mitglieder.filter((m) => !leitung.has(Number(m.groupTypeRoleId)));
@@ -61,10 +68,9 @@ export async function zaehlen(id: number, e: OeffentlicheEinstellungen): Promise
       403,
       'Du siehst hier nicht alle Anmeldungen. Zum Zählen brauchst du in ChurchTools „Gruppenmitglieder sehen“ und „Gruppenmitgliedsfelder sehen“.',
     );
-  const b = belegungAus(mitglieder, e, leitung);
+  const b = belegungAus(mitglieder, e, leitung, '', anfragen);
   return {
-    belegt: b.aktiv,
-    wartend: b.wartend,
+    ...belegungZahlen(b),
     anmeldungen: b.anmeldungen ?? 0,
     nachzuegler: b.nachzuegler ?? 0,
   };

@@ -5,6 +5,7 @@ import { Kennzahlen, SchrittLeiste } from './Einstieg';
 import { naechsterSchritt, schritteBisZurFreigabe, type Schritt } from './schritte';
 import type { MitgliederZustand } from './AnmeldungenReiter';
 import { dazu, e, mitglieder, stand, STICHTAG } from '@shared/anmeldung/liste.testdaten';
+import type { AnfrageRegel } from '@shared/anmeldung/anfragen';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 
 /**
@@ -84,6 +85,7 @@ describe('Kennzahlen nach der Freigabe', () => {
     max: number | null = 10,
     schluss: string | null = null,
     onAnmeldung?: () => void,
+    anfragen?: AnfrageRegel,
   ) => {
     const onAnsicht = vi.fn();
     render(
@@ -97,6 +99,7 @@ describe('Kennzahlen nach der Freigabe', () => {
         zeitzone={ZONE}
         onAnsicht={onAnsicht}
         onAnmeldung={onAnmeldung}
+        anfragen={anfragen}
       />,
     );
     return onAnsicht;
@@ -108,6 +111,18 @@ describe('Kennzahlen nach der Freigabe', () => {
     expect(screen.getByText('1 von 10')).toBeTruthy();
     expect(screen.getByText('1 Anmeldung')).toBeTruthy();
     expect(kachel('Zahlung offen').textContent).toMatch(/6,00 €/);
+  });
+
+  it('H3: Halten Anfragen ihren Platz, steckt ihre Zahl in „n von m“ – sonst steht sie daneben', () => {
+    const roh = () =>
+      mitglieder('AAAAAA', [true, true], 10).map((m, i) =>
+        i ? { ...m, groupMemberStatus: 'requested' } : m,
+      );
+    zeigen(fertig(roh()), 10, null, undefined, { an: true, haelt: true });
+    expect(kachel('Plätze').textContent).toMatch(/2 von 10.*1 fest · 1 angefragt/);
+    cleanup();
+    zeigen(fertig(roh()), 10, null, undefined, { an: true, haelt: false });
+    expect(kachel('Plätze').textContent).toMatch(/1 von 10.*dazu 1 angefragt/);
   });
 
   it('wartet jemand trotz freiem Platz → Warteliste hervorgehoben; voll oder niemand wartet → nicht', () => {

@@ -50,9 +50,12 @@ function urteil(g: GruppenErgebnis): string {
  * sonst wäre es eine falsche Entwarnung.
  */
 function zusammenfassung({ gruppen, unbekannt, alle, versteckte }: Pruefung): string {
-  const lueckenlos =
-    !unbekannt.length && !versteckte && !alle.abweichungen.length && !alle.ungeprueft.length;
-  const gut = gruppen.length === 1 ? 'sie stimmt' : 'alle stimmen';
+  const luecke = unbekannt.length > 0 || versteckte || alle.ungeprueft.length > 0;
+  const gut = luecke
+    ? 'keine Abweichung gefunden'
+    : gruppen.length === 1
+      ? 'sie stimmt'
+      : 'alle stimmen';
   const [n, ab, offen] = [
     gruppen.length,
     gruppen.filter(mitAbweichung).length,
@@ -62,7 +65,7 @@ function zusammenfassung({ gruppen, unbekannt, alle, versteckte }: Pruefung): st
     `${n} ${n === 1 ? 'Gruppe' : 'Gruppen'} geprüft`,
     ab ? `${ab} mit Abweichung` : '',
     offen ? `${offen} nicht prüfbar` : '',
-    !ab && !offen ? (lueckenlos ? gut : 'keine Abweichung je Gruppe') : '',
+    !ab && !offen && !alle.abweichungen.length ? gut : '',
   ]
     .filter(Boolean)
     .join(' · ');

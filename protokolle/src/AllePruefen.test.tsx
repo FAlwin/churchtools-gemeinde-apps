@@ -88,27 +88,23 @@ describe('Alle prüfen (ER-7b)', () => {
   });
 
   it.each([
-    ['alles geprüft', {}, 'alle stimmen'],
+    ['alles geprüft', {}, ' · alle stimmen'],
     [
       'ein Recht unbekannt',
       { unbekannt: ['Gruppentreffen pflegen'] },
-      'keine Abweichung je Gruppe',
+      ' · keine Abweichung gefunden',
     ],
-    ['versteckte Ablagen', { versteckte: true }, 'keine Abweichung je Gruppe'],
-    [
-      'Abweichung für alle',
-      { alle: { abweichungen: ['Die Ablage fehlt.'], ungeprueft: [] } },
-      'keine Abweichung je Gruppe',
-    ],
+    ['versteckte Ablagen', { versteckte: true }, ' · keine Abweichung gefunden'],
+    ['Abweichung für alle', { alle: { abweichungen: ['Die Ablage fehlt.'], ungeprueft: [] } }, ''],
     [
       'für alle nicht prüfbar',
       { alle: { abweichungen: [], ungeprueft: ['Unklar.'] } },
-      'keine Abweichung je Gruppe',
+      ' · keine Abweichung gefunden',
     ],
   ])('„alle stimmen“ nur ohne Lücke: %s', async (_, teil, text) => {
     pruefen.mockResolvedValue(pruefung({ gruppen: [g(1), g(2)], ...teil }));
     await oeffnen();
-    expect((await screen.findByRole('status')).textContent).toBe(`2 Gruppen geprüft · ${text}`);
+    expect((await screen.findByRole('status')).textContent).toBe(`2 Gruppen geprüft${text}`);
   });
 
   it('Hinweise und unbekannte Rechte stehen da und ändern kein Urteil', async () => {
@@ -121,7 +117,9 @@ describe('Alle prüfen (ER-7b)', () => {
       }),
     );
     await oeffnen();
-    expect((await screen.findByRole('status')).textContent).toBe('1 Gruppe geprüft · sie stimmt');
+    expect((await screen.findByRole('status')).textContent).toBe(
+      '1 Gruppe geprüft · keine Abweichung gefunden',
+    );
     expect(screen.getByText(/Rolle „Gast“ steht auf „Kein Zugriff“/)).toBeTruthy();
     expect(screen.getByText(/Ein Recht kann ChurchTools hier nicht nennen/).textContent).toContain(
       'Gruppentreffen pflegen.',

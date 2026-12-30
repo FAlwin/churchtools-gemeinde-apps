@@ -29,6 +29,7 @@ const songs = [
   { id: 7, title: 'Lied', documents: [{ fileId: 70, type: 'pdf', name: 'Noten.pdf' }] },
   { id: 8, title: 'Zweites', documents: [] },
 ] as unknown as SetlistSong[];
+const heft = { sig: 'a', songs, punkte: undefined };
 const settings: Record<number, SongSettings> = {
   7: { ...DEFAULT_SETTINGS, viewSource: 70 },
   8: { ...DEFAULT_SETTINGS },
@@ -43,7 +44,7 @@ describe('useSetlistPages – dunkles Blatt (OS3)', () => {
           chordPdfData: data,
           chordOwners: owners,
           chordDunkel: dunkel,
-          songs,
+          heft,
           settings,
         }),
       { initialProps: { data: new ArrayBuffer(1), dunkel: true } },
@@ -73,7 +74,7 @@ describe('useSetlistPages – Satzplan je Seite (OSN N2)', () => {
         chordPdfData: new ArrayBuffer(1),
         chordOwners: [{ ...owners[0], satz, lage: 'L7' }],
         chordDunkel: false,
-        songs,
+        heft,
         settings,
       }),
     );

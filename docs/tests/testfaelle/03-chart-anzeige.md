@@ -1198,9 +1198,7 @@ hören. Sonst startet nichts von selbst.
    startet nichts. Noch einmal **Weiter** (Knopf, Wisch, Pedal): Das Blatt bleibt stehen, das rechte Lied ist gewählt und
    zählt ein. Ein weiteres Weiter tut nichts.
 
-**Bekannt:** Mit **Live** an geht „Weiter“ am Ende wie bei TF-CHART-35: Das rechte Lied wird nur gewählt, wenn Live beim
-linken steht.
-Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
+**Bekannt:** Mit **Live** an geht „Weiter“ am Ende wie bei TF-CHART-35. Beim **Scrollen** gilt das Lied in der Bildmitte: Es zählt ein, sobald es dort ist – oben kann dann noch das Ende des
 vorigen stehen.
 
 <details><summary>Technisches</summary>
@@ -1232,27 +1230,34 @@ Punkt weiter – mit Verlauf, wie bei einem Klick dort. Ist „Live“ aus, scha
 5. **Rückgängig** in der Meldung unten antippen: Beides geht zurück. Dasselbe, wenn du innerhalb von 8 Sekunden
    zurückblätterst. Später zurückgeblättert bewegt sich nur das Blatt, oben steht „Du schaust nur“.
 6. **iPad quer:** Am letzten Paar bleibt das Blatt stehen, die Markierung springt nach rechts, danach kommt der letzte Punkt.
+   Läuft dort gerade Gebet oder Predigt, wählt **Weiter** nur das rechte Lied und schaltet nichts.
 7. **iPad:** Menü **Ablauf** → Tipp auf ein Lied öffnet nur das Blatt, **Live hierher** schaltet.
 8. **Handy:** Unten den Ablauf durchwischen: Es schaltet nichts und dreht von selbst zurück. Ein Tipp auf „Gebet“ schaltet.
 9. Mit dem **Fußpedal** weiterblättern, auch gleich nachdem du „Lied beginnt“ angetippt hast.
 10. Auf dem **zweiten Gerät** weiterschalten: Dein Blatt bleibt stehen, das Band sagt, was läuft.
 11. Liedansicht **Scrollen**: Pedal und Finger scrollen nur. Der rote Knopf **Live weiter: …** schaltet.
 12. **WLAN aus**, weiterblättern: Das Blatt geht weiter, eine Meldung mit **Nochmal** erscheint. Von selbst wird nichts
-    nachgeschaltet.
+    nachgeschaltet. Blätterst du weiter, verschwindet die Meldung. Hängt das WLAN nur (verbunden, aber ohne Internet), kommt
+    die Meldung nach 20 Sekunden; WLAN wieder da: Der rote Punkt kommt zurück, ohne aus- und einzuschalten.
 13. **Anmerken** an und weiterblättern: Es schaltet nichts.
 14. Als jemand **ohne** Dienst mit „Live-Agenda steuern“: kein Knopf „Live“.
 15. Einen Schritt weiterblättern (Live geht mit), innerhalb von 8 Sekunden die Schrift ändern (**A+**), dann
     zurückblättern: Blatt und Live-Ansicht gehen beide zum vorigen Lied.
 16. Mit langsamem Netz **Live** antippen und sofort die Schrift ändern: Sobald der Stand da ist, springt das Blatt trotzdem
     zum laufenden Lied.
+17. Auf dem zweiten Gerät im Ablauf vor dem laufenden Lied ein Lied einfügen und am Blatt neu laden: Schon während die
+    Seiten neu entstehen, öffnet ein Tipp im Menü **Ablauf** das richtige Lied, und **Live hierher** trifft das gezeigte.
+18. **iPad:** Weiterblättern (Live geht mit), innerhalb von 8 Sekunden drehen und zurückblättern: Live geht mit zurück. In
+    beide Richtungen.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Warum:** Zwei Geräte, echtes ChurchTools und das Fußpedal gibt es im Test nur nachgebaut
-- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`, `client/src/utils/seiteNachUmbau.ts`
+- **Betrifft:** `client/src/hooks/useLiveBlatt.ts`, `client/src/utils/liveBlatt.ts`, `client/src/utils/liveSteuerung.ts`, `client/src/components/LiveTeile.tsx`, `ui/bedienung/TextRad.tsx`, `client/src/services/liveMitschalten.ts`, `shared/live/mitschalten.ts`, `shared/live/blaettern.ts`, `client/src/utils/seiteNachUmbau.ts`, `client/src/hooks/useHeftSeiten.ts`, `client/src/utils/heft.ts`
 - **Automatisiert:** weitgehend – `liveBlatt.test.ts`, `liveSteuerung.test.ts`, `useLiveBlatt.test.tsx` (ganzer Ablauf = dieselben
-  Wechsel wie mit Klicks), `liveMitschalten.test.ts`, `TextRad.test.tsx`, `e2e/chart-live.spec.ts`. Von Hand bleiben echtes
+  Wechsel wie mit Klicks), `liveMitschalten.test.ts`, `liveMitschalten.server.test.ts` (Zeitgrenzen), `useHeftSeiten.test.ts` (geänderter Ablauf),
+  `TextRad.test.tsx`, `e2e/chart-live.spec.ts`. Von Hand bleiben echtes
   ChurchTools, das Pedal und die Bedienung am Gerät.
 - **Historie:** LK1/LK2 (26.12.2026)
 

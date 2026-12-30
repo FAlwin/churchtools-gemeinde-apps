@@ -12,9 +12,12 @@ import { liveSchalten, liveStand, liveTermin } from '../services/liveMitschalten
 import {
   liedZuLive,
   liveBand,
+  punkteDerSeiten,
   stelleFuer,
+  stelleImFormat,
   stelleNachUmbau,
   weiterSchritt,
+  type BlattStelle,
 } from '../utils/liveBlatt';
 import type { SeitenHerkunft } from '../utils/seiteNachUmbau';
 import { liveSteuerungFuer, type LiveDienst, type LiveZustand } from '../utils/liveSteuerung';
@@ -23,7 +26,7 @@ import { useLatestRef } from './useLatestRef';
 /** Was das Liedblatt über den Termin wissen muss – nur aus einem Ablauf heraus, ein einzelnes Lied hat kein „Live“. */
 export interface LiveAngaben {
   eventId: number;
-  /** Zu jedem Lied des Hefts die ID seines Ablaufpunkts, in derselben Reihenfolge. */
+  /** Zu jedem Lied des Hefts die ID seines Ablaufpunkts, in derselben Reihenfolge – wie der Ablauf JETZT ist. */
   punkte: readonly number[];
   /** Fingerabdruck des Ablaufs in ChurchTools: Ändert er sich, werden die Punkte neu geholt. */
   ablauf: string;
@@ -47,6 +50,8 @@ interface Args {
   live: LiveAngaben | undefined;
   /** Welches Lied auf welcher Seite steht. */
   owners: readonly SeitenHerkunft[];
+  /** Zu jedem Lied, wie es auf den Seiten STEHT, die ID seines Ablaufpunkts (`useHeftSeiten`) – auch ohne „Live“. */
+  punkteJeLied: readonly number[] | undefined;
   /** Zählt das Blättern von Hand (`useChartNavigation`). */
   zug: number;
   pageIdx: number;
@@ -70,6 +75,7 @@ interface Args {
 export function useLiveBlatt({
   live,
   owners,
+  punkteJeLied: punkte,
   pageIdx,
   activeIdx,
   maxLeft,
@@ -101,8 +107,7 @@ export function useLiveBlatt({
   }, [steuerung, ablauf]);
 
   const liste = zustand.termin?.darf ? zustand.termin.liste : null;
-  const punkte = live?.punkte;
-  const punktJeSeite = owners.map((o) => punkte?.[o.songIdx] ?? -1);
+  const punktJeSeite = punkteDerSeiten(owners, punkte);
   const mitBlatt = new Set(punktJeSeite);
   const lage = { links: pageIdx, aktiv: activeIdx, maxLinks: maxLeft, punktJeSeite };
   const sicht = zustand.an ? (steuerung?.sicht() ?? null) : null;
@@ -127,10 +132,19 @@ export function useLiveBlatt({
     if (bewegt) zeigeStelle(nachher.links, nachher.aktiv);
   };
 
+  const imFormat = (s: BlattStelle) => stelleImFormat(s, owners.length, maxLeft);
   const zurueck = () => {
     const s = steuerung?.zurueck();
     if (s) zeigeStelle(s.links, s.aktiv);
   };
+
+  // „Nochmal“ gilt nur, solange das Blatt dort steht. Beim Öffnen zählt es als bewegt: Es ist womöglich ein anderes Lied.
+  const gemeldeterZug = useRef<number | null>(null);
+  useEffect(() => {
+    const anzahl = gemeldeterZug.current === null ? 1 : zug - gemeldeterZug.current;
+    gemeldeterZug.current = zug;
+    if (anzahl > 0) steuerung?.geblaettert(anzahl);
+  }, [zug, steuerung]);
 
   // Ein Neuaufbau der Seiten (Schriftgröße, Abgleich, Datei) ändert die Nummern, nicht die Stellen: „Rückgängig“ und das
   // Zurückwischen merken sich Nummern und werden deshalb mitgezogen.
@@ -145,10 +159,8 @@ export function useLiveBlatt({
   // ── Blättern: der eine Weg für Wisch, Pfeil und Pedal ──
   const blaetternZaehlt = zustand.an && !scrollen && !gesperrt;
   const naechster = blaetternZaehlt && sicht && liste ? weiterSchritt(lage, liste, sicht) : null;
-  const anDerStelleNachher =
-    zustand.rueck?.blatt != null &&
-    zustand.rueck.blatt.nachher.links === pageIdx &&
-    zustand.rueck.blatt.nachher.aktiv === activeIdx;
+  const nachher = zustand.rueck?.blatt ? imFormat(zustand.rueck.blatt.nachher) : null;
+  const anDerStelleNachher = nachher?.links === pageIdx && nachher.aktiv === activeIdx;
   const zurueckNimmtMit = blaetternZaehlt && anDerStelleNachher;
   vorDemBlaettern.current = blaetternZaehlt
     ? (richtung) => {
@@ -162,8 +174,9 @@ export function useLiveBlatt({
             vorher: { links: pageIdx, aktiv: activeIdx },
             nachher: naechster.nach,
           });
-        if (pageIdx < maxLeft) return false;
-        if (naechster) zeigeStelle(naechster.nach.links, naechster.nach.aktiv);
+        // Schaltet am Ende nichts (Gebet läuft, noch kein Stand), gilt die Regel des Blatts: „Weiter“ wählt das rechte Lied.
+        if (pageIdx < maxLeft || !naechster) return false;
+        zeigeStelle(naechster.nach.links, naechster.nach.aktiv);
         return true;
       }
     : null;

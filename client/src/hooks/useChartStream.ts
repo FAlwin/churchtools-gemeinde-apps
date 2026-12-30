@@ -10,6 +10,7 @@ import { generateSetlistPdfWithOwners, type SetlistPageOwner } from '@ui/lied/ch
 import { versionText } from '../utils/songVersions';
 import { logoFuerDunkel } from '../utils/dunkelAnzeige';
 import { blattSignatur } from '../utils/blattSignatur';
+import type { Heft } from '../utils/heft';
 
 /**
  * Baut den durchgehenden Seitenstrom: alle Lieder des Ablaufs zu EINER PDF (#314, Mechanik #197).
@@ -31,12 +32,16 @@ export interface ChartStream {
   owners: SetlistPageOwner[];
   /** Ist DIESES Ergebnis dunkel gesetzt (OS3)? Die Dokument-Seiten richten sich danach, nicht nach der Einstellung. */
   dunkel: boolean;
+  /** Die Lieder und Ablaufpunkte, aus denen DIESES Ergebnis entstand. */
+  heft: Heft;
 }
 
 interface UseChartStreamArgs {
   songs: SetlistSong[];
   /** Signatur über den INHALT aller Versionen – nur bei echter Änderung wird neu gebaut. */
   songsSig: string;
+  /** Ablaufpunkt je Lied – nur mitgeführt (`heft`), löst keinen Neuaufbau aus. */
+  punkte?: readonly number[];
   /**
    * Die geltenden Einstellungen je Lied. Beim Ansehen fremder Notizen sind das die der anderen
    * Person – nur so passen deren Anmerkungen auf die Seiten.
@@ -59,6 +64,7 @@ interface UseChartStreamArgs {
 export function useChartStream({
   songs,
   songsSig,
+  punkte,
   settings,
   logo,
   rolle = false,
@@ -99,7 +105,12 @@ export function useChartStream({
       );
       // Zwischenzeitlich hat sich die Eingabe geändert → dieses Ergebnis ist veraltet, verwerfen.
       if (cancelled) return;
-      setStream({ data: doc.output('arraybuffer'), owners, dunkel });
+      setStream({
+        data: doc.output('arraybuffer'),
+        owners,
+        dunkel,
+        heft: { sig: songsSig, songs, punkte },
+      });
     };
     // Nach dem Zeichnen bauen; `requestIdleCallback` lässt Eingaben zuerst durch, der Timeout sorgt
     // dafür, dass es auch bei Dauerlast zügig passiert. Ältere Safari-Versionen kennen rIC nicht –

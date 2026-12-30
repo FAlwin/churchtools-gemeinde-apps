@@ -18,6 +18,7 @@ import {
   type Werte,
 } from './liste';
 import { adresseText } from './adresse';
+import { eigeneNummer, nummernVon } from './eigeneFelder';
 import { ueberschrift } from './bedingungen';
 import { anredeVonPerson } from './anrede';
 import { euroText, kannEtwasKosten } from './preis';
@@ -84,6 +85,14 @@ export function fragen(e: OeffentlicheEinstellungen): Feld[] {
   );
 }
 
+/**
+ * **Die Fragen der Listen** – die des Formulars (`fragen`) und dahinter die eigenen Felder der Gemeinde (H2,
+ * `eigeneFelder.ts`). Nur für Tabelle, Filter und Druckliste: Mails und Nachweise kennen nur das Formular.
+ */
+export function listenFragen(e: OeffentlicheEinstellungen): Feld[] {
+  return [...fragen(e), ...(e.eigeneFelder ?? [])];
+}
+
 const fragtGeburtstag = (e: OeffentlicheEinstellungen) =>
   e.formular.person.some((f) => f.id === 'birth' && f.zustand !== 'aus');
 
@@ -95,7 +104,7 @@ export function teilnehmerSpalten(e: OeffentlicheEinstellungen): DruckSpalte[] {
   const mitGeburt = fragtGeburtstag(e);
   return [
     ...FEST.filter((s) => mitGeburt || (s.schluessel !== 'alter' && s.schluessel !== 'geburtstag')),
-    ...fragen(e).map((f) => ({ schluessel: frageSchluessel(f), titel: ueberschrift(f) })),
+    ...listenFragen(e).map((f) => ({ schluessel: frageSchluessel(f), titel: ueberschrift(f) })),
   ];
 }
 
@@ -127,7 +136,7 @@ export function teilnehmerZelle(
   if (s === 'geburtstag') return p.geburtstag ? tagPunkt(p.geburtstag) : '';
   if (s === 'kontakt') return x.wer;
   if (s === 'nr') return x.nr ?? '';
-  const f = fragen(e).find((y) => frageSchluessel(y) === s);
+  const f = listenFragen(e).find((y) => frageSchluessel(y) === s);
   if (!f) return '';
   return frageAntwort(e, f, x, p) ?? '';
 }
@@ -180,7 +189,7 @@ function frageLesen(
 /**
  * **Wessen Werte eine Frage liest** – Fragen der Person aus ihren Werten, Fragen der Anmeldung aus der Anmeldung; ohne
  * Person keine Frage je Person. Die EINE Regel für Antwort, Rohwert und Liste mit Zeilen (F6c: `listeVon`,
- * `listenSummeVon`).
+ * `listenSummeVon`) – auch für die eigenen Felder der Gemeinde (H2).
  */
 export function frageWert<T>(
   e: OeffentlicheEinstellungen,
@@ -189,6 +198,11 @@ export function frageWert<T>(
   p: ListenPerson | null,
   lesen: (f: Feld, werte: Werte, ctFelder: OeffentlicheEinstellungen['ctFelder']) => T | null,
 ): T | null {
+  if (eigeneNummer(f) !== null) {
+    // Ein eigenes Feld steht je Person; ohne Person nur, wenn die Anmeldung genau eine hat („Eine Person“).
+    const q = p ?? (x.personen.length === 1 ? x.personen[0] : null);
+    return q && lesen(f, q.werte, nummernVon([f]));
+  }
   const jePerson = e.formular.person.includes(f);
   if (jePerson && !p) return null;
   return lesen(f, jePerson && p ? p.werte : x.einmal, e.ctFelder);
@@ -285,7 +299,7 @@ const ZAEHLBAR = new Set<Feld['typ']>(['radio', 'select', 'multi', 'check', 'jan
 /** Welche der Spalten Auswahl-Fragen sind, die sich zählen lassen – in der Reihenfolge der Spalten. */
 export function zaehlbareFragen(e: OeffentlicheEinstellungen, spalten: string[]): Feld[] {
   return spalten.flatMap((k) => {
-    const f = fragen(e).find((y) => frageSchluessel(y) === k);
+    const f = listenFragen(e).find((y) => frageSchluessel(y) === k);
     return f && ZAEHLBAR.has(f.typ) ? [f] : [];
   });
 }

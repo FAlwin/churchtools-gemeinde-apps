@@ -293,7 +293,30 @@ const DEMO_FELDER = [
   { id: 88, name: 'Betrag' },
   { id: 89, name: 'Aufschlüsselung' },
   { id: 90, name: 'Extras' },
+  // H2: von der Gemeinde selbst in ChurchTools angelegt – gehört nicht zum Formular, steht aber zur Wahl.
+  {
+    id: 95,
+    name: 'Stamm',
+    fieldTypeCode: 'select',
+    options: [
+      { id: 951, name: 'Adler' },
+      { id: 952, name: 'Bären' },
+      { id: 953, name: 'Füchse' },
+    ],
+  },
 ];
+/** H2: Wer in welchem Stamm ist (je Person) – die Übrigen sind noch nicht eingeteilt. */
+const DEMO_STAMM: Record<number, Record<string, string>> = {
+  901: { 95: '951' },
+  902: { 95: '952' },
+  903: { 95: '953' },
+  921: { 95: '951' },
+  922: { 95: '952' },
+  923: { 95: '953' },
+  924: { 95: '951' },
+  926: { 95: '952' },
+  931: { 95: '953' },
+};
 /** Ein Tag (`YYYY-MM-DD`) relativ zu heute, optional Jahre davor/danach – für die Nachweise (N2a). */
 function isoTag(abHeute: number, jahre = 0): string {
   const d = new Date(Date.now() + abHeute * 86_400_000);
@@ -552,6 +575,7 @@ const familie = (seit: string) => ({
       // F6c: Die Liste steht bei der ersten Person der Anmeldung (mit „Angemeldet von“).
       fields: Object.entries({
         ...(werte as Record<string, string>),
+        ...(DEMO_STAMM[p.id] ?? {}),
         ...((werte as Record<string, string>)[75]
           ? TECHNIK[(werte as Record<string, string>)[74]]
           : {}),

@@ -880,6 +880,11 @@ export interface OeffentlicheEinstellungen extends RechtsLinkAngaben {
    */
   nachweisLage?: NachweisLage;
   /**
+   * **Nur zur Laufzeit, nie gespeichert** (H2, nicht im Schema): die eigenen Felder der Gemeinde an der Gruppe als Fragen je
+   * Person – angehängt wie `nachweisLage` (`eigeneFelder.ts`).
+   */
+  eigeneFelder?: Feld[];
+  /**
    * **Kopiert von** (A9-2a): die Veranstaltung, aus der diese mit „Wie eine frühere Veranstaltung“ entstand. Beim
    * Freigeben übernimmt die Erweiterung von dort den eigenen Mailtext (er steht in deren Routinen, die nicht mitkopiert
    * werden). Fehlt = neu angelegt.
@@ -1231,8 +1236,8 @@ const einstellungenSchema = z.object({
 
 /**
  * Die Schlüssel, die das Schema der Einstellungen kennt (gespeichert werden) – für den Test, der verlangt, dass über
- * jedes Feld, das später dazukommt, ausdrücklich entschieden wird (`alsVorlage`, A5). `nachweisLage` steht nicht
- * darin: Es entsteht nur zur Laufzeit.
+ * jedes Feld, das später dazukommt, ausdrücklich entschieden wird (`alsVorlage`, A5). `nachweisLage` und
+ * `eigeneFelder` stehen nicht darin: Sie entstehen nur zur Laufzeit.
  */
 export const EINSTELLUNGEN_SCHLUESSEL: readonly string[] = Object.keys(einstellungenSchema.shape);
 

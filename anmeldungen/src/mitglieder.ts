@@ -26,6 +26,8 @@ export const VERLAUF_MAX = 500;
 export interface GeladenerStand extends Mitgliederstand {
   /** Der Verlauf war zu lang (die ältesten Einträge fehlen) – Absagen und Anmeldetage können unvollständig sein. */
   verlaufGekuerzt: boolean;
+  /** Die Gruppenfelder je Nummer – daraus entstehen die Spalten der eigenen Felder (H2). Leer: nicht lesbar (403). */
+  felder?: ReadonlyMap<number, CtGruppenfeld>;
 }
 
 const verboten = (x: unknown) => x instanceof ApiError && x.status === 403;
@@ -108,5 +110,6 @@ export async function ladeMitglieder(
   return {
     ...mitgliederstandAus(roh, verlauf, felder, leitung, personen, moechte),
     verlaufGekuerzt: verlauf.length >= VERLAUF_MAX,
+    felder,
   };
 }

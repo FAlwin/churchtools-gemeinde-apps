@@ -11,6 +11,7 @@
  * für sich. Was es einmal je Anmeldung gibt (Kontakt, Unterschrift, Betrag …), steht bei der ersten Person (Variante A,
  * `senden.ts`) – hat sie abgesagt, kommt es aus dem Verlauf.
  */
+import { tagPunkt } from '../ct/datum';
 import { ohneEmail } from '../ct/personEmail';
 import type { AdresseAntwort } from './adresse';
 import {
@@ -39,6 +40,8 @@ export interface CtGruppenfeld {
   name: string;
   fieldTypeCode?: string;
   options?: { id: string | number; name: string }[];
+  securityLevel?: number;
+  useInRegistrationForm?: boolean;
 }
 
 /**
@@ -682,7 +685,7 @@ export function listenSummeVon(
 
 /**
  * **Eine Antwort als Text** – wie das Fenster sie zeigt, die Druckliste sie druckt (A8) und die Tabelle sie zeigt:
- * Ankreuzen als „ja“, Mehrfachauswahl mit `MEHRFACH_TRENNER`, sonst der lesbare Wert; `null`, wenn nichts beantwortet
+ * Ankreuzen als „ja“, Datum deutsch, Mehrfachauswahl mit `MEHRFACH_TRENNER`, sonst der lesbare Wert; `null`, wenn nichts beantwortet
  * ist oder das Feld keine eigene Spalte in ChurchTools hat. Die freie Antwort (F3) steht hier als ihr Text, wie eine
  * eigene Antwort („FeG Siegburg“ statt „Andere Gemeinde“, Alwin 16.11.2026) – für die Regeln gilt `antwortRoh`. Eine
  * Liste mit Zeilen (F6) steht als Text aus „(Daten)“ (`listeVon`), sonst wie in ChurchTools.
@@ -699,6 +702,7 @@ export function antwortText(
   if (roh === null) return null;
   const tid = ctFelder[freiSchluessel(f.id)];
   const text = tid === undefined ? undefined : werte[tid];
+  if (f.typ === 'date') return tag(roh) ? tagPunkt(roh) : roh;
   if (f.typ !== 'multi') return f.typ === 'check' ? roh : freiAnzeige(f, roh, text);
   // Mehrfachauswahl: nur umschreiben, wenn jede Antwort erkannt ist (sonst steht der Text aus ChurchTools da).
   const teile = mehrfachAntworten(f, roh);

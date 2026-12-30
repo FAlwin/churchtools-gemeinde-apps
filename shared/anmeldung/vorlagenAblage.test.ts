@@ -52,6 +52,7 @@ function veranstaltung() {
   e.kopieVon = 42;
   e.leitung = [5, 7];
   e.nachweisLage = { arten: new Map() };
+  e.eigeneFelder = [{ ...e.formular.person[0], id: 'ct-9001' }];
   e.preis = {
     ...e.preis,
     grundpreis: {
@@ -120,6 +121,7 @@ describe('alsVorlage – der Abzug', () => {
     expect(a.kontakt).toBe('');
     expect(a.preiseGeaendert).toBeNull();
     expect(a.nachweisLage).toBeUndefined();
+    expect(a.eigeneFelder).toBeUndefined();
     expect(a.kopieVon).toBeUndefined();
     expect(a.bezahlung.zweck).toBe(STANDARD_BEZAHLUNG.zweck);
   });
@@ -160,9 +162,11 @@ describe('alsVorlage – der Abzug', () => {
     expect(einstellungenEntpacken(einstellungenPacken(a))).toEqual(a);
   });
 
-  it('Vollständigkeit: über JEDES Feld der Einstellungen ist in ABZUG entschieden (Schema + Laufzeitfeld)', () => {
-    // `nachweisLage` steht nicht im Schema (nur zur Laufzeit), muss aber auch entschieden sein.
-    expect(Object.keys(ABZUG).sort()).toEqual([...EINSTELLUNGEN_SCHLUESSEL, 'nachweisLage'].sort());
+  it('Vollständigkeit: über JEDES Feld der Einstellungen ist in ABZUG entschieden (Schema + Laufzeitfelder)', () => {
+    // `nachweisLage` und `eigeneFelder` stehen nicht im Schema (nur zur Laufzeit), müssen aber auch entschieden sein.
+    expect(Object.keys(ABZUG).sort()).toEqual(
+      [...EINSTELLUNGEN_SCHLUESSEL, 'nachweisLage', 'eigeneFelder'].sort(),
+    );
   });
 
   it('Ehrlichkeit der Tabelle: was ABZUG „weg“ oder „zurueck“ nennt, ist im Abzug auch nicht mehr der Ausgangswert', () => {

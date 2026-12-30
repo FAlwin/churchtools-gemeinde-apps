@@ -31,6 +31,7 @@ import {
 } from '@shared/anmeldung/ansichten';
 import { euroText } from '@shared/anmeldung/preis';
 import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
+import { aufGelesenen, mitEigenenFeldern } from '@shared/anmeldung/eigeneFelder';
 import { tagPunkt } from '@shared/ct/datum';
 import {
   ampelDerAnmeldung,
@@ -55,9 +56,9 @@ import {
   type ZugangZustand,
 } from '@shared/anmeldung/zugangStatus';
 import type { GeladenerStand } from './mitglieder';
+import { spaltenInGruppen } from './spaltenGruppen';
 import {
   gezeigteSpalten,
-  istAntwortSpalte,
   mitSpaltenWahl,
   namensSpalten,
   personSchluessel,
@@ -287,15 +288,17 @@ export function AnmeldungenReiter({
     [artenKey, entwurf],
   );
   const e = useMemo(() => {
-    if (artenKey === '') return eRoh;
+    // H2: die eigenen Felder der Gemeinde – ebenso nur zur Laufzeit.
+    const mit = mitEigenenFeldern(eRoh, stand);
+    if (artenKey === '') return mit;
     const gelesen =
       ablage.stand.art === 'fertig'
         ? ablage.stand.daten
         : ablage.stand.art === 'fehler'
           ? 'nichtLesbar'
           : 'laedt';
-    return { ...eRoh, nachweisLage: nachweisLageBauen(eRoh, liste, gelesen, heute) };
-  }, [eRoh, artenKey, liste, ablage.stand, heute]);
+    return { ...mit, nachweisLage: nachweisLageBauen(eRoh, liste, gelesen, heute) };
+  }, [eRoh, stand, artenKey, liste, ablage.stand, heute]);
   const handy = useMedienAbfrage(HANDY_BREITE);
   // ── Die Fenster (`useFenster`) ──
   const {
@@ -387,10 +390,12 @@ export function AnmeldungenReiter({
     setLokaleAnsichten({ fuer: eRoh, liste: aendern(eA).ansichten ?? [] });
     if (!darf) return;
     setAnsichtFehler(null);
-    aendereEinstellungen(id, aendern).then(onGespeichert, (x: unknown) =>
-      setAnsichtFehler(
-        `Die Ansicht ist nur hier geändert, nicht für das Team gemerkt: ${fehlerMeldung(x).text}`,
-      ),
+    aendereEinstellungen(id, aufGelesenen(e.eigeneFelder, aendern)).then(
+      onGespeichert,
+      (x: unknown) =>
+        setAnsichtFehler(
+          `Die Ansicht ist nur hier geändert, nicht für das Team gemerkt: ${fehlerMeldung(x).text}`,
+        ),
     );
   };
 
@@ -587,16 +592,10 @@ export function AnmeldungenReiter({
     const zeile = (x: TabellenSpalte) => ({ schluessel: x.schluessel, titel: x.titel });
     const da = new Set(katalog.map((x) => x.schluessel));
     return {
-      gruppen: [
-        {
-          titel: neuModus === 'person' ? 'Zur Person' : 'Zur Anmeldung',
-          zeilen: katalog.filter((x) => !istAntwortSpalte(x.schluessel)).map(zeile),
-        },
-        {
-          titel: 'Antworten',
-          zeilen: katalog.filter((x) => istAntwortSpalte(x.schluessel)).map(zeile),
-        },
-      ],
+      gruppen: spaltenInGruppen(
+        katalog.map(zeile),
+        neuModus === 'person' ? 'Zur Person' : 'Zur Anmeldung',
+      ),
       vorgewaehlt: (
         ansichtSpaltenVon ?? sichtbareSpalten(neuModus === modus ? wahl : spaltenWahl(e, neuModus))
       ).filter((k) => da.has(k)),

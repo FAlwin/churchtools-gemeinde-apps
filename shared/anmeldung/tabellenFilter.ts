@@ -11,8 +11,15 @@
  * Angaben der Anmeldung (Betrag, Mitfahrt …) prüfen in beiden Ansichten die Anmeldung.
  */
 import type { Feld, OeffentlicheEinstellungen, SpaltenFilter } from './formular';
-import { frageAntwort, frageAntwortRoh, frageSchluessel, frageWert, fragen } from './druckliste';
+import {
+  frageAntwort,
+  frageAntwortRoh,
+  frageSchluessel,
+  frageWert,
+  listenFragen,
+} from './druckliste';
 import { kurzname, wahlAntworten } from './bedingungen';
+import { istEigeneSpalte } from './eigeneFelder';
 import {
   listeVon,
   listenSummeVon,
@@ -34,7 +41,7 @@ export type FilterArt = 'antworten' | 'zahl' | 'text';
 const MIT_ANTWORTEN = new Set<Feld['typ']>(['janein', 'radio', 'select', 'multi', 'check']);
 
 const frageZu = (e: OeffentlicheEinstellungen, spalte: string) =>
-  fragen(e).find((f) => frageSchluessel(f) === spalte);
+  listenFragen(e).find((f) => frageSchluessel(f) === spalte);
 
 /** **Wie eine Spalte gefiltert wird** – nach der Art der Frage bzw. der festen Spalte. */
 export function filterArt(e: OeffentlicheEinstellungen, spalte: string): FilterArt | null {
@@ -112,7 +119,7 @@ export function personenSpalte(e: OeffentlicheEinstellungen, spalte: string): bo
   )
     return true;
   const f = frageZu(e, spalte) ?? summenFrage(e, spalte);
-  return !!f && e.formular.person.includes(f);
+  return !!f && (e.formular.person.includes(f) || istEigeneSpalte(spalte));
 }
 
 /** **Der Name der Spalte** auf dem Chip und über dem Filterfenster – Fragen mit ihrem Kurznamen (sonst gekürzt). */

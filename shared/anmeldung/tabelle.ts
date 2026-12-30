@@ -15,14 +15,17 @@ import {
 } from './formular';
 import {
   frageAntwort,
+  frageAntwortRoh,
   frageSchluessel,
   frageWert,
   fragen,
+  listenFragen,
   nurVorhandene,
   teilnehmerSpalten,
   teilnehmerZelle,
 } from './druckliste';
 import { ueberschrift, wahlAntworten } from './bedingungen';
+import { ohneAusgeblendeteEigene } from './eigeneFelder';
 import {
   listeVon,
   listenSummeVon,
@@ -31,6 +34,7 @@ import {
   type ListenAnmeldung,
   type ListenPerson,
 } from './liste';
+import { mehrerePersonen } from './teilnehmende';
 import { altersregel, euroText, kannEtwasKosten } from './preis';
 import { zahlText } from './feldwert';
 import { hundertstel, listeKurz, summeText } from './zeilenListe';
@@ -71,6 +75,9 @@ function anmeldungsFragen(e: OeffentlicheEinstellungen): Feld[] {
 function personenFragen(e: OeffentlicheEinstellungen): Feld[] {
   return fragen(e).filter((f) => e.formular.person.includes(f));
 }
+
+/** Die eigenen Felder der Gemeinde (H2) – je Person, zuerst ausgeblendet. */
+const eigene = (e: OeffentlicheEinstellungen): Feld[] => e.eigeneFelder ?? [];
 
 const ZAHL_TYPEN = new Set<Feld['typ']>(['number']);
 
@@ -152,7 +159,7 @@ const ersterWarteplatz = (x: ListenAnmeldung) =>
   Math.min(...x.personen.map((p) => (p.status === 'wartet' ? (p.warteplatz ?? 999) : 999)));
 
 const frageVon = (e: OeffentlicheEinstellungen, schluessel: string) =>
-  anmeldungsFragen(e).find((f) => frageSchluessel(f) === schluessel);
+  [...anmeldungsFragen(e), ...eigene(e)].find((f) => frageSchluessel(f) === schluessel);
 
 /** Eine Zahl aus einem Zahlenfeld („3“, „2,5“) – `null`, wenn keine. */
 export function zahlAus(text: string | null): number | null {
@@ -244,6 +251,7 @@ function sortWert(
   if (sf) return summeVon(e, sf, x, null);
   const f = frageVon(e, schluessel);
   if (f && ZAHL_TYPEN.has(f.typ)) return zahlAus(frageAntwort(e, f, x, null));
+  if (f?.typ === 'date') return frageAntwortRoh(e, f, x, null);
   const t = zellText(e, schluessel, x);
   return t === '' ? null : t;
 }
@@ -410,10 +418,10 @@ export function personZeilen(liste: ListenAnmeldung[]): PersonZeile[] {
 }
 
 const personenFrage = (e: OeffentlicheEinstellungen, schluessel: string) =>
-  personenFragen(e).find((f) => frageSchluessel(f) === schluessel);
+  [...personenFragen(e), ...eigene(e)].find((f) => frageSchluessel(f) === schluessel);
 /** Irgendeine Frage – je Person stehen auch die Fragen der Anmeldung zur Wahl (U2-3). */
 const jedeFrage = (e: OeffentlicheEinstellungen, schluessel: string) =>
-  fragen(e).find((f) => frageSchluessel(f) === schluessel);
+  listenFragen(e).find((f) => frageSchluessel(f) === schluessel);
 
 /** Was in der Zelle steht – Status und Bezahlt zeichnet die Erweiterung selbst. */
 export function personZellText(
@@ -474,6 +482,7 @@ function personSortWert(
   if (sf) return summeVon(e, sf, z.x, z.p);
   const f = jedeFrage(e, schluessel);
   if (f && ZAHL_TYPEN.has(f.typ)) return zahlAus(frageAntwort(e, f, z.x, z.p));
+  if (f?.typ === 'date') return frageAntwortRoh(e, f, z.x, z.p);
   const t = personZellText(e, schluessel, z);
   return t === '' ? null : t;
 }
@@ -591,8 +600,9 @@ const zugangSpalten = (e: OeffentlicheEinstellungen): TabellenSpalte[] =>
  * **Welche Spalten es gibt.** Je Anmeldung: Name, Nr., Personen, jede Frage der Anmeldung, Betrag und Bezahlt (nur
  * wenn etwas kosten kann), Angemeldet am. Je Person: Vor- und Nachname, Status, aus dem Katalog der Druckliste
  * (`teilnehmerSpalten`) Alter, Geburtsdatum, jede Frage der Person, „Angemeldet von“ und Nr., dann die Fragen der
- * Anmeldung und Betrag/Bezahlt der Anmeldung (einen Preis je Person kennt ChurchTools nicht, Bauplan U2-2). Den
- * Warteplatz gibt es nicht zur Wahl – im Reiter Warteliste steht er von selbst.
+ * Anmeldung und Betrag/Bezahlt der Anmeldung (einen Preis je Person kennt ChurchTools nicht, Bauplan U2-2). Eigene
+ * Felder der Gemeinde (H2) stehen ganz hinten. Den Warteplatz gibt es nicht zur Wahl – im Reiter Warteliste steht er
+ * von selbst.
  */
 export function spaltenKatalog(
   e: OeffentlicheEinstellungen,
@@ -615,6 +625,8 @@ export function spaltenKatalog(
       spalte('am', 'Angemeldet am'),
       ...nachweisSpalten(e),
       ...zugangSpalten(e),
+      // „Eine Person“ hat keinen Schalter „Je Person“ – dort steht das eigene Feld der einen Person hier.
+      ...(mehrerePersonen(e.wer) ? [] : eigene(e).map(frageSpalte)),
     ];
   const druck = teilnehmerSpalten(e);
   const ausDruck = (k: string) =>
@@ -632,6 +644,7 @@ export function spaltenKatalog(
     ...geld,
     ...nachweisSpalten(e),
     ...zugangSpalten(e),
+    ...eigene(e).map(frageSpalte),
   ];
 }
 
@@ -643,17 +656,18 @@ const VORGABE_FEST: Record<TabellenModus, string[]> = {
 
 /**
  * **Die Vorgabe** – alle Spalten in der Reihenfolge des Katalogs. Je Person ausgeblendet: das Geburtsdatum (das Alter
- * steht da) und die Fragen der Anmeldung (sie stehen bei jeder Person ihrer Anmeldung gleich).
+ * steht da) und die Fragen der Anmeldung (sie stehen bei jeder Person ihrer Anmeldung gleich). Eigene Felder der Gemeinde
+ * sind immer erst ausgeblendet – eine vorhandene Liste sieht aus wie vorher (H2).
  */
 export function vorgabeWahl(e: OeffentlicheEinstellungen, modus: TabellenModus): TabellenWahl {
   const reihe = spaltenKatalog(e, modus).map((s) => s.schluessel);
-  const aus =
-    modus === 'person'
-      ? new Set([
-          'geburtstag',
-          ...anmeldungsFragen(e).flatMap((f) => frageSpalten(f).map((s) => s.schluessel)),
-        ])
-      : new Set<string>();
+  const aus = new Set(eigene(e).map(frageSchluessel));
+  if (modus === 'person')
+    for (const k of [
+      'geburtstag',
+      ...anmeldungsFragen(e).flatMap((f) => frageSpalten(f).map((s) => s.schluessel)),
+    ])
+      aus.add(k);
   return {
     reihe,
     aus: reihe.filter((k) => aus.has(k)),
@@ -799,8 +813,9 @@ export function mitSpaltenWahl(
   w: TabellenWahl,
 ): OeffentlicheEinstellungen {
   const tabelle = { ...e.tabelle };
-  if (gleicheWahl(w, vorgabeWahl(e, modus))) delete tabelle[modus];
-  else tabelle[modus] = w;
+  const kurz = ohneAusgeblendeteEigene(w);
+  if (gleicheWahl(kurz, ohneAusgeblendeteEigene(vorgabeWahl(e, modus)))) delete tabelle[modus];
+  else tabelle[modus] = kurz;
   const neu: OeffentlicheEinstellungen = { ...e, tabelle };
   if (!tabelle.anmeldung && !tabelle.person) delete neu.tabelle;
   return neu;

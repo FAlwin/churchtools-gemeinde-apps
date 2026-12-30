@@ -15,6 +15,7 @@ import {
 } from './formular';
 import { filterBereinigt } from './tabellenFilter';
 import { teilnehmerSpalten } from './druckliste';
+import { ohneAusgeblendeteEigene } from './eigeneFelder';
 import {
   sichtbareSpalten,
   spaltenKatalog,
@@ -142,6 +143,19 @@ const standTeil = (s: AnsichtStand): Pick<EigeneAnsicht, 'filter' | 'jePerson' |
 });
 
 /**
+ * Die Spalten, die eine Ansicht sich selbst merkt – `null`, wenn sie denen des Teams gleichen. Ausgeblendete eigene Felder
+ * der Gemeinde zählen dabei nicht und werden nicht gespeichert (H2).
+ */
+function eigeneSpalten(
+  e: OeffentlicheEinstellungen,
+  modus: TabellenModus,
+  w: TabellenWahl,
+): TabellenWahl | null {
+  const kurz = ohneAusgeblendeteEigene(w);
+  return gleich(kurz, ohneAusgeblendeteEigene(spaltenWahl(e, modus))) ? null : kurz;
+}
+
+/**
  * **Neue Ansicht** hinten anhängen – mit Name, Filter, Sortierung, „je Person“ und den Spalten, die gerade gelten (nur
  * wenn sie von der Spaltenwahl des Teams abweichen). Wirft, wenn Name oder Platz nicht passen – das Fenster prüft vorher.
  */
@@ -152,10 +166,8 @@ export function mitNeuerAnsicht(
   const fehler = ansichtPlatzFehler(e) ?? ansichtNameFehler(e, neu.name);
   if (fehler) throw new Error(fehler);
   const modus: TabellenModus = neu.stand.jePerson ? 'person' : 'anmeldung';
-  const eigene =
-    neu.spalten && !gleich(neu.spalten, spaltenWahl(e, modus))
-      ? { tabelle: { [modus]: neu.spalten } }
-      : {};
+  const spalten = neu.spalten && eigeneSpalten(e, modus, neu.spalten);
+  const eigene = spalten ? { tabelle: { [modus]: spalten } } : {};
   return mitListe(e, [
     ...(e.ansichten ?? []),
     { id: neu.id, name: neu.name.trim(), ...standTeil(neu.stand), ...eigene },
@@ -212,8 +224,9 @@ export function mitAnsichtSpalten(
 ): OeffentlicheEinstellungen {
   return ansichtAendern(e, id, (a) => {
     const tabelle = { ...a.tabelle };
-    if (gleich(w, spaltenWahl(e, modus))) delete tabelle[modus];
-    else tabelle[modus] = w;
+    const eigene = eigeneSpalten(e, modus, w);
+    if (eigene) tabelle[modus] = eigene;
+    else delete tabelle[modus];
     const neu: EigeneAnsicht = { ...a, tabelle };
     if (!tabelle.anmeldung && !tabelle.person) delete neu.tabelle;
     return neu;

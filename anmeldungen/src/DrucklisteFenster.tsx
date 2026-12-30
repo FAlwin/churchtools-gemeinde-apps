@@ -20,9 +20,9 @@ import {
   type ListenArt,
   type DruckWahl,
 } from '@shared/anmeldung/druckliste';
-import { istAntwortSpalte } from '@shared/anmeldung/tabelle';
 import { aendereEinstellungen } from './einrichten';
 import { SpaltenHaken } from './SpaltenHaken';
+import { spaltenInGruppen } from './spaltenGruppen';
 import { fehlerMeldung } from './zustand';
 import s from './Startseite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
@@ -264,16 +264,7 @@ export function DrucklisteFenster({
             <SpaltenHaken
               zweiSpaltig
               ueberschrift={`Spalten · ${wahl.spalten.length} gewählt`}
-              gruppen={[
-                {
-                  titel: 'Zur Person',
-                  zeilen: spalten.filter((x) => !istAntwortSpalte(x.schluessel)).map(hakenZeile),
-                },
-                {
-                  titel: 'Antworten',
-                  zeilen: spalten.filter((x) => istAntwortSpalte(x.schluessel)).map(hakenZeile),
-                },
-              ]}
+              gruppen={spaltenInGruppen(spalten.map(hakenZeile))}
               onWechsel={umschalten}
               onAlle={() => spaltenSetzen(() => spalten.map((x) => x.schluessel))}
               onKeine={() => spaltenSetzen(() => [])}

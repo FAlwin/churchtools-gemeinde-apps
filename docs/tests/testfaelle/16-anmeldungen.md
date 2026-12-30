@@ -1190,6 +1190,39 @@ verloren.
 
 </details>
 
+### TF-ANM-40 · Eigene Felder aus ChurchTools in den Listen
+
+**Das brauchst du:** Eine freigegebene Veranstaltung (**nie live**) mit mindestens drei angemeldeten Personen, davon zwei in einer Anmeldung.
+In ChurchTools an ihrer Gruppe ein neues Feld „Stamm“ (Auswahl mit „Adler“ und „Füchse“) und ein Feld „Zeltnummer“ (Zahl).
+
+**Das muss passieren:** Eure eigenen Felder lassen sich in allen Listen als Spalte wählen. Ohne Haken sieht alles aus wie vorher, und die
+Erweiterung ändert an den Feldern nichts.
+
+1. Den Bereich „Anmeldungen“ öffnen, **Je Person**: Die Tabelle sieht aus wie vorher, „Stamm“ ist nicht zu sehen.
+2. In ChurchTools zwei Personen einen Stamm und eine Zeltnummer geben, die dritte leer lassen. In der Erweiterung **Neu laden**.
+3. **⋯ → Spalten:** Ganz unten unter „Ausgeblendet“ stehen „Stamm“ und „Zeltnummer“. „Betrag“, „Aufschlüsselung“ und „Anmelde-Schlüssel“
+   stehen dort nicht noch einmal. Beide anhaken, **Übernehmen**: Die Werte stehen in der Tabelle, bei der dritten Person ein Strich.
+4. Nach „Stamm“ sortieren, dann über den Trichter nach „Adler“ filtern: Nur diese Personen bleiben. **Als Ansicht speichern**, Seite neu
+   laden, Ansicht öffnen: Filter und Spalten sind noch da.
+5. **⋯ → Druckliste:** In der Gruppe „Eigene Felder aus ChurchTools“ „Stamm“ anhaken. Vorschau und PDF zeigen die Spalte, unten steht je
+   Stamm die Zahl.
+6. Auf eine Person klicken: Im Fenster steht „Stamm“ bei ihr, bei der Person ohne Stamm steht nichts davon.
+7. In ChurchTools „Stamm“ in „Stammeseinteilung“ umbenennen, neu laden: Die Spalte ist noch da und heißt jetzt so.
+8. In ChurchTools „Zeltnummer“ löschen, neu laden: Die Spalte ist weg, sonst ändert sich nichts.
+9. Im Formular eine Frage ändern und speichern, danach in ChurchTools nachsehen: „Stammeseinteilung“ und die Werte sind unverändert.
+10. Die Veranstaltung kopieren („Wie eine frühere Veranstaltung“): Das Feld ist in der Kopie da, die Werte nicht. Die Spalte dort einmal
+    neu anhaken.
+11. Mit einem Konto, das die Felder der Gruppe nicht sehen darf: Die Liste steht da, nur ohne diese Spalten.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/eigeneFelder.ts`, `shared/anmeldung/tabelle.ts`, `shared/anmeldung/tabellenFilter.ts`, `shared/anmeldung/druckliste.ts`, `shared/anmeldung/ansichten.ts`, `shared/anmeldung/felder.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/DrucklisteFenster.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/mitglieder.ts`
+- **Automatisiert:** ja für die Regeln – `eigeneFelder.test.ts` (welche Felder, alle Feldarten, Vorgabe, Filter, Speichern, Umbenennen und Löschen), `felder.test.ts` (gleicher Name beim Kopieren), `AnmeldungenReiter.eigeneFelder.test.tsx`, `mitglieder.test.ts` (403 und vorübergehender Fehler). Von Hand bleibt das echte ChurchTools (Schritte 7 bis 11)
+- **Historie:** neu am 30.12.2026 (H2)
+
+</details>
+
 ### TF-ANM-42 · Zahlungen beim Nachrücken und Absagen
 
 **Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**), eine Wegwerf-Veranstaltung mit Warteliste und einem festen Preis je Person,

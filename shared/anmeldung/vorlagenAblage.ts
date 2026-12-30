@@ -114,6 +114,7 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   nachweise: 'bleibt',
   // Nur zur Laufzeit, nie gespeichert.
   nachweisLage: 'weg',
+  eigeneFelder: 'weg',
   kopieVon: 'weg',
   // Gehört zur Gemeinde, nicht zur Vorlage – jede Veranstaltung bekommt sie beim Speichern neu (E113).
   formularAdresse: 'weg',
@@ -145,6 +146,7 @@ export function alsVorlage(e: OeffentlicheEinstellungen): OeffentlicheEinstellun
   const {
     terminVerschoben: _verschoben,
     nachweisLage: _lage,
+    eigeneFelder: _eigene,
     kopieVon: _kopie,
     formularAdresse: _adresse,
     einladungGruppe: _einladung,

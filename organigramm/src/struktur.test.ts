@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
+import { ApiError, NichtUebernommen, Unklar } from '@ui/ct/fehler';
 import { ctAlleSeiten, ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import { ladeAktivStatus, ladeUmbauStatus, strukturZugriff as z, umbauZugriff } from './struktur';
 
@@ -86,6 +86,27 @@ describe('strukturZugriff (O5) – wie an der Test-Instanz gemessen', () => {
     expect(await z.gibtEs(7)).toBe(false);
     daten.mockRejectedValueOnce(new ApiError(503, 'antwortet nicht'));
     await expect(z.gibtEs(7)).rejects.toMatchObject({ status: 503 });
+  });
+
+  it('istLeer: keine Mitglieder und keine Untergruppe (auch keine unsichtbare); nicht lesbar → wirft', async () => {
+    const antworten = (mitglieder: unknown, hierarchie: unknown) =>
+      daten.mockImplementation((pfad) =>
+        Promise.resolve(pfad === '/groups/hierarchies' ? hierarchie : mitglieder),
+      );
+    antworten([], [{ groupId: 201, parents: [7], children: [] }]);
+    expect(await z.istLeer(201)).toBe(true);
+    antworten([{ personId: 5 }], []);
+    expect(await z.istLeer(201)).toBe(false);
+    antworten([], [{ groupId: 201, parents: [], children: [300] }]);
+    expect(await z.istLeer(201)).toBe(false);
+    antworten(null, []);
+    await expect(z.istLeer(201)).rejects.toBeInstanceOf(ApiError);
+  });
+
+  it('halt: die Meldung bleibt stehen – eine abgelaufene Anmeldung bleibt eine', () => {
+    const weg = new ApiError(401, 'abgemeldet');
+    expect(z.halt('schon da', weg)).toBe(weg);
+    expect(z.halt('schon da', new ApiError(503, 'x'))).toBeInstanceOf(Unklar);
   });
 
   it('löschen = DELETE /groups/{id}', async () => {

@@ -10,7 +10,7 @@
  */
 import { z } from 'zod';
 import type { KategorieAngabe } from './modulDaten';
-import { sichererLink } from './sichereAdresse';
+import { mitSchraegstrichen, sichererLink } from './sichereAdresse';
 import { DEFAULT_SITE_CONFIG, SITE_CONFIG_GRENZEN, type SiteConfig } from '../types/index';
 
 /** Die Ablage der Einstellungen in der Erweiterung, wie sie in ChurchTools erscheint. Das Kürzel nie ändern. */
@@ -166,14 +166,27 @@ export function einstellungenPruefen(
   return einstellungenZusammensetzen(parsed.data);
 }
 
+/** Ein gespeicherter Link ohne `//` darf nicht die ganze Konfiguration unlesbar machen (`mitSchraegstrichen`). */
+function mitErgaenztenLinks(roh: unknown): unknown {
+  const links = (roh as { links?: unknown } | null | undefined)?.links;
+  if (!Array.isArray(links)) return roh;
+  return {
+    ...(roh as object),
+    links: links.map((l: unknown) => {
+      const url = (l as { url?: unknown } | null)?.url;
+      return typeof url === 'string' ? { ...(l as object), url: mitSchraegstrichen(url) } : l;
+    }),
+  };
+}
+
 /**
  * Gespeicherte Rohdaten lesen – beim Laden. `null`, wenn sie nicht zum Schema passen (dann gelten die
  * Vorgaben; ein Lesefehler ist etwas anderes und bleibt Sache des Aufrufers, #273).
  *
- * Altbestand: Die frühere Einzel-ID `musicianGroupId` wird in das Array überführt.
+ * Altbestand: Die frühere Einzel-ID `musicianGroupId` wird in das Array überführt, Links ohne `//` werden ergänzt.
  */
 export function einstellungenAus(roh: unknown): SiteConfig | null {
-  const parsed = siteConfigSchema.safeParse(roh);
+  const parsed = siteConfigSchema.safeParse(mitErgaenztenLinks(roh));
   if (!parsed.success) return null;
   const ids =
     parsed.data.musicianGroupIds.length > 0

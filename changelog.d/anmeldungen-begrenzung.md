@@ -1,0 +1,7 @@
+### Neu (Anmeldungen)
+
+- **„Höchstens … Anmeldungen“:** Im Fenster „Anmeldung“ wählt ihr jetzt „Begrenzen nach: Personen | Anmeldungen“, zum Beispiel höchstens 20 Familien, egal wie groß sie sind. Zusätzlich geht eine Grenze für Personen. Ist die Zahl erreicht, macht die Erweiterung die Anmeldung in ChurchTools zu: Neue kommen auf die Warteliste oder werden nicht mehr angenommen. Gezählt wird, wenn jemand mit Bearbeiten-Recht „Anmeldungen“ oder die Veranstaltung öffnet, und alle zwei Minuten, solange sie offen ist. Bis dahin können mehr ankommen; dann steht „22 von 20 Anmeldungen, 2 zu viel“ unter „Braucht deine Aufmerksamkeit“. Tipp: Lasst die Veranstaltung beim Anmeldestart offen. Meldet sich jeder nur selbst an, gilt die Grenze von Anfang an. Das Formular auf eurem Webspace müsst ihr dafür nicht neu hochladen.
+
+### Intern (Anmeldungen)
+
+- **Begrenzung nach Anmeldungen (G3):** ChurchTools sperrt nur nach Personen. Ist es voll oder wartet jemand, setzt `begrenzungNachziehen` deshalb `maxMembers` auf eine Sperrzahl (`sperrzahl` in `shared/anmeldung/begrenzung.ts`), sonst auf die eigene Personen-Grenze. Je Veranstaltung läuft nur ein Schreibweg (`nacheinander`), auch der Abgleich der Mails. Wie voll es ist, sagt überall `grenzLage`; `maxMembers` zeigt keine Ansicht mehr als Grenze des Teams, wenn nach Anmeldungen begrenzt wird. `Fuellstand` und der eigene Mailtext (`eigenerText.ts`) stehen in eigenen Dateien. Demo: `?demo=begrenzung`.

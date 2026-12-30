@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
 import { ladeStart } from './start';
 import { ladeUebersicht } from './veranstaltungen';
+import { grenzenNachziehen } from './begrenzungNachziehen';
 import { anlegenMoeglich, anmeldungsArt, istGruppenAdmin } from './einrichten';
 import { gemerktVergessen } from './gemerkt';
 import { datumText } from './anzeige';
@@ -91,6 +92,8 @@ async function startseiteLesen() {
     nachweisEinstieg(new Set(start.gruppen.filter((g) => g.leitung).map((g) => g.id))),
     ladeLage(async () => !(await gemeindeLesen).formularAdresse),
   ]);
+  // G3: „Höchstens … Anmeldungen“ – nebenher, die Startseite wartet nicht darauf.
+  void grenzenNachziehen(uebersicht.einteilung.anstehend);
   return {
     start,
     uebersicht,

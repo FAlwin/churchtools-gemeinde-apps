@@ -40,6 +40,7 @@ export function FreigebenFenster({
   id,
   formularAdresse,
   hinweis,
+  ohneWarteplatz = false,
   onClose,
   onFreigegeben,
 }: {
@@ -48,6 +49,8 @@ export function FreigebenFenster({
   formularAdresse: string | null;
   /** Was vor dem Freigeben zu wissen ist (Zeitraum, Termin, Bankverbindung). */
   hinweis: ReactNode;
+  /** G3: Bei „höchstens … Anmeldungen“ nennt die Mail keinen Platz auf der Warteliste. */
+  ohneWarteplatz?: boolean;
   onClose: () => void;
   onFreigegeben: (text: string) => void;
 }) {
@@ -208,8 +211,8 @@ export function FreigebenFenster({
       )}
       <p className={f.hinweis}>
         Nach dem Anmelden schickt ChurchTools jeder Person eine Bestätigung – mit Betrag, Bankdaten
-        und dem Link zu „Deine Anmeldung“, auf der Warteliste mit ihrem Platz. Absender ist die
-        Leitung.
+        und dem Link zu „Deine Anmeldung“
+        {ohneWarteplatz ? '' : ', auf der Warteliste mit ihrem Platz'}. Absender ist die Leitung.
       </p>
       {!formularAdresse && (
         <p className={f.fehler}>

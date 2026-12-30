@@ -11,6 +11,7 @@
  */
 import { tagPunkt, plusTage } from '../ct/datum';
 import { bankZeilen } from './bezahlung';
+import { danachText, ueberGrenze, type GrenzLage } from './begrenzung';
 import { fristAn } from './zahlungsziel';
 import type { OeffentlicheEinstellungen } from './formular';
 import {
@@ -61,6 +62,14 @@ export interface NachrueckPlan {
   max: number | null;
   /** Voll → so viele Plätze danach (Alwin: „dann ändert sich auch das Limit“); sonst `null`. */
   neuesMax: number | null;
+  /**
+   * G3, nur bei „höchstens … Anmeldungen“: was dabei über der Grenze des Teams läge („21 von 20 Anmeldungen“), sonst
+   * `null`. `neuesMax` ist dann immer `null`: ChurchTools lässt auch bei gesperrter Gruppe nachrücken (gemessen 30.12.2026,
+   * `messung-g3`) – so bleibt zu, und es braucht kein Recht an den Grundeinstellungen.
+   */
+  ueber?: string | null;
+  /** G3: Begrenzt die Veranstaltung nach Anmeldungen? */
+  nachAnmeldungen?: boolean;
   /** Wer vorher dran wäre (Warteliste) – Hinweis, wenn jemand übersprungen wird. */
   vorher: string[];
   /** `eigene`: neue Zahlung der Nachgerückten; `anmeldung`: sie trägt die Zahlung der Anmeldung (alle warteten). */
@@ -73,7 +82,13 @@ export function nachrueckPlan(
   e: OeffentlicheEinstellungen,
   x: ListenAnmeldung,
   personId: number,
-  plaetze: { belegt: number; max: number | null; wartende: { personId: number; name: string }[] },
+  plaetze: {
+    belegt: number;
+    max: number | null;
+    wartende: { personId: number; name: string }[];
+    /** G3: die Lage nach der Grenze des Teams. */
+    grenze?: GrenzLage;
+  },
   heute: string,
 ): NachrueckPlan {
   const p = x.personen.find((y) => y.personId === personId);
@@ -85,13 +100,17 @@ export function nachrueckPlan(
       plaetze.wartende.findIndex((w) => w.personId === personId),
     )
     .map((w) => w.name);
+  const g = plaetze.grenze?.nach === 'anmeldungen' ? plaetze.grenze : null;
+  // Hat jemand aus dieser Anmeldung schon einen Platz, kommt keine Anmeldung dazu.
+  const ueber = g && ueberGrenze(g, !x.personen.some((y) => y.status === 'aktiv'));
   const basis = {
     personId,
     name: ganz(p),
     belegt: plaetze.belegt,
     max: plaetze.max,
-    neuesMax: voll ? plaetze.belegt + 1 : null,
+    neuesMax: voll && !g ? plaetze.belegt + 1 : null,
     vorher: davor,
+    ...(g ? { nachAnmeldungen: true, ueber: ueber && danachText(g, ueber) } : {}),
   };
   if (!kannEtwasKosten(e.preis)) return { ...basis, zahlung: null, auswahlFehlt: false };
 
@@ -422,6 +441,9 @@ export function bescheidMail(
 ): Mail {
   const b = e.bezahlung;
   const gruss = grussZeilen(e, a.veranstaltung);
+  // G3: Bei „höchstens … Anmeldungen“ zählt ChurchTools Personen – ihr Warteplatz sagt nichts über die Reihenfolge der
+  // Anmeldungen und bleibt darum weg.
+  const wartePlatz = e.begrenzung ? '' : ` (Platz ${a.warteplatz})`;
   // E80: Bei Einzelpersonen meldet sich die Person selbst an – die Mail spricht sie direkt an (du).
   const du = e.wer === 'einzeln';
   const anrede = du ? a.person.vor : a.x.wer;
@@ -452,8 +474,8 @@ export function bescheidMail(
         '',
         wartet
           ? du
-            ? `wie besprochen haben wir dich für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – du stehst auf der Warteliste (Platz ${a.warteplatz}). Sobald ein Platz frei wird, melden wir uns.`
-            : `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – ${a.person.vor} steht auf der Warteliste (Platz ${a.warteplatz}). Sobald ein Platz frei wird, melden wir uns.`
+            ? `wie besprochen haben wir dich für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – du stehst auf der Warteliste${wartePlatz}. Sobald ein Platz frei wird, melden wir uns.`
+            : `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet. Im Moment ist kein Platz frei – ${a.person.vor} steht auf der Warteliste${wartePlatz}. Sobald ein Platz frei wird, melden wir uns.`
           : du
             ? `wie besprochen haben wir dich für „${a.veranstaltung}“ angemeldet – du bist dabei.`
             : `wie besprochen haben wir ${a.person.vor} für „${a.veranstaltung}“ angemeldet – ${a.person.vor} ist dabei.`,

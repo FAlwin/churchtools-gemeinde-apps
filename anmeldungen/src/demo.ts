@@ -1,6 +1,6 @@
 /**
  * **Nur zum Entwickeln** (`npm run dev -w anmeldungen`, dann `…/ccm/anmeldungen/?demo`): spielt ChurchTools
- * nach – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
+ * nach (`?demo=begrenzung`: „höchstens … Anmeldungen“, siehe `demoBegrenzung.ts`) – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
  * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit L3 zeigt „Vorbereiten“, Schritt 1, die Karte „Für wen?“ (Lobpreisabend: Frauen, 13–17; Bearbeiten ändert bis zum Neuladen); mit `?demo=vertrauen` ist die Liste der Zielgruppen nicht lesbar („nicht lesbar“, kein Bearbeiten). Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Seit L5 zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) die Spalte und das Etikett „Zugang zu ChurchTools“ in allen vier Zuständen (Maria Beispiel hat Zugang, Tom Muster ist eingeladen, Jonas Brenner möchte Zugang – er steht in der Einladungsgruppe 899 –, Ruth Dietrich hat keinen); im Fenster einer Anmeldung gibt es im ⋯ der Person „Zu ChurchTools einladen“ (Tom: „Noch einmal …“; bei Mila und Ben Engel: „Daniel Engel (Kontakt) einladen“; bei Emma und Finn Hartmann – der Kontakt ist selbst ein Kind – nur der Hinweis). Die Leitung hat dafür `+invite person`, mit `?demo=vertrauen` fehlt es (kein Menüpunkt). Einladen wirkt bis zum Neuladen. Seit ER-6d fehlen mit `?demo=nachweise` die Ablage „Nachweis-Stand“, das Recht zum Austragen und alles für „JuLeiCa“ (Hinweis auf `#/nachweise/arten`, Prüfliste, „Beheben …“). Mit `?demo=mails` lassen sich in der Lobpreisfreizeit (`#/v/46/vorbereiten`, Schritt 4) die Mails einrichten und unter „Mails“ eine E-Mail-Vorlage der Gemeinde wählen. Wird nie mitgebaut (siehe `main.tsx`).
@@ -8,6 +8,7 @@
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
 import { demoMails } from './demoMails';
+import { begrenzungDemo } from './demoBegrenzung';
 import { DEMO_FEHLENDE_ABLAGEN, demoNachweisRechte } from './demoNachweise';
 import { DEMO_GRUPPENRECHTE, DEMO_KALENDERRECHTE, DEMO_RUHEND, demoEbenen } from './demoTeams';
 import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -865,6 +866,11 @@ export function demoStarten(fall: string): void {
       groupTypeRoleId: 16,
       fields: [],
     });
+  if (fall === 'begrenzung')
+    for (const x of begrenzungDemo(tag, utc)) {
+      gruppen.set(x.id, x.gruppe);
+      MITGLIEDER[x.id] = x.mitglieder;
+    }
   gruppen.get(46)!.felder = DEMO_FELDER.map((f) => ({ ...f }));
   const antwort = (daten: unknown, status = 200) =>
     Promise.resolve(
@@ -1499,10 +1505,11 @@ export function demoStarten(fall: string): void {
     }
     // R1: „Von Hand“ in der Lobpreisfreizeit – Eintragen, Nachlesen und Zurücknehmen wie bei ChurchTools (`PUT` mit
     // `only_add`, `GET`, `DELETE` je Person). Die Liste (`/groups/46/members`) ist dieselbe wie die Anmeldeliste.
-    r = /^\/groups\/46\/members\/(\d+)$/.exec(pfad);
-    if (r) {
-      const personId = Number(r[1]);
-      const liste = freizeitMitglieder.data;
+    // Ebenso in `?demo=begrenzung` (64, 67); dort auch nachrücken (`PATCH`).
+    r = /^\/groups\/(46|64|67)\/members\/(\d+)$/.exec(pfad);
+    if (r && MITGLIEDER[Number(r[1])]) {
+      const personId = Number(r[2]);
+      const liste = (MITGLIEDER[Number(r[1])] as typeof freizeitMitglieder).data;
       const da = liste.find((x) => x.personId === personId);
       if (m === 'PUT') {
         // Wie ChurchTools (M11): 403 mit `messageKey`, nichts wird überschrieben.
@@ -1532,6 +1539,13 @@ export function demoStarten(fall: string): void {
       }
       if (!da) return antwort({}, 404);
       if (m === 'GET') return antwort({ data: da });
+      if (m === 'PATCH' && Number(r[1]) !== 46) {
+        if (typeof body.groupMemberStatus === 'string') {
+          da.groupMemberStatus = body.groupMemberStatus;
+          if (body.groupMemberStatus === 'active') da.waitinglistPosition = null;
+        }
+        return antwort({ data: {} });
+      }
       if (m === 'DELETE') {
         liste.splice(liste.indexOf(da), 1);
         return antwort({}, 204);
@@ -1635,6 +1649,7 @@ export function demoStarten(fall: string): void {
           churchdb: {
             '+create group': id === 9 ? [5] : 0,
             '+edit group infos': leitung,
+            '+see persons': leitung ? 3 : 0,
             '+edit group basic settings': leitung,
             '+admin routines': fall === 'mails',
             // L5 (E117): Die Leitung darf einladen – `?demo=vertrauen` ohne das Recht (kein Menüpunkt).

@@ -93,6 +93,8 @@ export const ABZUG: Record<keyof OeffentlicheEinstellungen, Abzug> = {
   ctFelder: 'zurueck',
   wer: 'bleibt',
   plaetze: 'bleibt',
+  // Die Grenze des Teams – die Sperrzahl steht nur in ChurchTools (`eigeneGrenze`).
+  begrenzung: 'bleibt',
   loeschfristMonate: 'bleibt',
   erinnerungTage: 'bleibt',
   // Die Nummer einer Gemeindevorlage – keine Personen.

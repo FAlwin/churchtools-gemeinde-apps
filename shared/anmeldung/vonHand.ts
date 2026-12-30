@@ -12,6 +12,7 @@
  *   **keine** Mail – Bescheid gibt es als fertige Mail (`bescheidMail`, Art `angemeldet`).
  */
 import type { Antworten, Feld, Formular, OeffentlicheEinstellungen } from './formular';
+import { danachText, ueberGrenze, type GrenzLage } from './begrenzung';
 import { gefragt } from './reihe';
 import { einmalFelder, type CtGruppenfeld, type ListenAnmeldung } from './liste';
 import { antwortenAus } from './antwortenAusListe';
@@ -130,6 +131,8 @@ export interface HandLage {
   wartende: number;
   /** Gibt es eine Warteliste? */
   warteliste: boolean;
+  /** G3: die Lage nach der Grenze des Teams – zählt bei „höchstens … Anmeldungen“. */
+  grenze?: GrenzLage;
 }
 
 export interface HandPlatz {
@@ -142,16 +145,26 @@ export interface HandPlatz {
   wuerdeWarten: boolean;
   /** Voll und keine Warteliste: Es geht nur mit mehr Plätzen. */
   nurMitPlatz: boolean;
+  /**
+   * G3, nur bei „höchstens … Anmeldungen“: was mit diesem Platz über der Grenze läge („21 von 20 Anmeldungen“), sonst
+   * `null`. `neuesMax` ist dann nur die Technik (ChurchTools ist gesperrt) und wird niemandem gezeigt.
+   */
+  ueber?: string | null;
 }
 
 /**
  * **Platz oder Warteliste** – nach der Regel des Formulars (`platzStandAus`, `platzPlan`): Wartet jemand, kommen Neue
  * hinten an, auch bei freien Plätzen. `trotzdem` gibt einen Platz und erhöht, falls voll, die Plätze um eins.
+ *
+ * G3: Bei „höchstens … Anmeldungen“ entscheidet die Grenze des Teams, nicht die Sperrzahl in ChurchTools –
+ * `neueAnmeldung: false`, wenn die Person zu einer Anmeldung kommt, die schon einen Platz hat.
  */
-export function handPlatz(lage: HandLage, trotzdem: boolean): HandPlatz {
+export function handPlatz(lage: HandLage, trotzdem: boolean, neueAnmeldung = true): HandPlatz {
+  const g = lage.grenze?.nach === 'anmeldungen' ? lage.grenze : null;
+  const ueber = g && ueberGrenze(g, neueAnmeldung);
   const [platz] = platzPlan(
     platzStandAus({
-      maxMemberCount: lage.max,
+      maxMemberCount: g ? lage.belegt + (ueber ? 0 : 1) : lage.max,
       currentMemberCount: lage.belegt,
       requestedWaitinglistSeatsCount: lage.wartende,
       allowWaitinglist: lage.warteliste,
@@ -167,6 +180,7 @@ export function handPlatz(lage: HandLage, trotzdem: boolean): HandPlatz {
       neuesMax: voll ? lage.belegt + 1 : null,
       wuerdeWarten: platz !== 'platz',
       nurMitPlatz,
+      ...(g ? { ueber: ueber && danachText(g, ueber) } : {}),
     };
   return {
     status: 'waiting',
@@ -174,6 +188,7 @@ export function handPlatz(lage: HandLage, trotzdem: boolean): HandPlatz {
     neuesMax: null,
     wuerdeWarten: true,
     nurMitPlatz,
+    ...(g ? { ueber: ueber && danachText(g, ueber) } : {}),
   };
 }
 

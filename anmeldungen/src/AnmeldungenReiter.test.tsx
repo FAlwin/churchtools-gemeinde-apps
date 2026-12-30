@@ -757,13 +757,13 @@ describe('Nachrücken und Absagen (A7-3)', () => {
     expect(screen.getByText(/Ihr hattet 4,00 € Nachlass gegeben/)).toBeTruthy();
     const summe = () => screen.getByText('Zahlung der Anmeldung').nextSibling?.textContent;
     expect(summe()).toBe('8,00 € 2,00 €');
-    fireEvent.click(screen.getByRole('button', { name: 'Ohne Nachlass: 6,00 €' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ohne Nachlass: 6,00\u00a0€' }));
     expect(summe()).toBe('8,00 € 6,00 €');
     // Abbrechen und noch einmal öffnen: wieder „behalten“.
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
     fireEvent.click(within(karte('Lena Beispiel, 7')).getByRole('button', { name: 'Absagen' }));
     expect(summe()).toBe('8,00 € 2,00 €');
-    fireEvent.click(screen.getByRole('button', { name: 'Ohne Nachlass: 6,00 €' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ohne Nachlass: 6,00\u00a0€' }));
     bm.absagenLassen.mockClear();
     fireEvent.click(screen.getByRole('button', { name: 'Ja, absagen' }));
     await waitFor(() => expect(bm.absagenLassen).toHaveBeenCalled());

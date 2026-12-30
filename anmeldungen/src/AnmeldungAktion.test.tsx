@@ -56,16 +56,16 @@ describe('AbsagenFrage', () => {
   });
   it('Nachlass von Hand → fragt, mit dem Betrag bei beiden Antworten; „behalten“ ist gewählt', () => {
     expect(text(mitHand(400, 200))).toMatch(/Ihr hattet 4,00 € Nachlass gegeben\. Soll das so/);
-    const behalten = screen.getByRole('button', { name: 'Behalten: 2,00 €' });
-    const ohne = screen.getByRole('button', { name: 'Ohne Nachlass: 6,00 €' });
+    const behalten = screen.getByRole('button', { name: 'Behalten: 2,00\u00a0€' });
+    const ohne = screen.getByRole('button', { name: 'Ohne Nachlass: 6,00\u00a0€' });
     expect([behalten, ohne].map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
     fireEvent.click(ohne);
     expect(onNachlass).toHaveBeenCalledWith('ohne');
   });
   it('von Hand erhöht → heißt Aufschlag', () => {
     expect(text(mitHand(-300, 900))).toMatch(/Ihr hattet 3,00 € mehr eingetragen/);
-    expect(screen.getByRole('button', { name: 'Behalten: 9,00 €' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Ohne Aufschlag: 6,00 €' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Behalten: 9,00\u00a0€' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Ohne Aufschlag: 6,00\u00a0€' })).toBeTruthy();
   });
   it('kein Betrag von Hand → keine Frage', () => {
     expect(text(plan(0))).not.toMatch(/Ihr hattet/);

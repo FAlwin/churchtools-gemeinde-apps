@@ -623,6 +623,27 @@ describe('Betrag von Hand beim Absagen (Alwin, 30.12.2026)', () => {
     }
   });
 
+  it('rückte die erste Person erst später nach, zählt ihr eigener Teil – nicht die Summe der Anmeldung', () => {
+    const x = e();
+    const roh = dreiKinder(0);
+    miaRuecktNach(x, roh);
+    ruecktNach(x, roh, JONAS, false);
+    ruecktNach(x, roh, LENA, false);
+    vonHand(x, roh, JONAS, 400);
+    const z = anmeldung(x, roh).zahlungen.find((y) => y.personId === JONAS)!;
+    expect(z.aufschluesselung).toMatch(/Gesamt: 12,00 €\nDavon hier: 6,00 €/);
+    expect(absagen(x, roh, LENA).h.nachlass).toMatchObject({ cent: 200, behaltenCent: 400 });
+  });
+
+  it('Betrag danach direkt in ChurchTools geändert: Der Vermerk gilt nicht mehr, gerechnet wird wie bisher', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [true, true], JONAS);
+    vonHand(x, roh, JONAS, 800);
+    setze(roh, JONAS, { [x.ctFelder.betrag]: '5,00 €' });
+    const { h } = absagen(x, roh, LENA);
+    expect([h.betragCent, h.nachlass]).toEqual([600, undefined]);
+  });
+
   it('wer wartet, sagt ab: Der Betrag von Hand bleibt ohne Frage', () => {
     const x = e();
     const roh = mitglieder('AAAAAA', [true, false], JONAS);

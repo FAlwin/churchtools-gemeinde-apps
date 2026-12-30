@@ -200,6 +200,9 @@ export function NachrueckenFrage({
   );
 }
 
+/** Ein Betrag, der am Handy nicht zwischen Zahl und „€“ umbricht. */
+const amStueck = (cent: number) => euroText(cent).replace(' ', '\u00a0');
+
 export function AbsagenFrage({
   plan,
   vor,
@@ -239,8 +242,8 @@ export function AbsagenFrage({
             ariaLabel={`${nachlassWort(n.cent)} behalten?`}
             value={n.bleibt ? 'behalten' : 'ohne'}
             options={[
-              { value: 'behalten', label: `Behalten: ${euroText(n.behaltenCent)}` },
-              { value: 'ohne', label: `Ohne ${nachlassWort(n.cent)}: ${euroText(n.ohneCent)}` },
+              { value: 'behalten', label: `Behalten: ${amStueck(n.behaltenCent)}` },
+              { value: 'ohne', label: `Ohne ${nachlassWort(n.cent)}: ${amStueck(n.ohneCent)}` },
             ]}
             onChange={onNachlass}
           />

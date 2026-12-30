@@ -261,6 +261,12 @@ Sind die Mails nicht eingerichtet, schickt ChurchTools beim Nachrücken nur „w
 lässt sich im Fenster rückgängig machen – dabei kommt die Bestätigung noch einmal, das Fenster sagt es –, Nachrücken
 nicht (sonst schickt ChurchTools „Du stehst auf der Warteliste“).
 
+**Betrag von Hand geändert und jemand sagt ab:** Das Fenster fragt, ob euer Nachlass (oder Aufschlag) bleiben soll, und zeigt
+bei beiden Antworten den neuen Betrag. Beispiel: Zwei Geschwister kosten 12 €, ihr habt auf 8 € gesenkt, eins sagt ab. „Behalten“
+ergibt 2 €, „Ohne Nachlass“ 6 €. Vorgewählt ist „Behalten“, unter 0 € geht es nie. War schon bezahlt, steht die Rückzahlung dabei;
+kostet es ohne Nachlass mehr, als bezahlt wurde, ist die Zahlung wieder offen. Hat ein Geschwister eine eigene Zahlung (etwa
+weil es nachgerückt ist), bleibt deren Betrag, wie er ist. „Rückgängig“ stellt den alten Betrag wieder her.
+
 **Kein Platz frei:** Sind alle Plätze oder Anmeldungen vergeben, fragt die Erweiterung zuerst: „Grenze von 20 auf 21
 anheben?“ Das gilt beim Nachrücken, bei „Von Hand“, „Person dazu“ und „Zurückholen“, egal ob ihr nach Personen oder nach
 Anmeldungen begrenzt. Erst wenn die höhere Grenze in ChurchTools steht, bekommt die Person ihren Platz. Sagt ihr Nein oder

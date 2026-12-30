@@ -668,6 +668,16 @@ describe('vorschauPerson (A9-2a)', () => {
     ct.ctAlleSeiten.mockResolvedValue([]);
     expect(await vorschauPerson(165, 'platz', 7)).toEqual({ personId: 7, echt: false });
   });
+
+  it('Beendete zählen nicht – mit Platz wie wartend', async () => {
+    const ende = { groupTypeRoleId: 32, memberEndDate: '2026-10-20' };
+    ct.ctAlleSeiten.mockResolvedValue([
+      { personId: 40, groupMemberStatus: 'waiting', ...ende },
+      { personId: 41, groupMemberStatus: 'active', ...ende },
+    ]);
+    expect(await vorschauPerson(165, 'platz', 7)).toEqual({ personId: 7, echt: false });
+    expect(await vorschauPerson(165, 'warte', 7)).toEqual({ personId: 7, echt: false });
+  });
 });
 
 describe('Check-in-Code (A9-2b)', () => {

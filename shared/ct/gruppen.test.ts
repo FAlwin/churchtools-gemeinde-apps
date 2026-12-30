@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   aktiveMitgliedschaften,
+  hatMitgliedStatus,
   istAktiveMitgliedschaft,
   meineGruppen,
   type RohMitgliedschaft,
+  wiederOffen,
 } from './gruppen';
 
 /** „Deine Gruppen" der Anmeldungen (#474) – Form der Rohdaten gemessen an der Test-Instanz, 12.10.2026. */
@@ -86,5 +88,21 @@ describe('istAktiveMitgliedschaft', () => {
     expect(
       istAktiveMitgliedschaft({ groupMemberStatus: 'active', memberEndDate: '2026-01-01' }),
     ).toBe(false);
+  });
+});
+
+describe('hatMitgliedStatus und wiederOffen', () => {
+  it('wartend zählt nur ohne Enddatum', () => {
+    expect(hatMitgliedStatus({ groupMemberStatus: 'waiting' }, 'waiting')).toBe(true);
+    expect(hatMitgliedStatus({ groupMemberStatus: 'active' }, 'waiting')).toBe(false);
+    expect(
+      hatMitgliedStatus({ groupMemberStatus: 'waiting', memberEndDate: '2026-01-01' }, 'waiting'),
+    ).toBe(false);
+  });
+
+  it('das Enddatum wird nur geleert, wenn eines da ist', () => {
+    expect(wiederOffen({ memberEndDate: '2026-01-01' })).toEqual({ memberEndDate: null });
+    expect(wiederOffen({ memberEndDate: null })).toEqual({});
+    expect(wiederOffen(undefined)).toEqual({});
   });
 });

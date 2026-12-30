@@ -15,6 +15,7 @@ import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { angemeldeteId } from '@ui/ct/ich';
 import { mapLimit } from '@shared/ct/mapLimit';
+import { istAktiveMitgliedschaft, wiederOffen } from '@shared/ct/gruppen';
 import {
   gleicheWahl,
   stammdatenAus,
@@ -760,6 +761,7 @@ export async function belegungNachziehen(id: number): Promise<boolean> {
     return false;
   const mitglieder = await ctAlleSeiten<{
     groupMemberStatus?: string;
+    memberEndDate?: string | null;
     fields?: { id?: unknown; value?: unknown }[];
   }>(`/groups/${id}/members`, 200);
   const text = (m: (typeof mitglieder)[number], feldId: number | undefined) => {
@@ -769,7 +771,7 @@ export async function belegungNachziehen(id: number): Promise<boolean> {
   const belegt = optionenBelegt(
     g.optionen,
     mitglieder.map((m) => ({
-      aktiv: m.groupMemberStatus === 'active',
+      aktiv: istAktiveMitgliedschaft(m),
       nr: text(m, e.ctFelder.nr),
       auswahl: text(m, auswahlId),
     })),
@@ -899,6 +901,8 @@ export interface MitgliedRoh {
   personId?: number;
   groupTypeRoleId?: number;
   groupMemberStatus?: string;
+  /** Gesetzt = beendet; der Status bleibt dabei „active“. */
+  memberEndDate?: string | null;
   person?: { title?: string; domainAttributes?: { firstName?: string; lastName?: string } };
 }
 
@@ -937,7 +941,8 @@ export async function leitungVon(id: number): Promise<number[]> {
   ]);
   const ids = new Set<number>();
   for (const m of mitglieder)
-    if (typeof m.personId === 'number' && rollen.has(m.groupTypeRoleId ?? -1)) ids.add(m.personId);
+    if (typeof m.personId === 'number' && rollen.has(m.groupTypeRoleId ?? -1) && !m.memberEndDate)
+      ids.add(m.personId);
   return [...ids].sort((a, b) => a - b).slice(0, LEITUNG_MAX);
 }
 
@@ -992,8 +997,10 @@ export async function leitungsKandidaten(id: number): Promise<LeitungsKandidat[]
   ]);
   const liste = new Map<number, LeitungsKandidat>();
   for (const m of [...imTeam, ...hier]) {
-    if (typeof m.personId !== 'number') continue;
-    const leitung = hier.some((x) => x.personId === m.personId && x.groupTypeRoleId === rolle);
+    if (typeof m.personId !== 'number' || m.memberEndDate) continue;
+    const leitung = hier.some(
+      (x) => x.personId === m.personId && x.groupTypeRoleId === rolle && !x.memberEndDate,
+    );
     liste.set(m.personId, { personId: m.personId, name: personName(m), leitung });
   }
   return [...liste.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'));
@@ -1022,17 +1029,20 @@ export async function anmeldenVorbereiten(
   const rolle = await leiterRolle(Number(g.information?.groupTypeId));
   // Wer schon dabei ist, wird geändert (PATCH), alle anderen angelegt (PUT mit `only_add`) – gemessen 28.10.2026:
   // PATCH legt nichts an, und Ändern per PUT ist veraltet und löscht dabei Kommentar und Enddatum.
-  const dabei = new Set(
-    (await ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`)).map((m) => m.personId),
+  const dabei = new Map(
+    (await ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`)).map((m) => [m.personId, m]),
   );
   for (const personId of leitung)
     await (dabei.has(personId) ? mitgliedAendern : mitgliedAnlegen)(id, personId, {
       groupTypeRoleId: rolle,
       groupMemberStatus: 'active',
+      ...wiederOffen(dabei.get(personId)),
     });
   const mitglieder = await ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`);
   if (
-    !leitung.every((p) => mitglieder.some((m) => m.personId === p && m.groupTypeRoleId === rolle))
+    !leitung.every((p) =>
+      mitglieder.some((m) => m.personId === p && m.groupTypeRoleId === rolle && !m.memberEndDate),
+    )
   )
     throw new NichtUebernommen('die Leitung');
 

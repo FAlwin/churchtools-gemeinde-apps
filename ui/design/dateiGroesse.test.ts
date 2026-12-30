@@ -38,7 +38,7 @@ const OBERGRENZEN: Record<string, number> = {
   'anmeldungen/src/AnmeldungenReiter.tsx': 1350,
   'dienstplaner/src/PersonenRaster.tsx': 1300,
   'dienstplaner/src/Planen.tsx': 1200,
-  'protokolle/src/ProtokollSchreiben.tsx': 1200,
+  'protokolle/src/ProtokollSchreiben.tsx': 1100,
   'shared/types/index.ts': 1200,
   'anmeldungen/src/Preise.tsx': 1150,
   'protokolle/src/ToDoFenster.tsx': 1150,

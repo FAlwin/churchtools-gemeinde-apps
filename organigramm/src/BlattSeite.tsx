@@ -6,13 +6,17 @@ import {
   KACHEL_MM,
   KACHEL_PLATZ_MM,
   KOPF,
+  listenName,
+  NAME_GROESSE,
   namenX,
   RAND,
   PERSON_GROESSE,
   PERSON_ZEILE,
   personenX,
   ROLLE_GROESSE,
+  SPITZE_GROESSE,
   ZEILE,
+  type ListenMass,
   type ListenZeile,
   type Papier,
 } from './blatt';
@@ -108,11 +112,14 @@ export function ListenInhalt({
   papier,
   zeilen,
   farbe,
+  mass,
 }: {
   papier: Papier;
   zeilen: readonly ListenZeile[];
   /** Farbe der Kachel vor dem Namen (O7b-8) – wie im Diagramm; `null` = keine (die Gemeinde). */
   farbe: (k: SichtKnoten) => string | null;
+  /** Breite eines Textes in der Schrift des Blatts – damit kein Name über den Rand läuft. */
+  mass: ListenMass;
 }) {
   const f = flaeche(papier);
   let y = f.y;
@@ -153,10 +160,11 @@ export function ListenInhalt({
           );
         }
         const k = z.knoten;
-        const stil = k.ebene === 0 ? styles.listeSpitze : fett(k) ? styles.listeFett : '';
+        const dick = k.ebene === 0 || fett(k);
         // Ein Platzhalter (O10-4) bekommt statt der Kachel ein Schloss und einen grauen Namen.
         const kachel = k.verborgen ? null : farbe(k);
         const x = namenX(f, z.tiefe);
+        const nameX = kachel !== null || k.verborgen ? x + KACHEL_PLATZ_MM : x;
         return (
           <g key={k.schluessel}>
             {striche}
@@ -185,11 +193,12 @@ export function ListenInhalt({
               </>
             )}
             <text
-              className={`${styles.listeName} ${stil}${k.verborgen ? ' ' + styles.listeVerborgen : ''}`}
-              x={kachel !== null || k.verborgen ? x + KACHEL_PLATZ_MM : x}
+              className={`${styles.listeName} ${dick ? styles.listeFett : ''}${k.verborgen ? ' ' + styles.listeVerborgen : ''}`}
+              fontSize={k.ebene === 0 ? SPITZE_GROESSE : NAME_GROESSE}
+              x={nameX}
               y={oben + 4.6}
             >
-              {k.name}
+              {listenName(k, f, nameX, dick, mass)}
             </text>
           </g>
         );

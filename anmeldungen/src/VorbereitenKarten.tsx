@@ -1,3 +1,4 @@
+import { VORLAGEN_HINWEIS } from '@shared/anmeldung/mailVorlage';
 import { zweiteWannText } from '@shared/anmeldung/ablaeufe';
 import type { FuerWenStammdaten, FuerWenWahl } from '@shared/anmeldung/fuerWen';
 import type { AblaufStand } from './ablaeufe';
@@ -159,6 +160,11 @@ export function MailsKarte({
         {stand.platz ? `✓ Bestätigung${mitWas ? ` mit ${mitWas}` : ''} und Link` : fehlt}
         {ohneRecht}
       </Zeile>
+      {stand.vorlagenHinweis && (
+        <Zeile titel="Gestaltung">
+          <span className={v.fehlt}>{VORLAGEN_HINWEIS[stand.vorlagenHinweis]}</span>
+        </Zeile>
+      )}
       <Zeile titel="Warteliste">{stand.warte ? '✓ Mitteilung mit Platz' : fehlt}</Zeile>
       <Zeile titel="Nachrücken">{stand.platz ? '✓ Bestätigung wie oben' : fehlt}</Zeile>
       <Zeile titel="Erinnerung">

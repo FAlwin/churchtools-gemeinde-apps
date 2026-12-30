@@ -356,6 +356,25 @@ in ChurchTools (höchstens 1.000 Zeichen, das Fenster zählt mit). Ändert ihr T
 den Namen, schreibt die Erweiterung die Mails beim nächsten Öffnen der Veranstaltung neu – mit eurem Text und Absender.
 Eine Kopie („Wie eine frühere Veranstaltung“) übernimmt beim Freigeben den eigenen Text der Vorlage.
 
+**Gestaltung der Mails:** Im selben Fenster wählt ihr unter **„Gestaltung“** eine E-Mail-Vorlage eurer Gemeinde, zum Beispiel mit Logo und
+Farben. Sie gilt für alle Mails der Veranstaltung an Gäste: Bestätigung, Warteliste, Erinnerungen und zweite Mail. Mails ans Team gehen
+ohne sie raus.
+
+- **Vorlage anlegen:** in ChurchTools unter **Personen → E-Mails → „Vorlagen verwalten“**, als Vorlage der Gemeinde. Persönliche Vorlagen
+  bietet die Erweiterung nicht an.
+- **Die Stelle für den Text:** In der Vorlage muss `{{body}}` stehen. Dort kommt unser Text hinein. Fehlt es, käme die Mail ohne Text an.
+  Solche Vorlagen lassen sich darum nicht wählen.
+- **Änderungen an der Vorlage gelten sofort,** auch für Veranstaltungen, die schon laufen.
+- **`{{body}}` nicht aus einer benutzten Vorlage entfernen.** Sonst bekommen Gäste Mails ohne unseren Text, also ohne Betrag und Link. Das
+  endet erst, wenn jemand die Veranstaltung öffnet, der die Mails bearbeiten und die Vorlagen der Gemeinde benutzen darf. Dann gehen die
+  Mails ohne Vorlage raus, und die Karte „Mails“ nennt den Grund.
+- **Vorlage gelöscht:** Auch dann nimmt die Erweiterung sie beim nächsten Öffnen von den Mails und sagt es auf der Karte. Eine Vorlage, mit
+  der schon eine Mail verschickt wurde, lässt ChurchTools nicht mehr löschen.
+- **Recht:** Zum Auswählen braucht ihr in ChurchTools das Recht, E-Mail-Vorlagen der Gemeinde zu benutzen (`use church html templates`).
+  Ohne das Recht bleibt eine gewählte Vorlage bestehen, ihr könnt sie nur nicht ändern.
+- **Bitte nur hier ändern:** Was ihr in ChurchTools an diesen Mails ändert, ersetzt die Erweiterung beim nächsten Öffnen. Einzige Ausnahme:
+  Ist hier noch nichts gewählt, übernimmt sie eine Vorlage, die dort schon an einer der Mails hängt, für alle Mails der Veranstaltung.
+
 **Check-in-Code** (A9-2b): Im Reiter **Bestätigung** schaltet „Check-in-Code (QR) mitschicken“ den Check-in der Gruppe
 in ChurchTools ein – und zugleich dessen eigene Mail „Dein Check-in-Code“ aus. Sonst bekäme jede Person zwei Mails, und
 beim Einschalten bekämen alle schon Angemeldeten eine. Jede Person bekommt ihren Code als Bild in der Bestätigung; wer
@@ -778,8 +797,10 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
     eine Antwort beim Entfernen nur **ausgeblendet**; die Antworten bleiben, und unter „Ausgeblendet“ lässt
     sich das Feld zurückholen. Überschrift, Hinweistext und Trennlinie sind nur Text, ohne Spalte.
   - Ziehen geht mit der Maus (es öffnet sich eine Lücke, wo der Baustein landet); auf dem Handy Bausteine
-    antippen und mit den Pfeilen verschieben. Alles lässt sich verschieben – nur Preisbereich und Datenschutz
-    stehen immer direkt vor „Verbindlich anmelden“.
+    antippen und mit den Pfeilen verschieben. Alles lässt sich verschieben, auch der Datenschutz; der Preis
+    bleibt unter den Personen. **Bei „Weitere Personen“ und „Kinder anmelden“ bleiben die Fragen je Person zusammen**, weil sie
+    für jede Person wiederholt werden. An dieser Grenze ist der Pfeil grau: Antippen nennt oben den Grund und, wenn es ihn
+    gibt, den Ausweg, zum Beispiel stattdessen „Bemerkungen“ unter den Kasten zu setzen.
   - **Fragetyp ändern** (unten im gewählten Feld) geht nur, solange niemand geantwortet hat: ChurchTools kann
     den Typ einer Spalte nicht ändern, die Erweiterung legt dafür eine neue an.
   - **Design:** Eine Vorlage (Klassisch, Foto, Einladung, Bunt, Zweigeteilt, Groß und deutlich) ist nur der

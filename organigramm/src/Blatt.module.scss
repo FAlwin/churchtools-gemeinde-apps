@@ -62,16 +62,11 @@
 }
 
 .listeName {
+  // Die Größe setzt `BlattSeite.tsx` aus `blatt.ts` – dort wird damit auch gekürzt.
   fill: var(--text);
-  font-size: 3.528px; // 10 pt
 }
 
 .listeFett {
-  font-weight: 700;
-}
-
-.listeSpitze {
-  font-size: 4.233px; // 12 pt
   font-weight: 700;
 }
 

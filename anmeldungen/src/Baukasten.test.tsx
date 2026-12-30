@@ -547,18 +547,26 @@ describe('Baukasten (#845, 4b-1): Ziehen abbrechen, Gleiten, Knöpfe am Feld', (
   it('Pfeile am Rand gesperrt: das erste Feld nicht nach oben, das letzte nicht nach unten', () => {
     const { huelle, container } = zeigen();
     fireEvent.click(huelle('f1'));
-    expect(screen.getByRole('button', { name: 'Gruppe nach unten' })).toHaveProperty(
-      'disabled',
-      true,
+    // Grau, aber antippbar: An der Grenze des Blocks nennt er den Grund, statt zu verschieben (G2).
+    const unten = screen.getByRole('button', { name: 'Gruppe nach unten' });
+    expect(unten.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(unten);
+    expect(screen.getByRole('alert').textContent).toMatch(
+      /^Nicht hier: „Gruppe“ wird für jedes Kind gefragt\./,
     );
-    expect(screen.getByRole('button', { name: 'Gruppe nach oben' })).toHaveProperty(
-      'disabled',
-      false,
-    );
+    expect(ff.feldEinordnen).not.toHaveBeenCalled();
+    // Die Kopfzeile klebt, solange die Meldung steht – am Handy wäre sie beim Scrollen sonst außer Sicht.
+    const klebt = () => container.querySelector('[class*="kopfleisteKlebt"]');
+    expect(klebt()?.textContent).toMatch(/Nicht hier/);
+    fireEvent.click(huelle('f1'));
+    expect(klebt()).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Gruppe nach oben' }).getAttribute('aria-disabled'),
+    ).toBeNull();
     const erstes = container.querySelector<HTMLElement>('[data-bereich="person"]')!;
     fireEvent.click(erstes);
     const oben = within(erstes).getByRole('button', { name: / nach oben$/ });
-    expect(oben).toHaveProperty('disabled', true);
+    expect(oben.getAttribute('aria-disabled')).toBe('true');
     expect(within(erstes).getByRole('button', { name: / nach unten$/ })).toHaveProperty(
       'disabled',
       false,
@@ -1295,7 +1303,7 @@ describe('Baukasten (A2-4): Kasten als Element, Haken, Preis', () => {
     const hoch = screen.getByRole('button', { name: /nach oben$/ });
     const ids = kastenIds(container);
     const davor = ids[ids.indexOf('price') - 1];
-    if (davor === 'kasten:weitere') expect((hoch as HTMLButtonElement).disabled).toBe(true);
+    if (davor === 'kasten:weitere') expect(hoch.getAttribute('aria-disabled')).toBe('true');
   });
 
   it('Kasten wählen → Bearbeitung mit dem Haken je Personenfrage; abhaken speichert nurErste: true, anhaken wieder ohne den Schlüssel', async () => {

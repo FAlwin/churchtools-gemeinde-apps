@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ErweiterungsSeite, type SeitenZustand } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { CenterMessage } from '@ui/bedienung/CenterMessage';
@@ -36,10 +36,10 @@ import type { Mitglied } from '@shared/organigramm/mitglieder';
 import { rollenZurWahl, type PersonenWahl } from '@shared/organigramm/personen';
 import { ladeStart, type Start } from './start';
 import {
-  fehlendeNachladen,
-  gruppenNachladen,
+  dazu,
+  gescheiterteGruppen,
   ladeMitglieder,
-  neueGruppenNachladen,
+  ungeladeneGruppen,
   type MitgliederDaten,
 } from './ladeMitglieder';
 import { ladeEinsaetze, type EinsaetzeStand } from './ladeEinsaetze';
@@ -54,11 +54,10 @@ import { Praesentation, type Stand } from './Praesentation';
 import { ladePlan } from './plan';
 import { planAlsBaum, planBaum, planGruppen, type PlanAenderungen } from '@shared/organigramm/plan';
 import { NeueGliederung } from './NeueGliederung';
-import { ladeSichtbarkeit } from './sichtbarkeitSpeicher';
+import { ladeZentral, type ZentralStand } from './zentralStand';
 import { useGewollt } from './useGewollt';
 import { EinstellungenFenster } from './EinstellungenFenster';
-import { ALLES_SICHTBAR, type Sichtbarkeit } from '@shared/organigramm/sichtbarkeit';
-import type { Versioniert } from '@shared/ct/versionierterWert';
+import { ALLES_SICHTBAR } from '@shared/organigramm/sichtbarkeit';
 import type { ZugangLage } from '@shared/organigramm/zugangSoll';
 import { ladeZugangLage } from './zugangDaten';
 import { ZugangEinrichtung } from './ZugangEinrichtung';
@@ -98,12 +97,6 @@ function reiterFuer(bereich: boolean, kinder: boolean): Reiter<Ansicht>[] {
 /** Die Ansicht aus der Adresse – nur eine, die es für diese Person als Reiter gibt. */
 const ansichtAusAdresse = (hash: string, reiter: readonly Reiter<Ansicht>[]): Ansicht =>
   reiter.find((r) => r.id !== 'organigramm' && hash === `#${r.id}`)?.id ?? 'organigramm';
-
-/** Was für alle ausgeblendet ist – bis es geladen ist, und wenn es sich gerade nicht lesen lässt. */
-type ZentralStand =
-  | { art: 'laedt' }
-  | { art: 'da'; stand: Versioniert<Sichtbarkeit> | null }
-  | { art: 'fehler' };
 
 /** Ein offenes Fenster des Organigramms – Gruppe oder Person (für den Verlauf von „‹“). */
 type OffenesFenster = { art: 'gruppe' | 'person'; id: number };
@@ -190,22 +183,7 @@ export function App() {
     );
   }, [abgemeldetOderFehler]);
 
-  const zentralLaden = useCallback(
-    () =>
-      ladeSichtbarkeit()
-        .catch(() => ({ ok: false as const, grund: 'voruebergehend' as const }))
-        .then((r) =>
-          setZentral(
-            r.ok
-              ? { art: 'da', stand: r.daten }
-              : // Ohne Leserecht gilt für diese Person nichts davon – kein Hinweis, der bei allen ohne Recht leuchtet.
-                r.grund === 'kein-recht'
-                ? { art: 'da', stand: null }
-                : { art: 'fehler' },
-          ),
-        ),
-    [],
-  );
+  const zentralLaden = useCallback(() => ladeZentral().then(setZentral), []);
 
   // Läuft neben dem Baum und hält ihn nie auf. Lässt es sich nicht lesen, steht kein Hinweis da – nie „nicht eingerichtet“.
   const zugangLageLaden = useCallback(
@@ -220,6 +198,25 @@ export function App() {
     [abgemeldetOderFehler],
   );
 
+  // Alle Gruppen nach dem letzten Lesen – für das erste Laden der Mitglieder, das länger dauert als eine Änderung daneben.
+  const gruppenIds = useRef<number[]>([]);
+  /** Mitglieder einzelner Gruppen (nach)laden und in den Stand von JETZT mischen (`dazu`). */
+  const mitgliederJetzt = useRef<MitgliederDaten | null>(null);
+  /** Der EINE Setzer: Wer nach einem Warten weitermacht, liest `mitgliederJetzt`, nicht den Stand von seinem Klick. */
+  const mitgliederSetzen = useCallback((m: MitgliederDaten | null) => {
+    mitgliederJetzt.current = m;
+    setMitglieder(m);
+  }, []);
+  const mitgliederHolen = useCallback(
+    async (ids: readonly number[]) => {
+      if (ids.length === 0) return;
+      const neu = await ladeMitglieder(ids);
+      const jetzt = mitgliederJetzt.current;
+      if (jetzt) mitgliederSetzen(dazu(jetzt, neu));
+    },
+    [mitgliederSetzen],
+  );
+
   const laden = useCallback(() => {
     setZustand({ art: 'laedt' });
     // Beides zugleich – und erst zeigen, wenn auch feststeht, was für alle ausgeblendet ist: sonst blitzten diese
@@ -228,13 +225,28 @@ export function App() {
     Promise.all([ladeStart(), zentralLaden()]).then(([s]) => {
       setStart(s);
       setZustand({ art: 'fertig', vorname: s.vorname, gemeinde: s.gemeinde });
-      setMitglieder(null);
-      ladeMitglieder(s.gruppen.map((g) => g.id)).then(setMitglieder, abgemeldetOderFehler);
+      mitgliederSetzen(null);
+      gruppenIds.current = s.gruppen.map((g) => g.id);
+      ladeMitglieder(gruppenIds.current)
+        .then(async (m) => {
+          mitgliederSetzen(m);
+          // Schon während des Ladens eine Untergruppe angelegt? Sie fehlte in diesem Abruf.
+          await mitgliederHolen(ungeladeneGruppen(m, gruppenIds.current));
+        })
+        .catch(abgemeldetOderFehler);
       einsaetzeLaden();
       void einrichtungHolen();
       zugangLageLaden(s);
     }, abgemeldetOderFehler);
-  }, [abgemeldetOderFehler, einsaetzeLaden, einrichtungHolen, zentralLaden, zugangLageLaden]);
+  }, [
+    abgemeldetOderFehler,
+    einsaetzeLaden,
+    einrichtungHolen,
+    mitgliederHolen,
+    mitgliederSetzen,
+    zentralLaden,
+    zugangLageLaden,
+  ]);
 
   useEffect(laden, [laden]);
 
@@ -245,9 +257,9 @@ export function App() {
   }, []);
 
   const nachladen = useCallback(() => {
-    if (!mitglieder) return;
-    fehlendeNachladen(mitglieder).then(setMitglieder, abgemeldetOderFehler);
-  }, [mitglieder, abgemeldetOderFehler]);
+    const jetzt = mitgliederJetzt.current;
+    if (jetzt) mitgliederHolen(gescheiterteGruppen(jetzt)).catch(abgemeldetOderFehler);
+  }, [mitgliederHolen, abgemeldetOderFehler]);
 
   // Nach einer Änderung an der Struktur (O5): Gruppen und Hierarchie neu, Mitglieder nur für neue Gruppen. Ein
   // vorübergehender Fehler lässt den bisherigen Stand stehen („vorübergehend ist nicht ungültig“) – nur „abgemeldet“
@@ -256,20 +268,15 @@ export function App() {
     try {
       const s = await ladeStart();
       setStart(s);
-      if (mitglieder) {
-        setMitglieder(
-          await neueGruppenNachladen(
-            mitglieder,
-            s.gruppen.map((g) => g.id),
-          ),
-        );
-      }
+      gruppenIds.current = s.gruppen.map((g) => g.id);
+      const jetzt = mitgliederJetzt.current;
+      if (jetzt) await mitgliederHolen(ungeladeneGruppen(jetzt, gruppenIds.current));
       return true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) abgemeldetOderFehler(e);
       return false;
     }
-  }, [mitglieder, abgemeldetOderFehler]);
+  }, [mitgliederHolen, abgemeldetOderFehler]);
 
   // Nach dem Schreiben von „Einrichten“, „Nachtragen“ oder „Rechte setzen“ (O9-5d): Die Einrichtung UND die Gruppen neu
   // lesen – sonst fehlten dem Stand die neuen Wechsel-Gruppen und der neue Gruppentyp, und die Seite zeigte Altes.
@@ -288,16 +295,16 @@ export function App() {
   // Nachladen gescheiterter Gruppen. Vorübergehende Fehler landen als „nicht ladbar“ bei der Gruppe (wie in O2).
   const mitgliederNeu = useCallback(
     async (gruppeId: number): Promise<boolean> => {
-      if (!mitglieder) return false;
+      if (!mitgliederJetzt.current) return false;
       try {
-        setMitglieder(await gruppenNachladen(mitglieder, [gruppeId]));
+        await mitgliederHolen([gruppeId]);
         return true;
       } catch (e) {
         if (e instanceof ApiError && e.status === 401) abgemeldetOderFehler(e);
         return false;
       }
     },
-    [mitglieder, abgemeldetOderFehler],
+    [mitgliederHolen, abgemeldetOderFehler],
   );
 
   const knoten = useMemo(
@@ -702,7 +709,7 @@ export function App() {
           einsaetze={einsaetze.art === 'fertig' ? einsaetze.einsaetze : null}
           lesbar={lesbar.mitglieder}
           fuerAlle={fuerAlle}
-          fuerAlleFehler={zentral.art === 'fehler'}
+          fuerAlleFehler={zentral.art === 'fehler' && (zentral.unlesbar ? 'unlesbar' : 'gerade')}
           grenze={grenze}
           onFuerAlleNochmal={() => void zentralLaden()}
           baum={sichtBaum}
@@ -824,6 +831,7 @@ export function App() {
         <EinstellungenFenster
           start={start}
           stand={zentral.art === 'da' ? zentral.stand : null}
+          ersetzt={zentral.art === 'fehler' ? zentral.version : null}
           onStand={(stand) => setZentral({ art: 'da', stand })}
           onSchliessen={() => setEinstellungenOffen(false)}
           onEinrichtungGeschrieben={rechteVerwalten ? nachZugang : undefined}

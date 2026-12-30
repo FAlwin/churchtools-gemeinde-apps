@@ -971,6 +971,65 @@ mit Platz an.
 
 </details>
 
+### TF-ANM-31 · Baukasten: warum sich eine Frage nicht weiter verschieben lässt
+
+**Das brauchst du:** Eine Veranstaltung mit „Weitere Personen“ und eine mit „Kinder anmelden“, jeweils mit „Bemerkungen“ und
+„Geburtsdatum“ im Formular. Am besten einmal am Rechner und einmal am Handy.
+
+**Das muss passieren:** An der Grenze der Fragen je Person sagt der graue Pfeil, warum es nicht weitergeht.
+
+1. Im Formular-Baukasten die oberste Frage je Person antippen (bei „Weitere Personen“ zum Beispiel „Geburtsdatum“), dann den grauen Pfeil
+   nach oben. Oben steht „Nicht hier: …“ mit dem Grund. Verschoben und gespeichert wird nichts.
+2. Weit nach unten scrollen und Schritt 1 wiederholen: Die Meldung ist trotzdem zu sehen.
+3. Nennt die Meldung einen Ausweg („Du kannst stattdessen …“), ihn ausprobieren: Die genannte Frage antippen und mit dem Pfeil auf die
+   andere Seite setzen. Danach „Rückgängig“.
+4. Die letzte Frage je Person antippen, Pfeil nach unten: Auch hier steht der Grund.
+5. Am Preis direkt unter dem Kasten den Pfeil nach oben antippen: Der Preis bleibt unter den Personen, der Grund steht oben.
+6. Eine andere Frage antippen: Die Meldung verschwindet.
+7. Das ⓘ am Kasten antippen: Der Text sagt, warum die Fragen zusammenbleiben.
+8. Bei „Kinder anmelden“ die Schritte 1 und 4 wiederholen: Der Satz spricht von „jedes Kind“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/baukastenReihe.ts`, `anmeldungen/src/Baukasten.tsx`, `anmeldungen/src/FeldWerkzeug.tsx`, `anmeldungen/src/hinweise.ts`
+- **Automatisiert:** ja für die Regeln – `baukastenReihe.test.ts`, `Baukasten.test.tsx`; im Browser mit der Demo durchgeklickt („Weitere Personen“ am Rechner und in 375 px, „Kinder anmelden“ in 375 px)
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-33 · Mails mit der E-Mail-Vorlage der Gemeinde
+
+**Das brauchst du:** Die Test-Instanz, eine freigegebene Veranstaltung mit eingerichteten Mails und Warteliste, zwei Vorlagen der Gemeinde
+(Personen → E-Mails → „Vorlagen verwalten“): eine mit Logo und `{{body}}`, eine ohne `{{body}}`. Dazu ein Konto, das die Veranstaltung leitet,
+aber keine E-Mail-Vorlagen der Gemeinde benutzen darf, und eine eigene Adresse zum Anmelden.
+
+**Das muss passieren:** Die gewählte Vorlage liegt um jede Mail an Gäste und geht nie still verloren. Unser Text kommt immer an.
+
+1. **Vorbereiten → Mails & Datenschutz → Mails → Bearbeiten:** Unter „Gestaltung“ stehen „ohne Vorlage“ und die Vorlagen der Gemeinde.
+   Die ohne `{{body}}` lässt sich nicht wählen, der Grund steht dabei. Persönliche Vorlagen fehlen.
+2. Die Vorlage mit Logo wählen → **Vorschau** zeigt Logo und Text → **Speichern**.
+3. Dich anmelden: Die Bestätigung kommt mit Logo, Name, Betrag und Link. Auf der Warteliste ebenso.
+4. In ChurchTools die Farbe der Vorlage ändern und noch jemanden anmelden: Die neue Mail hat die neue Farbe.
+5. Den Ort der Veranstaltung ändern und sie neu öffnen: In ChurchTools hängt die Vorlage weiter an allen Mails, der Ort ist neu.
+6. In ChurchTools die Vorlage von einer Mail nehmen, die Veranstaltung neu öffnen: Sie hängt wieder dran.
+7. Mit dem Konto ohne das Recht das Fenster öffnen: Die Wahl steht da, lässt sich aber nicht ändern. Einen anderen Text speichern:
+   Er ist gespeichert, die Vorlage hängt weiter dran.
+8. In der Vorlage `{{body}}` entfernen, die Veranstaltung als Admin neu öffnen: Die Karte „Mails“ nennt den Grund, die Mails gehen ohne
+   Vorlage raus. `{{body}}` wieder einsetzen, neu öffnen: Die Vorlage hängt wieder dran.
+9. Eine zweite Veranstaltung ohne Wahl: In ChurchTools eine Vorlage an die Bestätigung hängen, die Veranstaltung öffnen: Sie hängt nun an
+   allen Mails, und im Fenster steht sie als gewählt.
+10. Eine neue Veranstaltung **wie eine frühere** anlegen und freigeben: Sie hat dieselbe Vorlage. Ebenso eine aus **„Als Vorlage speichern“**.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/mailVorlage.ts`, `anmeldungen/src/mailVorlage.ts`, `anmeldungen/src/MailVorlageWahl.tsx`, `anmeldungen/src/MailsFenster.tsx`, `anmeldungen/src/ablaeufe.ts`
+- **Automatisiert:** ja für die Regeln und jedes Schreiben – `mailVorlage.test.ts` (beide), `ablaeufe.test.ts`, `MailsFenster.test.tsx`. Nicht gemessen ist Schritt 7: ob ChurchTools eine Mail mit Vorlage von jemandem annimmt, der die Vorlage nicht sehen darf
+- **Historie:** neu am 30.12.2026
+
+</details>
+
 ### TF-ANM-34 · Einrichtung: Rechte und Ablagen der Nachweise
 
 **Das brauchst du:** Eine Instanz mit mindestens zwei fertigen Nachweis-Arten (**nie die Live-Instanz**), dein Konto mit „Berechtigungen

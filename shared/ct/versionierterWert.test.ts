@@ -9,6 +9,37 @@ const ALEX = { personId: 1, name: 'Alex' };
 const BEA = { personId: 2, name: 'Bea' };
 const V = 'kein Recht';
 
+describe('beschädigter Umschlag (30.12.2026)', () => {
+  const mit = (umschlag: object) => {
+    const x = speicher();
+    x.s.werte.push({
+      id: 1,
+      dataCategoryId: KAT,
+      value: JSON.stringify({ ...ART, version: 2, zeit: 'z', von: BEA, inhalt: 1, ...umschlag }),
+    });
+    return x.port;
+  };
+
+  it('ohne lesbares `von` und `zeit`: Der Inhalt gilt, die Anzeige bricht nicht', async () => {
+    for (const von of [undefined, null, 'Bea', {}]) {
+      const l = await dokumentLesen(mit({ von, zeit: 7 }), MODUL, KAT, ART);
+      expect(l).toMatchObject({
+        ok: true,
+        daten: { version: 2, inhalt: 1, zeit: '', von: { personId: 0, name: 'jemand' } },
+      });
+    }
+  });
+
+  it('eine Version, die sich nicht hochzählen lässt, gilt nicht als Dokument', async () => {
+    for (const version of [2 ** 60, 1.5, '2', null]) {
+      expect(await dokumentLesen(mit({ version }), MODUL, KAT, ART)).toEqual({
+        ok: true,
+        daten: null,
+      });
+    }
+  });
+});
+
 describe('dokumentSpeichern / dokumentLesen', () => {
   it('erstes Speichern (erwartet null) → Version 1, nachgelesen', async () => {
     const { port } = speicher();

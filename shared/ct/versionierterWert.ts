@@ -84,9 +84,15 @@ async function alle<T>(
   return werte
     .flatMap((wert) => {
       const a = inhaltAus<Ablage<T>>(wert, d.art, d.fassung);
-      return a && typeof a.version === 'number'
-        ? [{ wert, daten: { version: a.version, zeit: a.zeit, von: a.von, inhalt: a.inhalt } }]
-        : [];
+      // Den Umschlag streng lesen: Die Version muss sich hochzählen lassen, `von` und `zeit` braucht die Anzeige („Gespeichert
+      // von …“).
+      if (!a || !Number.isSafeInteger(a.version)) return [];
+      const von = {
+        personId: typeof a.von?.personId === 'number' ? a.von.personId : 0,
+        name: typeof a.von?.name === 'string' ? a.von.name : 'jemand',
+      };
+      const zeit = typeof a.zeit === 'string' ? a.zeit : '';
+      return [{ wert, daten: { version: a.version, zeit, von, inhalt: a.inhalt } }];
     })
     .sort((x, y) => y.daten.version - x.daten.version || y.wert.id - x.wert.id);
 }

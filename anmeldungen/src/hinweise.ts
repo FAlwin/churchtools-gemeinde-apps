@@ -31,8 +31,8 @@ export function hinweisZu(wo: string, wer: OeffentlicheEinstellungen['wer']): st
         return 'Es meldet sich genau eine Person an. Für mehrere Personen ziehst du „Weitere Personen“ oder „Kinder anmelden“ aus der Leiste ins Formular.';
       const woher = `Dieser Kasten ist der Baustein „${KASTEN_TEXT[kasten][0]}“ aus der Leiste rechts – mit ✕ nimmst du ihn wieder heraus.`;
       return kasten === 'kinder'
-        ? `${woher} Elternteil und Kontakt stehen oben; für jedes Kind kommen die Fragen im Kasten. „+ Weiteres Kind“ gehört dazu.`
-        : `${woher} Die erste Person ist, wer das Formular ausfüllt – ihre Angaben stehen oben. Für jede weitere kommen die angehakten Fragen noch einmal. „+ Weitere Person“ gehört dazu.`;
+        ? `${woher} Elternteil und Kontakt stehen oben; für jedes Kind kommen die Fragen im Kasten. Sie bleiben zusammen, weil sie für jedes Kind wiederholt werden. „+ Weiteres Kind“ gehört dazu.`
+        : `${woher} Die erste Person ist, wer das Formular ausfüllt – ihre Angaben stehen oben. Für jede weitere kommen die angehakten Fragen noch einmal. Deshalb bleiben die Fragen je Person zusammen. „+ Weitere Person“ gehört dazu.`;
     }
     default:
       return null;

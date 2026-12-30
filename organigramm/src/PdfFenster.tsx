@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
@@ -33,6 +33,7 @@ import {
   papierFuer,
   pdfDateiname,
   schriftPt,
+  type ListenMass,
   type PapierWahl,
 } from './blatt';
 import { ANSICHT_NAMEN, type BaumAnsicht } from './auswahl';
@@ -142,6 +143,11 @@ export function PdfFenster({
   );
   const papier = papierFuer(papierWahl, anordnung?.rahmen ?? null);
   const lage = anordnung ? einpassen(anordnung.rahmen, papier) : null;
+  // Breite in der Schrift des Blatts – für Umbruch und Kürzen der Liste, eine Stelle für Verteilen und Zeichnen.
+  const mass = useCallback<ListenMass>(
+    (t, f, groesse) => textBreite(t, f, schrift.name, groesse),
+    [schrift.name],
+  );
   const listen = useMemo(
     () =>
       anordnung
@@ -151,10 +157,10 @@ export function PdfFenster({
             papier,
             inhalt && {
               inhalt,
-              mass: (t, f, groesse) => textBreite(t, f, schrift.name, groesse),
+              mass,
             },
           ),
-    [anordnung, sicht, papier, inhalt, schrift.name],
+    [anordnung, sicht, papier, inhalt, mass],
   );
   const seitenZahl = listen ? listen.length : 1;
   const gezeigt = Math.min(blatt, seitenZahl - 1);
@@ -318,7 +324,7 @@ export function PdfFenster({
                 />
               </g>
             ) : (
-              <ListenInhalt papier={papier} zeilen={listen?.[i] ?? []} farbe={farbe} />
+              <ListenInhalt papier={papier} zeilen={listen?.[i] ?? []} farbe={farbe} mass={mass} />
             )}
           </BlattSeite>
         ))}

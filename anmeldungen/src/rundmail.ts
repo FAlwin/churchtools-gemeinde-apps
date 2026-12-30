@@ -43,12 +43,20 @@ export async function vorschauLaden(
   personId: number,
   betreff: string,
   html: string,
+  /** G3: E-Mail-Vorlage der Gemeinde – ohne das Recht darauf antwortet ChurchTools mit 403. */
+  vorlage: number | null = null,
 ): Promise<{ betreff: string; html: string }> {
   // Gemessen 22.10.2026: die Antwort steht direkt da (`{subject, html}`), nicht in `data` – beides annehmen.
   type Vorschau = { html?: string; subject?: string };
   const r = await ctAnfrage<(Vorschau & { data?: Vorschau }) | null>('/emails/preview', {
     method: 'POST',
-    body: JSON.stringify({ content: [html], subject: betreff, personId, groupId: gruppeId }),
+    body: JSON.stringify({
+      content: [html],
+      subject: betreff,
+      personId,
+      groupId: gruppeId,
+      ...(vorlage === null ? {} : { emailTemplateId: vorlage }),
+    }),
   });
   const d = r?.data ?? r;
   if (typeof d?.html !== 'string')

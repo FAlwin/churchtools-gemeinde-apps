@@ -88,6 +88,16 @@ describe('antwortTabelle', () => {
       ['Jörg Übel', ['Kann nicht', 'Ja']],
     ]);
   });
+  it('„nur bestimmte Dienste“: zählt, wenn einer davon ihrer ist – sonst leer und gemerkt', () => {
+    const t = tabelle();
+    expect(t.personen[1].andereDienste).toEqual(new Set()); // Jörg: nur Gitarre, und die spielt er
+    const fremd = new Map(ANTWORTEN.jePerson).set(11, {
+      '20': ja('ja', '2026-10-18', [77]),
+      '21': ja('ja', '2026-10-24', [77]),
+    });
+    const [, joerg] = tabelle({ ...ANTWORTEN, jePerson: fremd }).personen;
+    expect([joerg.werte, joerg.andereDienste]).toEqual([['Kann nicht', ''], new Set([21])]);
+  });
   it('„Nur abwesend“: nur „Kann nicht“ oder leer', () => {
     const t = tabelle({ ...ANTWORTEN, nurAbwesend: new Set([4]) });
     expect(t.personen.map((p) => p.werte)).toEqual([

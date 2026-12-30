@@ -39,6 +39,11 @@ export const mitgliedZugriff: MitgliedZugriff = {
   entfernen: (gruppeId, personId) =>
     mitgliedEntfernen(gruppeId, personId, { verweigert: VERWEIGERT }),
   nichtUebernommen: (was) => new NichtUebernommen(was),
+  schonDabei: () =>
+    new ApiError(
+      409,
+      'Die Person ist inzwischen schon in der Gruppe – es wurde nichts geändert. Ihre Rolle steht in der Liste.',
+    ),
 };
 
 /** Was die eigene Rolle IN dieser Gruppe erlaubt (`/permissions/internal/groups/{id}`). */

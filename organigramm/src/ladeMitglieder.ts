@@ -81,40 +81,21 @@ export async function ladeMitglieder(
 }
 
 /**
- * Bestimmte Gruppen (nach)laden und mit dem Bisherigen zusammenführen – EINE Stelle für die Fälle unten und für
- * „diese Gruppe neu“ nach einer Änderung an ihren Mitgliedern (O6).
+ * Nachgeladene Gruppen zum Bisherigen dazu. **`daten` ist der Stand von JETZT, nicht der vom Beginn des Ladens**: Läuft ein
+ * langsames „Erneut versuchen“ und wird währenddessen jemand aufgenommen, stellte die späte Antwort sonst die alte Liste
+ * wieder her.
  */
-export async function gruppenNachladen(
-  daten: MitgliederDaten,
-  ids: readonly number[],
-  holen?: (pfad: string) => Promise<RohMitglied[]>,
-): Promise<MitgliederDaten> {
-  if (ids.length === 0) return daten;
-  const neu = await ladeMitglieder(ids, holen);
-  return {
-    je: new Map([...daten.je, ...neu.je]),
-    personen: new Map([...daten.personen, ...neu.personen]),
-  };
-}
+export const dazu = (daten: MitgliederDaten, neu: MitgliederDaten): MitgliederDaten => ({
+  je: new Map([...daten.je, ...neu.je]),
+  personen: new Map([...daten.personen, ...neu.personen]),
+});
 
-/** Nur die Gruppen erneut laden, die vorübergehend gescheitert sind – der Rest bleibt stehen. */
-export function fehlendeNachladen(
-  daten: MitgliederDaten,
-  holen?: (pfad: string) => Promise<RohMitglied[]>,
-): Promise<MitgliederDaten> {
-  const offen = [...daten.je].filter(([, s]) => s.art === 'fehler').map(([id]) => id);
-  return gruppenNachladen(daten, offen, holen);
-}
+/** Die Gruppen, die vorübergehend gescheitert sind – nur sie lädt „Erneut versuchen“. */
+export const gescheiterteGruppen = (daten: MitgliederDaten): number[] =>
+  [...daten.je].filter(([, s]) => s.art === 'fehler').map(([id]) => id);
 
-/** Nach dem Anlegen (O5): die Mitglieder der Gruppen laden, die es vorher nicht gab. */
-export function neueGruppenNachladen(
+/** Nach dem Anlegen (O5): die Gruppen, zu denen noch gar nichts geladen ist. */
+export const ungeladeneGruppen = (
   daten: MitgliederDaten,
   gruppenIds: readonly number[],
-  holen?: (pfad: string) => Promise<RohMitglied[]>,
-): Promise<MitgliederDaten> {
-  return gruppenNachladen(
-    daten,
-    gruppenIds.filter((id) => !daten.je.has(id)),
-    holen,
-  );
-}
+): number[] => gruppenIds.filter((id) => !daten.je.has(id));

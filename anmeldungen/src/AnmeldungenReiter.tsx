@@ -904,7 +904,10 @@ export function AnmeldungenReiter({
               {grenze.voll
                 ? `${ganzerName(naechste.p)} gehört zu einer Anmeldung, die schon einen Platz hat`
                 : `Als Nächste wartet ${ganzerName(naechste.p)}`}
-              {naechste.x.angemeldetAm && ` (seit ${kurz(naechste.x.angemeldetAm)})`}.
+              {!grenze.voll &&
+                naechste.x.angemeldetAm &&
+                ` (seit ${kurz(naechste.x.angemeldetAm)})`}
+              .
             </span>
             {darf && (
               <span className={a.personAktionen}>

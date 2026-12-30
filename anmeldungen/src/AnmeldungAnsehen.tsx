@@ -519,7 +519,7 @@ export function AnmeldungAnsehen({
           <section className={a.teil}>
             <h3>{x.personen.length === 1 ? 'Person' : 'Personen'}</h3>
             {darf && wartendeVon(x).length > 1 && (
-              <p className={a.warteHinweis}>
+              <p className={`${a.warteHinweis} ${a.warteImFenster}`}>
                 <span>{wartendeVon(x).length} Personen aus dieser Anmeldung warten.</span>
                 <FensterKnopf art="hell" onClick={() => setModus({ art: 'familie' })}>
                   Alle {wartendeVon(x).length} nachrücken lassen

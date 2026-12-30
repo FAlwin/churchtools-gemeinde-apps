@@ -81,6 +81,13 @@
   line-height: 1.45;
 }
 
+// Derselbe Kasten im Fenster einer Anmeldung („Alle nachrücken lassen“) – dort steht er frei, nicht in der Karte.
+.warteImFenster {
+  margin: 0 0 10px;
+  border-bottom: 0;
+  border-radius: var(--r-card);
+}
+
 .strich {
   color: var(--text3);
 }
@@ -249,6 +256,7 @@
 .summe {
   display: flex;
   justify-content: space-between;
+  gap: 12px;
   margin: 6px 0;
   padding-top: 6px;
   border-top: 1px solid var(--hair);

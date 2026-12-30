@@ -188,6 +188,13 @@ export function baumAus(gruppen: readonly OrgGruppe[], eltern: Map<number, numbe
 }
 
 /**
+ * Die Gruppen direkt darunter, **wie sie gezählt werden**: Ein Platzhalter (`verborgen`) ist selbst keine Gruppe – an seiner
+ * Stelle zählen die Gruppen, die unter ihm stehen.
+ */
+export const direkteGruppen = (k: Knoten): Knoten[] =>
+  k.kinder.flatMap((c) => (c.verborgen ? c.kinder : [c]));
+
+/**
  * Alle Gruppen-IDs eines Teilbaums ohne die Wurzel selbst, jede einmal (bei zwei Obergruppen doppelt im Baum). Ein
  * Platzhalter (`verborgen`) ist keine Gruppe und fehlt – seine Untergruppen zählen mit.
  */

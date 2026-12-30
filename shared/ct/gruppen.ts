@@ -30,8 +30,24 @@ export function istAktiveMitgliedschaft(r: {
   groupMemberStatus?: unknown;
   memberEndDate?: unknown;
 }): boolean {
-  return r.groupMemberStatus === 'active' && !r.memberEndDate;
+  return hatMitgliedStatus(r, 'active');
 }
+
+/** Dieselbe Regel für einen anderen Status („wartend“): Eine beendete Mitgliedschaft behält ihren Status, zählt aber nicht mehr. */
+export function hatMitgliedStatus(
+  r: { groupMemberStatus?: unknown; memberEndDate?: unknown },
+  status: string,
+): boolean {
+  return r.groupMemberStatus === status && !r.memberEndDate;
+}
+
+/**
+ * Was beim **Ändern** einer Mitgliedschaft mit muss, damit sie danach zählt: War sie beendet, wird das Enddatum geleert (gemessen
+ * 28.10.2026: `PATCH` lässt Nichtgeschicktes stehen). Sonst nichts.
+ */
+export const wiederOffen = (
+  r: { memberEndDate?: unknown } | undefined,
+): { memberEndDate?: null } => (r?.memberEndDate ? { memberEndDate: null } : {});
 
 /**
  * Aktive Mitgliedschaften als {Gruppe, Rolle}. Die Gruppen-ID steht in `group.domainIdentifier`

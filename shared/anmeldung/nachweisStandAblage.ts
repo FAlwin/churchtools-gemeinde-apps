@@ -407,8 +407,8 @@ export async function traegerRechteErgaenzen(
 
 /**
  * **Kategorie anlegen und Rechte ergänzen** (E22) – nur mit „Berechtigungen verwalten“ (Admin). Wiederholbar: legt nur an,
- * was fehlt, entzieht nie etwas, liest jedes Ziel nach. Läuft beim Speichern einer Nachweis-Art und beim Öffnen der Seite
- * durch einen Admin – so bekommen neue Träger von „Anmeldungen sehen“ das Leserecht von selbst.
+ * was fehlt, entzieht nie etwas, liest jedes Ziel nach. Läuft nur beim Speichern einer Nachweis-Art; kommen
+ * später Träger von „Anmeldungen sehen“ dazu, nennt die Prüfliste der Einrichtung das fehlende Leserecht (`nachweisSoll.ts`, ER-6d).
  *
  * `leiterRolle`: die Leiter-Rolle der Gruppenart „Nachweis“ – sie bekommt das volle Soll. Steht sie auch unter den Trägern
  * (sie hat „Anmeldungen sehen“ aus `leiterSoll`), fehlt beim zweiten Abgleich nichts mehr.

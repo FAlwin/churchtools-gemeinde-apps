@@ -227,6 +227,7 @@ export function ChordChart({
     setPickerPerson,
     sharers,
     sharersStand,
+    unlesbareLieder,
     laedtPerson,
     personFehler,
     showSharers,
@@ -238,7 +239,7 @@ export function ChordChart({
     openPersonLevels,
     viewLevel,
     stopViewing,
-    mirrorGroups,
+    pickerGroups,
     groupKeyOf,
     importFrom,
     inIhrLayout,
@@ -1219,11 +1220,12 @@ export function ChordChart({
             songTitle={song.title}
             sharers={songSharers}
             stand={sharersStand}
+            unvollstaendig={unlesbareLieder.has(song.id)}
             onErneut={refreshSharers}
             laedtPerson={laedtPerson}
             personFehler={personFehler}
             pickerPerson={pickerPerson}
-            levels={mirrorGroups()}
+            levels={pickerGroups()}
             versionName={ebenenNamen.versionName}
             arrangementName={ebenenNamen.arrangementName}
             levelKey={groupKeyOf}

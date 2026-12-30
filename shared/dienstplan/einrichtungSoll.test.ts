@@ -191,4 +191,13 @@ describe('Lage', () => {
     });
     expect(personenIn([m(1, 15), m(2, 16), m(3, 15, 'to_delete')], new Set([15]))).toEqual([1]);
   });
+  it('Personen einer Rolle: wer beendet ist, zählt nicht – auch wenn er am selben Tag noch „active“ heißt', () => {
+    const m = (personId: number, memberEndDate: string | null) => ({
+      personId,
+      groupTypeRoleId: 15,
+      groupMemberStatus: 'active',
+      memberEndDate,
+    });
+    expect(personenIn([m(1, null), m(2, '2026-12-29')], new Set([15]))).toEqual([1]);
+  });
 });

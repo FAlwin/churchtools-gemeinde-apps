@@ -18,8 +18,9 @@ interface SwUpdate {
   pruefeJetzt: () => Promise<PruefErgebnis>;
 }
 
-/** `neu`: eine neue Version liegt bereit · `aktuell`: keine neue · `fehler`: nicht prüfbar (offline, kein Service Worker). */
-export type PruefErgebnis = 'neu' | 'aktuell' | 'fehler';
+/** `neu`: liegt bereit · `laedt`: wird noch geladen · `aktuell`: keine neue · `fehler`: nicht prüfbar (offline, kein
+ * Service Worker, Laden gescheitert). */
+export type PruefErgebnis = 'neu' | 'laedt' | 'aktuell' | 'fehler';
 
 /** So lange darf eine gefundene Version noch laden, bevor die Suche antwortet. */
 const LADE_FRIST_MS = 15_000;
@@ -79,8 +80,13 @@ export function SwUpdateProvider({ children }: { children: ReactNode }) {
         // Ohne Netz wirft `update()` – das ist NICHT „du bist aktuell“.
         return 'fehler';
       }
-      if (reg.installing) await fertigGeladen(reg.installing);
-      if (!reg.waiting) return 'aktuell';
+      const laden = reg.installing;
+      if (laden) await fertigGeladen(laden);
+      if (!reg.waiting) {
+        // Die Frist kann ablaufen, während noch geladen wird; `redundant` = das Laden ist gescheitert.
+        if (laden?.state === 'installing') return 'laedt';
+        return laden?.state === 'redundant' ? 'fehler' : 'aktuell';
+      }
       // Wer „Später“ getippt hatte, bekommt den Balken jetzt wieder.
       setNeedRefresh(true);
       return 'neu';

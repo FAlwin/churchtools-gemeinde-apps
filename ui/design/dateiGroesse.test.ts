@@ -68,7 +68,6 @@ const OBERGRENZEN: Record<string, number> = {
   'protokolle/src/Sitzungen.tsx': 850,
   'anmeldungen/src/ablaeufe.ts': 850,
   'protokolle/src/ToDos.tsx': 850,
-  'shared/anmeldung/ablaeufe.ts': 850,
   'client/src/pages/ChordChart.module.scss': 850,
   'shared/protokolle/ki.ts': 850,
 };

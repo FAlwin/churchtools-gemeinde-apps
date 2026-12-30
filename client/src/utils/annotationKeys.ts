@@ -159,11 +159,19 @@ export const levelKeyOf = (g: {
  * (z. B. dem Team-Ansichts-Spiegel `VIEW_NS`), Seiten aufsteigend sortiert.
  */
 export function levelsUnderNamespace(nsPrefix: string): AnnotationLevel[] {
-  const map = new Map<string, Set<number>>();
+  const rest: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (!k || !k.startsWith(nsPrefix)) continue;
-    const base = ohneTextSuffix(k.slice(nsPrefix.length));
+    if (k && k.startsWith(nsPrefix)) rest.push(k.slice(nsPrefix.length));
+  }
+  return ebenenAus(rest);
+}
+
+/** Dieselbe Gruppierung aus Seiten-Schlüsseln ohne Namensraum – auch für geladene, noch nicht gespiegelte Daten. */
+export function ebenenAus(schluessel: string[]): AnnotationLevel[] {
+  const map = new Map<string, Set<number>>();
+  for (const k of schluessel) {
+    const base = ohneTextSuffix(k);
     const m = LEVEL_PAGE_RE.exec(base);
     if (!m) continue;
     const gk = levelKeyOf({

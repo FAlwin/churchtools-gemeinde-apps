@@ -5,6 +5,7 @@ import {
   darfEinladen,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
+  siehtAnmeldungenDerGruppe,
 } from './rechte';
 
 /** Antworten wie gemessen (12.10.2026, Spike in „Technik“ und Admin). */
@@ -32,6 +33,23 @@ describe('Rechte (A3, #486)', () => {
     expect(darfVerschiebenUndLoeschen(organisator)).toBe(false);
     expect(darfVerschiebenUndLoeschen(null)).toBe(false);
     expect(darfVerschiebenUndLoeschen({ 'administer groups': true })).toBe(true);
+  });
+});
+
+describe('siehtAnmeldungenDerGruppe (G3)', () => {
+  it('Mitglieder ab Stufe 1 UND Felder da, oder Gruppen-Admin – im Zweifel nein', () => {
+    // So stand es bei einem Team-Mitglied (gemessen A2) – „Felder sehen“ kommt dort nicht vor und darf nicht sperren.
+    const team = { '+see persons': 3, '+edit group member fields': 3, '+add person': true };
+    expect(siehtAnmeldungenDerGruppe(team, {}, true)).toBe(true);
+    expect(siehtAnmeldungenDerGruppe({ '+see persons': 1 }, {}, true)).toBe(true);
+    expect(siehtAnmeldungenDerGruppe({ ...team, '+see persons': 0 }, {}, true)).toBe(false);
+    expect(siehtAnmeldungenDerGruppe(team, {}, false)).toBe(false);
+    expect(siehtAnmeldungenDerGruppe({ '+edit group basic settings': true }, {}, true)).toBe(false);
+    expect(siehtAnmeldungenDerGruppe(null, null, true)).toBe(false);
+    // Beim Admin steht dort 0 (gemessen M11) – für ihn zählt „Gruppen verwalten“.
+    expect(
+      siehtAnmeldungenDerGruppe({ '+see persons': 0 }, { 'administer groups': true }, false),
+    ).toBe(true);
   });
 });
 

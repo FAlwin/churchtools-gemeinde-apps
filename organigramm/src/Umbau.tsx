@@ -103,9 +103,26 @@ export function Umbau({
     setLaeuft(schluessel(s));
     setMeldung(null);
     setZurueck(null);
-    const neu = s.art === 'neu' ? (aktuellerPlan()?.neu.find((x) => x.id === s.id) ?? null) : null;
+    const plan = aktuellerPlan();
+    const neu = s.art === 'neu' ? (plan?.neu.find((x) => x.id === s.id) ?? null) : null;
     try {
-      const r = await schrittAusfuehren(umbauZugriff, s, daten);
+      // Frisch wie bei „Alle“: Die Seite kann schon länger offen stehen. Hat inzwischen jemand anderes den Schritt gemacht,
+      // entstünde die neue Gruppe sonst doppelt; und archiviert würde, obwohl wieder etwas darunter hängt.
+      const [heute, st] = await Promise.all([ladeGruppenbaum(), ladeUmbauStatus()]);
+      const jetzt = plan
+        ? umbauSchritte(heute, plan, st.archivierteGruppen).find(
+            (x) => schluessel(x) === schluessel(s),
+          )
+        : undefined;
+      if (!jetzt || !ausfuehrbar(jetzt)) {
+        setMeldung(
+          jetzt?.erledigt
+            ? `${text(s).titel}: Das hat inzwischen schon jemand gemacht. Es wurde nichts geändert.`
+            : `${text(s).titel}: In ChurchTools hat sich inzwischen etwas geändert – der Schritt geht so nicht mehr. Es wurde nichts geändert, die Liste ist neu geladen.`,
+        );
+        return;
+      }
+      const r = await schrittAusfuehren(umbauZugriff, jetzt, st);
       if (await anlegenVermerken(r)) setZurueck({ text: text(s).titel, ergebnis: r, neu });
     } catch (e) {
       setMeldung(fehlerMeldung(e).text);

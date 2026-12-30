@@ -5,6 +5,7 @@ import { Etikett } from '@ui/bedienung/Etikett';
 import { KlickZeile } from '@ui/bedienung/KlickZeile';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { tagAusIso } from '@shared/ct/zeit';
+import { begrenzungText } from '@shared/anmeldung/begrenzung';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import {
   anmeldeLink,
@@ -182,17 +183,19 @@ export function Vorbereiten(p: VorbereitenProps) {
                 {a.ab ? `ab ${zeit(a.ab)}` : 'noch nicht geöffnet'}
                 {a.bis ? ` bis ${zeit(a.bis)}` : ''}
               </Zeile>
-              <Zeile titel="Plätze">
-                {a.maxPlaetze ?? 'unbegrenzt'}
-                {a.maxPlaetze !== null &&
+              <Zeile titel={e.begrenzung ? 'Begrenzung' : 'Plätze'}>
+                {e.begrenzung ? begrenzungText(e.begrenzung) : (a.maxPlaetze ?? 'unbegrenzt')}
+                {(e.begrenzung || a.maxPlaetze !== null) &&
                   (a.warteliste ? ' · danach Warteliste' : ' · ohne Warteliste')}
               </Zeile>
               <Zeile titel="Freie Plätze zeigen">
-                {e.plaetze.zeigen === 'immer'
-                  ? 'immer'
-                  : e.plaetze.zeigen === 'nie'
-                    ? 'nie'
-                    : `wenn weniger als ${e.plaetze.knappUnter} frei sind`}
+                {e.begrenzung
+                  ? 'erst wenn voll („ausgebucht“)'
+                  : e.plaetze.zeigen === 'immer'
+                    ? 'immer'
+                    : e.plaetze.zeigen === 'nie'
+                      ? 'nie'
+                      : `wenn weniger als ${e.plaetze.knappUnter} frei sind`}
               </Zeile>
               <Zeile titel="Kontakt">{e.kontakt || '–'}</Zeile>
             </Karte>

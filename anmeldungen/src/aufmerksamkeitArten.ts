@@ -35,7 +35,7 @@ export interface ArtInfo {
 /**
  * **EINE Tabelle je Art** (Paket A3c): Reihenfolge, Symbol, Ton, Überschrift. Als `Record<StartArt, …>` bricht der Compiler
  * ab, sobald `Hinweis['art']` eine Art bekommt, die hier fehlt – vorher hätte `buendeln` sie wortlos weggelassen.
- * Dringlichkeit: erst was fehlt oder abgelaufen ist (Einstellungen, Freigabe, Löschdatum), dann Warteliste, dann an der
+ * Dringlichkeit: erst was fehlt oder abgelaufen ist (Einstellungen, Freigabe, Löschdatum), dann zu viele Anmeldungen (G3), Warteliste, dann an der
  * Erweiterung vorbei Angemeldete (E120, ohne Preis), dann Geld.
  */
 export const ARTEN: Record<StartArt, ArtInfo> = {
@@ -60,8 +60,15 @@ export const ARTEN: Record<StartArt, ArtInfo> = {
     titel: 'Anmeldungen gelöscht',
     hinweis: () => 'Die Antworten stehen noch im Verlauf der Gruppe',
   },
-  nachruecken: {
+  ueberbucht: {
     rang: 3,
+    symbol: 'warnung',
+    ton: 'orange',
+    titel: 'Zu viele Anmeldungen',
+    hinweis: () => 'Es kamen mehr an, als ihr erlaubt',
+  },
+  nachruecken: {
+    rang: 4,
     symbol: 'people',
     ton: 'orange',
     titel: 'Warteliste',
@@ -74,21 +81,21 @@ export const ARTEN: Record<StartArt, ArtInfo> = {
     },
   },
   ohneFormular: {
-    rang: 4,
+    rang: 5,
     symbol: 'dokument',
     ton: 'orange',
     titel: 'Ohne Anmeldeformular',
     hinweis: () => 'Preis, Angaben und Mail ans Team fehlen',
   },
   zahlungen: {
-    rang: 5,
+    rang: 6,
     symbol: 'euro',
     ton: 'gruen',
     titel: 'Zahlungen offen',
     hinweis: () => 'Zahlung ist noch nicht eingegangen',
   },
   nachweise: {
-    rang: 6,
+    rang: 7,
     symbol: 'abzeichen',
     ton: 'rot',
     titel: 'Nachweise fehlen',

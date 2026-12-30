@@ -11,9 +11,25 @@
  * Leerzeichen, `https://instanz.church.tools.fremd.de`).
  */
 
+const MIT_STRICHEN = /^https?:\/\//i;
+
+/**
+ * Für **Gespeichertes**: `https:x` und `https:/x` gingen bis 12/2026 durch. Hier kommen sie mit `//` zurück, so wie
+ * `URL` sie versteht – damit Bestand lesbar bleibt und richtig verlinkt. Alles andere bleibt unverändert.
+ */
+export function mitSchraegstrichen(roh: string): string {
+  if (MIT_STRICHEN.test(roh.trim())) return roh;
+  try {
+    const u = new URL(roh.trim());
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : roh;
+  } catch {
+    return roh;
+  }
+}
+
 /**
  * Ein Link, der sicher zu öffnen ist: nur `http(s)` – auf Wunsch auch `mailto:` und `tel:`, oder strenger nur `https:`.
- * Sonst `null`.
+ * `http(s)` nur mit `//`: `https:gemeinde.de` nimmt `URL` an, als `href` löst der Browser es aber relativ auf. Sonst `null`.
  */
 export function sichererLink(
   roh: unknown,
@@ -24,7 +40,8 @@ export function sichererLink(
   try {
     // Geprüft über `URL`, zurück kommt die Adresse wie geschrieben (ohne angehängten „/“ o. Ä.).
     const u = new URL(adresse);
-    if (u.protocol === 'https:' || (u.protocol === 'http:' && !o.nurHttps)) return adresse;
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && !o.nurHttps))
+      return MIT_STRICHEN.test(adresse) ? adresse : null;
     if (o.mailto && u.protocol === 'mailto:') return adresse;
     if (o.tel && u.protocol === 'tel:') return adresse;
   } catch {

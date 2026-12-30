@@ -177,6 +177,21 @@ describe('useChartEditor – die gewählte Tonart geht in die neue Version mit (
     expect(uebernimmTonart).not.toHaveBeenCalled();
   });
 
+  it('„Db“ gegen „C#“ ist eine Wahl: sonst stünde „Tonart C#“ über den b-Akkorden der neuen Version', async () => {
+    const uebernimmTonart = vi.fn();
+    const { result } = starte({
+      song: { ...song, targetKey: 'C#' },
+      curKey: 'Db',
+      notierteTonart: 'C',
+      uebernimmTonart,
+    });
+    act(() => result.current.openNewVersion());
+    await act(async () => {
+      await result.current.handleEditorSave('{key: Db}\n[Db]Neu', 'Akustik');
+    });
+    expect(uebernimmTonart).toHaveBeenCalledWith(12, 'Db');
+  });
+
   it('„Eb“ gegen „D#“ aus ChurchTools ist keine neue Tonart-Wahl', async () => {
     const uebernimmTonart = vi.fn();
     const { result } = starte({

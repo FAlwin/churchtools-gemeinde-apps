@@ -8,6 +8,7 @@ import {
   istTonart,
   mitB,
   mitTonart,
+  tonartFuersBlatt,
   transposeChordpro,
 } from '@shared/lieder/transpose';
 import { parseMetadata } from '@shared/lieder/chordpro';
@@ -196,10 +197,12 @@ export function useChartEditor({
           // mit, wenn sie sich geändert hat (Alwin: „erst mal soll die Tonart übernommen werden, die ich einstelle“).
           const textKey = parseMetadata(text).key;
           const gespeichert = textKey && istTonart(textKey) ? textKey.trim() : curKey;
-          // Verglichen wird die Tonart, nicht ihre Schreibweise: „Eb“ gegen „D#“ ist keine neue Wahl.
+          // Verglichen wird, wie das Blatt sie nennt: „Eb“ gegen „D#“ ist keine neue Wahl, „Db“ gegen „C#“ schon – dort
+          // bliebe sonst „Tonart C#“ über b-Akkorden stehen.
           if (
             gespeichert &&
-            !gleicheTonart(gespeichert, editor.mode === 'new' ? song.targetKey : curKey)
+            tonartFuersBlatt(gespeichert) !==
+              tonartFuersBlatt(editor.mode === 'new' ? song.targetKey : curKey)
           )
             uebernimmTonart?.(song.id, gespeichert);
         },

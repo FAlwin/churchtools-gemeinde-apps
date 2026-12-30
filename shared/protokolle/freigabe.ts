@@ -11,6 +11,7 @@ import { ableiten, BLOCK, type Block } from './dokument';
 import type { Aufgabe } from './aufgaben';
 import { ohneAus, ohneAusgeblendete, type TreffenStand } from './anwesenheit';
 import type { ProtokollKopf } from './speicher';
+import { vertagtVon } from './vorschlaege';
 
 export interface FreigabeEintrag {
   art: 'freigegeben' | 'zurueckgenommen';
@@ -124,13 +125,14 @@ const zahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins :
  * - Anwesenheit: wer im Gruppentreffen noch „offen“ ist (nur mit Treffen, und nur solange es nicht abgeschlossen ist).
  *   Wer aus dem Protokoll genommen ist (`props.ohne` am Block, `ohneAusgeblendete`), zählt nicht mit.
  * - To-Dos ohne Zuständigen: weder Person noch externer Name – am gespeicherten To-Do, sonst an der Vorab-Wahl (K1).
- * - Offene Vorschläge dieser Sitzung (S5-4): sie rutschen nach der Freigabe zur nächsten Sitzung.
+ * - Offene Vorschläge dieser Sitzung (S5-4): sie rutschen nach der Freigabe zur nächsten Sitzung. Vertagte zählen nicht:
+ *   Sie bleiben ohnehin gesammelt, der Hinweis leuchtete sonst immer.
  */
 export function freigabeHinweise(q: {
   dokument: readonly Block[];
   aufgaben: ReadonlyMap<string, Aufgabe>;
   anwesenheit: TreffenStand | null;
-  offeneVorschlaege: readonly { titel: string }[];
+  offeneVorschlaege: readonly { titel: string; vertagt?: unknown }[];
 }): { hinweise: Hinweis[]; zusammenfassung: string } {
   const a = ableiten(q.dokument);
   const hinweise: Hinweis[] = [];
@@ -165,13 +167,14 @@ export function freigabeHinweise(q: {
       ziel: ohne[0].blockId,
     });
 
-  if (q.offeneVorschlaege.length)
+  const vorschlaege = q.offeneVorschlaege.filter((v) => !vertagtVon(v));
+  if (vorschlaege.length)
     hinweise.push({
       art: 'vorschlaege',
-      text: `${zahl(q.offeneVorschlaege.length, 'Vorschlag', 'Vorschläge')} noch offen – ${
-        q.offeneVorschlaege.length === 1 ? 'er rutscht' : 'sie rutschen'
+      text: `${zahl(vorschlaege.length, 'Vorschlag', 'Vorschläge')} noch offen – ${
+        vorschlaege.length === 1 ? 'er rutscht' : 'sie rutschen'
       } zur nächsten Sitzung`,
-      einzeln: q.offeneVorschlaege.map((v) => v.titel),
+      einzeln: vorschlaege.map((v) => v.titel),
       ziel: null,
     });
 

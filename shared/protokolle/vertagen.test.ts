@@ -137,10 +137,10 @@ describe('Vertagen – der Vorschlag', () => {
     expect(weg.stand).toBe('zurueckgezogen');
     expect(punktZurueckholen(weg, ICH, AM)).toBe(weg);
     expect(() => punktZurueckholen(imProtokoll(v, 's2', ICH, AM), ICH, AM)).toThrow(
-      'steht schon im nächsten Protokoll',
+      'schon in eine andere Sitzung übernommen',
     );
     const an = annehmen(v, sitzung('a', 's2', BEGINN), ICH, AM);
-    expect(() => punktZurueckholen(an, ICH, AM)).toThrow('steht schon im nächsten Protokoll');
+    expect(() => punktZurueckholen(an, ICH, AM)).toThrow('schon in eine andere Sitzung übernommen');
     expect(() => punktZurueckholen(ablehnen(v, '', ICH, AM), ICH, AM)).toThrow('gestrichen');
   });
 

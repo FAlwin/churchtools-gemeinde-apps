@@ -35,7 +35,7 @@ describe('usePunktVertagen', () => {
     expect(t.vertage).toHaveBeenCalledWith(['p1']);
     expect(t.showToast).toHaveBeenCalledTimes(1);
     const [text, aktion] = t.showToast.mock.calls[0];
-    expect(text).toBe('„Bau“ kommt in die nächste Sitzung.');
+    expect(text).toBe('„Bau“ wird bei den nächsten Sitzungen angeboten.');
     expect(aktion!.label).toBe('Rückgängig');
     // Nach dem Vertagen zeichnet React neu; erst die neue Funktion kennt den Vorschlag.
     const spaeter = vi.fn(() => Promise.resolve(GUT));

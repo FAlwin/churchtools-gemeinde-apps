@@ -1173,11 +1173,13 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Sitzung „vormerken“. W18: ein grünes „Neu ⌄“ im Kopf von „Nächste Sitzungen“ mit allem, was man darf – je unter dem Reiter als
   Überschrift (`Option.ueberschrift` in `ui/bedienung/OptionWaehlen`), Feld „Gruppe“ im Fenster (`GruppeFeld`), Rechte aus
   `shared/protokolle/zugang.ts`. In der Test-Instanz abgenommen (ZIPs 07.12, 07.12b–d).
-- **`dienstplan-v2.12.0` (DATUM) = Antworten aus und nach Excel (Z3–Z5: #1501, #1508, #1519, #1511).** CSV-Export und -Import in „Planen“ → ⋯,
+- **`dienstplan-v2.12.0` (30.12.2026) = Antworten aus und nach Excel (Z3–Z5: #1501, #1508, #1519, #1511).** CSV-Export und -Import in „Planen“ → ⋯,
   Abfrage als Gruppenbeitrag (Haken beim Start). **Der Import schreibt einen „Nachtrag“** (`shared/dienstplan/nachtrag.ts`): eigener Wert je Person neben
   ihren Antworten, die fasst er nie an. Was gilt, sagt nur `geltenderStand` (`verfuegbarkeit.ts`) – nie Rohwerte lesen. „Alles zurückgezogen“ ist
   seitdem ein leerer Wert, kein gelöschter; ist eine Ablage vorübergehend nicht lesbar, wird nichts gespeichert. **Zurück auf v2.11.0:** Nachträge
-  zeigt sie nicht, sie bleiben aber liegen. Dazu #1520, #1523. Abnahme in der Test-Instanz: OFFEN (TF-ABLAUF-89, TF-VERF-29).
+  zeigt sie nicht, sie bleiben aber liegen. Dazu #1520, #1523 und
+  B-Tonarten in der Editor-Vorschau (#1554). In der Test-Instanz abgenommen (ZIP `test-30.12nacht`, noch ohne #1554; TF-ABLAUF-89,
+  TF-VERF-29; Export → Numbers → Import von Alwin). Nicht geprüft: Excel selbst, die Fälle mit einem zweiten Konto. Keine Tour.
 - **`dienstplan-v2.11.0` (28.12.2026) = Einrichtung einfacher (#1485/#1486/#1487).** Alwins Funde aus dem ersten echten Lauf (154 Punkte, mittendrin
   angehalten). **Warten:** `shared/ct/lauf.ts` – wiederholt wird immer ein ganzer Schritt, der zuerst nachliest, nie blind ein Schreibaufruf; gilt für
   alle Apps mit Einrichtung. Mehrere Ablagen in einem Aufruf nur bei Status und Gruppenrolle (nur dort gemessen). **„Live-Verlauf“** gehört zum Soll

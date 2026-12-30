@@ -407,13 +407,15 @@ Oben auf der Seite bringt **‹ Organigramm** dich zurück; auch ein Tipp auf de
 Oben neben dem Plan steht **Umbau · N offen**: die Schritte vom Plan nach ChurchTools, in dieser Reihenfolge
 **1 neue Gruppen anlegen · 2 umhängen · 3 umbenennen · 4 archivieren**, mit Fortschritt („3 von 7 erledigt“).
 
-- **Ausführen** ändert ChurchTools **sofort** und liest danach nach. Danach steht **Rückgängig** da (für den zuletzt
-  ausgeführten Schritt: neue Gruppe wieder löschen, alte Obergruppe, alter Name, alter Status).
+- **Ausführen** sieht erst frisch in ChurchTools nach (hat es schon jemand gemacht, passiert nichts), ändert dann
+  ChurchTools **sofort** und liest danach nach. Danach steht **Rückgängig** da (für den zuletzt ausgeführten Schritt: neue
+  Gruppe wieder löschen – nur solange sie leer ist –, alte Obergruppe, alter Name, alter Status).
 - **Alle offenen nacheinander ausführen** (nach einer Rückfrage) macht alles, was geht – auch Schritte, die erst
   dadurch frei werden. Bei einem Fehler hält der Umbau an und sagt, nach wie vielen Schritten. Danach gibt es kein
   Rückgängig.
 - Ein Schritt **wartet**, wenn er eine Gruppe braucht, die erst noch angelegt wird („wartet auf …“). **Archivieren
-  wartet**, solange in ChurchTools noch Gruppen darunter hängen – sonst stünden sie danach als eigene Bereiche da.
+  wartet**, solange in ChurchTools noch Gruppen darunter hängen – sonst stünden sie danach als eigene Bereiche da. Gibt es
+  die Obergruppe aus dem Plan in ChurchTools nicht mehr, **geht der Schritt nicht** und sagt das: im Plan eine andere wählen.
 - **Erledigt** ist ein Schritt, sobald ChurchTools so aussieht wie der Plan – auch wenn ihn jemand direkt in
   ChurchTools gemacht hat. Gibt es eine neue Gruppe dort schon (gleicher Name, gleiche Obergruppe), steht „gibt es schon
   in ChurchTools“ mit **Im Plan übernehmen**.

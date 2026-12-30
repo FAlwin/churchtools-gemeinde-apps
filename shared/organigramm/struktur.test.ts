@@ -103,6 +103,35 @@ describe('untergruppeAnlegen / gruppeWiederLoeschen', () => {
     m.anlegenPanne.loeschenOhneWirkung = true;
     await expect(gruppeWiederLoeschen(m.z, id2)).rejects.toThrow(/Löschen der Gruppe/);
   });
+
+  it('Rückgängig löscht nicht, wenn inzwischen jemand darin ist oder etwas darunter hängt', async () => {
+    const n = nachbau({ 7: [10] });
+    const id = await untergruppeAnlegen(n.z, neu);
+    n.mitglieder.set(id, 1);
+    await expect(gruppeWiederLoeschen(n.z, id)).rejects.toThrow(/nicht mehr leer/);
+    n.mitglieder.set(id, 0);
+    n.eltern.set(12, [id]);
+    await expect(gruppeWiederLoeschen(n.z, id)).rejects.toThrow(/nicht mehr leer/);
+    expect(n.log.filter((x) => x.startsWith('loeschen'))).toEqual([]);
+  });
+
+  it('Rückgängig: nicht lesbar, ob sie leer ist → der Fehler kommt durch, gelöscht wird nicht', async () => {
+    const n = nachbau({ 7: [10] });
+    const id = await untergruppeAnlegen(n.z, neu);
+    n.z.istLeer = () => Promise.reject(new Error('Netz weg'));
+    await expect(gruppeWiederLoeschen(n.z, id)).rejects.toThrow('Netz weg');
+    expect(n.gruppen.has(id)).toBe(true);
+  });
+
+  it('angelegt, aber das Nachlesen scheitert → sagt, dass die Gruppe schon da ist', async () => {
+    for (const was of ['gibtEs', 'obergruppen'] as const) {
+      const n = nachbau({ 7: [10] });
+      Object.assign(n.z, { [was]: () => Promise.reject(new Error('Netz weg')) });
+      await expect(untergruppeAnlegen(n.z, neu)).rejects.toThrow(
+        /„Kamera“ ist in ChurchTools angelegt/,
+      );
+    }
+  });
 });
 
 const g = (id: number, name: string): OrgGruppe => ({

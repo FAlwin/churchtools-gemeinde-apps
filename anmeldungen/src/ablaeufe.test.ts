@@ -272,6 +272,12 @@ beforeEach(() => {
       if (schlucken) return null;
       routinenPatches.push(body);
       const r = routinen.get(Number(m[1]))!;
+      // Gemessen 30.12.2026 (404): Lehnt ChurchTools die Vorlage ab, ist an der ganzen Routine nichts geändert.
+      for (const s of (body.steps as Partial<Schritt>[] | undefined) ?? []) {
+        const nr = s.actionData?.templateId as number | undefined;
+        if (nr && vorlageVerboten) throw new ApiError(403, 'Forbidden');
+        if (nr && !vorlagen.has(nr)) throw new ApiError(404, `HtmlTemplate ${nr} not found`);
+      }
       // Gemessen 26.10.2026: ohne `description` im PATCH bleibt sie stehen.
       if ('description' in body && !beschreibungSchlucken)
         r.description = body.description as string | null;
@@ -296,8 +302,6 @@ beforeEach(() => {
       }));
       for (const s of neu) {
         const nr = s.actionData?.templateId as number | undefined;
-        if (nr && vorlageVerboten) throw new ApiError(403, 'Forbidden');
-        if (nr && !vorlagen.has(nr)) throw new ApiError(404, `HtmlTemplate ${nr} not found`);
         if (s.actionKey === 'send-member-email')
           s.actionData = { ...s.actionData, templateId: vorlageSchlucken ? null : (nr ?? null) };
       }

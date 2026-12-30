@@ -32,6 +32,7 @@ import { abfrageRoutinenSchritte } from '@shared/dienstplan/abfrageAutomatik';
 import type { SchubladenStand } from '@shared/dienstplan/entwuerfe';
 import { abfrageRegelAus } from '@shared/dienstplan/erinnern';
 import {
+  BEITRAG_LAEUFT,
   beitraegeVeroeffentlichen,
   beitragMeldungen,
   beitragVorschlag,
@@ -477,11 +478,12 @@ export function AbfrageFenster({
     const an = anschluss.beitrag;
     if (!an) return;
     setArbeitet(true);
+    setMeldung((m) => `${m ?? ''} ${BEITRAG_LAEUFT}`.trim());
     const { gut, problem: fehlt } = beitragMeldungen(
       await beitraegeVeroeffentlichen(auftrag.gruppen, (id) => an.veroeffentlichen(id, auftrag)),
     );
     setArbeitet(false);
-    if (gut) setMeldung((m) => `${m ?? ''} ${gut}`.trim());
+    setMeldung((m) => (m ?? '').replace(BEITRAG_LAEUFT, gut ?? '').trim() || null);
     if (fehlt) setProblem(fehlt);
   };
   const starten = async () => {
@@ -490,7 +492,11 @@ export function AbfrageFenster({
     startLaeuft.current = true;
     try {
       const auftrag = beitrag.auftrag();
-      if (!(await abfrageStarten())) return;
+      if (!(await abfrageStarten())) {
+        // Auch nach einem Konflikt, wenn das Fenster schon eine laufende Abfrage zeigt: Der Beitrag fiele sonst still weg.
+        if (auftrag) setProblem((p) => `${p ?? ''} Der Beitrag wurde nicht veröffentlicht.`.trim());
+        return;
+      }
       beitrag.zuruecksetzen();
       if (auftrag) await beitragSenden(auftrag);
     } finally {
@@ -669,7 +675,11 @@ export function AbfrageFenster({
               Abfrage beenden
             </FensterKnopf>
           }
-          knoepfe={<FensterKnopf onClick={onClose}>Fertig</FensterKnopf>}
+          knoepfe={
+            <FensterKnopf disabled={arbeitet} onClick={onClose}>
+              Fertig
+            </FensterKnopf>
+          }
         >
           {gruppenWahl}
           {meldungen}

@@ -276,4 +276,24 @@ describe('Platzhalter in der Präsentation (O10-4)', () => {
   it('Gruppen und Personen zählen jede echte Person einmal', () => {
     expect(p.personen).toBe(4);
   });
+
+  it('der Kasten zählt nicht als Bereich, seine Gruppen zählen mit', () => {
+    expect(p.bereiche).toHaveLength(2);
+    expect(p.echteBereiche).toBe(1);
+    // Nord, Süd – und Tief an der Stelle des Kastens unter Café.
+    expect(p.gruppen).toBe(3);
+  });
+
+  it('eine Gruppe unter zwei Bereichen zählt in der Summe einmal', () => {
+    const baum = baumAus(
+      [g(10, 'A'), g(20, 'B'), g(30, 'Beide')],
+      elternAus([
+        { groupId: 10, children: [30] },
+        { groupId: 20, children: [30] },
+      ]),
+    );
+    const q = praesentationAus(baum, new Map(), ROLLEN, name);
+    expect(q.bereiche.map((b) => b.knoten.kinder.length)).toEqual([1, 1]);
+    expect(q.gruppen).toBe(1);
+  });
 });

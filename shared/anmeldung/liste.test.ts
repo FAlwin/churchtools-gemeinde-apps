@@ -141,6 +141,41 @@ describe('Verlauf: Anmeldetag und Absagen', () => {
   });
 });
 
+describe('Beendet, aber noch in der Liste von ChurchTools (Enddatum gesetzt, Status bleibt)', () => {
+  it('zählt wie eine Absage: Name und Zahlung bleiben sichtbar, der Platz ist frei', () => {
+    const [jonas, lena] = mitglieder('AAAAAA', [true, true], 10);
+    const st = stand([{ ...jonas, memberEndDate: '2026-10-20' }, lena], [dazu(10, '2026-10-17')]);
+    expect(st.mitglieder.map((m) => m.personId)).toEqual([11]);
+    const [a] = anmeldungenAus(e(), st, STICHTAG);
+    expect([a.wer, a.betragCent, a.einmalAusVerlauf, a.zahlungBei]).toEqual([
+      'Maria Beispiel',
+      1200,
+      true,
+      null,
+    ]);
+    expect(a.personen.map((p) => p.vor)).toEqual(['Lena']);
+    expect(a.abgesagt.map((b) => [b.name, b.am, b.selbst, b.warVorher, b.angemeldetAm])).toEqual([
+      ['Jonas Beispiel', '2026-10-20', false, 'aktiv', '2026-10-17'],
+    ]);
+  });
+
+  it('wer schon einmal abgesagt hatte und jetzt beendet ist, steht nur einmal bei den Absagen; Wartende bleiben wartend', () => {
+    const [jonas, lena] = mitglieder('AAAAAA', [true, false], 10);
+    const st = stand(
+      [
+        { ...jonas, memberEndDate: '2026-10-20' },
+        { ...lena, memberEndDate: '2026-10-20' },
+      ],
+      [dazu(10, '2026-10-17'), absage(jonas, '2026-10-18', 10), dazu(10, '2026-10-19')],
+    );
+    expect(st.mitglieder).toEqual([]);
+    expect(st.absagen.map((b) => [b.personId, b.am, b.warVorher])).toEqual([
+      [10, '2026-10-20', 'aktiv'],
+      [11, '2026-10-20', 'wartet'],
+    ]);
+  });
+});
+
 describe('Verlauf: Rückgängig und neue Anmeldung (A7-3, gemessen 19.10.2026)', () => {
   it('vom Team wieder aufgenommen (gleiche Sekunde, nach der Nummer geordnet) → keine Absage, Anmeldetag bleibt', () => {
     const [jonas] = mitglieder('AAAAAA', [true, true], 10);

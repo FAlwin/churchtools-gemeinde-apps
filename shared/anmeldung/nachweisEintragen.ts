@@ -34,6 +34,7 @@
  * Mitglieder einer Veranstaltung still leer (M11). Darum prüft der Lauf das Recht vorher an `/permissions/global`
  * (`siehtAnmeldungen`) und tut sonst nichts außer den Namen abzulegen (`ohneRecht`).
  */
+import { istAktiveMitgliedschaft } from '../ct/gruppen';
 import { kategorieSuchen, werteLesen, type ModulPort } from '../ct/modulDaten';
 import {
   nachweisAngabenAendern,
@@ -146,6 +147,7 @@ interface ArtMitglied {
   personId?: number;
   groupTypeRoleId?: number;
   groupMemberStatus?: string;
+  memberEndDate?: string | null;
 }
 
 /**
@@ -222,6 +224,9 @@ export async function nachweiseEintragen(
 
   // 1. Meine Arten: fertig eingerichtet und (ohne Admin) von mir geleitet – samt allen, die schon drinstehen.
   const drin = new Map<number, Set<number>>();
+  // Beendete stehen noch in der Gruppe (Eintragen lehnt ChurchTools ab), zählen aber nicht als eingetragen: Sie kommen weder auf den
+  // Merkzettel noch in den Plan. Führt ChurchTools sie nicht mehr, trägt der nächste Lauf sie ein.
+  const beendet = new Map<number, Set<number>>();
   // N5b: nur aktive Teilnehmer bekommen „zuletzt dabei“ (nicht die Vertrauenspersonen selbst).
   const teilnehmer = new Map<number, Set<number>>();
   const gruppen = await port.alleSeiten<GruppeRoh>(
@@ -240,18 +245,15 @@ export async function nachweiseEintragen(
     }
     const leite = m.some(
       (x) =>
-        x.personId === k.ich &&
-        x.groupTypeRoleId === k.leiterRolle &&
-        x.groupMemberStatus === 'active',
+        x.personId === k.ich && x.groupTypeRoleId === k.leiterRolle && istAktiveMitgliedschaft(x),
     );
     if (!k.admin && !leite) continue;
-    drin.set(g.id, zuMenge(m));
+    drin.set(g.id, zuMenge(m.filter((x) => !x.memberEndDate)));
+    beendet.set(g.id, zuMenge(m.filter((x) => x.memberEndDate)));
     teilnehmer.set(
       g.id,
       zuMenge(
-        m.filter(
-          (x) => x.groupTypeRoleId === k.teilnehmerRolle && x.groupMemberStatus === 'active',
-        ),
+        m.filter((x) => x.groupTypeRoleId === k.teilnehmerRolle && istAktiveMitgliedschaft(x)),
       ),
     );
     ergebnis.arten.push({ id: g.id, name: nachweisNameAus(g.name ?? ''), einstellungen });
@@ -333,7 +335,8 @@ export async function nachweiseEintragen(
       const gemerkt = new Set(angaben.get(a.id)?.eingetragen.get(v.id) ?? []);
       const p = eintragPlan(v.e, a.id, anmeldungen, k.admin, drin.get(a.id)!, gemerkt);
       merke(erledigt, a.id, v.id, p.erledigt);
-      for (const person of p.neu) plan.push({ art: a.id, v: v.id, person });
+      for (const person of p.neu)
+        if (!beendet.get(a.id)?.has(person)) plan.push({ art: a.id, v: v.id, person });
     }
   }
 

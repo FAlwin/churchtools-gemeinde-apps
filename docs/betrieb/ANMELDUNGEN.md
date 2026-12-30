@@ -46,41 +46,67 @@ Das Formular ist deshalb eine kleine Seite **auf eurem eigenen Webspace** – oh
 direkt mit eurem ChurchTools. **Ohne sie ist die Erweiterung nicht nutzbar** (Alwin, 14.10.2026); die
 Startseite zeigt bis dahin nur „Erst einrichten“.
 
-1. Beim Anbieter eurer Website eine Subdomain anlegen, z. B. `anmeldung.eure-gemeinde.de` (mit HTTPS).
-2. Am Release die Datei **`anmeldungen-formular-v….zip`** herunterladen, **entpacken** und den Inhalt
-   (`index.html`, Ordner `assets`) in den Ordner der Subdomain hochladen. Aktualisieren: Inhalt ersetzen.
-   **Immer zusammen mit der Erweiterung aktualisieren:** Ein älteres Formular-Paket kennt neue Bausteine nicht
-   (z. B. „Erziehungsberechtigte“, „Unterschrift“ seit A6-2b) und kann Formulare mit ihnen nicht anzeigen.
-   **Einmal anlegen: `instanzen.json`** (seit #843, 05.11.2026) – neben `index.html` eine Datei mit euren
-   ChurchTools-Instanzen, z. B. `["eure-gemeinde.church.tools"]` (Vorlage: `instanzen.beispiel.json` im Paket). Das
-   Formular spricht **nur** diese an; ein Link auf eine andere Instanz zeigt „Diese Anmeldung gibt es hier nicht“,
-   ohne die fremde Seite zu fragen – sonst könnte jemand unter eurer Adresse ein fremdes Formular (mit fremder IBAN)
-   zeigen. Fehlt die Datei, zeigt das Formular „Diese Anmeldeseite ist noch nicht eingerichtet“. Das Paket enthält
-   sie bewusst nicht: Beim Aktualisieren bleibt eure Liste stehen. Nutzt ihr eine Test-Instanz mit derselben Seite,
-   gehört sie mit in die Liste.
-   **Empfohlen: `.htaccess` mit Sicherheits-Headern** (seit #849) – `htaccess.beispiel` aus dem Paket in `.htaccess`
-   umbenennen und `deine-gemeinde` durch eure Instanzen ersetzen (dieselben wie in `instanzen.json`). Sie sagt dem
-   Browser, dass die Seite nur eure Instanzen ansprechen und nirgends eingebettet werden darf (Webspace mit Apache und
-   `mod_headers`, z. B. Hetzner). Liegt im Ordner schon eine `.htaccess` (etwa die eurer Website), ist es der falsche
-   Ordner.
-   **Per Skript (macOS):** Zugangsdaten einmal im Schlüsselbund ablegen –
-   `security add-internet-password -s <FTP-Server> -a <FTP-Benutzer> -r "ftp " -w` (fragt nach dem Passwort) –,
-   danach `ANMELDUNG_FTP_SERVER=<FTP-Server> ANMELDUNG_FORMULAR_ADRESSE=https://anmeldung.…
-ANMELDUNG_CT_INSTANZEN=<instanz>.church.tools npm run formular:hochladen` (Instanzen kommagetrennt; das Skript
-   schreibt `instanzen.json` und die `.htaccess` und prüft im Netz, dass beide ankommen – die Header am Antwort-Kopf;
-   eine fremde `.htaccess` im Ordner bricht ab; optional `ANMELDUNG_EINBETTEN` (wo das Formular eingebettet werden darf,
-   z. B. `https://eure-gemeinde.de,https://*.eure-gemeinde.de`) und `ANMELDUNG_FTP_ORDNER`; `ANMELDUNG_FTP_BENUTZER`, sobald es für denselben Server mehrere
-   Schlüsselbund-Einträge gibt). Am besten ein **eigener FTP-Zugang nur für den Ordner der Subdomain**, nicht der der Website. Das Skript baut das Formular, lädt per FTPS erst die neuen
-   Dateien und zuletzt `index.html`, prüft die Seite im Netz und löscht erst dann alte Dateien. Das Passwort steht
-   nirgends sonst. Als FTP-Server den Namen nehmen, auf den das Zertifikat des Anbieters lautet (bei Hetzner
-   `wwwNNN.your-server.de`), sonst lehnt die verschlüsselte Verbindung ab.
-3. In ChurchTools die Adresse als **erlaubte Herkunft** eintragen (Einstellung
-   `access_control_allow_origins`, z. B. `https://anmeldung.eure-gemeinde.de`). Steht dort schon etwas, die Adresse
-   **ergänzen**, nicht ersetzen – die anderen Einträge gehören zu anderen Seiten. Fehlt eure Adresse, blockt der
-   Browser jede Anfrage des Formulars. Das gibt keine Daten frei, es erlaubt nur dieser Seite, die Schnittstellen zu
-   nutzen, die ChurchTools für Gäste ohnehin hat.
-4. In der Erweiterung im Reiter **„Einstellungen“** (für Gruppen-Admins und alle mit „Berechtigungen verwalten“): die Adresse eintragen. Die Erweiterung prüft,
-   ob die Seite antwortet und ob sie als erlaubte Herkunft eingetragen ist.
+#### Zum ersten Mal hochladen
+
+Ihr braucht den Zugang zu eurem Webspace (beim Anbieter eurer Website, zum Beispiel Hetzner, IONOS oder Strato) und ein
+FTP-Programm wie FileZilla. Den Namen eurer ChurchTools-Instanz seht ihr oben im Browser, wenn ihr ChurchTools öffnet – zum
+Beispiel `eure-gemeinde.church.tools`.
+
+1. **Subdomain anlegen:** beim Anbieter eurer Website, z. B. `anmeldung.eure-gemeinde.de`, mit HTTPS (heißt dort oft
+   „SSL-Zertifikat“) und einem **eigenen, leeren Ordner**. Am besten auch einen eigenen FTP-Zugang nur für diesen Ordner – dann
+   kann eurer Website nichts passieren.
+2. **Paket herunterladen:** beim [Release](https://github.com/FAlwin/churchtools-gemeinde-apps/releases) die Datei
+   **`anmeldungen-formular-v….zip`**, und zwar in derselben Version wie die Erweiterung. Entpacken.
+3. **Eure Gemeinde eintragen:** Im entpackten Ordner die Datei `instanzen.beispiel.json` in **`instanzen.json`** umbenennen und
+   mit einem einfachen Textprogramm öffnen (Editor unter Windows, TextEdit am Mac). Darin steht eine Zeile. Setzt dort eure
+   Instanz ein, ohne „https://“, mit geraden Anführungszeichen:
+
+   ```json
+   ["eure-gemeinde.church.tools"]
+   ```
+
+   Habt ihr auch eine Test-Instanz, kommt sie mit Komma dahinter:
+   `["eure-gemeinde.church.tools", "test-eure-gemeinde.church.tools"]`.
+
+4. **Schutz eintragen (empfohlen):** Die Datei `htaccess.beispiel` öffnen und überall `deine-gemeinde` durch euren Namen
+   ersetzen („Suchen und Ersetzen“), sodass dort dieselben Instanzen stehen wie in `instanzen.json`. Ohne Test-Instanz stört der
+   zweite Eintrag nicht. Speichern, noch nicht umbenennen.
+5. **Hochladen:** Mit dem FTP-Programm verbinden und den Ordner der Subdomain öffnen. Er muss leer sein oder nur unser Formular
+   enthalten. **Seht ihr dort andere Dateien (z. B. `wp-admin` oder `index.php`), ist es der Ordner eurer Website – dann nichts
+   hochladen.** Sonst den ganzen Inhalt des entpackten Ordners hineinziehen: `index.html`, den Ordner `assets`,
+   `instanzen.json` und `htaccess.beispiel`.
+6. **Auf dem Webspace umbenennen:** im FTP-Programm `htaccess.beispiel` in **`.htaccess`** umbenennen (mit Punkt am Anfang).
+   Manche Programme zeigen solche Dateien danach nicht mehr an; das ist in Ordnung. Zeigt die Seite danach einen
+   „Internal Server Error“, die Datei wieder löschen: Dann unterstützt euer Webspace sie nicht, das Formular läuft auch ohne.
+7. **In ChurchTools erlauben:** Oben rechts auf das Werkzeug-Symbol, dann **System-Einstellungen → Integrationen → Cross-Origin
+   Resource Sharing**. Unter „Access Control Allow Origin“ auf **Hinzufügen** und die Adresse eintragen, z. B.
+   `https://anmeldung.eure-gemeinde.de` – mit „https://“, ohne Schrägstrich am Ende. Stehen dort schon andere Adressen, bleiben
+   sie stehen; sie gehören zu anderen Seiten. Fehlt eure Adresse, blockt der Browser jede Anfrage des Formulars. Der Eintrag gibt
+   keine Daten frei: Er erlaubt nur dieser Seite, die Schnittstellen zu nutzen, die ChurchTools für Gäste ohnehin hat.
+8. **In der Erweiterung eintragen:** Reiter **„Einstellungen“** (für Gruppen-Admins und alle mit „Berechtigungen verwalten“), dort
+   die Adresse des Formulars. Die Erweiterung prüft, ob die Seite antwortet und ob sie in ChurchTools erlaubt ist.
+   Gibt es schon offene Veranstaltungen, speichert jede danach einmal, damit sie die Adresse kennt. Welche das sind, steht unter
+   **Einstellungen → Einrichtung** bei „Formular für Gäste“.
+
+#### Aktualisieren
+
+**Immer zusammen mit der Erweiterung:** Ein älteres Formular kennt neue Bausteine nicht (z. B. „Erziehungsberechtigte“,
+„Unterschrift“) und kann Formulare mit ihnen nicht anzeigen. Das neue Paket entpacken und zuerst den Ordner `assets`, dann
+`index.html` hochladen („Überschreiben“). `instanzen.json` und `.htaccess` bleiben, wie sie sind – das Paket enthält sie mit
+Absicht nur als Beispiel, damit eure Angaben nicht überschrieben werden.
+
+#### Wozu die zwei Dateien da sind
+
+- **`instanzen.json`** sagt dem Formular, mit welchen ChurchTools-Instanzen es sprechen darf. Ein Link auf eine andere Instanz
+  zeigt „Diese Anmeldung gibt es hier nicht“, ohne die fremde Seite zu fragen – sonst könnte jemand unter eurer Adresse ein
+  fremdes Formular mit fremder IBAN zeigen. Fehlt die Datei, steht auf der Seite „Diese Anmeldeseite ist noch nicht
+  eingerichtet“.
+- **`.htaccess`** sagt dem Browser dasselbe noch einmal und verhindert, dass jemand euer Formular in eine fremde Seite einbaut.
+  Sie wirkt auf Webspace mit Apache und `mod_headers` (z. B. Hetzner). Wollt ihr das Formular auf eurer eigenen Website
+  einbetten, tragt deren Adresse hinter `frame-ancestors 'self'` ein, z. B.
+  `frame-ancestors 'self' https://eure-gemeinde.de;`.
+
+Lieber mit einem Skript statt von Hand? Siehe [Für Entwickler](#für-entwickler).
 
 **Spam-Schutz** (unsichtbar): ein verstecktes Feld, das nur Bots ausfüllen, und eine Mindest-Ausfüllzeit von 3
 Sekunden. Gäste merken davon nichts. Ein Captcha gibt es bewusst nicht – ohne eigenen Server ließe es sich nicht
@@ -91,6 +117,29 @@ prüfen. Was trotzdem durchkommt, entfernt die Leitung in ChurchTools (sehen kan
 jemand, rückt in ChurchTools niemand von selbst nach, auch wenn ihr Plätze dazugebt; neue Anmeldungen kommen dann
 hinten an. Das zeigen seit U2-1 die blaue Kachel „Warteliste“ und der Reiter „Warteliste“ im Bereich „Anmeldungen“
 (dort mit „… nachrücken lassen“) – die Nachprüfung wiederholt es nicht mehr.
+
+**Höchstens … Anmeldungen:** Unter „Vorbereiten“, Karte „Anmeldung“, wählt ihr „Begrenzen nach: Personen | Anmeldungen“.
+„Anmeldungen“ passt, wenn Familien zusammen kommen und nicht die Zahl der Personen zählt, sondern die der Familien. Dazu
+könnt ihr eine Grenze für Personen setzen.
+
+- **So wird zugemacht:** ChurchTools kann nur Personen begrenzen. Darum zählt die Erweiterung. Ist die Zahl erreicht, macht
+  sie die Anmeldung in ChurchTools zu. Neue kommen auf die Warteliste oder werden nicht mehr angenommen, je nachdem, was bei
+  „Wenn alles belegt ist“ steht.
+- **Wann gezählt wird:** wenn jemand mit Bearbeiten-Recht „Anmeldungen“ oder die Veranstaltung öffnet, nach jeder Änderung
+  dort und alle zwei Minuten, solange die Veranstaltung offen ist. Dafür braucht es auch „Gruppenmitglieder sehen“ und
+  „Gruppenmitgliedsfelder sehen“ (siehe „Rechte je Team“). **Bis dahin können mehr ankommen.** Lasst die
+  Veranstaltung beim Anmeldestart also offen.
+- **Zu viele:** Dann steht „22 von 20 Anmeldungen, 2 zu viel“ auf der Startseite. Es wird niemand von selbst abgemeldet.
+- **Meldet sich jeder nur selbst an,** gilt die Grenze von Anfang an.
+- **Jemand sagt ab:** Eine einzelne Person aus einer Familie macht keinen Platz frei. Sagt eine ganze Familie ab, geht die
+  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken, bei einer Familie jede
+  Person einzeln. Nach der ersten ist die Kachel nicht mehr blau, die übrigen stehen im Reiter „Warteliste“.
+- **Trotzdem einen Platz geben** (nachrücken lassen oder von Hand) geht immer. Eure Grenze bleibt dabei stehen.
+- **In ChurchTools** steht dann bei „Maximale Teilnehmerzahl“ eine kleine Zahl, zum Beispiel 20 bei 62 Personen. Das ist die
+  Sperre. Ändert sie dort nicht von Hand: Beim nächsten Zählen wird sie wieder gesetzt.
+- **Gäste** sehen vorher keine Zahl. Ist es voll, steht dort „ausgebucht“. Die Mails nennen keinen Platz auf der Warteliste.
+- Meldet eine Familie später über das Formular noch jemanden an, zählt das als weitere Anmeldung. „Person dazu“ im Fenster
+  der Anmeldung zählt nicht.
 
 **Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
 (`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,
@@ -398,9 +447,12 @@ verwalten“.)
    den Namen vor: Leiter, Co-Leiter und Organisator richten ein, Mitarbeiter bearbeiten. Kalender sind nie vorgewählt. Du kannst
    die Frage überspringen und Teams später ergänzen.
 4. **Was bekommen neue Personen?** Status, Standort und Bereich.
-5. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
+5. **Wer darf sich mit eigenem Zugang anmelden?** Welche Status die Seite „Anmelden“ sehen und ob das Anmeldeformular eine
+   Einladung zu ChurchTools anbietet. Vorgewählt sind Mitglied, Freund und Interessent, die Einladung nicht. Mehr dazu unter
+   „Anmelden und Einladung“ weiter unten.
+6. **Das ändert sich in ChurchTools:** Hier steht jede Änderung, **Mehr** zeigt die einzelnen Rechte. Was du nicht möchtest,
    wählst du ab (nur die Ablagen sind nötig). Erst der Knopf darunter speichert.
-6. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
+7. Danach fehlt noch das **Formular für Gäste** (oben) und seine Adresse unter **Einstellungen**.
 
 Lehnt ChurchTools einen Punkt ab (beim Gruppentyp ist mit nur diesen zwei Rechten noch nicht gemessen, ob es reicht), sagt die
 App das; dann öffnet jemand mit allen Rechten die Einrichtung. Bricht etwas ab, bleibt stehen, was schon gespeichert ist – „Weiter einrichten“ macht dort weiter. Rechte werden nur
@@ -410,7 +462,7 @@ ergänzt, **nie entzogen**; ein zweiter Durchlauf ändert nichts.
 paar Minuten. Die App wartet und macht danach selbst weiter; lass die Seite offen. **„Anhalten“** geht jederzeit: Was einen Haken hat, ist gespeichert.
 
 **Später prüfen:** **Einstellungen → Einrichtung** (nur mit „Berechtigungen verwalten“) prüft Ablagen, Rechte, Teams, Gruppentyp,
-Angaben für neue Personen und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
+Angaben für neue Personen, „Anmelden“, Einladung und das Formular und sagt genau, was wo fehlt. **Beheben …** zeigt wieder erst die Vorschau.
 „Nicht prüfbar“ heißt: ChurchTools hat nicht geantwortet oder zeigt dir das nicht – dann ändert die App daran nichts.
 Bekommt jemand später „Anmeldungen sehen“, ergänzt die App **nichts mehr von selbst** (bis 26.12.2026 tat sie das still beim
 Öffnen): Die Prüfliste zeigt es, „Beheben …“ holt es nach. Bis dahin sieht diese Person die Seite „Noch nicht bereit“ mit dem
@@ -431,8 +483,47 @@ setzt. Alle, die mit den Anmeldungen arbeiten, bekommen dieselben:
 | Daten in Kategorie löschen (`delete custom data`)   |               –               |              –               |              –              |
 
 In den **Einstellungen** speichern darf, wer dort Daten erstellen und bearbeiten darf – wer die Ablage anlegt, bekommt das von
-ChurchTools von selbst; weiteren Admins gebt ihr es von Hand. Die Rechte der **Nachweise** richtet die Seite „Nachweise“ ein
-(unverändert).
+ChurchTools von selbst; weiteren Admins gebt ihr es von Hand.
+
+### Rechte für die Nachweise
+
+Nur wenn ihr Nachweise nutzt (es gibt in ChurchTools den Gruppentyp „Nachweis“), steht in der Einrichtung auch der Abschnitt
+**„Nachweise“**. Wer eine Nachweis-Art anlegt oder speichert, richtet dabei alles für sie ein. Fehlt später etwas, zum Beispiel
+nach einem Update oder weil jemand neu „Anmeldungen sehen“ bekommen hat, zeigt es die Prüfliste, und „Beheben …“ holt es nach der
+Vorschau nach. Bis 30.12.2026 geschah das still, sobald ein Admin die Erweiterung öffnete.
+
+**Diese Tabelle ist die eine Stelle für diese Rechte** – ein Test vergleicht sie mit dem, was die Einrichtung setzt.
+„Vertrauenspersonen“ ist die Rolle „Leiter“ des Gruppentyps „Nachweis“, „Wer einen Nachweis braucht“ die Rolle „Teilnehmer“.
+Die Angaben sieht nur die Leitung der jeweiligen Nachweis-Gruppe.
+
+| Wer                          | Recht                                                           | Gilt für                     |
+| ---------------------------- | --------------------------------------------------------------- | ---------------------------- |
+| Vertrauenspersonen           | Gruppeninfos sehen (`+see group`)                               | Stufe 1                      |
+| Vertrauenspersonen           | Gruppenmitglieder sehen (`+see persons`)                        | Stufe 1                      |
+| Vertrauenspersonen           | Gruppenmitgliedsfelder sehen (`+see group member fields`)       | Stufe 4                      |
+| Vertrauenspersonen           | Gruppenmitgliedsfelder bearbeiten (`+edit group member fields`) | Stufe 4                      |
+| Vertrauenspersonen           | Follow-ups durchführen (`+do followup`)                         | die eigene Nachweis-Gruppe   |
+| Vertrauenspersonen           | Gruppenmitglieder hinzufügen (`+add person`)                    | die eigene Nachweis-Gruppe   |
+| Vertrauenspersonen           | Gruppenmitglieder entfernen (`+remove from group`)              | die eigene Nachweis-Gruppe   |
+| Vertrauenspersonen           | Anmeldungen sehen (`view`)                                      | die Erweiterung              |
+| Vertrauenspersonen           | Gruppen eines Gruppentyps sehen (`view groups of grouptype`)    | Gruppentyp „Anmeldung“       |
+| Vertrauenspersonen           | Kategorien sehen (`view custom category`)                       | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Daten in Kategorie sehen (`view custom data`)                   | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Daten in Kategorie erstellen (`create custom data`)             | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Daten in Kategorie bearbeiten (`edit custom data`)              | „Nachweis-Stand“             |
+| Vertrauenspersonen           | Kategorien sehen (`view custom category`)                       | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie sehen (`view custom data`)                   | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie erstellen (`create custom data`)             | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie bearbeiten (`edit custom data`)              | „Nachweis-Angaben“ ihrer Art |
+| Vertrauenspersonen           | Daten in Kategorie löschen (`delete custom data`)               | „Nachweis-Angaben“ ihrer Art |
+| Wer einen Nachweis braucht   | Gruppeninfos sehen (`+see group`)                               | Stufe 1                      |
+| Alle mit „Anmeldungen sehen“ | Kategorien sehen (`view custom category`)                       | „Nachweis-Stand“             |
+| Alle mit „Anmeldungen sehen“ | Daten in Kategorie sehen (`view custom data`)                   | „Nachweis-Stand“             |
+
+Im „Nachweis-Stand“ steht je Person nur, bis wann der Nachweis gilt oder dass er fehlt, nie das Ergebnis.
+
+**Wer Berechtigungen verwaltet, aber die Ablagen der Nachweise nicht sieht**, liest dort „nicht prüfbar“. Das hält die übrige
+Einrichtung nicht auf, und die App legt nichts doppelt an.
 
 ### Rechte je Team
 
@@ -464,6 +555,29 @@ Einrichtung setzt. Welche Rolle was bekommt, wählst du im Schritt „Welche Tea
   wenn du ein Team wieder abwählst.
 - **Die Erweiterung selbst** sehen diese Rollen nur, wenn sie auch bei „Wer arbeitet mit den Anmeldungen?“ dabei sind.
 - Du musst das Team in ChurchTools sehen dürfen, sonst ist es „nicht prüfbar“.
+
+### Anmelden und Einladung
+
+**Diese Tabelle ist die eine Stelle für diese zwei Rechte** (ER-6c, 29.12.2026) – auch sie vergleicht ein Test mit dem, was die
+Einrichtung setzt.
+
+| Recht für „Anmelden“ und Einladung                           | Wer bekommt es                      |
+| ------------------------------------------------------------ | ----------------------------------- |
+| Die Erweiterung „Anmelden“ sehen (`view`)                    | die gewählten Status                |
+| Gruppenmitglieder zu ChurchTools einladen (`+invite person`) | Rolle „Leiter“ des Typs „Anmeldung“ |
+
+- **„Anmelden“** ist eine eigene Erweiterung. Ist sie nicht installiert, sagt die Einrichtung das und meldet nichts als fehlend.
+- **Die Einladung ist freiwillig** und nie vorgewählt. Einrichten legt die öffentliche Gruppe „Zugang zu ChurchTools“ an, macht dich dort
+  zur Leitung, richtet den Ablauf für die Einladung ein und gibt den Leitungen das Recht aus der Tabelle. Die Vorschau sagt das vorher.
+  Ist sie einmal eingerichtet, prüft die Prüfliste sie immer mit.
+- **Vorher nachsehen, was der Status für neue Personen in ChurchTools sehen darf:** Über die Einladung kann sich jede Person mit einer
+  eigenen, bestätigten Adresse einen Zugang mit diesem Status holen.
+- **Altersgruppe für Kinder:** Die App prüft nur, ob es in ChurchTools eine Altersgruppe für jüngere Kinder gibt (Beginn höchstens 10,
+  Ende unter 18). Ab Werk gibt es nur „11-13“ und ältere. Anlegen musst du sie selbst, in ChurchTools bei den **Stammdaten der Gruppen**, z. B.
+  „0-12“ mit den Grenzen 0 und 12. Ohne sie lässt sich eine Veranstaltung unter „Für wen?“ nicht auf Kinder begrenzen.
+- **Offene Veranstaltungen einmal speichern:** Die Adresse des Formulars, die Einladung und die Links zu Impressum und Datenschutzerklärung
+  stehen in jeder Veranstaltung und kommen erst beim Speichern dorthin. Die Prüfliste nennt unter „Formular für Gäste“ die offenen Veranstaltungen, denen etwas fehlt. Eine kleine
+  Änderung genügt.
 
 ## In ChurchTools einrichten
 
@@ -772,8 +886,9 @@ gibt es nur ab 16 Jahren:** Fragt das Formular das Geburtsdatum und ist Person 1
 schon gesetzter zählt dann nicht. Ohne Geburtsdatum-Frage oder ohne Eingabe bleibt er. Bei „Kinder anmelden“ ist der Kontakt ein
 Elternteil – dort gibt es keine Altersprüfung.
 
-- **Einrichten (einmal je Gemeinde, Gruppen-Admin):** Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu ChurchTools“**
-  → **Einrichten** (vorher die Einstellungen oben speichern). Das legt die Gruppe **„Zugang zu ChurchTools“** an – Art „Anmeldung“,
+- **Einrichten (einmal je Gemeinde, mit „Berechtigungen verwalten“):** Anmeldungen → Reiter **Einstellungen** → Bereich **„Einladung zu
+  ChurchTools“** → **Einrichten …**. Das öffnet die Einrichtung mit der gewählten Einladung; gesetzt wird erst **nach der Vorschau** (seit
+  ER-6c, vorher sofort beim Klick). Es legt die Gruppe **„Zugang zu ChurchTools“** an – Art „Anmeldung“,
   ohne Obergruppe, öffentlich, nimmt sofort auf, **Bestätigung per E-Mail für alle**, Ablauf mit dem Schritt „Einladung zu
   ChurchTools“, keine Mail an die Leitung – und liest alles nach. Fehlt später etwas („nicht vollständig eingerichtet“, Gruppe
   gelöscht, **ältere Gruppe noch auf „nur schon bekannte Personen bestätigen“**), holt „Einrichten“ es nach. Die Gruppe erscheint nicht
@@ -812,7 +927,7 @@ werden – nie als Sammel-Einladung.
   Eintrag.
 - **Das Recht setzt „Einrichten“ (E117):** Die Leitung darf nur **Personen der eigenen Veranstaltung** einladen – gruppeninternes
   Recht „Gruppenmitglieder zu ChurchTools einladen“ (`+invite person`, authId **10103**) an der Leiter-Rolle der Gruppenart
-  „Anmeldung“, nicht das globale Recht „Personen einladen“. „Einrichten“ (siehe L4) ergänzt es selbst, entzieht nichts. Den Menüpunkt
+  „Anmeldung“, nicht das globale Recht „Personen einladen“. „Einrichten“ (siehe L4) ergänzt es nach der Vorschau, entzieht nichts und lässt ein entzogenes Recht entzogen. Den Menüpunkt
   sieht nur, wer **in der Veranstaltung Leitung** ist (siehe den Hinweis bei Schritt 3).
 - **Kinder werden nie eingeladen (E118):** Als Kind gilt, wer bei „Kinder anmelden“ angemeldet ist, wer am ersten Tag oder heute
   unter 16 ist, und bei „Weitere Personen“ jede weitere Person ohne bekanntes Alter. Bei „Weitere Personen“ geht die Einladung an die
@@ -830,15 +945,16 @@ werden – nie als Sammel-Einladung.
 
 1. Release hochladen: `anmeldungen-<Version>.zip` (Kürzel `anmeldungen`) **und** `anmelden-<Version>.zip` (Kürzel **`anmelden`**),
    beide aus demselben Release (siehe „Installieren“). Danach „Anmeldungen“ öffnen und **einmal geführt einrichten** (Abschnitt
-   „Geführt einrichten“): Ablagen, Rechte des Teams, Angaben für neue Personen und Gruppentyp. Die Schritte 2 bis 7 macht der
-   Assistent **nicht**.
-2. Recht **„Anmelden“ sehen** (authId **2100**) in der Rechteverwaltung an die Status **Mitglied, Freund und Interessent** geben
+   „Geführt einrichten“): Ablagen, Rechte des Teams, Angaben für neue Personen, Gruppentyp, „Anmelden“ und Einladung. Die Schritte 2
+   und 4 macht der Assistent nach der Vorschau, die Schritte 3 und 5 **prüft** er nur, 6 und 7 bleiben für dich.
+2. Im Assistenten bei **„Wer darf sich mit eigenem Zugang anmelden?“** (von Hand: Recht **„Anmelden“ sehen** in der Rechteverwaltung,
+   in der Test-Instanz authId **2100**, je Instanz anders) die Status **Mitglied, Freund und Interessent** wählen
    (E101; wer über das Formular kam, ist Interessent). Ohne das zeigt ChurchTools „Berechtigung „Anmelden“ sehen notwendig“.
    **Dabei nachsehen, was der Status für neue Personen sonst noch darf:** Über die Einladungsgruppe kann sich jeder mit einer eigenen,
    bestätigten Adresse einen Login mit diesem Status holen (siehe L4, E121) – er sollte nichts sehen, was nicht ohnehin öffentlich ist.
 3. In den **Stammdaten der Gruppen** die Altersgruppe **„0-12“** anlegen (Grenzen 0 und 12), falls es sie nicht gibt – sonst lässt
    sich „für Kinder unter 13“ in „Für wen?“ nicht wählen (E104).
-4. In „Anmeldungen“ → Einstellungen → **„Einladung zu ChurchTools“ → Einrichten** (setzt auch das Recht 10103 der Leitung, siehe L5).
+4. Im selben Schritt des Assistenten die **Einladung zu ChurchTools** wählen (setzt auch das Recht 10103 der Leitung, siehe L5).
 5. Offene Veranstaltungen **einmal speichern**, damit sie Formular-Adresse, Einladungsgruppe und die **Leitung** (R2-1, damit „Deine Anmeldung“ sie nicht absagen lässt) kennen (E113/E115).
 6. Prüfen, dass Leitungen, die einladen sollen, in der Veranstaltung Leitung **und** im Team sind (Schritt 3).
 
@@ -851,7 +967,7 @@ den Haken erst nach Schritt 4 und 5.
 
 **Installieren:** Die ZIP `anmelden-<Version>.zip` hängt am **selben Release** wie die Anmeldungen (Tag `anmeldung-v…`). Hochladen wie
 oben beschrieben, aber mit dem **Kürzel `anmelden`**. Das Recht „Anmelden sehen“ vergibt die Gemeinde in ChurchTools an die Status
-Mitglied, Freund und Interessent (Schritt 2 oben).
+Mitglied, Freund und Interessent, am einfachsten im Einrichtungsassistenten (Schritt 2 oben).
 
 ## Im Betrieb
 
@@ -883,9 +999,9 @@ verschieben, löschen“). Was wo gespeichert ist und wer es lesen kann: [DATENS
 | „Hier ist kein Anmeldeformular hinterlegt“                                                           | die Gruppe hat keine Einstellungen der Erweiterung                                               | Veranstaltung in der Erweiterung anlegen bzw. einmal speichern            |
 | „… ist gerade nicht richtig eingerichtet …“                                                          | Formular und Gruppenfelder in ChurchTools passen nicht zusammen (z. B. Feld gelöscht)            | Veranstaltung öffnen – die Nachprüfung zeigt, was fehlt; einmal speichern |
 | „ChurchTools antwortet gerade nicht“                                                                 | vorübergehend (Zeitgrenze, zu viele Anfragen, Störung); die Angaben bleiben stehen               | gleich noch einmal                                                        |
-| „Keine Verbindung zu ChurchTools“                                                                    | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 3 bei „Das Formular für Gäste“ prüfen                             |
+| „Keine Verbindung zu ChurchTools“                                                                    | Netz weg – oder bleibt es dabei: die Formular-Adresse fehlt in ChurchTools als erlaubte Herkunft | Schritt 7 bei „Das Formular für Gäste“ prüfen                             |
 | „ChurchTools hat nicht rechtzeitig geantwortet – vielleicht ist die Anmeldung trotzdem angekommen …“ | unklar, ob die Anmeldung ankam                                                                   | erst ins Postfach (Bestätigung) bzw. in die Liste schauen, dann erneut    |
-| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze voll, keine Warteliste                                                                    | Plätze erhöhen oder Warteliste einschalten                                |
+| „… ausgebucht“ / „Inzwischen ist kein Platz mehr frei …“                                             | Plätze oder Anmeldungen voll, keine Warteliste                                                   | Grenze erhöhen oder Warteliste einschalten                                |
 | „Dieser Link gilt nicht (mehr)“ (Deine Anmeldung)                                                    | der Link aus der Mail passt zu keiner Anmeldung mehr, z. B. schon abgesagt                       | nichts; bei Bedarf neu anmelden                                           |
 | „Leitung – hier nicht absagen“                                                                       | die Person leitet die Veranstaltung (R2-1)                                                       | Leitung in ChurchTools ändern                                             |
 
@@ -909,3 +1025,22 @@ Friesen.
   die Musik-Apps einen falschen Update-Hinweis).
 - Formular: `npm run dev -w formular` (Port 5177; die Test-Instanz erlaubt `http://localhost:5177`). Am Release
   hängt es als `anmeldungen-formular-v….zip` – jede Gemeinde legt es auf ihren eigenen Webspace.
+- **Formular per Skript hochladen (macOS):** Zugangsdaten einmal im Schlüsselbund ablegen (fragt nach dem Passwort, es steht
+  nirgends sonst), dann hochladen:
+
+  ```bash
+  security add-internet-password -s <FTP-Server> -a <FTP-Benutzer> -r "ftp " -w
+  ```
+
+  ```bash
+  ANMELDUNG_FTP_SERVER=<FTP-Server> ANMELDUNG_FORMULAR_ADRESSE=https://anmeldung.… ANMELDUNG_CT_INSTANZEN=<instanz>.church.tools npm run formular:hochladen
+  ```
+
+  - Instanzen kommagetrennt. Das Skript baut das Formular, schreibt `instanzen.json` und die `.htaccess`, lädt per FTPS erst die
+    neuen Dateien und zuletzt `index.html`, prüft Seite und Header im Netz und löscht erst dann alte Dateien. Eine fremde
+    `.htaccess` im Ordner bricht ab.
+  - Optional: `ANMELDUNG_EINBETTEN` (wo das Formular eingebettet werden darf, z. B.
+    `https://eure-gemeinde.de,https://*.eure-gemeinde.de`), `ANMELDUNG_FTP_ORDNER` und `ANMELDUNG_FTP_BENUTZER` – Pflicht, sobald es
+    für denselben Server mehrere Schlüsselbund-Einträge gibt.
+  - Am besten ein **eigener FTP-Zugang nur für den Ordner der Subdomain**, nicht der der Website. Als FTP-Server den Namen nehmen,
+    auf den das Zertifikat des Anbieters lautet (bei Hetzner `wwwNNN.your-server.de`), sonst lehnt die verschlüsselte Verbindung ab.

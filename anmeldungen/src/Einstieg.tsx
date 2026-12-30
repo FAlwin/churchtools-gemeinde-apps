@@ -3,7 +3,7 @@ import { Icon } from '@ui/icons/icons';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { anmeldungenAus, listenZahlen } from '@shared/anmeldung/liste';
-import { wartenTrotzPlatz } from '@shared/anmeldung/nachpruefung';
+import { freiText, grenzLage } from '@shared/anmeldung/begrenzung';
 import { euroText } from '@shared/anmeldung/preis';
 import { tagAusIso } from '@shared/ct/zeit';
 import { tageBis } from '@shared/ct/datum';
@@ -131,9 +131,9 @@ export function Kennzahlen({
   // Scheitert das Laden, steht der Fehler bei der Liste – hier dann nur der Strich, nicht „Wird geladen …“.
   const laedt = !z && zustand?.art !== 'fehler';
 
-  const frei = z && maxPlaetze !== null ? maxPlaetze - z.belegt : null;
-  const nachruecken =
-    !!z && wartenTrotzPlatz({ belegt: z.belegt, wartend: z.wartend, max: maxPlaetze });
+  const l = z && grenzLage(einstellungen, z, maxPlaetze);
+  const nachruecken = !!l?.wartenTrotzPlatz;
+  const frei = l && freiText(l);
   const schluss = (() => {
     if (!anmeldeschluss) return { wert: 'keiner', unter: 'Anmeldung bleibt offen' };
     const tag = tagAusIso(anmeldeschluss, zeitzone);
@@ -144,26 +144,47 @@ export function Kennzahlen({
 
   return (
     <section className={e.kacheln} aria-label="Kennzahlen">
-      <Kachel
-        titel="Plätze"
-        wert={!z ? ohne : maxPlaetze === null ? String(z.belegt) : `${z.belegt} von ${maxPlaetze}`}
-        unter={
-          z ? anzahlText(z.anmeldungen, 'Anmeldung', 'Anmeldungen') : laedt ? 'Wird geladen …' : ''
-        }
-        onClick={() => onAnsicht('alle')}
-      />
+      {l?.nach === 'anmeldungen' ? (
+        // G3: Hier zählen die Anmeldungen – die Personen stehen darunter.
+        <Kachel
+          titel="Anmeldungen"
+          wert={`${l.anmeldungen} von ${l.grenze}`}
+          unter={
+            l.zuViel > 0
+              ? `${l.zuViel} zu viel · ${anzahlText(l.belegt, 'Person', 'Personen')}`
+              : `${anzahlText(l.belegt, 'Person', 'Personen')}${l.personen === null ? '' : ` von ${l.personen}`}`
+          }
+          hervor={l.zuViel > 0}
+          onClick={() => onAnsicht('alle')}
+        />
+      ) : (
+        <Kachel
+          titel="Plätze"
+          wert={
+            !z ? ohne : maxPlaetze === null ? String(z.belegt) : `${z.belegt} von ${maxPlaetze}`
+          }
+          unter={
+            z
+              ? anzahlText(z.anmeldungen, 'Anmeldung', 'Anmeldungen')
+              : laedt
+                ? 'Wird geladen …'
+                : ''
+          }
+          onClick={() => onAnsicht('alle')}
+        />
+      )}
       <Kachel
         titel="Warteliste"
         wert={z ? String(z.wartend) : ohne}
         unter={
-          !z
+          !l
             ? ''
             : nachruecken
-              ? `${frei === null ? 'Platz' : anzahlText(frei, 'Platz', 'Plätze')} frei – nachrücken lassen`
+              ? `${frei ?? 'Platz frei'} – nachrücken lassen`
               : frei === null
                 ? 'unbegrenzt'
-                : frei > 0
-                  ? `${anzahlText(frei, 'Platz', 'Plätze')} frei`
+                : l.frei
+                  ? frei
                   : 'kein Platz frei'
         }
         hervor={nachruecken}

@@ -223,6 +223,7 @@ export function KinderJugend({ start, einrichtung, zugang, onAbgemeldet, onGesch
           if (bereich) setStufeWahl(null);
         }}
         ariaLabel="Kinder & Jugend"
+        className={`${styles.unterreiter}${bereich && darfRegeln ? ' ' + styles.vierUnterreiter : ''}`}
         verbunden
       />
       {unter === 'gruppe' &&
@@ -336,6 +337,8 @@ function Jahresband({ jahr, phase }: { jahr: Wechseljahr; phase: Phase }) {
     </section>
   );
 }
+
+const kinderText = (n: number) => `${n} ${n === 1 ? 'Kind' : 'Kinder'}`;
 
 function Chips({ kind, neuVon }: { kind?: KindZeile; neuVon?: string }) {
   const chips: { text: string; ton: EtikettTon }[] = [];
@@ -485,7 +488,7 @@ function GruppenSeite({
         )}
         <span className={styles.leise}>
           {s.leitung.length > 0 ? `Leitung: ${s.leitung.join(', ')} · ` : ''}
-          {s.kinder.length} Kinder
+          {kinderText(s.kinder.length)}
         </span>
       </div>
       <Jahresband jahr={jahr} phase={phase} />
@@ -580,7 +583,8 @@ function Uebersicht({
       <div className={styles.kopf}>
         <h2>Übersicht</h2>
         <span className={styles.leise}>
-          {alle} Kinder und Jugendliche · {wechseln} wechseln · {pflege.ohneGeburtstag.length} ohne
+          {alle === 1 ? '1 Kind' : `${alle} Kinder und Jugendliche`} · {wechseln}{' '}
+          {wechseln === 1 ? 'wechselt' : 'wechseln'} · {pflege.ohneGeburtstag.length} ohne
           Geburtstag
         </span>
       </div>
@@ -606,13 +610,25 @@ function Uebersicht({
               <h3>{s.stufe.name}</h3>
               <span className={styles.zahl}>
                 {s.stand === 'sichtbar' ? s.kinder.length : '–'}
-                <small>Kinder</small>
+                <small>{s.stand === 'sichtbar' && s.kinder.length === 1 ? 'Kind' : 'Kinder'}</small>
               </span>
               <span className={styles.chips}>
-                {w > 0 && <Etikett ton="blau">{w} wechseln</Etikett>}
-                {a > 0 && <Etikett>{a} bleiben</Etikett>}
+                {w > 0 && (
+                  <Etikett ton="blau">
+                    {w} {w === 1 ? 'wechselt' : 'wechseln'}
+                  </Etikett>
+                )}
+                {a > 0 && (
+                  <Etikett>
+                    {a} {a === 1 ? 'bleibt' : 'bleiben'}
+                  </Etikett>
+                )}
                 {o > 0 && <Etikett ton="rot">{o} ohne Geburtstag</Etikett>}
-                {e > 0 && <Etikett ton="blau">{e} wird 18</Etikett>}
+                {e > 0 && (
+                  <Etikett ton="blau">
+                    {e} {e === 1 ? 'wird' : 'werden'} 18
+                  </Etikett>
+                )}
                 {s.stand !== 'sichtbar' && <Etikett>nicht lesbar</Etikett>}
               </span>
               {s.leitung.length > 0 && (

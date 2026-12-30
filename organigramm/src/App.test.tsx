@@ -145,6 +145,8 @@ const ct = vi.hoisted(() => {
         return Promise.resolve(300);
       },
       gibtEs: (id: number) => Promise.resolve(gruppen.has(id)),
+      istLeer: () => Promise.resolve(true),
+      halt: (text: string) => new Error(text),
       loeschen: (id: number) => {
         log.push(`loeschen ${id}`);
         gruppen.delete(id);
@@ -736,7 +738,9 @@ describe('O4: Präsentation', () => {
   it('Übersicht: Bereiche wie im Baum, Summen, Leitung – „gesucht“ nur, wo man alles sieht', async () => {
     const d = await oeffnen();
     expect(within(d).getByRole('heading', { name: 'Unsere Bereiche' })).toBeTruthy();
-    expect(within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen')).toBeTruthy();
+    expect(
+      within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen (nicht alle geladen)'),
+    ).toBeTruthy();
     const kacheln = within(d)
       .getAllByRole('heading', { level: 2 })
       .map((h) => h.textContent);
@@ -744,8 +748,8 @@ describe('O4: Präsentation', () => {
     const kachel = (n: string) => within(d).getByRole('heading', { name: n }).closest('button')!;
     expect(within(kachel('Gottesdienst')).getByText('1 Gruppe · 4 Personen')).toBeTruthy();
     expect(within(kachel('Gottesdienst')).getByText('Alwin Friesen')).toBeTruthy();
-    // Café gerade nicht ladbar → nicht „gesucht“, und keine Leitungs-Zeile
-    expect(within(kachel('Café')).getByText('Mitglieder nicht sichtbar')).toBeTruthy();
+    // Café gerade nicht ladbar → nicht „gesucht“ und nicht „nicht sichtbar“ (klänge nach fehlendem Recht), keine Leitungs-Zeile
+    expect(within(kachel('Café')).getByText('Mitglieder gerade nicht geladen')).toBeTruthy();
     expect(within(kachel('Café')).queryByText(/gesucht/)).toBeNull();
     expect(within(kachel('Café')).queryByText('Leitung')).toBeNull();
     expect(within(kachel('Infos')).getByText('Leitung')).toBeTruthy();
@@ -775,7 +779,9 @@ describe('O4: Präsentation', () => {
     const d = await oeffnen();
     // In den Kacheln gibt es Listen – also auch den Filter, mit derselben gemerkten Wahl wie im Reiter.
     expect(within(d).getByRole('button', { name: 'Welche Rollen: 2 von 3' })).toBeTruthy();
-    expect(within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen')).toBeTruthy();
+    expect(
+      within(d).getByText('3 Bereiche · 1 Gruppe · 4 Personen (nicht alle geladen)'),
+    ).toBeTruthy();
     fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
     const technik = within(d).getByRole('region', { name: 'Technik' });
     expect(
@@ -811,7 +817,7 @@ describe('O4: Präsentation', () => {
 
   it('Tastatur: Pfeile, Bild auf/ab, Pos1, Esc zurück zur Übersicht und dort schließen', async () => {
     const d = await oeffnen();
-    const taste = (key: string) => fireEvent.keyDown(window, { key });
+    const taste = (key: string) => fireEvent.keyDown(document.body, { key });
     taste('ArrowRight');
     expect(wo(d)).toBe('1 von 3 · Gottesdienst');
     taste('PageDown');
@@ -830,6 +836,44 @@ describe('O4: Präsentation', () => {
     expect(wo(d)).toBe('Übersicht');
     taste('Escape');
     expect(screen.queryByRole('dialog', { name: 'Präsentation' })).toBeNull();
+  });
+
+  it('ein Aussetzer heißt nicht „nicht sichtbar“: Café (gerade nicht geladen) sagt es, Stream (kein Recht) auch', async () => {
+    const d = await oeffnen();
+    expect(within(d).getByRole('button', { name: /Café/ }).textContent).toContain(
+      'Mitglieder gerade nicht geladen',
+    );
+    fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+    fireEvent.click(d.querySelector('summary')!);
+    expect(within(d).getByText('Mitglieder nicht sichtbar')).toBeTruthy();
+    fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+    expect(within(d).getAllByText('Mitglieder gerade nicht geladen').length).toBeGreaterThan(0);
+  });
+
+  it('Esc bei offenem „Welche Rollen“ schließt nur das Menü, nicht die Präsentation', async () => {
+    const d = await oeffnen();
+    fireEvent.keyDown(document.body, { key: 'ArrowRight' });
+    fireEvent.click(within(d).getByRole('button', { name: /^Welche Rollen/ }));
+    expect(within(d).getByRole('group', { name: 'Welche Rollen' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(within(d).queryByRole('group', { name: 'Welche Rollen' })).toBeNull();
+    expect(wo(d)).toBe('1 von 3 · Gottesdienst');
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(wo(d)).toBe('Übersicht');
+  });
+
+  it('die Leertaste bedient Häkchen und „Untergruppen“ selbst – auf „Weiter“ blättert sie', async () => {
+    const d = await oeffnen();
+    fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+    expect(wo(d)).toBe('1 von 3 · Gottesdienst');
+    // `false` hieße: jemand hat die Taste abgefangen – dann schaltet der Browser das Häkchen nicht um.
+    const leer = (el: Element) => fireEvent.keyDown(el, { key: ' ' });
+    fireEvent.click(within(d).getByRole('button', { name: /^Welche Rollen/ }));
+    expect(leer(within(d).getAllByRole('checkbox')[0])).toBe(true);
+    expect(leer(d.querySelector('summary')!)).toBe(true);
+    expect(wo(d)).toBe('1 von 3 · Gottesdienst');
+    expect(leer(within(d).getByRole('button', { name: 'Weiter ›' }))).toBe(false);
+    expect(wo(d)).toBe('2 von 3 · Café');
   });
 
   describe('O7b-6b: Personen in den Diagrammen', () => {
@@ -948,7 +992,9 @@ describe('O4: Präsentation', () => {
     await vi.waitFor(() => expect((knopf as HTMLButtonElement).disabled).toBe(false));
     fireEvent.click(knopf);
     const d = await screen.findByRole('dialog', { name: 'Präsentation' });
-    expect(within(d).getByText('2 Bereiche · 1 Gruppe · 4 Personen')).toBeTruthy();
+    expect(
+      within(d).getByText('2 Bereiche · 1 Gruppe · 4 Personen (nicht alle geladen)'),
+    ).toBeTruthy();
     expect(within(d).queryByRole('heading', { name: 'Infos' })).toBeNull();
   });
 
@@ -1016,6 +1062,30 @@ describe('O7-4: Präsentation „Neue Gliederung | Heute“', () => {
     expect(within(d).queryByRole('heading', { name: 'Gemeinschaft' })).toBeNull();
     expect(within(d).getAllByText('Technik').length).toBeGreaterThan(0);
     expect(d.querySelector('[aria-live]')?.textContent).toBe('Übersicht');
+  });
+
+  it('Diagramm: nach dem Wechsel auf „Heute“ sind auch die Bereiche offen, die im Plan keine sind', async () => {
+    // Im Plan hängt Gottesdienst unter dem neuen Bereich „Gemeinschaft“ – heute ist er selbst ein Bereich.
+    vi.mocked(ladePlan).mockResolvedValueOnce({
+      ok: true,
+      daten: {
+        version: 1,
+        zeit: 'z',
+        von: { personId: 1, name: 'Alwin' },
+        inhalt: {
+          neu: [{ id: 'n1', name: 'Gemeinschaft', typId: 2, eltern: null }],
+          eltern: { '10': 'n1' },
+          namen: {},
+          archiv: [],
+        },
+      },
+    });
+    const d = await oeffnen();
+    fireEvent.click(within(d).getByRole('button', { name: 'Von oben' }));
+    const bild = () => within(within(d).getByRole('group', { name: 'Organigramm' }));
+    expect(bild().queryByText('Technik')).toBeNull();
+    fireEvent.click(within(d).getByRole('button', { name: 'Heute' }));
+    expect(bild().getAllByText('Technik').length).toBeGreaterThan(0);
   });
 
   it('ohne Plan, ohne Admin-Recht oder wenn der Plan gerade nicht lesbar ist: nur „Heute“, ohne Umschalter', async () => {
@@ -2347,6 +2417,31 @@ describe('O10-2: „Auch unter …“', () => {
     expect(screen.queryByRole('button', { name: 'zurück' })).toBeNull();
   });
 
+  it('gibt es die Ausgangsstelle nicht mehr (im offenen Fenster umgehängt): alle Stellen unter „Steht im Organigramm unter“', async () => {
+    // Stream ist zuerst ein eigener Bereich; währenddessen hängt ihn jemand unter Technik UND Café, die Seite lädt neu.
+    const einzeln = elternAus([{ groupId: 10, children: [7] }]);
+    const vorher = start({
+      baum: baumAus(GRUPPEN, einzeln),
+      eltern: einzeln,
+      rechte: { ...start().rechte, gruppenVerwalten: true },
+    });
+    const nachher = { ...vorher, baum: baumAus(GRUPPEN, ELTERN_ZWEI), eltern: ELTERN_ZWEI };
+    laden.mockResolvedValueOnce(vorher).mockResolvedValue(nachher);
+    ct.eltern.set(12, []);
+    localStorage.setItem('organigramm-ansicht', '"liste"');
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(screen.getByRole('button', { name: 'Stream' }));
+    const d = within(screen.getByRole('dialog', { name: 'Stream' }));
+    fireEvent.click(d.getByRole('button', { name: '＋ Unter eine Gruppe hängen' }));
+    fireEvent.click(d.getByRole('button', { name: /Café/ }));
+    fireEvent.click(d.getByRole('button', { name: 'Einhängen' }));
+    const alle = within(await d.findByRole('region', { name: 'Steht im Organigramm unter' }));
+    expect(alle.getByText('Gottesdienst › Technik')).toBeTruthy();
+    expect(alle.getByText('Café')).toBeTruthy();
+    expect(auchUnter(d)).toBeNull();
+  });
+
   it('„Dorthin“: Fenster zu, Vorfahren aufgeklappt, die Stelle blinkt kurz; „zurück“ führt zur Ausgangsstelle', async () => {
     const d = await streamKlicken();
     expect(screen.getByRole('button', { name: 'Technik aufklappen' })).toBeTruthy();
@@ -2859,7 +2954,7 @@ describe('O9-2: Reiter „Kinder & Jugend“', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Kinder & Jugend' }));
     expect(await screen.findByRole('heading', { name: 'Übersicht' })).toBeTruthy();
     expect(
-      screen.getByText(`4 Kinder und Jugendliche · 1 wechseln · 1 ohne Geburtstag`, {
+      screen.getByText(`4 Kinder und Jugendliche · 1 wechselt · 1 ohne Geburtstag`, {
         exact: false,
       }),
     ).toBeTruthy();
@@ -3871,20 +3966,23 @@ describe('O10-4: Obergruppen, die man nicht sehen darf (#1263)', () => {
       const kachel = h2.closest<HTMLElement>('[data-verborgen]')!;
       expect(kachel.querySelector('svg')).not.toBeNull(); // das Schloss
       expect(within(kachel).queryByText('Leitung')).toBeNull();
-      expect(within(kachel).getByText(/2 Gruppen/)).toBeTruthy();
+      expect(within(kachel).getByText('2 Gruppen')).toBeTruthy(); // nur die Zahl, keine Aussage über Personen
       fireEvent.click(kachel);
       expect(within(d).queryByRole('heading', { level: 1, name: NAME })).toBeNull();
       for (let i = 0; i < 4; i++)
         fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
       expect(within(d).getByRole('heading', { level: 1, name: NAME })).toBeTruthy();
+      expect(within(d).queryByText(/von \d/)).toBeNull(); // „4 von 3“ gibt es nicht
       expect(within(d).getByRole('region', { name: 'Hauskreis Nord' })).toBeTruthy();
       expect(within(d).getByRole('region', { name: 'Hauskreis Süd' })).toBeTruthy();
     });
 
     it('die Zahl der Gruppen zählt den Kasten unter Gottesdienst als Untergruppe, die Personen nur die echten', async () => {
       const d = await oeffnen();
-      // 4 Bereiche: Gottesdienst, Café, Infos und der Kasten (900).
-      expect(within(d).getByText(/^4 Bereiche/)).toBeTruthy();
+      // 3 Bereiche: Gottesdienst, Café und Infos – der Kasten (900) ist keiner (Alwin 29.12.2026).
+      expect(within(d).getByText(/^3 Bereiche/)).toBeTruthy();
+      fireEvent.click(within(d).getByRole('button', { name: 'Weiter ›' }));
+      expect(within(d).getByText('1 von 3 · Gottesdienst')).toBeTruthy();
     });
   });
 });

@@ -15,13 +15,13 @@ import { ApiError } from '@ui/ct/fehler';
 import { rechteAntwortPruefen } from '@shared/ct/rechte';
 import { darfVerwalten } from '@shared/ct/rollenRechte';
 import {
-  fehlendeRechte,
   gruppenartAnlegen,
   gruppenartRollen,
   gruppenartSuchen,
   modulRechtVerlangen,
   listeHolen,
   rechteErgaenzen,
+  rechteLage,
   type CtPort,
   type RechtRoh,
   type SollRecht,
@@ -102,11 +102,11 @@ export async function nachweisGrundlageLesen(): Promise<NachweisGrundlage> {
             `/permissions/group_type_role/${rolle}`,
             `Die Rechte der Rolle „${name}“`,
           );
-        // Fehlt bei einer der beiden Rollen ein Recht, fehlt es.
+        // Fehlt bei einer der beiden Rollen ein Recht, fehlt es. Bewusst Entzogenes zählt nicht – das bleibt so.
         rechtFehlt =
-          fehlendeRechte(await lesen(leiter, 'Leiter'), await leiterSoll(p)).length > 0 ||
-          fehlendeRechte(await lesen(teilnehmer, 'Teilnehmer'), NACHWEIS_TEILNEHMER_RECHTE).length >
-            0;
+          rechteLage(await lesen(leiter, 'Leiter'), await leiterSoll(p)).fehlt.length > 0 ||
+          rechteLage(await lesen(teilnehmer, 'Teilnehmer'), NACHWEIS_TEILNEHMER_RECHTE).fehlt
+            .length > 0;
       }
     } catch {
       rechtFehlt = null;

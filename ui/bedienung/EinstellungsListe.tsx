@@ -35,7 +35,11 @@ export function EinstellungsListe<T extends string>({
     <ul className={styles.liste}>
       {eintraege.map((e) => (
         <li key={e.id} className={e.id === aktiv ? styles.aktiv : undefined}>
-          <KlickZeile className={styles.zeile} onClick={() => onOeffnen(e.id)}>
+          <KlickZeile
+            className={styles.zeile}
+            ariaCurrent={e.id === aktiv}
+            onClick={() => onOeffnen(e.id)}
+          >
             <Icon name={e.icon} size={22} stroke={strich} className={styles.symbol} />
             <span className={styles.text}>
               <b>

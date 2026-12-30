@@ -53,13 +53,26 @@ describe('Plan im Speicher der Erweiterung (O7-1)', () => {
       dataCategoryId: KAT,
       value: JSON.stringify({ ...PLAN_ART, version: 1, zeit: 'z', von: ALEX, inhalt: 'Unsinn' }),
     });
-    expect(await ladePlan()).toEqual({ ok: false, grund: 'unlesbar' });
-    // Ein Konflikt meldet den Stand von jetzt – auch der geht durch den Leser, sonst rechnete die Seite mit „Unsinn“.
-    expect(await speicherePlan(KEINE_AENDERUNGEN, ALEX, null)).toMatchObject({
-      ok: false,
-      grund: 'konflikt',
-      jetzt: { version: 1, inhalt: KEINE_AENDERUNGEN },
-    });
+    expect(await ladePlan()).toEqual({ ok: false, grund: 'unlesbar', version: 1 });
+    // Auch Speichern sagt es – beim Anlegen wie mit einer anderen gesehenen Version; nie ein erfundener „neuer Stand“.
+    for (const erwartet of [null, 7])
+      expect(await speicherePlan(KEINE_AENDERUNGEN, ALEX, erwartet)).toEqual({
+        ok: false,
+        grund: 'unlesbar',
+      });
+    expect(await verwerfePlan(7)).toEqual({ ok: false, grund: 'unlesbar' });
+    expect(sp.s.werte).toHaveLength(1);
+  });
+
+  it('jemand speichert ihn mit einer neueren Fassung, während er offen ist: „unlesbar“, kein zweiter Plan daneben', async () => {
+    await speicherePlan(KEINE_AENDERUNGEN, ALEX, null);
+    sp.s.werte[0].value = JSON.stringify({ ...PLAN_ART, fassung: 99, version: 2, inhalt: {} });
+    for (const erwartet of [1, null])
+      expect(await speicherePlan(KEINE_AENDERUNGEN, ALEX, erwartet)).toEqual({
+        ok: false,
+        grund: 'unlesbar',
+      });
+    expect(sp.s.werte).toHaveLength(1);
   });
 
   it('verwerfen mit der gesehenen Version; danach kein Plan', async () => {

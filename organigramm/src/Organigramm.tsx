@@ -404,7 +404,7 @@ export function Organigramm({
           –{' '}
           {start.rechte.gruppenVerwalten
             ? fuerAlleFehler === 'unlesbar'
-              ? 'zu sehen ist alles. Bitte die neueste Fassung installieren oder es unter „Einstellungen“ neu festlegen.'
+              ? 'zu sehen ist alles. Bitte die neueste Fassung der Erweiterung installieren.'
               : 'zu sehen ist alles.'
             : 'zu sehen sind alle Gruppen, Personen vorsichtshalber ohne Namen (außer in Gruppen, die du leitest).'}
           <button type="button" className={styles.nochmal} onClick={onFuerAlleNochmal}>

@@ -80,14 +80,12 @@ describe('Was das Organigramm zeigt – im Speicher der Erweiterung (O7b-7)', ()
       von: ALEX,
       inhalt: { typen: [9] },
     });
-    expect(await ladeSichtbarkeit()).toEqual({ ok: false, grund: 'unlesbar' });
-    // Neu festlegen: erst der Konflikt mit dem Stand von jetzt (lesbar gemacht), damit geht es dann bewusst.
+    expect(await ladeSichtbarkeit()).toEqual({ ok: false, grund: 'unlesbar', version: 1 });
+    // Ohne die Version nichts überschreiben und nichts danebenlegen, mit ihr bewusst ersetzen.
     const neu = { typen: [9], gruppen: [], personen: 'alle' as const };
-    const r = await speichereSichtbarkeit(neu, ALEX, null);
-    expect(r).toMatchObject({ ok: false, grund: 'konflikt', jetzt: { version: 1 } });
-    if (r.ok || !r.jetzt) throw new Error('erwartet: Konflikt mit Stand');
-    expect(r.jetzt.inhalt.gruppen).toEqual([]);
-    expect(await speichereSichtbarkeit(neu, ALEX, r.jetzt.version)).toMatchObject({ ok: true });
+    expect(await speichereSichtbarkeit(neu, ALEX, null)).toEqual({ ok: false, grund: 'unlesbar' });
+    expect(await speichereSichtbarkeit(neu, ALEX, 1)).toMatchObject({ ok: true });
+    expect(sp.s.werte).toHaveLength(1);
     expect(await ladeSichtbarkeit()).toMatchObject({ ok: true, daten: { inhalt: neu } });
   });
 });

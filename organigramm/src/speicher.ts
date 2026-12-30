@@ -27,13 +27,14 @@ export const modulId = () => modulSuche.hole('modul', () => modulSuchen(port, 'D
  * - `keine`: Es gibt keinen Wert (keine Kategorie – noch nie gespeichert oder ChurchTools zeigt sie einem nicht –
  *   oder eine Kategorie ohne Wert),
  * - `unlesbar`: Es GIBT einen Wert, aber `aus` erkennt ihn nicht (andere Fassung, beschädigt). Das ist **nicht**
- *   „keine“: Wer ihn für leer hält und neu anlegt, überschreibt ihn,
+ *   „keine“: Wer ihn für leer hält und neu anlegt, legt einen zweiten daneben. `version` steht dabei, wenn nur der Inhalt nicht zu
+ *   lesen ist – damit lässt er sich bewusst ersetzen; ohne `version` (anderes Format) nicht,
  * - `fehler`: nicht lesbar (abgemeldet, kein Recht, vorübergehend).
  */
 export type KategorieDokument<T> =
   | { art: 'da'; daten: Versioniert<T> }
   | { art: 'keine' }
-  | { art: 'unlesbar' }
+  | { art: 'unlesbar'; version?: number }
   | { art: 'fehler'; grund: SpeicherGrund };
 
 /** Ein Fehler beim Lesen oder Schreiben als Grund – abgemeldet, kein Recht oder vorübergehend. */
@@ -69,14 +70,16 @@ export async function dokumentGenau<T>(
     }
   }
   const inhalt = aus(l.daten.inhalt);
-  return inhalt === null ? { art: 'unlesbar' } : { art: 'da', daten: { ...l.daten, inhalt } };
+  return inhalt === null
+    ? { art: 'unlesbar', version: l.daten.version }
+    : { art: 'da', daten: { ...l.daten, inhalt } };
 }
 
 /** Wie `LeseErgebnis` – dazu `unlesbar`: Es steht etwas da, aber diese Fassung der Erweiterung erkennt es nicht. */
 export type LeseGrund = SpeicherGrund | 'unlesbar';
 export type DokumentErgebnis<T> =
   | { ok: true; daten: Versioniert<T> | null }
-  | { ok: false; grund: LeseGrund };
+  | { ok: false; grund: LeseGrund; version?: number };
 
 /**
  * Ein Dokument frisch lesen, für den Plan und „Was das Organigramm zeigt“. Keine Kategorie (noch nie gespeichert – oder
@@ -91,20 +94,35 @@ export async function dokumentAusKategorie<T>(
   const r = await dokumentGenau(kuerzel, art, aus);
   if (r.art === 'da') return { ok: true, daten: r.daten };
   if (r.art === 'keine') return { ok: true, daten: null };
-  return { ok: false, grund: r.art === 'unlesbar' ? 'unlesbar' : r.grund };
+  if (r.art === 'fehler') return { ok: false, grund: r.grund };
+  return { ok: false, grund: 'unlesbar', version: r.version };
 }
 
+/** Wie `SpeicherErgebnis` – dazu `unlesbar`: Es steht etwas da, das diese Fassung nicht erkennt; nichts geschrieben. */
+export type SpeicherErgebnisGenau<T> =
+  | { ok: true; daten: Versioniert<T> | null }
+  | { ok: false; grund: LeseGrund; jetzt?: Versioniert<T> | null };
+
 /**
- * Was nach einem Konflikt dasteht (`jetzt`), kommt roh aus ChurchTools – durch denselben Leser wie beim Laden, `sonst`, wenn
- * er es nicht erkennt. Die Version bleibt: Damit lässt sich danach bewusst überschreiben.
+ * **„Unlesbar ist nicht keins“ auch beim Schreiben** (30.12.2026): Der gemeinsame Speicher sieht einen Wert in anderem Format gar
+ * nicht – er legte beim ersten Speichern einen zweiten daneben und meldete nach einem Konflikt „nichts mehr da“. Beides
+ * heißt hier `unlesbar`. Wer den Wert bewusst ersetzt, gibt seine Version als `erwartet` mit.
  */
-export function jetztGeprueft<T>(
-  r: SpeicherErgebnis<T>,
+export async function genauSchreiben<T>(
+  kuerzel: string,
+  art: Dokumentart,
   aus: (roh: unknown) => T | null,
-  sonst: T,
-): SpeicherErgebnis<T> {
-  if (r.ok || !r.jetzt) return r;
-  return { ...r, jetzt: { ...r.jetzt, inhalt: aus(r.jetzt.inhalt) ?? sonst } };
+  erwartet: number | null,
+  tun: () => Promise<SpeicherErgebnis<T>>,
+): Promise<SpeicherErgebnisGenau<T>> {
+  const istUnlesbar = async () => (await dokumentGenau(kuerzel, art, aus)).art === 'unlesbar';
+  const unlesbar = { ok: false, grund: 'unlesbar' } as const;
+  if (erwartet === null && (await istUnlesbar())) return unlesbar;
+  const r = await tun();
+  if (r.ok || r.jetzt === undefined) return r;
+  if (r.jetzt === null) return (await istUnlesbar()) ? unlesbar : r;
+  const inhalt = aus(r.jetzt.inhalt);
+  return inhalt === null ? unlesbar : { ...r, jetzt: { ...r.jetzt, inhalt } };
 }
 
 /** Nur für Tests. */

@@ -66,7 +66,7 @@ describe('„Gewollt“-Haken im Speicher der Erweiterung (O10-3)', () => {
         inhalt: { gruppen: 'x' },
       }),
     });
-    expect(await ladeGewollt()).toEqual({ art: 'unlesbar' });
+    expect(await ladeGewollt()).toMatchObject({ art: 'unlesbar' });
   });
 
   it('Lesen: kein Recht, abgemeldet und vorübergehender Fehler bleiben getrennt', async () => {

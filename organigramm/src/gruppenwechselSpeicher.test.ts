@@ -71,7 +71,7 @@ describe('ladeEinrichtung – vier Fälle, die nie ineinander übergehen (O9-5c)
       dataCategoryId: KAT,
       value: dokument({ ...EINRICHTUNG, bereichGruppeId: 'neun' }),
     });
-    expect(await ladeEinrichtung()).toEqual({ art: 'unlesbar' });
+    expect(await ladeEinrichtung()).toMatchObject({ art: 'unlesbar' });
   });
 
   it('andere Fassung oder kein JSON in der Kategorie → unlesbar – NICHT keine', async () => {
@@ -80,9 +80,9 @@ describe('ladeEinrichtung – vier Fälle, die nie ineinander übergehen (O9-5c)
       dataCategoryId: KAT,
       value: dokument(EINRICHTUNG, { ...GW_ART, fassung: GW_ART.fassung + 1 }),
     });
-    expect(await ladeEinrichtung()).toEqual({ art: 'unlesbar' });
+    expect(await ladeEinrichtung()).toMatchObject({ art: 'unlesbar' });
     sp.s.werte[0].value = 'kein json';
-    expect(await ladeEinrichtung()).toEqual({ art: 'unlesbar' });
+    expect(await ladeEinrichtung()).toMatchObject({ art: 'unlesbar' });
   });
 
   it('nicht lesbar (Recht, Netz) → fehler mit Grund – nie keine', async () => {
@@ -107,7 +107,7 @@ describe('dokumentAusKategorie – Plan und „Was das Organigramm zeigt“', ()
     sp.s.werte.push({ id: 1, dataCategoryId: KAT, value: 'kein json' });
     expect(await lesen()).toEqual({ ok: false, grund: 'unlesbar' });
     sp.s.werte[0].value = dokument('anders', SICHT_ART);
-    expect(await lesen()).toEqual({ ok: false, grund: 'unlesbar' });
+    expect(await lesen()).toEqual({ ok: false, grund: 'unlesbar', version: 1 });
   });
 
   it('ein Wert, der passt, kommt mit Version; ein Lesefehler als ok: false mit Grund', async () => {

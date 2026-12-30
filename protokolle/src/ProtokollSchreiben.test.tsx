@@ -936,6 +936,20 @@ describe('Freigeben (S6-1)', () => {
       expect(vertagte()).toEqual([]);
     });
 
+    it('nur der vorbereitete Satz aus der Vorlage: zählt nicht als Notiz', async () => {
+      const satz = { id: 'p3-t', type: 'paragraph', content: 'Neues?', children: [] };
+      E.zusatz.push(satz);
+      const bloecke = [punkt('y', 'Dach'), { ...satz, id: 'y-t' }];
+      const dach = { ...ANDACHT.vorlage, id: 'w', bloecke, einmalig: ['y'] };
+      vi.mocked(VL.ladeVorlagen).mockResolvedValue({
+        kategorie: 5,
+        vorlagen: [{ wert: 2, vorlage: dach }],
+      });
+      zeigeFrei();
+      const d = await oeffnen();
+      expect(await haken(d, /Dach/)).toHaveProperty('checked', false);
+    });
+
     it.each([
       [2, true],
       [1, false],

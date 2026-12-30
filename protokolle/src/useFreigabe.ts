@@ -16,7 +16,7 @@ import type { TreffenStand } from '@shared/protokolle/anwesenheit';
 import { festhaltenFuerFreigabe } from '@shared/protokolle/festePunkte';
 import { freigabeHinweise, type Hinweis, type Wer } from '@shared/protokolle/freigabe';
 import { freigabeBeitrag, type Beitrag } from '@shared/protokolle/beitrag';
-import { kommtJedesMal, type Vorlage } from '@shared/protokolle/vorlagen';
+import { ausVorlage, kommtJedesMal, type Vorlage } from '@shared/protokolle/vorlagen';
 import { malVertagt, ohneNotiz, punktInhalt } from '@shared/protokolle/vertagen';
 import { vertagtVon, vorschlagBlockId, type Vorschlag } from '@shared/protokolle/vorschlaege';
 import type { MitarbeitOrt } from './aufgabenSchreiben';
@@ -113,8 +113,8 @@ export function useFreigabe({
       vorlagen: 'laedt',
       ...mit(null),
     });
-    // Nur, wenn etwas anzubieten sein kann. „Freigeben“ wartet darauf nicht.
-    if (mOrt && ohneNotiz(d, vorschlaege, ort.sitzung).length)
+    // Erst die Vorlagen sagen, welcher Text nur vorbereitet war. „Freigeben“ wartet darauf nicht.
+    if (mOrt)
       ladeVorlagen(ort.modul).then(
         ({ vorlagen }) =>
           setFreigabe((f) => f && { ...f, vorlagen: vorlagen.map((g) => g.vorlage) }),
@@ -146,14 +146,19 @@ export function useFreigabe({
   const vertagenAngebot = (): FreigabeVertagen | null => {
     if (!freigabe || !mOrt) return null;
     const { dokument, vorlagen } = freigabe;
-    const offen = ohneNotiz(dokument, vorschlaege, ort.sitzung);
+    const bekannt = vorlagen === 'laedt' ? null : vorlagen;
     return {
-      laedt: vorlagen === 'laedt' && offen.length > 0,
+      laedt: vorlagen === 'laedt',
       punkte:
         vorlagen === 'laedt'
           ? []
-          : offen
-              .filter((p) => !vorlagen || !kommtJedesMal(vorlagen, p.titel))
+          : ohneNotiz(
+              dokument,
+              vorschlaege,
+              ort.sitzung,
+              (titel, text) => !!bekannt && ausVorlage(bekannt, titel, text),
+            )
+              .filter((p) => !bekannt || !kommtJedesMal(bekannt, p.titel))
               .map((p) => {
                 const davor = vorschlaege.find(
                   (v) => vorschlagBlockId(v) === p.blockId && vertagtVon(v),

@@ -1557,7 +1557,8 @@ nirgends doppelt.
 ### TF-PROT-43 · Freigeben: Punkte ohne Notiz vertagen, „Kommt jedes Mal“ in der Vorlage
 
 **Das brauchst du:** Ein Konto mit **Leitung** und Admin-Rechten und einen Entwurf, in dem ein Punkt leer ist. In der
-**Demo** ist das der Entwurf vom 21.10. mit „Bauvorhaben“ (in der Vorlage „Leitungssitzung“ ausgeschaltet),
+**Demo** ist das der Entwurf vom 21.10. mit „Bauvorhaben“ (in der Vorlage „Leitungssitzung“ ausgeschaltet, darunter
+steht nur der Satz aus der Vorlage – der zählt nicht als Notiz),
 „Schlüsselausgabe“ (nur mitgebrachte Notiz) und „Andacht & Gebet“ (kommt jedes Mal).
 
 **Das muss passieren:** Nur angehakte Punkte werden vertagt; angehakt ist von selbst nichts.

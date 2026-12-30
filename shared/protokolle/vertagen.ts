@@ -150,11 +150,13 @@ export interface OhneNotiz {
 
 /**
  * **Die Tagesordnungspunkte ohne Notiz** dieses Protokolls (`sitzung`) – feste und schon vertagte sind nicht dabei.
+ * `vorbereitet` sagt, ob ein Absatz wörtlich aus einer Vorlage kommt (`ausVorlage`) – der ist keine Notiz.
  */
 export function ohneNotiz(
   dokument: readonly Block[],
   vorschlaege: readonly Vorschlag[],
   sitzung: string,
+  vorbereitet: (titel: string, text: string) => boolean = () => false,
 ): OhneNotiz[] {
   const vertagt = vertagtePunkte(vorschlaege, sitzung);
   const texte = new Map(vorschlaege.map((v) => [`${vorschlagBlockId(v)}-text`, v.text]));
@@ -172,7 +174,8 @@ export function ohneNotiz(
         b.type === 'divider' ||
         (punktEbene(b) ?? 0) > 0 ||
         VERMERK.test(b.id) ||
-        (texte.has(b.id) && texte.get(b.id)!.trim() === text);
+        (texte.has(b.id) && texte.get(b.id)!.trim() === text) ||
+        (b.type === 'paragraph' && vorbereitet(titel, text));
       if (!keine) {
         if (MITGEBRACHT.test(b.id)) mitgebracht = true;
         else notiz = true;

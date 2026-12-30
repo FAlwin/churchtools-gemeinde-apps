@@ -199,6 +199,17 @@ export function kommtJedesMal(vorlagen: readonly Vorlage[], titel: string): bool
   );
 }
 
+/** **Steht dieser Absatz wörtlich so in einer Vorlage unter diesem Punkt?** Vorbereiteter Text ist keine Notiz. */
+export function ausVorlage(vorlagen: readonly Vorlage[], titel: string, absatz: string): boolean {
+  const t = vergleichbar(titel);
+  const a = absatz.trim();
+  return vorlagen.some((v) =>
+    alsFormular(v).punkte.some(
+      (p) => vergleichbar(p.titel) === t && p.text.split('\n').some((z) => z.trim() === a),
+    ),
+  );
+}
+
 /**
  * Vorlage → Formular. Jede Überschrift (Ebene 1) beginnt einen Punkt, Absätze darunter werden sein Text (eine Zeile
  * je Absatz), ein Verweis macht ihn zum festen Punkt. Feste Aufgaben werden gesammelt, egal unter welchem Punkt sie

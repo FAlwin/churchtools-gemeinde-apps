@@ -151,6 +151,8 @@ function protokollWerte(
     ...(
       [
         ['d-bau', 'heading', 'Bauvorhaben'],
+        // Wörtlich aus der Vorlage – zählt nicht als Notiz.
+        ['d-bau-text', 'paragraph', 'Was gibt es Neues von der Baustelle?'],
         ['vorschlag-demo-alt', 'heading', 'Schlüsselausgabe'],
         ['vorschlag-demo-alt-notiz-1', 'paragraph', 'Die neue Liste liegt im Büro.'],
       ] as const
@@ -1173,6 +1175,12 @@ const mitEinmaligem = (v: Vorlage): Vorlage => ({
       type: 'heading',
       props: { level: 1 },
       content: [{ type: 'text', text: 'Bauvorhaben', styles: {} }],
+      children: [],
+    },
+    {
+      id: 'l-bau-text',
+      type: 'paragraph',
+      content: [{ type: 'text', text: 'Was gibt es Neues von der Baustelle?', styles: {} }],
       children: [],
     },
   ],

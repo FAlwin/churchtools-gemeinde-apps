@@ -1,15 +1,16 @@
 /**
- * Die Werkzeuge des Liedblatts (Aussehen, Tempo, Zoom, Notizen von …, Anmerken) – Name und Regel an
+ * Die Werkzeuge des Liedblatts (Aussehen, Tempo, Anhören, Zoom, Notizen von …, Anmerken) – Name und Regel an
  * EINER Stelle. Eigene Datei, weil `BlattKopf` als Komponenten-Datei nichts anderes exportieren soll
  * (Vites Fast Refresh, Lint-Regel `react-refresh/only-export-components`).
  */
 
 /** Die Werkzeuge des Liedblatts. */
-export type WerkzeugId = 'aussehen' | 'tempo' | 'zoom' | 'team' | 'anmerken';
+export type WerkzeugId = 'aussehen' | 'tempo' | 'anhoeren' | 'zoom' | 'team' | 'anmerken';
 
 export const WERKZEUG_NAME: Record<WerkzeugId, string> = {
   aussehen: 'Aussehen',
   tempo: 'Tempo',
+  anhoeren: 'Anhören',
   zoom: 'Zoom zurücksetzen',
   team: 'Notizen von …',
   anmerken: 'Anmerken',
@@ -21,7 +22,8 @@ export const WERKZEUG_NAME: Record<WerkzeugId, string> = {
  * Ein Dokument statt Akkorden kennt weder Aussehen noch Team-Notizen; beim Ansehen fremder Notizen
  * gibt es nur den Weg zurück; „Zoom zurücksetzen" nur, wenn reingezoomt ist.
  *
- * **Reihenfolge** (28.12.2026): Zoom ganz vorn, dann Aussehen und Tempo, dann Anmerken. „Notizen von …“ ist nur noch
+ * **Reihenfolge** (28.12.2026): Zoom ganz vorn, dann Aussehen, Tempo und (nur mit Aufnahmen, 30.12.2026)
+ * Anhören, dann Anmerken. „Notizen von …“ ist nur noch
  * beim Ansehen ein eigener Knopf („Eigene“) – sonst liegt es hinter „Anmerken“ (`hatNotizenWahl`).
  */
 export function verfuegbareWerkzeuge(b: {
@@ -29,12 +31,15 @@ export function verfuegbareWerkzeuge(b: {
   ansehen: boolean;
   gezoomt: boolean;
   teamNotizen: boolean;
+  /** Hat das Lied Links zu Aufnahmen? Ohne gibt es den Knopf nicht. */
+  aufnahmen: boolean;
 }): WerkzeugId[] {
   const ids: WerkzeugId[] = [];
   if (b.gezoomt) ids.push('zoom');
   if (!b.zeigtDokument && !b.ansehen) ids.push('aussehen');
   // Tempo bewusst auch ohne gepflegtes Tempo (#145): Genau dann will man eins antippen.
   if (!b.ansehen) ids.push('tempo');
+  if (!b.ansehen && b.aufnahmen) ids.push('anhoeren');
   if (b.ansehen && hatNotizenWahl(b)) ids.push('team');
   if (!b.ansehen) ids.push('anmerken');
   return ids;
@@ -52,6 +57,7 @@ export function hatNotizenWahl(b: { zeigtDokument: boolean; teamNotizen: boolean
 export const WERKZEUG_KURZ: Record<WerkzeugId, string> = {
   aussehen: 'Aussehen',
   tempo: 'Tempo',
+  anhoeren: 'Anhören',
   zoom: 'Zoom',
   team: 'Notizen',
   anmerken: 'Anmerken',

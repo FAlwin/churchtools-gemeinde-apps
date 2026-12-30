@@ -40,18 +40,26 @@ function song(
 }
 
 const SONGS: SetlistSong[] = [
-  song(
-    999001,
-    'Großer Gott wir loben dich',
-    'G',
-    `{title: Großer Gott wir loben dich}
+  {
+    ...song(
+      999001,
+      'Großer Gott wir loben dich',
+      'G',
+      `{title: Großer Gott wir loben dich}
 {comment: Vers 1}
 [G]Großer Gott, wir [D]loben dich,
 [Em]Herr, wir [C]preisen deine [G]Stärke.
 {comment: Refrain}
 [C]Halleluja, [G]singt dem Herrn,
 [D]preist ihn, alle [Em]Welt.`,
-  ),
+    ),
+    // „Anhören“: ausgedachte Adressen – hier führt nichts zu einem echten Dienst.
+    links: [
+      { dienst: 'spotify', name: 'Spotify', url: 'https://example.org/spotify' },
+      { dienst: 'youtube', name: 'Mitschnitt vom Chor', url: 'https://example.org/youtube' },
+      { dienst: 'link', name: 'Klavierbegleitung zum Üben', url: 'https://example.org/klavier' },
+    ],
+  },
   song(
     999002,
     'Welch ein Freund ist unser Jesus',

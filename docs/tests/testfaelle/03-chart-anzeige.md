@@ -1336,3 +1336,28 @@ schließt es nur, wenn etwas anderes aufgeht oder ein Kürzel zum Teil springt.
 - **Historie:** 28.12.2026 (Muster Pages/Keynote) – das Menü war nach jeder Auswahl weg
 
 </details>
+
+### TF-CHART-38 · Anhören: Links zu den Aufnahmen
+
+**Das brauchst du:** ein Lied, an dessen Arrangement in ChurchTools Links stehen (z. B. Spotify, YouTube und eine andere Seite), und
+eins ohne Links. iPad und Handy.
+
+**Das muss passieren:** Der Knopf steht nur bei dem Lied mit Links. Ein Tipp auf eine Zeile öffnet die Aufnahme außerhalb der App.
+
+1. Lied mit Links öffnen → in der Leiste steht **Anhören** (Kopfhörer). Zum Lied ohne Links blättern → der Knopf ist weg.
+2. **Anhören** antippen → ein Fenster hängt unter dem Knopf und nennt je Aufnahme den Namen und wo sie sich öffnet. Am Handy
+   quer und hochkant ist alles zu lesen.
+3. Eine Zeile antippen → die Aufnahme öffnet in einem neuen Tab bzw. in der App des Anbieters. Zurück in der Musik-App steht
+   das Liedblatt noch da.
+4. Tipp daneben und Escape (Tastatur) schließen das Fenster.
+5. Dasselbe in der Erweiterung (ChurchTools im Browser und in der ChurchTools-App).
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `client/src/components/AnhoerenFenster.tsx`, `client/src/utils/anhoeren.ts`, `client/src/components/BlattKopf.tsx`, `client/src/utils/werkzeuge.ts`, `shared/ct/arrangementLinks.ts`
+- **Automatisiert:** weitgehend – `anhoeren.test.ts`, `AnhoerenFenster.test.tsx`, `BlattKopf.test.tsx`, `arrangementLinks.test.ts`.
+  Von Hand bleiben ein echter Link aus ChurchTools und das Öffnen in der App des Anbieters.
+- **Historie:** 30.12.2026 (Entwurf „Audio je Lied“, Stufe a)
+
+</details>

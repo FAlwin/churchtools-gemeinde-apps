@@ -57,6 +57,7 @@ export type IconName =
   | 'hilfe'
   | 'minus'
   | 'metronome'
+  | 'kopfhoerer'
   | 'tap'
   | 'play'
   | 'pause'
@@ -781,6 +782,13 @@ export function Icon({ name, size = 22, stroke = 2, style, className }: IconProp
     // Metronom statt Viertelnote (#145): Das ♩ ist die richtige Schreibweise für eine Tempo-ANGABE,
     // sagt als Knopf aber nicht, dass dahinter etwas zum Mitlaufen steckt. Gehäuse, Standfuß,
     // Pendel und Gewicht – vier Striche, die jeder Musiker sofort liest.
+    // „Anhören“ im Liedblatt (30.12.2026). Zeichnung „headphones“ aus Lucide (lucide.dev), Lizenz ISC: `LUCIDE-LICENSE.txt`.
+    case 'kopfhoerer':
+      return (
+        <svg {...p}>
+          <path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3" />
+        </svg>
+      );
     case 'metronome':
       return (
         <svg {...p}>

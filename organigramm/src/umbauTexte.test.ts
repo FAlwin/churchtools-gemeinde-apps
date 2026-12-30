@@ -31,6 +31,8 @@ describe('schrittText – umhängen', () => {
   it('nennt jede Obergruppe, von der gelöst wird', () => {
     expect(text([7])).toBe('von „Technik“ nach „Gottesdienst“');
     expect(text([7, 8])).toBe('von „Technik“ und „Medien“ nach „Gottesdienst“');
+    // Schon auch unter dem Ziel: Dort bleibt sie, gelöst wird nur von Technik.
+    expect(text([7, 10])).toBe('von „Technik“ nach „Gottesdienst“');
     expect(text([])).toBe('von eigener Bereich nach „Gottesdienst“');
   });
 

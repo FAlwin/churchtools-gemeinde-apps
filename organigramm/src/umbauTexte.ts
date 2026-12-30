@@ -66,10 +66,10 @@ export function schrittText(
           `${typName(s.typId)} · ${s.eltern === null ? 'als eigener Bereich' : `unter ${ort(s.eltern)}`}`,
       };
     case 'um': {
+      // Hängt sie schon (auch) unter dem Ziel, bleibt sie dort – gelöst wird nur von den anderen.
+      const weg = s.vorher.filter((v) => v !== s.eltern);
       const von =
-        s.vorher.length === 0
-          ? 'eigener Bereich'
-          : listeAuf(s.vorher.map((v) => `„${heuteName(v)}“`));
+        weg.length === 0 ? 'eigener Bereich' : listeAuf(weg.map((v) => `„${heuteName(v)}“`));
       return {
         titel: `„${heuteName(s.id)}“ umhängen`,
         wo: warten ?? `von ${von} nach ${ort(s.eltern)}${s.verborgen ? VERBORGEN : ''}`,

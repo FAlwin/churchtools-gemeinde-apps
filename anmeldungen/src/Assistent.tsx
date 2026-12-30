@@ -7,13 +7,14 @@ import { ladeRollen } from '@ui/einrichtung/traeger';
 import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import { RollenWahl, StatusWahl } from '@ui/einrichtung/ZugriffWahl';
 import { Sheet } from '@ui/fenster/Sheet';
-import { EINRICHTUNG_KATEGORIEN, zieleAus, type Auswahl } from '@shared/anmeldung/einrichtungSoll';
+import { zieleAus, type Auswahl } from '@shared/anmeldung/einrichtungSoll';
 import { zielName, type GruppenWahl, type RollenJe } from '@shared/ct/einrichtungAuswahl';
 import { zielSchluessel } from '@shared/ct/gruppenart';
 import { anmeldenVorschlag } from '@shared/anmeldung/anmeldenSoll';
 import { mitVorschlag, teamGewaehlt, type TeamZeile } from '@shared/anmeldung/teamSoll';
 import { vorgabenVollstaendig, type NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import {
+  alleAblagen,
   allePunkte,
   einrichten,
   ladeStand,
@@ -231,14 +232,17 @@ function Fragen({
       schritte={schritt === null ? [] : fragen}
       startSchritt={schritt ?? 0}
       punkte={punkte}
-      ablagen={EINRICHTUNG_KATEGORIEN}
+      ablagen={alleAblagen(daten)}
       pruefen={(p, lauf) => pruefen(p, daten.auswahl.weggelassen, lauf)}
       ausfuehren={(p, abgewaehlt, fertig, vollstaendig, lauf) =>
         einrichten({
           auswahl,
           punkte: p,
           abgewaehlt,
-          bekannt: daten.traeger === null ? null : punkte.map((x) => x.id),
+          bekannt:
+            daten.traeger === null || daten.nachweise.art === 'unklar'
+              ? null
+              : punkte.map((x) => x.id),
           merken: schritt !== null || daten.gespeichert,
           vollstaendig,
           onFertig: fertig,

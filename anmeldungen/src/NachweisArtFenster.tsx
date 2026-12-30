@@ -320,8 +320,9 @@ export function NachweisArtFenster({
           setzt die Rechte der Leiter-Rolle (dazu „Anmeldungen sehen“, damit die Vertrauenspersonen
           in die Erweiterung kommen) und an der Teilnehmer-Rolle „Gruppeninfos sehen“ (damit sie
           ihren Antrag unter „Meine Gruppen“ finden – sie sehen dann die Gruppe und die Namen der
-          anderen Mitglieder, aber keine Angaben oder Ergebnisse). Das darf nur, wer „Berechtigungen
-          verwalten“ hat – sonst sagt dir das Fenster, wer es tun muss.
+          anderen Mitglieder, aber keine Angaben oder Ergebnisse). Alle, die „Anmeldungen sehen“
+          haben, dürfen danach lesen, wessen Nachweis gültig ist, aber kein Ergebnis. Das darf nur,
+          wer „Berechtigungen verwalten“ hat – sonst sagt dir das Fenster, wer es tun muss.
         </p>
       )}
 

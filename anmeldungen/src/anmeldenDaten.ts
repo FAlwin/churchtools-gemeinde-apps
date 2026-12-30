@@ -24,7 +24,7 @@ import { anmeldungsArt, ladeFuerWenStammdaten } from './einrichten';
 import { einladungEinrichten, einladungLesen, type EinladungLage } from './einladung';
 
 /** Abgemeldet bleibt abgemeldet; alles andere heißt „nicht lesbar“. */
-async function oderUnlesbar<T, U>(lesen: () => Promise<T>, unlesbar: U): Promise<T | U> {
+export async function oderUnlesbar<T, U>(lesen: () => Promise<T>, unlesbar: U): Promise<T | U> {
   try {
     return await lesen();
   } catch (e) {

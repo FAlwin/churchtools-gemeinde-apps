@@ -251,6 +251,10 @@ export function App() {
           filter={ansicht.filter}
           onFilter={nachweiseOeffnen}
           onZurueck={zurUebersicht}
+          onEinrichtung={() => {
+            setEinstellungen('pruefung');
+            zurUebersicht();
+          }}
           onGeaendert={setAenderung}
         />
       </ErweiterungsRahmen>

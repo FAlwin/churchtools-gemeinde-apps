@@ -18,6 +18,10 @@ export const absageText = (b: Absage) =>
       : 'vom Team entfernt'
   }`;
 
+/** Für Mitarbeiter: Anmeldungen bearbeiten ja, die Grenze nein (`darfBearbeiten`, `darfEinrichten`). */
+export const NUR_LEITUNG_HEBT_AN =
+  'Die Grenze anheben kann nur die Leitung der Veranstaltung. Bitte sie darum.';
+
 /**
  * Solange aus einer Anmeldung jemand nur angefragt hat, gäbe es für Nachrücken, Absagen, „Person dazu“ und Zurückholen keinen
  * verlässlichen Betrag – darum erst die Anfrage entscheiden (H3).

@@ -328,6 +328,22 @@ describe('Grenzfälle', () => {
     expect([mitPlatz(), ct.max]).toEqual([2, 2]);
   });
 
+  it('Sperrzahl im Weg, inzwischen erst gesetzt: Mitarbeiter bekommen einen Satz, niemand wird eingetragen oder angelegt', async () => {
+    // Eine Anmeldung mit zwei Personen, höchstens fünf; in ChurchTools steht noch die Sperrzahl 1.
+    laden(mitglieder('AAAAAA', [true, true], 10), 1, { anmeldungen: 5, personen: null });
+    const eintragen = vonHand(false, true);
+    ct.darf = false;
+    await expect(eintragen()).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringMatching(/niemanden direkt auf.*Es ist niemand dazugekommen/) as string,
+    });
+    expect([ct.log, gruppe.has(PAUL)]).toEqual([[], false]);
+    // Mit Recht geht sie kurz auf und danach wieder auf den richtigen Wert.
+    ct.darf = true;
+    await vonHand(false, true)();
+    expect(ct.log.slice(0, 2)).toEqual(['max:3', `rein:${PAUL}`]);
+  });
+
   it('Von Hand ohne Ja mit Warteliste: wartet, die Grenze bleibt', async () => {
     laden(voll(), 2);
     await vonHand(false, true)();

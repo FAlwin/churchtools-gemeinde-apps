@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
+import { ApiError } from '@ui/ct/fehler';
 import * as E from './einrichten';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { betragAendern, betragWiederherstellen, zahlungSpeichern } from './zahlung';
@@ -78,6 +79,20 @@ describe('zahlungSpeichern', () => {
     await zahlungSpeichern(165, 129, { bezahlt: true, am: '2026-10-19', zahlart: 'PayPal' });
     expect(ei.systemfelderNachziehen).toHaveBeenCalledWith(165);
     expect(felder.get(520)).toBe('PayPal');
+  });
+
+  it('… darf man keine Felder anlegen (Mitarbeiter, 403): ein klarer Satz, nichts gespeichert; 502 bleibt 502', async () => {
+    ei.einstellungenVon.mockResolvedValue(einstellungen(false));
+    const zahlen = () =>
+      zahlungSpeichern(165, 129, { bezahlt: true, am: '2026-10-19', zahlart: 'Bar' });
+    ei.systemfelderNachziehen.mockRejectedValue(new ApiError(403, 'Forbidden'));
+    await expect(zahlen()).rejects.toMatchObject({
+      status: 403,
+      message: expect.stringMatching(/jemand aus der Leitung/) as string,
+    });
+    expect(felder.get(516)).toBe('0');
+    ei.systemfelderNachziehen.mockRejectedValue(new ApiError(502, 'weg'));
+    await expect(zahlen()).rejects.toMatchObject({ status: 502, message: 'weg' });
   });
 });
 

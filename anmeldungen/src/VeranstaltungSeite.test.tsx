@@ -43,6 +43,8 @@ vi.mock('./einrichten', async (original) => {
     einstellungenVon: vi.fn(),
     anmeldungVon: vi.fn(),
     darfVeranstaltungEinrichten: vi.fn(),
+    darfAnmeldungenBearbeiten: vi.fn(),
+    bestaetigungLautGruppe: vi.fn().mockResolvedValue(false),
     darfAblaeufeEinrichten: vi.fn(),
     darfEinladen: vi.fn().mockResolvedValue(false),
     gemeindeLogo: vi.fn().mockResolvedValue(null),
@@ -190,6 +192,7 @@ function stelle(
   m.einstellungenVon.mockResolvedValue({ ...neueEinstellungen('einfach'), ...einstellungen });
   m.anmeldungVon.mockResolvedValue({ maxPlaetze: null, warteliste: false, ab: null, bis: null });
   m.darfVeranstaltungEinrichten.mockResolvedValue(darf);
+  m.darfAnmeldungenBearbeiten.mockResolvedValue(darf);
   m.aendereEinstellungen.mockResolvedValue(neueEinstellungen('einfach'));
   m.kalenderListe.mockResolvedValue([
     { id: 2, name: 'Gottesdienst', schreiben: false },
@@ -402,6 +405,23 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     expect(await screen.findByText(/Einrichten und freigeben kann die Leitung/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Freigeben' })).toBeNull();
+  });
+
+  it('Mitarbeiter: kein Einrichten, aber der Hinweis sagt, was geht', async () => {
+    stelle(false);
+    m.darfAnmeldungenBearbeiten.mockResolvedValue(true);
+    zeigen();
+    expect(await screen.findByText(/Du kannst die Anmeldungen bearbeiten\./)).toBeTruthy();
+    expect(screen.queryByText(/Du kannst alles ansehen/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Bearbeiten' })).toBeNull();
+  });
+
+  it('das Recht zum Bearbeiten lässt sich gerade nicht lesen: Fehler mit „Nochmal“, nie still „darf nicht“', async () => {
+    stelle(true);
+    m.darfAnmeldungenBearbeiten.mockRejectedValueOnce(new ApiError(502, 'weg'));
+    zeigen();
+    expect(await screen.findByText(/ChurchTools antwortet gerade nicht/)).toBeTruthy();
+    expect(screen.queryByText(/Einrichten und freigeben kann/)).toBeNull();
   });
 
   it('A6-5b: mit Recht wird die Belegung der Auswahl beim Öffnen nachgezogen, ohne Recht nicht', async () => {
@@ -1575,6 +1595,35 @@ describe('Reiter Anmeldungen (A7-2)', () => {
     // Das Fenster bleibt dabei offen.
     expect(screen.getByText(/Für die ganze Anmeldung/)).toBeTruthy();
   });
+});
+
+describe('Reiter Anmeldungen als Mitarbeiter', () => {
+  const oeffnen = async () => {
+    stelle(false, 1, eListe());
+    m.darfAnmeldungenBearbeiten.mockResolvedValue(true);
+    mg.ladeMitglieder.mockResolvedValue({
+      ...standListe(mitgliederListe('AAAAAA', [true, false], 10)),
+      verlaufGekuerzt: false,
+    });
+    np.nachpruefungAus.mockReturnValue(PRUEF_OK);
+    zeigen(undefined, 'anmeldungen');
+    fireEvent.click(await screen.findByRole('button', { name: /Maria Beispiel/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nachrücken lassen' }));
+  };
+
+  it.each([
+    [true, /ChurchTools schickt Lena die Bestätigung mit Betrag/],
+    [false, /ChurchTools schickt nur „Deine Anmeldung war erfolgreich“/],
+  ])(
+    'Abläufe nicht lesbar: Die Einstellung der Gruppe sagt, ob ChurchTools die Bestätigung schickt (%s)',
+    async (aus, satz) => {
+      ab.ablaeufeLesen.mockRejectedValue(new ApiError(403, 'Forbidden'));
+      m.bestaetigungLautGruppe.mockResolvedValue(aus);
+      await oeffnen();
+      await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(satz));
+      ab.ablaeufeLesen.mockReset();
+    },
+  );
 });
 
 describe('QR-Code und Aushang (A8-4)', () => {

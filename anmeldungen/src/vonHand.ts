@@ -14,16 +14,10 @@
 import { ctAnfrage, ctDaten } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import type { HandPlatz } from '@shared/anmeldung/vonHand';
-import {
-  NichtUebernommen,
-  anmeldungVon,
-  neuePersonVorgaben,
-  setzeMaxMembers,
-  teilnehmerRolle,
-} from './einrichten';
+import { NichtUebernommen, neuePersonVorgaben, teilnehmerRolle } from './einrichten';
 import type { Begrenzung } from '@shared/anmeldung/begrenzung';
 import { mitNachziehen } from './begrenzungNachziehen';
-import { platzSchaffen, type PlatzDa } from './grenzeAnheben';
+import { platzSchaffen, sperreOeffnen, type PlatzDa } from './grenzeAnheben';
 import type { NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import { angemeldeteId } from '@ui/ct/ich';
 import { personenRoh } from './mitglieder';
@@ -125,6 +119,12 @@ export async function personAnlegen(
             ?.duplicatePersonId
         : undefined;
     if (doppelt !== undefined && doppelt !== null) throw new GibtEsSchon(Number(doppelt) || null);
+    // Das Recht dafür kommt nicht vom Team – Mitarbeiter haben es oft nicht.
+    if (x instanceof ApiError && x.status === 403)
+      throw new ApiError(
+        403,
+        'Neue Personen darfst du in ChurchTools nicht anlegen. Bitte jemanden mit diesem Recht darum. Danach findest du die Person hier in der Suche.',
+      );
     throw x;
   }
   if (typeof id !== 'number') throw new NichtUebernommen('die neue Person');
@@ -275,6 +275,12 @@ async function personFuer(id: number, plan: VonHandPlan, heute: string): Promise
     await ctAnfrage(`/persons/${personId}`, {
       method: 'PATCH',
       body: JSON.stringify({ birthday: geburtstagNachtragen }),
+    }).catch((x: unknown) => {
+      if (!(x instanceof ApiError && x.status === 403)) throw x;
+      throw new ApiError(
+        403,
+        'In ChurchTools fehlt bei dieser Person das Geburtsdatum, und du darfst es dort nicht eintragen. Bitte jemanden mit diesem Recht darum. Es ist noch niemand angemeldet.',
+      );
     });
     const [p] = await personenRoh([personId]);
     if (p?.birthday?.slice(0, 10) !== geburtstagNachtragen)
@@ -289,14 +295,12 @@ async function eintragen(
   heute: string,
   da: PlatzDa | null,
 ): Promise<VonHandErgebnis> {
-  const personId = await personFuer(id, plan, heute);
-  const rolle = await teilnehmerRolle(id);
   // G3: In ChurchTools steht bei „höchstens … Anmeldungen“ nur die Sperrzahl. Für den Eintrag muss dort ein Platz sein;
   // `mitNachziehen` setzt danach wieder die richtige.
-  if (plan.begrenzung && da?.belegt != null) {
-    const { maxPlaetze } = await anmeldungVon(id);
-    if (maxPlaetze !== null && maxPlaetze <= da.belegt) await setzeMaxMembers(id, da.belegt + 1);
-  }
+  const oeffnen = plan.begrenzung && da?.belegt != null ? await sperreOeffnen(id, da.belegt) : null;
+  const personId = await personFuer(id, plan, heute);
+  const rolle = await teilnehmerRolle(id);
+  await oeffnen?.();
 
   const wartet = plan.platz.status === 'waiting';
   // Über den Link abgesagt, in ChurchTools aber erst zum Löschen vorgemerkt (H3): ganz entfernen, sonst lehnt es ab.

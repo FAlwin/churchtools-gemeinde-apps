@@ -8,6 +8,7 @@ import { wertGleich, type CtFeldwert } from '@shared/anmeldung/feldwert';
 import { euroText } from '@shared/anmeldung/preis';
 import { aufschluesselungMitHand } from '@shared/anmeldung/zahlung';
 import { NichtUebernommen, einstellungenVon, systemfelderNachziehen } from './einrichten';
+import { ApiError } from '@ui/ct/fehler';
 import { mitgliedAendern, mitgliedLesen } from '@ui/ct/mitglieder';
 
 interface MitgliedFelder {
@@ -43,7 +44,14 @@ export async function zahlungSpeichern(
     e.ctFelder.bezahltAm === undefined ||
     (z.zahlart && e.ctFelder.zahlart === undefined)
   )
-    e = await systemfelderNachziehen(id);
+    e = await systemfelderNachziehen(id).catch((x: unknown) => {
+      // Felder anlegen darf nur, wer einrichten darf – Mitarbeiter bekommen 403 (gemessen A2).
+      if (!(x instanceof ApiError && x.status === 403)) throw x;
+      throw new ApiError(
+        403,
+        'In dieser älteren Veranstaltung fehlt noch ein Feld für die Zahlung. Es entsteht, sobald jemand aus der Leitung hier zum ersten Mal „bezahlt“ einträgt. Es ist nichts gespeichert.',
+      );
+    });
   const { bezahlt, bezahltAm, zahlart } = e.ctFelder;
   if (bezahlt === undefined || bezahltAm === undefined)
     throw new NichtUebernommen('das Feld „Bezahlt“');

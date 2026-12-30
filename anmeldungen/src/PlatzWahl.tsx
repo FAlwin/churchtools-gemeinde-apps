@@ -5,6 +5,7 @@ import { Segment } from '@ui/bedienung/Segment';
 import { anhebungFrage, lageNach, vollText } from '@shared/anmeldung/begrenzung';
 import type { HandLage, HandPlatz } from '@shared/anmeldung/vonHand';
 import { anzahlText } from './anzeige';
+import { NUR_LEITUNG_HEBT_AN } from './anmeldungText';
 import a from './AnmeldungenReiter.module.scss';
 import k from './Baukasten.module.scss';
 
@@ -46,7 +47,22 @@ export function PlatzWahl({
           {lage.wartende > 0 && ` · ${lage.wartende} ${lage.wartende === 1 ? 'wartet' : 'warten'}`}
         </span>
       </p>
-      {platz.anheben ? (
+      {platz.nurLeitung ? (
+        <div className={a.hinweisBlau}>
+          <p className={a.platzFrage}>
+            {platz.nurLeitung === 'grenze' && platz.anheben
+              ? `${vollText(l, platz.anheben)} ${NUR_LEITUNG_HEBT_AN}`
+              : 'ChurchTools nimmt hier gerade niemanden direkt auf, obwohl ein Platz frei ist.'}
+          </p>
+          <p className={a.platzOhne}>
+            {platz.gesperrt
+              ? `Es gibt keine Warteliste. Darum kann ${vor} jetzt nicht dazukommen.${platz.nurLeitung === 'sperre' ? ' Bitte die Leitung der Veranstaltung darum.' : ''}`
+              : platz.nurLeitung === 'sperre'
+                ? `${vor} kommt zuerst auf die Warteliste. Von dort kannst du ${vor} gleich nachrücken lassen.`
+                : `${vor} kommt auf die Warteliste.`}
+          </p>
+        </div>
+      ) : platz.anheben ? (
         <div className={a.hinweisBlau}>
           <p className={a.platzFrage}>
             {vollText(l, platz.anheben)} <b>{anhebungFrage(l, platz.anheben)}</b>

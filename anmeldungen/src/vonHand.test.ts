@@ -62,6 +62,8 @@ let andererStatus: string | null;
 let putFehler: ApiError | null;
 /** Eine Person mit diesem Namen gibt es schon (Nummer). */
 let doppelt: number | null;
+/** Kein Recht, Personen anzulegen oder zu ändern (403). */
+let personFehler: ApiError | null;
 const anfragen: { pfad: string; method: string; body: Record<string, unknown> }[] = [];
 
 beforeEach(() => {
@@ -71,6 +73,7 @@ beforeEach(() => {
   andererStatus = null;
   putFehler = null;
   doppelt = null;
+  personFehler = null;
   adresseOhneRecht = false;
   adresseFehler = null;
   anfragen.length = 0;
@@ -105,6 +108,7 @@ beforeEach(() => {
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
     anfragen.push({ pfad, method, body });
     if (pfad.startsWith('/persons') && method === 'POST') {
+      if (personFehler) throw personFehler;
       if (doppelt !== null && !pfad.includes('force=true'))
         throw new ApiError(400, 'Es gibt bereits eine Person mit diesem Namen.', {
           args: { duplicatePersonId: doppelt },
@@ -118,6 +122,7 @@ beforeEach(() => {
     }
     if (pfad.startsWith('/persons/') && method === 'PATCH') {
       const p = personen.get(Number(pfad.split('/')[2]))!;
+      if ('birthday' in body && personFehler) throw personFehler;
       if ('birthday' in body) p.birthday = body.birthday as string;
       if ('street' in body || 'zip' in body || 'city' in body) {
         if (adresseFehler) throw adresseFehler;
@@ -162,6 +167,7 @@ const PLATZ: HandPlatz = {
   ja: false,
   wuerdeWarten: false,
   gesperrt: false,
+  nurLeitung: null,
 };
 const plan = (mehr: Partial<VonHandPlan> = {}): VonHandPlan => ({
   person: { art: 'da', personId: HANNA, geburtstagNachtragen: null },
@@ -241,6 +247,22 @@ describe('vorhandene Person', () => {
   });
 });
 
+describe('Geburtsdatum ohne Recht an der Person', () => {
+  it('403 → sagt es, niemand ist angemeldet; 502 bleibt 502', async () => {
+    const versuch = () =>
+      vonHandAnmelden(
+        GRUPPE,
+        plan({ person: { art: 'da', personId: HANNA, geburtstagNachtragen: '2018-03-04' } }),
+        HEUTE,
+      );
+    personFehler = new ApiError(403, 'Forbidden');
+    await expect(versuch()).rejects.toThrow(/fehlt bei dieser Person das Geburtsdatum/);
+    personFehler = new ApiError(502, 'weg');
+    await expect(versuch()).rejects.toThrow('weg');
+    expect(gruppe.has(HANNA)).toBe(false);
+  });
+});
+
 describe('nichts bleibt halb stehen', () => {
   it('anderer Status übernommen → wieder heraus, Grenze zurück, „nicht übernommen“', async () => {
     andererStatus = 'waiting';
@@ -302,6 +324,15 @@ describe('neue Person', () => {
     expect(gruppe.size).toBe(0);
     await vonHandAnmelden(GRUPPE, plan({ person: neu(true) }), HEUTE);
     expect(anfragen.filter((a) => a.method === 'POST').at(-1)!.pfad).toBe('/persons?force=true');
+  });
+
+  it('kein Recht, Personen anzulegen (403) → sagt, wer hilft; 502 bleibt 502', async () => {
+    personFehler = new ApiError(403, 'Forbidden');
+    const versuch = () => vonHandAnmelden(GRUPPE, plan({ person: neu() }), HEUTE);
+    await expect(versuch()).rejects.toThrow(/Neue Personen darfst du .* nicht anlegen/);
+    personFehler = new ApiError(502, 'weg');
+    await expect(versuch()).rejects.toThrow('weg');
+    expect(gruppe.size).toBe(0);
   });
 
   it('ohne Vorgaben für neue Personen → Hinweis, nichts angelegt', async () => {

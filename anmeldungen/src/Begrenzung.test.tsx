@@ -284,6 +284,57 @@ describe('Anmelden von Hand', () => {
     expect(handPlatz(lage(20, 58), false, false)).toMatchObject({ status: 'active' });
   });
 
+  describe('Mitarbeiter ohne das Recht, die Grenze zu ändern', () => {
+    const ohne = (l: HandLage): HandLage => ({ ...l, darfAnheben: false });
+    const text = (l: HandLage, neu = true) => {
+      cleanup();
+      const platz = handPlatz(l, true, neu);
+      render(<PlatzWahl lage={l} platz={platz} onJa={() => {}} vor="Paul" betrag={null} />);
+      return document.body.textContent;
+    };
+
+    it('voll: auch mit „Ja“ nur auf die Warteliste, ohne Warteliste gar nicht – und wer anheben kann', () => {
+      expect(handPlatz(ohne(lage(20, 58)), true)).toMatchObject({
+        status: 'waiting',
+        ja: false,
+        nurLeitung: 'grenze',
+        gesperrt: false,
+      });
+      expect(handPlatz(ohne(lage(20, 58, false)), true)).toMatchObject({ gesperrt: true });
+      expect(text(ohne(lage(20, 58)))).toMatch(
+        /Es ist voll \(20 von 20 Anmeldungen\)\. Die Grenze anheben kann nur die Leitung/,
+      );
+      expect(text(ohne(lage(20, 58, false)))).toMatch(/keine Warteliste\. Darum kann Paul jetzt/);
+      expect(screen.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('Platz ist da, aber in ChurchTools steht die Sperrzahl: erst Warteliste, dann nachrücken', () => {
+      // 19 Anmeldungen mit 58 Personen, Sperrzahl 20 – und „Person dazu“ bei voller Zahl.
+      for (const [l, neu] of [
+        [lage(19, 58), true],
+        [lage(20, 58), false],
+      ] as const) {
+        expect(handPlatz(ohne(l), true, neu)).toMatchObject({
+          status: 'waiting',
+          nurLeitung: 'sperre',
+          anheben: null,
+        });
+        expect(text(ohne(l), neu)).toMatch(/Von dort kannst du Paul gleich nachrücken lassen/);
+        // Wer einrichten darf, trägt weiter direkt ein.
+        expect(handPlatz(l, false, neu)).toMatchObject({ status: 'active', nurLeitung: null });
+      }
+      expect(handPlatz(ohne(lage(19, 58, false)), true)).toMatchObject({ gesperrt: true });
+      expect(text(ohne(lage(19, 58, false)))).toMatch(/nicht dazukommen\. Bitte die Leitung/);
+    });
+
+    it('ist in ChurchTools wirklich Platz, geht es direkt', () => {
+      expect(handPlatz(ohne(lage(19, 58, true, 100)), false)).toMatchObject({
+        status: 'active',
+        nurLeitung: null,
+      });
+    });
+  });
+
   it('das Ja gilt nur für die Frage, die da stand – ändert sich die Lage, wird neu gefragt', () => {
     const { result, rerender } = renderHook((l: HandLage) => usePlatz(l, true), {
       initialProps: lage(20, 58),

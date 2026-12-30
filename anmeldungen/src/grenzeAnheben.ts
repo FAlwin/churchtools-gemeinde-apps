@@ -11,6 +11,7 @@ import {
   type Anhebung,
   type Dazu,
 } from '@shared/anmeldung/begrenzung';
+import { sperrtEintrag } from '@shared/anmeldung/vonHand';
 import { ApiError } from '@ui/ct/fehler';
 import { zaehlen } from './begrenzungNachziehen';
 import {
@@ -32,6 +33,8 @@ export interface PlatzDa {
 
 const OHNE_RECHT =
   'Es ist kein Platz frei, und die Grenze anheben darf nur, wer diese Veranstaltung bearbeiten darf. Bitte jemanden aus der Leitung darum. Bis dahin kommt niemand dazu.';
+const SPERRE_OHNE_RECHT =
+  'ChurchTools nimmt hier gerade niemanden direkt auf. Einen Platz vergeben kann dann nur, wer diese Veranstaltung bearbeiten darf. Bitte jemanden aus der Leitung darum. Es ist niemand dazugekommen.';
 const INZWISCHEN_VOLL =
   'Inzwischen hat sich etwas geändert: Der Platz reicht nicht mehr. Es ist niemand dazugekommen. Bitte die Seite neu laden und noch einmal versuchen – dann fragt das Fenster nach der Grenze.';
 
@@ -69,6 +72,17 @@ export async function platzSchaffen(
     throw x;
   }
   return { belegt: lage.belegt, zurueck };
+}
+
+/**
+ * **Die Sperrzahl für einen Eintrag öffnen** – bei „höchstens … Anmeldungen“, wenn sie den Platz verdeckt (`sperrtEintrag`).
+ * Prüft gleich und gibt zurück, was kurz vor dem Eintragen zu tun ist: Fehlt das Recht, wirft es, **bevor** eine neue Person
+ * angelegt ist. Wieder zu macht sie `mitNachziehen`.
+ */
+export async function sperreOeffnen(id: number, belegt: number): Promise<() => Promise<void>> {
+  if (!sperrtEintrag((await anmeldungVon(id)).maxPlaetze, belegt)) return async () => {};
+  if (!(await darfVeranstaltungEinrichten(id))) throw new ApiError(403, SPERRE_OHNE_RECHT);
+  return () => setzeMaxMembers(id, belegt + 1);
 }
 
 /**

@@ -15,6 +15,7 @@ import {
   istGruppenAdmin,
   teamVon,
   darfAblaeufeEinrichten,
+  darfAnmeldungenBearbeiten,
   darfEinladen,
   darfVeranstaltungEinrichten,
   terminNachziehen,
@@ -55,6 +56,8 @@ import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
+import { RechteHinweis } from './ReiterHinweise';
+import { useBestaetigung } from './useBestaetigung';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
 import { alsVorlageSpeichern } from './vorlagenAblage';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -91,6 +94,8 @@ interface Daten {
   /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
   anfragen: AnfrageRegel;
   darf: boolean;
+  /** Darf die Anmeldungen bearbeiten, auch ohne einzurichten (Mitarbeiter). */
+  bearbeiten: boolean;
   /** Darf hier zu ChurchTools einladen (L5, E117) – `false` auch, wenn sich das Recht nicht lesen ließ (nie raten). */
   einladen: boolean;
   /** Angemeldet und Warteliste (A4: Hinweis beim Ändern der Preise); `null` = nicht bekannt. */
@@ -232,6 +237,7 @@ export function VeranstaltungSeite({
   const [pruefWarOben, setPruefWarOben] = useState(false);
   // A9-1: Stand der Bestätigungsmails – nebenher geladen, die Seite wartet nicht darauf. `null` = lädt noch.
   const [ablauf, setAblauf] = useState<AblaufStand | 'fehler' | null>(null);
+  const mitBestaetigung = useBestaetigung(id, ablauf);
   // A9-5 (F3): Darf man fehlende Abläufe einrichten? Nur gefragt, wenn welche fehlen – sonst braucht es niemand.
   const [darfMails, setDarfMails] = useState(false);
   // U1: Eine Kennzahl-Kachel springt in eine Ansicht der Liste – `n` zählt hoch, damit derselbe Sprung neu beginnt.
@@ -327,8 +333,9 @@ export function VeranstaltungSeite({
         console.warn('Recht „zu ChurchTools einladen“ nicht gelesen', x);
         return false;
       }),
+      darfAnmeldungenBearbeiten(id),
     ]).then(
-      ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin, einladen]) => {
+      ([kopf, einstellungen, anmeldung, darf, anmeldungen, team, admin, einladen, bearbeiten]) => {
         const anfragen = kopf.anfragen ?? SOFORT_DABEI;
         anfragenRef.current = anfragen;
         setDaten({
@@ -338,6 +345,7 @@ export function VeranstaltungSeite({
           einstellungen,
           anmeldung,
           darf,
+          bearbeiten,
           einladen,
           anmeldungen,
           team,
@@ -611,11 +619,7 @@ export function VeranstaltungSeite({
           <MehrMenue optionen={kopfMenue} handy={handy} />
         </div>
       </header>
-      {!darf && (
-        <p className={v.hinweis}>
-          Einrichten und freigeben kann die Leitung der Gruppe. Du kannst alles ansehen.
-        </p>
-      )}
+      {!darf && <RechteHinweis bearbeiten={daten.bearbeiten} />}
       {vorlageFehler && (
         <p className={f.fehler} role="alert">
           {vorlageFehler}
@@ -718,6 +722,7 @@ export function VeranstaltungSeite({
             stichtag={stichtagVon(e)}
             heute={heute}
             darf={darf}
+            bearbeiten={daten.bearbeiten}
             darfEinladen={daten.einladen}
             zahlarten={zahlartenHier}
             gemeinde={gemeinde}
@@ -726,7 +731,7 @@ export function VeranstaltungSeite({
             // „Zahlart“ an – ohne seine Nummer aus den Einstellungen fehlte die Zahlart in der Anzeige (echter Test 19.10.2026).
             // „Rückgängig“ steht im Fenster, nicht in der Leiste unten (Alwin, 19.10.2026).
             onGespeichert={laden}
-            mitBestaetigung={ablauf !== null && ablauf !== 'fehler' && ablauf.platz}
+            mitBestaetigung={mitBestaetigung}
           />
           {!pruefOben && pruefKarte}
         </>

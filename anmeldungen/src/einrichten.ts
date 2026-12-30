@@ -74,6 +74,7 @@ import {
   darfAblaeufe,
   darfAnlegen,
   darfEinladen as darfEinladenAus,
+  darfBearbeiten,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
   siehtAnmeldungenDerGruppe,
@@ -197,6 +198,12 @@ export async function darfEinladen(id: number): Promise<boolean> {
 export async function darfVeranstaltungEinrichten(id: number): Promise<boolean> {
   const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
   return darfEinrichten(rechte, global.churchdb);
+}
+
+/** Darf man hier die Anmeldungen bearbeiten (bezahlt, nachrücken, absagen, Von Hand)? Das engere Recht (`darfBearbeiten`). */
+export async function darfAnmeldungenBearbeiten(id: number): Promise<boolean> {
+  const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
+  return darfBearbeiten(rechte, global.churchdb);
 }
 
 /** Sieht man hier alle Anmeldungen samt Anmelde-Nr.? Ohne das wäre jedes Zählen falsch (`siehtAnmeldungenDerGruppe`, G3). */
@@ -629,6 +636,14 @@ export async function standardMailAn(id: number): Promise<void> {
   });
   if ((await gruppe(id)).settings?.sendDefaultSignUpMail !== true)
     throw new NichtUebernommen('das Einschalten der Standard-Mail von ChurchTools');
+}
+
+/**
+ * **Schicken unsere Abläufe die Bestätigung?** – für alle, die die Abläufe selbst nicht lesen dürfen. Beim Einrichten geht die
+ * Standard-Mail von ChurchTools aus, beim Freigeben ohne Abläufe wieder an (`standardMailAn`): Aus heißt also, es gibt sie.
+ */
+export async function bestaetigungLautGruppe(id: number): Promise<boolean> {
+  return (await gruppe(id)).settings?.sendDefaultSignUpMail === false;
 }
 
 /**

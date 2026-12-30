@@ -49,7 +49,9 @@ describe('darfVerlegen und verlegen', () => {
     // Davor nur das zweite Namensfeld, das niemand sieht.
     expect(ids(birth).filter((id) => id !== 'pname')[0]).toBe('birth');
     expect(bereichVon(birth, 'birth')).toBe('person');
-    expect(darfVerlegen(mit('familie'), feld(e, 'birth'), nach)).toMatch(/je Person|Personen/);
+    expect(
+      darfVerlegen(mit('familie'), feld(e, 'birth'), { bereich: 'anmeldung', vorId: 'tel' }),
+    ).toMatch(/gehört zu/);
   });
 
   it('Block: liegt das Ziel inzwischen im anderen Block, wird nicht irgendwohin verschoben', () => {

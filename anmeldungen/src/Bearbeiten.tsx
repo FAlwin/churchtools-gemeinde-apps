@@ -390,8 +390,17 @@ export function AnmeldungFenster({
   onGespeichert: () => void;
 }) {
   const tagVon = (iso: string | null) => (iso ? ortszeitAus(iso, zeitzone).slice(0, 10) : '');
+  const uhrVon = (iso: string | null) => (iso ? ortszeitAus(iso, zeitzone).slice(11, 16) : '00:00');
   const [ab, setAb] = useState(tagVon(anmeldung.ab));
+  const [abUhr, setAbUhr] = useState(uhrVon(anmeldung.ab));
   const [bis, setBis] = useState(tagVon(anmeldung.bis));
+  // Unverändert bleibt der Zeitpunkt aus ChurchTools, wie er ist – auch mit Sekunden oder in der doppelten Stunde.
+  const beginn = () => {
+    if (!ab) return null;
+    const uhr = abUhr || '00:00';
+    if (ab === tagVon(anmeldung.ab) && uhr === uhrVon(anmeldung.ab)) return anmeldung.ab;
+    return utcAus(`${ab}T${uhr}`, zeitzone);
+  };
   const spaetestens = geloeschtAm ? letzterAnmeldetag(geloeschtAm) : null;
   const bisPasst = spaetestens === null || (!!bis && bis <= spaetestens);
   const zielProblem = fristAmProblem(bezahlung, bis || null);
@@ -438,7 +447,7 @@ export function AnmeldungFenster({
                 {
                   maxPlaetze: maxZahl,
                   warteliste,
-                  ab: ab ? utcAus(`${ab}T00:00`, zeitzone) : null,
+                  ab: beginn(),
                   bis: bis ? anmeldeschlussAm(bis, zeitzone) : null,
                 },
                 nach === 'anmeldungen' ? { anmeldungen: anmeldungenZahl, personen: maxZahl } : null,
@@ -466,16 +475,25 @@ export function AnmeldungFenster({
           />
         </label>
         <label className={f.feld}>
-          <span>Anmeldeschluss</span>
+          <span>Uhrzeit</span>
           <input
-            type="date"
+            type="time"
             className={f.eingabe}
-            value={bis}
-            max={spaetestens ?? undefined}
-            onChange={(e) => setBis(e.target.value)}
+            value={abUhr}
+            onChange={(e) => setAbUhr(e.target.value)}
           />
         </label>
       </div>
+      <label className={f.feld}>
+        <span>Anmeldeschluss</span>
+        <input
+          type="date"
+          className={f.eingabe}
+          value={bis}
+          max={spaetestens ?? undefined}
+          onChange={(e) => setBis(e.target.value)}
+        />
+      </label>
       {geloeschtAm && (
         <p className={bisPasst ? f.hinweis : f.fehler}>
           Am {datumText(geloeschtAm)} entfernt ChurchTools alle Anmeldungen (Datenschutz).{' '}

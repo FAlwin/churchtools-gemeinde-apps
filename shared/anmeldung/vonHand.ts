@@ -98,7 +98,7 @@ export function handStart(
   const einmalVorbelegt = dazu ? (dazu.personen[0]?.adresse ?? null) : p.adresse;
   // E77: die Anrede aus dem Profil – wie das Geburtsdatum.
   const anrede = anredeFeld(e.formular);
-  const anredeVorbelegt = anredeVonPerson(p);
+  const anredeVorbelegt = anrede && anredeVonPerson(p, anrede);
   return {
     anmeldung: {
       ...(dazu

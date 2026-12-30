@@ -96,7 +96,7 @@ describe('ladeMitglieder', () => {
     ct.ctAlleSeiten.mockResolvedValue([mitglied(2, 'active'), mitglied(3, 'active')]);
     antworten({}, []);
     const st = await ladeMitglieder(165);
-    expect(st?.mitglieder.map((m) => [m.personId, anredeVonPerson(m)])).toEqual([
+    expect(st?.mitglieder.map((m) => [m.personId, anredeVonPerson(m, {})])).toEqual([
       [2, 'Frau'],
       [3, null],
     ]);

@@ -222,7 +222,7 @@ describe('Karte „Vorschläge“ (W8c: nur Offene)', () => {
     const liste = [
       vorschlag({ id: 'a' }),
       vorschlag({ id: 'b' }),
-      { ...vorschlag({ id: 'v' }), vertagt },
+      { ...vorschlag({ id: 'v', ziel: zielVon(k[0]) }), vertagt },
     ];
     const o = vorschlaegeOrdnen(liste, k, HEUTE, ZONE);
     expect(o.gruppen[0].vorschlaege.map((v) => v.id)).toEqual(['v', 'a', 'b']);

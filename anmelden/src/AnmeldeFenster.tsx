@@ -150,7 +150,8 @@ export function AnmeldeFenster({
       <p className={styles.wann}>{v.wann}</p>
       {!v.veranstaltung.offen && (
         <p className={styles.hinweis} role="status">
-          Zu dieser Veranstaltung kann man sich gerade nicht anmelden.
+          Zu dieser Veranstaltung kann man sich gerade nicht anmelden. Öffnet die Anmeldung erst
+          noch, lade die Seite dann neu.
         </p>
       )}
       <h3 id="wer-kommt" className={styles.ueberschrift}>

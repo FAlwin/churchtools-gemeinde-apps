@@ -115,6 +115,8 @@ export interface Feld {
   zustand: Feldzustand;
   /** Antworten bei `radio`, `select`, `multi`. */
   antworten: string[];
+  /** Nur bei `typ: 'anrede'`: Antworten „weiblich“/„männlich“ statt „Frau“/„Herr“ (`anrede.ts`). */
+  worte?: 'geschlecht';
   /**
    * Antworten, die aus dem Formular entfernt wurden, die aber schon jemand gewählt hat (A5, Alwin:
    * „ausblenden“). Sie bleiben in ChurchTools stehen – sonst wäre die Wahl der Person still weg (gemessen) –,
@@ -1015,6 +1017,9 @@ const feldSchema = z.object({
   hilfe: z.string().max(400),
   zustand: z.enum(['aus', 'freiwillig', 'pflicht']),
   antworten: z.array(z.string().max(ANTWORT_MAX)).max(20),
+  // Anrede / Geschlecht. Ein älteres Formular-Paket lässt die Angabe weg (zeigt „Frau“/„Herr“, speichert dasselbe) –
+  // Paket und Erweiterung zusammen hochladen.
+  worte: z.literal('geschlecht').optional(),
   verborgen: z.array(z.string().max(ANTWORT_MAX)).max(20).optional(),
   // Seit F1a. Ein älteres Formular-Paket liest sie nicht (zeigt dann alles) – Paket und Erweiterung zusammen hochladen.
   bed: bedingungSchema.optional(),

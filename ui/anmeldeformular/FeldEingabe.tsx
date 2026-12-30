@@ -5,7 +5,7 @@ import { wahlAntworten, type AntwortZustand } from '@shared/anmeldung/bedingunge
 import { freiGewaehlt, freiMitText, freiName } from '@shared/anmeldung/freieAntwort';
 import { hinweisTeile } from '@shared/anmeldung/hinweisLinks';
 import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
-import { ANREDEN } from '@shared/anmeldung/anrede';
+import { anredenVon } from '@shared/anmeldung/anrede';
 import { einwilligungText } from '@shared/anmeldung/einwilligung';
 import { AdresseEingabe, ErziehungsEingabe, UnterschriftEingabe } from './Bausteine';
 import { ListeEingabe } from './ListeEingabe';
@@ -268,7 +268,7 @@ export function FeldEingabe({
   } else if (f.typ === 'janein' || f.typ === 'radio' || f.typ === 'anrede') {
     // E77: Die Anrede hat feste Antworten (`anrede.ts`), nicht die des Felds.
     const antworten = sichtbareAntworten(
-      f.typ === 'anrede' ? ANREDEN.map((x) => x.name) : wahlAntworten(f),
+      f.typ === 'anrede' ? anredenVon(f).map((x) => x.name) : wahlAntworten(f),
     );
     eingabe = (
       <div

@@ -181,8 +181,8 @@ function frageLesen(
     return e.formular.person.includes(f) && !p
       ? null
       : adresseText((p ?? x.personen[0])?.adresse ?? undefined) || null;
-  // E77: Die Anrede gibt es nur je Person – aus dem Profil, „Frau“/„Herr“, sonst keine Antwort.
-  if (f.typ === 'anrede') return p ? anredeVonPerson(p) : null;
+  // E77: Die Anrede gibt es nur je Person – aus dem Profil, in den Worten des Felds, sonst keine Antwort.
+  if (f.typ === 'anrede') return p ? anredeVonPerson(p, f) : null;
   return frageWert(e, f, x, p, lesen);
 }
 

@@ -4,7 +4,7 @@ import { Schalter } from '@ui/bedienung/Schalter';
 import { Segment } from '@ui/bedienung/Segment';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { PROFIL_HINWEIS } from '@shared/anmeldung/adresse';
-import { ANREDEN } from '@shared/anmeldung/anrede';
+import { anredenVon, mitWorten } from '@shared/anmeldung/anrede';
 import type { Bereich, Lage } from '@shared/anmeldung/baukasten';
 import {
   BAUSTEINE,
@@ -90,7 +90,10 @@ function Muster({ f }: { f: Feld }) {
     case 'anrede':
       return (
         <div className={k.muster}>
-          {ANREDEN.map((x) => x.name).join(' · ')} – „{PROFIL_HINWEIS}“
+          {anredenVon(f)
+            .map((x) => x.name)
+            .join(' · ')}{' '}
+          – „{PROFIL_HINWEIS}“
         </div>
       );
     default:
@@ -468,6 +471,22 @@ export function FeldBearbeiten({
           </button>
         )}
       </div>
+      {f.typ === 'anrede' && (
+        <div className={k.bereichWahl}>
+          <span>Antworten</span>
+          <Segment
+            verbunden
+            ariaLabel="Antworten"
+            value={f.worte ?? 'anrede'}
+            options={[
+              { value: 'anrede', label: 'Frau / Herr' },
+              { value: 'geschlecht', label: 'weiblich / männlich' },
+            ]}
+            onChange={(w) => setFeld(mitWorten(f, w))}
+          />
+          <p className={k.notiz}>In ChurchTools steht beides im Feld „Geschlecht“.</p>
+        </div>
+      )}
       {onBereich && bereich && (
         <div className={k.bereichWahl}>
           <span>Gefragt</span>

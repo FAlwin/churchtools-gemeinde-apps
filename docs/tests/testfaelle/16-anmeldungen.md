@@ -431,7 +431,7 @@ wieder. Leitungen ohne Vertrauensrolle sehen nichts davon.
 
 </details>
 
-### TF-ANM-14 · Baustein „Anrede“ landet im Personenprofil
+### TF-ANM-14 · Baustein „Anrede / Geschlecht“ landet im Personenprofil
 
 **Das brauchst du:** Das aktuelle Paket (Erweiterung **und** Formular-Paket) in der Test-Instanz, eine Wegwerf-Veranstaltung
 mit Recht zum Einrichten, den Link zum öffentlichen Formular und eine eigene Mail-Adresse mit `+` für eine neue Testperson.
@@ -439,7 +439,7 @@ mit Recht zum Einrichten, den Link zum öffentlichen Formular und eine eigene Ma
 **Das muss passieren:** Die Anrede ist ein Personenfeld: Gewählt wird „Frau“ oder „Herr“, gespeichert wird sie im Profil der
 Person (Geschlecht weiblich/männlich), nicht als Spalte der Gruppe. Ohne Wahl bleibt das Profil unberührt.
 
-1. Baukasten der Veranstaltung: unter **Empfohlen** die Kachel **Anrede** antippen – sie landet bei „Wer nimmt teil?“, die
+1. Baukasten der Veranstaltung: unter **Empfohlen** die Kachel **Anrede / Geschlecht** antippen – sie landet bei „Wer nimmt teil?“, die
    Vorschau zeigt „Frau · Herr“ und „Wird im Profil in ChurchTools gespeichert.“. In ChurchTools steht unter
    **Gruppe → Anmeldeformular** das Personenfeld „Geschlecht“, nicht Pflicht; eine neue Gruppenfeld-Spalte gibt es nicht.
 2. Im öffentlichen Formular eine neue Testperson anmelden und **Frau** wählen. In ChurchTools hat die neue Person im Profil
@@ -458,6 +458,32 @@ Person (Geschlecht weiblich/männlich), nicht als Spalte der Gruppe. Ohne Wahl b
 - **Betrifft:** `shared/anmeldung/anrede.ts`, `shared/anmeldung/senden.ts`, `shared/anmeldung/druckliste.ts`, `shared/anmeldung/vonHand.ts`, `anmeldungen/src/formularFelder.ts`, `anmeldungen/src/vonHand.ts`, `anmeldungen/src/VonHandFenster.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `ui/anmeldeformular/FeldEingabe.tsx`
 - **Automatisiert:** teilweise – `anrede.test.ts` (Werte, Pflicht, Absenden, Vorbelegen, Anzeige, Mail), `einrichten.test.ts` (Personenfeld ins Formular, Nummern, Freigeben, Fehler), `vonHand.test.ts` (Schreiben ins Profil, Fehler), `AnmeldungenReiter.test.tsx` (Fenster, Von Hand gesperrt/nachtragen), `AnmeldeFormular.test.tsx` (Eingabe); ob ChurchTools die Anrede bei einer bekannten Person mit der Bestätigung überschreibt, ist nicht gemessen
 - **Historie:** E77 (09.12.2026, Messung M18)
+
+</details>
+
+### TF-ANM-38 · Antworten „weiblich / männlich“ statt „Frau / Herr“
+
+**Das brauchst du:** Das aktuelle Paket (Erweiterung **und** Formular-Paket) in der Test-Instanz, eine Wegwerf-Veranstaltung
+mit dem Baustein **Anrede / Geschlecht** (siehe TF-ANM-14) und eine Testperson.
+
+**Das muss passieren:** Die Worte lassen sich je Veranstaltung umstellen und gelten dann überall; in ChurchTools steht
+weiter dasselbe Geschlecht.
+
+1. Im Baukasten die Frage antippen: Unter **Antworten** steht „Frau / Herr“ gewählt. **weiblich / männlich** wählen –
+   die Frage heißt jetzt „Geschlecht“, die Vorschau zeigt „weiblich · männlich“.
+2. Nach dem Speichern die Seite neu laden: Die Wahl ist geblieben.
+3. Im öffentlichen Formular die Testperson anmelden und **männlich** wählen – im ChurchTools-Profil steht männlich.
+4. Reiter **Anmeldungen**: Im Fenster der Anmeldung steht „Geschlecht: männlich“, ebenso in Tabelle und Druckliste.
+5. **Von Hand** eine Person mit Geschlecht im Profil wählen: „weiblich“ bzw. „männlich“ ist vorbelegt und gesperrt.
+6. Zurück auf **Frau / Herr**: Die Frage heißt wieder „Anrede“, dieselbe Anmeldung zeigt „Herr“.
+7. Die Frage selbst umschreiben (z. B. „Junge oder Mädchen?“) und umstellen: Dein Text bleibt stehen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/anrede.ts`, `shared/anmeldung/formular.ts`, `anmeldungen/src/FeldBearbeiten.tsx`, `ui/anmeldeformular/FeldEingabe.tsx`
+- **Automatisiert:** teilweise – `anrede.test.ts` (Worte, Frage, Speichern, Absenden, Von Hand, Tabelle, Team-Mail), `Baukasten.test.tsx` (Umstellen), `AnmeldeFormular.test.tsx` (Eingabe), `AnmeldungenReiter.test.tsx` (Fenster)
+- **Historie:** Rückmeldung einer Gemeinde zum Sommerlager (30.12.2026)
 
 </details>
 
@@ -971,6 +997,30 @@ mit Platz an.
 
 </details>
 
+### TF-ANM-37 · Uhrzeit beim Anmeldestart
+
+**Das brauchst du:** Eine Veranstaltung in der Test-Instanz (**nie live**) als Leitung, dazu ChurchTools zum Gegenprüfen.
+
+**Das muss passieren:** Der Beginn der Anmeldung hat eine Uhrzeit, und eine in ChurchTools gesetzte Uhrzeit geht beim Speichern nicht verloren.
+
+1. **Vorbereiten → Was & wann → Anmeldung → Bearbeiten:** „Anmeldung ab“ heute, „Uhrzeit“ eine halbe Stunde in der Zukunft, speichern. Die Karte zeigt
+   Datum **und** Uhrzeit, in ChurchTools steht an der Gruppe derselbe Zeitpunkt.
+2. In ChurchTools die Uhrzeit ändern, in der Erweiterung das Fenster öffnen: Es zeigt die neue Uhrzeit. Nur die Plätze ändern und speichern: Die Uhrzeit
+   in ChurchTools ist unverändert.
+3. „Uhrzeit“ auf 00:00 setzen: Die Karte nennt nur das Datum.
+4. Das öffentliche Formular **vor** dem Start öffnen: „… gerade nicht anmelden. Öffnet die Anmeldung erst noch, lade die Seite dann neu.“ Nach dem Start neu
+   laden: Der Hinweis ist weg, die Anmeldung geht.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/Bearbeiten.tsx`, `shared/anmeldung/termin.ts`, `anmeldungen/src/schritte.ts`, `anmeldungen/src/Vorbereiten.tsx`, `anmeldungen/src/VeranstaltungSeite.tsx`, `formular/src/App.tsx`, `anmelden/src/AnmeldeFenster.tsx`
+- **Automatisiert:** ja – `AnmeldeBeginn.test.tsx` (lesen, erhalten, Sommerzeit, leer), `termin.test.ts` (Anzeige). Von Hand bleibt, was ChurchTools speichert und
+  wann es die Anmeldung annimmt
+- **Historie:** neu am 30.12.2026 (Rückmeldung einer Gemeinde)
+
+</details>
+
 ### TF-ANM-31 · Baukasten: warum sich eine Frage nicht weiter verschieben lässt
 
 **Das brauchst du:** Eine Veranstaltung mit „Weitere Personen“ und eine mit „Kinder anmelden“, jeweils mit „Bemerkungen“ und
@@ -1112,6 +1162,31 @@ mit zwei Vertrauenspersonen. Beendet wird in ChurchTools in der Gruppe (Enddatum
 - **Betrifft:** `shared/ct/gruppen.ts`, `shared/anmeldung/liste.ts`, `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/zugangStatus.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisPersonen.ts`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/ablaeufe.ts`
 - **Automatisiert:** ja – je Stelle ein Test in `gruppen.test.ts`, `liste.test.ts`, `nachweisEintragen.test.ts`, `zugang.test.ts`, `einrichten.test.ts`, `nachweisArten.test.ts`, `nachweisPersonen.test.ts`, `einladung.test.ts`, `ablaeufe.test.ts`. Von Hand bleibt, was ChurchTools am Tag nach dem Beenden liefert
 - **Historie:** neu am 30.12.2026
+
+</details>
+
+### TF-ANM-36 · Fenster bleibt offen, wenn man beim Markieren daneben loslässt
+
+**Das brauchst du:** Einen Rechner oder ein iPad mit Maus, eine Veranstaltung (**nie live**) und das Fenster „Anmeldung“ (Vorbereiten → Anmeldung →
+Bearbeiten). Gilt genauso für jedes andere Fenster aller Apps.
+
+**Das muss passieren:** Ein Fenster schließt durch den Klick daneben nur, wenn Drücken **und** Loslassen neben dem Fenster liegen. Eingaben gehen nicht
+verloren.
+
+1. In das Feld „Plätze“ klicken, die Maustaste halten, nach außen neben das Fenster ziehen und loslassen: Das Fenster bleibt offen, die Eingaben
+   stehen noch da.
+2. Neben dem Fenster die Maustaste drücken, ins Fenster ziehen und loslassen: Das Fenster bleibt offen.
+3. Einmal kurz neben das Fenster klicken: Es schließt wie bisher.
+4. Dasselbe mit einer Rückfrage („… löschen?“): Markieren und daneben loslassen lässt sie offen, der Klick daneben bricht ab.
+5. Am Handy: Ein Tipp neben das Fenster schließt wie bisher.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `ui/fenster/useHintergrundKlick.ts`, `ui/fenster/Sheet.tsx`, `ui/fenster/ConfirmDialog.tsx`
+- **Automatisiert:** ja – `useHintergrundKlick.test.tsx` (alle drei Fenster-Aufbauten, beide Richtungen, „läuft gerade“). Von Hand bleibt, dass der
+  Browser das Ziehen so meldet, und das Tippen am Handy
+- **Historie:** neu am 30.12.2026 (Rückmeldung einer Gemeinde)
 
 </details>
 

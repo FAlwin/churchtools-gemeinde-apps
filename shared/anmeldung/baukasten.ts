@@ -62,7 +62,7 @@ export const EMPFOHLEN: Empfohlen[] = [
   // E77 (Alwin 09.12.2026, gemessen M18): Frau / Herr ins Personenfeld `sexId` – je Person, wie das Geburtsdatum.
   {
     id: 'anrede',
-    name: 'Anrede',
+    name: 'Anrede / Geschlecht',
     bereich: 'person',
     feld: neuesStandardFeld('anrede', 'anrede', 'Anrede', ''),
   },

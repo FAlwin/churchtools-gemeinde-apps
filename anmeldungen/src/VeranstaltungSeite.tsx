@@ -4,7 +4,7 @@ import { ctBasis } from '@ui/ct/basis';
 import { heuteImKalender } from '@shared/ct/zeit';
 import { eigeneGrenze } from '@shared/anmeldung/begrenzung';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { ortszeitAus, terminWann, type KalenderVergleich } from '@shared/anmeldung/termin';
+import { anmeldeBeginnText, terminWann, type KalenderVergleich } from '@shared/anmeldung/termin';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { STANDARD_ZAHLARTEN, zahlartenFuer } from '@shared/anmeldung/zahlung';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -54,7 +54,6 @@ import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
-import { datumText } from './anzeige';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
 import { alsVorlageSpeichern } from './vorlagenAblage';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -445,10 +444,6 @@ export function VeranstaltungSeite({
   const { einstellungen: e, anmeldung: a, darf } = daten;
   const entwurf = daten.statusId === 2;
   const bearbeiten = (w: Fenster) => (darf ? () => setFenster(w) : undefined);
-  const zeit = (iso: string) => {
-    const lokal = ortszeitAus(iso, zeitzone);
-    return `${datumText(lokal.slice(0, 10))}`;
-  };
   const pruef: NachpruefungStand | null =
     !mitglieder || mitglieder.art === 'verboten'
       ? null
@@ -869,7 +864,8 @@ export function VeranstaltungSeite({
           hinweis={
             <p className={f.hinweis}>
               Danach können sich Gäste anmelden – sobald der Anmeldezeitraum begonnen hat
-              {a.ab ? ` (${zeit(a.ab)})` : ''}.{!t && ' Es ist noch kein Termin gewählt.'}
+              {a.ab ? ` (${anmeldeBeginnText(a.ab, zeitzone)})` : ''}.
+              {!t && ' Es ist noch kein Termin gewählt.'}
               {!a.ab &&
                 ' Es ist noch kein Anmeldebeginn gesetzt – ohne ihn nimmt ChurchTools nichts an.'}
               {kostet && !b.iban && ' Es gibt Preise, aber noch keine Bankverbindung.'}

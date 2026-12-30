@@ -960,8 +960,8 @@ const DEMO_VORSCHLAEGE = [
 ];
 
 /**
- * V1a: zwei im September vertagte Punkte, offen für den Entwurf – „Neue Stühle für den Saal“ schon zum zweiten Mal. Das Ziel ist
- * ausdrücklich der Entwurf: „nächste Sitzung“ fände ihn nicht, sein Tag liegt je nach Heute schon zurück.
+ * V1a: zwei im September vertagte Punkte, gesammelt (bei jeder späteren Sitzung im Angebot, auch im Entwurf) – „Neue
+ * Stühle für den Saal“ schon zum zweiten Mal.
  */
 const DEMO_VERTAGT = (
   [
@@ -972,6 +972,7 @@ const DEMO_VERTAGT = (
   const v = punktVertagen(undefined, {
     gruppe: 11,
     sitzung: 'demo-sept',
+    sitzungTitel: 'Leitungssitzung',
     beginn: '2026-09-09T17:00:00Z',
     punkt,
     titel,
@@ -979,7 +980,7 @@ const DEMO_VERTAGT = (
     ich: { person: 7, name: 'Johann Becker' },
     am: '2026-09-09T19:00:00Z',
   });
-  return { ...v, ziel: ENTWURF_ZIEL, vertagt: { ...v.vertagt!, mal } };
+  return { ...v, vertagt: { ...v.vertagt!, mal } };
 });
 
 /** Der Termin-Baustein, der in der Demo schon im Kalender steht (Reiter „Termine“, W14) – Gemeindeleitung, ganztägig. */

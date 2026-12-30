@@ -3,6 +3,7 @@ import { Icon } from '../icons/icons';
 import { useEscape } from '../bedienung/useEscape';
 import { FensterEbene } from './FensterEbene';
 import { FensterKnopf } from './FensterKnopf';
+import { useHintergrundKlick } from './useHintergrundKlick';
 import { useKnopfZeile } from './useKnopfZeile';
 import styles from './ConfirmDialog.module.scss';
 
@@ -49,6 +50,7 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titelId = useId();
   const knopfZeile = useKnopfZeile<HTMLDivElement>();
+  const daneben = useHintergrundKlick(beschaeftigt ? undefined : onCancel);
   // Escape = Abbrechen – nur wo es ein Abbrechen gibt und nichts gerade schreibt (wie der Klick daneben). Offen bleibt
   // es auch dann, damit die Taste nicht zum Fenster darunter durchrutscht (18.11.2026).
   useEscape(true, () => {
@@ -56,7 +58,7 @@ export function ConfirmDialog({
   });
   return (
     <FensterEbene>
-      <div className={styles.overlay} onClick={beschaeftigt ? undefined : onCancel}>
+      <div className={styles.overlay} {...daneben}>
         <div
           className={styles.card}
           role="alertdialog"

@@ -102,7 +102,8 @@ export function App() {
     <>
       {!v.offen && (
         <p className={s.zu} role="status">
-          Zu dieser Veranstaltung kann man sich gerade nicht anmelden.
+          Zu dieser Veranstaltung kann man sich gerade nicht anmelden. Öffnet die Anmeldung erst
+          noch, lade die Seite dann neu.
         </p>
       )}
       <AnmeldeFormular

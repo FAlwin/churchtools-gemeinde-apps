@@ -17,7 +17,9 @@ import {
   uebernommenFuer,
   vorschlagAendern,
   zielSitzung,
+  zugeordneteSitzung,
   zuordnen,
+  vertagtVon,
   zurueckziehen,
   type Vorschlag,
 } from '@shared/protokolle/vorschlaege';
@@ -347,7 +349,18 @@ export function Sitzungen({
       ? { ablehnen: (v: Vorschlag) => setVorschlagFenster({ art: 'ablehnen', v }) }
       : {}),
   };
-  const offeneFuerZeile = (s: Sitzung) => offeneFuer(vorschlaege, s, kommend, heute, zone).length;
+  // Gesammelte vertagte zählen nicht je Sitzung – die Zahl leuchtete sonst an jeder Zeile.
+  // Ein vertagter Punkt geht nie zurück in die Sitzung, aus der er kommt – bleibt keine, gibt es nichts zu wählen.
+  const waehlbar = (v: Vorschlag) => {
+    const herkunft = vertagtVon(v)?.sitzung;
+    return herkunft ? abHeute.filter((s) => s.kopf?.sitzung !== herkunft) : abHeute;
+  };
+  const vertagtAktionen = (v: Vorschlag): VorschlagAktionen =>
+    waehlbar(v).length ? vorgemerktAktionen : { ...vorgemerktAktionen, zuordnen: undefined };
+  const offeneFuerZeile = (s: Sitzung) =>
+    offeneFuer(vorschlaege, s, kommend, heute, zone).filter(
+      (v) => !vertagtVon(v) || zugeordneteSitzung(v, kommend),
+    ).length;
   const uebernommenFuerZeile = (s: Sitzung) =>
     uebernommenFuer(vorschlaege, s, kommend, heute, zone);
   const vorschlagFensterAnzeigen = () => {
@@ -372,7 +385,7 @@ export function Sitzungen({
       return (
         <SitzungWaehlen
           vorschlag={v}
-          sitzungen={abHeute}
+          sitzungen={waehlbar(v)}
           zeitzone={zone}
           onWaehlen={async (s) => {
             vorschlagSetzen(
@@ -755,6 +768,7 @@ export function Sitzungen({
               direkt={direkt}
               aktionen={vorschlagAktionen}
               vorgemerktAktionen={vorgemerktAktionen}
+              vertagtAktionen={vertagtAktionen}
               fehler={vorschlagFehler}
             />
           )}

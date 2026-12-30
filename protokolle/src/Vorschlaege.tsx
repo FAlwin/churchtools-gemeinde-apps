@@ -1,9 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Icon } from '@ui/icons/icons';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
-import { tagMonatName } from '@shared/ct/datum';
-import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
-import { malText, malVertagt } from '@shared/protokolle/vertagen';
+import { gemeindeZeitzone } from '@shared/ct/zeit';
+import { herkunftText, malText, malVertagt } from '@shared/protokolle/vertagen';
 import {
   abgelehntNoch,
   abgelehntSichtbar,
@@ -51,7 +50,8 @@ export interface VorschlagAktionen<T extends ZeilenDaten = Vorschlag> {
 
 /** Das Schild in der Zeile: nur wo es etwas sagt – „offen“ ist der Normalfall der Liste, Übernommene stehen nicht darin. */
 function standMarke(v: ZeilenDaten, direkt: boolean): ReactNode {
-  if (v.stand === 'offen' && direkt) return <Etikett ton="blau">kommt ins Protokoll</Etikett>;
+  if (v.stand === 'offen' && direkt && !vertagtVon(v))
+    return <Etikett ton="blau">kommt ins Protokoll</Etikett>;
   if (v.stand === 'abgelehnt') {
     // Ein vertagter Punkt wird gestrichen, nicht abgelehnt – das sagt die Gruppe „Abgelehnt“ nicht.
     if (vertagtVon(v)) return <Etikett ton="rot">gestrichen</Etikett>;
@@ -105,13 +105,12 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
   const x = vertagtVon(v);
   const mal = x ? malVertagt(v) : 0;
   const herkunft = x
-    ? `vertagt aus der Sitzung vom ${tagMonatName(tagAusIso(x.beginn, gemeindeZeitzone()))}${mal > 1 ? ` · ${malText(mal)}` : ''} · `
+    ? `${herkunftText(x, gemeindeZeitzone())}${mal > 1 ? ` · ${malText(mal)}` : ''} · `
     : '';
   const eigen = darfAendern(v, ich);
   const verschoben = v.stand === 'offen' && v.verlauf[v.verlauf.length - 1]?.art === 'verschoben';
-  const entscheiden = v.stand === 'offen' && !direkt;
-  // Bei „Direkt eintragen“ kommt ein vertagter Punkt von selbst – verschieben oder streichen muss trotzdem gehen.
-  const verschiebbar = entscheiden || (v.stand === 'offen' && !!x);
+  // Ein vertagter Punkt kommt auch bei „Direkt eintragen“ nie von selbst – er wird wie sonst entschieden.
+  const entscheiden = v.stand === 'offen' && (!direkt || !!x);
   // Der blaue Knopf: „Übernehmen“ – oder bei einem vorgemerkten ohne Sitzung (W17) „Sitzung wählen …“.
   const haupt =
     v.stand === 'offen' && aktionen.zuordnen
@@ -153,7 +152,7 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
         {haupt.text}
       </button>
     ),
-    verschiebbar && aktionen.naechstesMal && (
+    entscheiden && aktionen.naechstesMal && (
       <button
         key="n"
         type="button"
@@ -164,7 +163,7 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
         Nächstes Mal
       </button>
     ),
-    verschiebbar && aktionen.ablehnen && (
+    entscheiden && aktionen.ablehnen && (
       <button
         key="x"
         type="button"
@@ -267,7 +266,8 @@ export function BereichKopf({
  * je kommende Sitzung, dann „Nächste Sitzung“ (noch nicht festgelegt) – darunter, nur für den Vorschlagenden und die
  * Leitung, die kleine Gruppe „Abgelehnt“ (7 Tage). Übernommene stehen nicht hier, sondern als Marke an der Sitzung. Der
  * Kopf klappt den Bereich auf und zu (das Gerät merkt es). Die Leitung kann offene Vorschläge einer festgelegten Sitzung
- * schon hier übernehmen – eingefügt wird beim Öffnen des Protokolls. Zuletzt die **vorgemerkten** ohne Sitzung (W17) mit
+ * schon hier übernehmen – eingefügt wird beim Öffnen des Protokolls. **Ganz oben die gesammelten vertagten** – jeder
+ * einmal, nicht je Sitzung. Zuletzt die **vorgemerkten** ohne Sitzung (W17) mit
  * `vorgemerktAktionen` – dort „Sitzung wählen …“ statt Übernehmen.
  */
 export function VorschlaegeKarte({
@@ -281,6 +281,7 @@ export function VorschlaegeKarte({
   direkt,
   aktionen,
   vorgemerktAktionen,
+  vertagtAktionen,
   fehler,
 }: {
   /** Die Gruppe – das Gerät merkt Einklappen und Ausblenden je Person und Gruppe. */
@@ -297,12 +298,14 @@ export function VorschlaegeKarte({
   aktionen: (s: Sitzung | null) => VorschlagAktionen;
   /** Für vorgemerkte Vorschläge (W17) – ohne Sitzung gibt es nichts zu übernehmen, aber eine zu wählen. */
   vorgemerktAktionen: VorschlagAktionen;
+  /** Für die gesammelten vertagten – wie vorgemerkte, aber „Sitzung wählen“ nur, wenn es eine außer der Herkunft gibt. */
+  vertagtAktionen: (v: Vorschlag) => VorschlagAktionen;
   fehler: string | null;
 }) {
   const [aufId, setAufId] = useState<string | null>(null);
   const [wahl, setWahl] = useBereichWahl(ich, gruppe);
   const [aus, ausblenden] = useAusgeblendet(ich, gruppe);
-  const { gruppen, vorgemerkt } = vorschlaegeOrdnen(liste, kommend, heute, zeitzone);
+  const { gruppen, vorgemerkt, vertagt } = vorschlaegeOrdnen(liste, kommend, heute, zeitzone);
   const abgelehnt = abgelehntSichtbar(liste, ich, leitung, heute, zeitzone, aus);
   const offen = liste.filter((v) => v.stand === 'offen').length;
   const bereichAuf = bereichOffen(wahl, offen);
@@ -322,11 +325,32 @@ export function VorschlaegeKarte({
       )}
       {bereichAuf && (
         <div className={styles.rumpf}>
-          {!gruppen.length && !vorgemerkt.length && !abgelehnt.length && (
+          {!gruppen.length && !vorgemerkt.length && !vertagt.length && !abgelehnt.length && (
             <p className={styles.leer}>
               Keine offenen Vorschläge. Mit „Punkt vorschlagen“ bringst du ein Thema für eine
               Sitzung ein.
             </p>
+          )}
+          {vertagt.length > 0 && (
+            <div>
+              <div className={styles.gruppe}>
+                Vertagt · wird bei jeder kommenden Sitzung angeboten
+              </div>
+              <ul className={styles.liste}>
+                {vertagt.map((v) => (
+                  <VorschlagZeile
+                    key={v.id}
+                    v={v}
+                    ich={ich}
+                    direkt={direkt}
+                    aktionen={vertagtAktionen(v)}
+                    ohneMarke
+                    auf={aufId === v.id}
+                    onKlick={() => umschalten(v.id)}
+                  />
+                ))}
+              </ul>
+            </div>
           )}
           {gruppen.map((g) => (
             <div key={g.sitzung?.schluessel ?? 'naechste'}>

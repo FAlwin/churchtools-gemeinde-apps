@@ -14,6 +14,7 @@ import {
   vertagtePunkte,
 } from '@shared/protokolle/vertagen';
 import {
+  beanspruchen,
   einfuegeStelle,
   imProtokoll,
   offeneFuer,
@@ -156,18 +157,38 @@ export function useProtokollVorschlaege({
         }
       }
 
-      // Erst jetzt prüfen, ob noch geschrieben werden darf – bis zum letzten Einfügen ohne Pause.
-      const lageNun = st.zustand.lage;
-      if (
-        !da.current ||
-        editor.current !== g ||
-        steuerung.current !== st ||
-        (lageNun !== 'frei' && lageNun !== 'schreibe')
-      ) {
+      const darfNoch = () =>
+        da.current &&
+        editor.current === g &&
+        steuerung.current === st &&
+        (st.zustand.lage === 'frei' || st.zustand.lage === 'schreibe');
+      const abbrechen = () => {
         eingefuegt.current = false;
         return nichts;
+      };
+      if (!darfNoch()) return abbrechen();
+      // Ein vertagter Punkt steht überall im Angebot: erst beanspruchen – wer ihn nicht bekommt, fügt ihn nicht ein.
+      let vergeben: Error | null = null;
+      const rein: Vorschlag[] = [];
+      for (const v of liste) {
+        if (fehlt.includes(v)) continue;
+        if (!vertagtVon(v) || schonImDokument(g.dokument(), v)) {
+          rein.push(v);
+          continue;
+        }
+        try {
+          vorschlagNeu(
+            await vorschlagSchreiben(mOrt, v.id, (x) =>
+              beanspruchen(x, v, sitzung, protokoll, ichV, new Date().toISOString()),
+            ),
+          );
+          rein.push(v);
+        } catch (e) {
+          vergeben = e instanceof Error ? e : new Error(String(e));
+        }
       }
-      const rein = liste.filter((v) => !fehlt.includes(v));
+      // Erst jetzt prüfen, ob noch geschrieben werden darf – bis zum letzten Einfügen ohne Pause.
+      if (!darfNoch()) return abbrechen();
       let neu = 0;
       const ohneNotizen: string[] = [];
       const vorVerschiedenes = einfuegeStelle(g.dokument()) !== null;
@@ -198,9 +219,11 @@ export function useProtokollVorschlaege({
               imProtokoll(x, protokoll, ichV, new Date().toISOString()),
             ),
           );
+      // Die übrigen sind drin und vermerkt – jetzt erst melden, was nicht zu bekommen war.
+      if (vergeben) throw vergeben;
       return { neu, vorVerschiedenes, ohneNotizen, fehlt };
     },
-    [mOrt, modul, kategorie, protokoll, ichV, vorschlagNeu, editor, steuerung],
+    [mOrt, modul, kategorie, protokoll, sitzung, ichV, vorschlagNeu, editor, steuerung],
   );
 
   /**
@@ -220,7 +243,9 @@ export function useProtokollVorschlaege({
         if (r.ohneNotizen.length) setVorschlagHinweis(keineNotizen(r.ohneNotizen));
         if (r.fehlt.length) {
           // Von selbst noch einmal kommt nur, was beim Öffnen eingefügt wird – sonst muss man wieder „Übernehmen“.
-          const vonSelbst = r.fehlt.every((v) => direkt || v.stand === 'angenommen');
+          const vonSelbst = r.fehlt.every(
+            (v) => v.stand === 'angenommen' || (direkt && !vertagtVon(v)),
+          );
           setVorschlagFehler(
             `Die Notizen zu ${titelListe(r.fehlt.map((v) => v.titel))} konnten nicht gelesen werden – der Punkt ist noch nicht im Protokoll. ${vonSelbst ? 'Beim nächsten Öffnen wird es noch einmal versucht.' : 'Bitte gleich noch einmal übernehmen.'}`,
           );
@@ -273,9 +298,14 @@ export function useProtokollVorschlaege({
     await versuchen(f);
   };
   const zone = gemeindeZeitzone();
-  const offeneVorschlaege = direkt
-    ? []
-    : offeneFuer(vorschlaege, sitzung, kommend, heuteImKalender(new Date(), zone), zone);
+  // „Direkt eintragen“: Nur die vertagten brauchen eine Entscheidung, alles andere kommt von selbst.
+  const offeneVorschlaege = offeneFuer(
+    vorschlaege,
+    sitzung,
+    kommend,
+    heuteImKalender(new Date(), zone),
+    zone,
+  ).filter((v) => !direkt || vertagtVon(v));
 
   /** Die Punkte dieses Protokolls, die vertagt sind: Block-ID der Überschrift → Vorschlag. */
   const vertagt = useMemo(() => vertagtePunkte(vorschlaege, protokoll), [vorschlaege, protokoll]);
@@ -307,6 +337,7 @@ export function useProtokollVorschlaege({
             punktVertagen(bisher, {
               gruppe,
               sitzung: protokoll,
+              sitzungTitel: sitzung.titel,
               beginn: sitzung.beginn,
               punkt,
               titel,

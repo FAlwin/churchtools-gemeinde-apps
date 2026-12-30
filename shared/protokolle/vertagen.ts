@@ -1,7 +1,8 @@
 /**
  * **Punkte vertagen** (Scheibe V1a) – ein Tagesordnungspunkt, der nicht oder nur halb besprochen wurde, kommt „aufs
- * nächste Mal“. Er ist dafür ein **Vorschlag** (`vorschlaege.ts`) mit dem freiwilligen Zusatz `vertagt`; beim Übernehmen
- * kommen die Notizen aus der alten Sitzung mit.
+ * nächste Mal“: Er wird bei jeder kommenden Sitzung angeboten, bis ihn jemand übernimmt (`angebotenBei`). Er ist dafür ein
+ * **Vorschlag** (`vorschlaege.ts`) mit dem freiwilligen Zusatz `vertagt`; beim Übernehmen kommen die Notizen aus der alten
+ * Sitzung mit.
  *
  * - **Je Vertagung ein eigener Vorschlag mit fester ID** aus Sitzung und Block-ID: Doppelklick und zweiter Versuch legen
  *   nichts doppelt an.
@@ -19,6 +20,7 @@ import {
   vertagtVon,
   vorschlagBlockId,
   type Vorschlag,
+  type Vertagt,
   type Vorschlagend,
 } from './vorschlaege';
 
@@ -46,6 +48,8 @@ export interface VertagenAuftrag {
   sitzung: string;
   /** Beginn dieser Sitzung (ISO). */
   beginn: string;
+  /** Titel dieser Sitzung. */
+  sitzungTitel?: string;
   /** Block-ID der Überschrift. */
   punkt: string;
   titel: string;
@@ -85,6 +89,7 @@ export function punktVertagen(bisher: Vorschlag | undefined, q: VertagenAuftrag)
       punkt: q.punkt,
       beginn: q.beginn,
       mal: davor ? malVertagt(davor) + 1 : 1,
+      ...(q.sitzungTitel?.trim() ? { titel: q.sitzungTitel.trim() } : {}),
     },
   };
 }
@@ -94,12 +99,42 @@ export function punktZurueckholen(v: Vorschlag, ich: Vorschlagend, am: string): 
   if (v.stand === 'zurueckgezogen') return v;
   if (v.stand === 'abgelehnt') throw new SchonEntschieden('Der Punkt wurde schon gestrichen.');
   if (v.stand !== 'offen')
-    throw new SchonEntschieden('Der Punkt steht schon im nächsten Protokoll.');
+    throw new SchonEntschieden('Der Punkt wurde schon in eine andere Sitzung übernommen.');
   return {
     ...v,
     stand: 'zurueckgezogen',
     verlauf: [...v.verlauf, { am, von: ich.person, name: ich.name, art: 'zurueckgezogen' }],
   };
+}
+
+/**
+ * **Das Protokoll `sitzung` wird gelöscht** – die vertagten Punkte, die es übernommen hat, sind dann nirgends mehr. Sie
+ * kommen zurück in die Sammlung. Nicht, wenn der Punkt von dort schon weiter vertagt (oder danach gestrichen) wurde: Dann
+ * gibt es den neueren Vorschlag, und er stünde doppelt da. Liefert nur die zu ändernden.
+ */
+export function wiederSammeln(
+  liste: readonly Vorschlag[],
+  sitzung: string,
+  ich: Vorschlagend,
+  am: string,
+): Vorschlag[] {
+  const weiter = vertagtePunkte(liste, sitzung);
+  return liste.flatMap((v) => {
+    const x = vertagtVon(v);
+    const drin =
+      (v.stand === 'imProtokoll' && v.sitzung === sitzung) ||
+      (v.stand === 'angenommen' && v.ziel.art === 'sitzung' && v.ziel.sitzung === sitzung);
+    if (!x || !drin || weiter.has(vorschlagBlockId(v))) return [];
+    return [
+      {
+        ...v,
+        stand: 'offen' as const,
+        ziel: { art: 'naechste' as const, nach: x.beginn },
+        sitzung: null,
+        verlauf: [...v.verlauf, { am, von: ich.person, name: ich.name, art: 'geaendert' as const }],
+      },
+    ];
+  });
 }
 
 /** Die vertagten Punkte des Protokolls `sitzung`: Block-ID der Überschrift → Vorschlag. */
@@ -132,6 +167,17 @@ const hatVerweis = (bloecke: readonly Block[]): boolean =>
 export function istVertagbar(dokument: readonly Block[], blockId: string): boolean {
   const inhalt = punktInhalt(dokument, blockId);
   return !!inhalt && !!textAus(inhalt[0].content).trim() && !hatVerweis(inhalt);
+}
+
+/**
+ * **„vertagt aus „Leitungssitzung“ vom 21. Oktober“** – die eine Formulierung für Kasten, Karte und die Zeile im
+ * übernommenen Punkt. Fehlt der Titel oder ist er kaputt: „aus der Sitzung vom …“.
+ */
+export function herkunftText(x: Vertagt, zeitzone: string, mitJahr = false): string {
+  const titel: unknown = x.titel;
+  const aus = typeof titel === 'string' && titel.trim() ? `„${titel.trim()}“` : 'der Sitzung';
+  const tag = tagAusIso(x.beginn, zeitzone);
+  return `vertagt aus ${aus} vom ${tagMonatName(tag)}${mitJahr ? ` ${tag.slice(0, 4)}` : ''}`;
 }
 
 /** Die Zeile „vertagt aus …“ bzw. „vorgeschlagen von …“ eines übernommenen Vorschlags. */
@@ -214,7 +260,7 @@ const zeile = (id: string, text: string, styles?: Record<string, unknown>): Bloc
 });
 
 /**
- * **Die Blöcke eines übernommenen vertagten Punkts:** Überschrift, klein „vertagt aus der Sitzung vom …“, die Notizen aus
+ * **Die Blöcke eines übernommenen vertagten Punkts:** Überschrift, klein „vertagt aus … vom …“, die Notizen aus
  * `quelle` (`punktInhalt` des alten Protokolls; `null`: gibt es nicht mehr) und zuletzt die leere Zeile. Beschlüsse,
  * To-Dos und Termine kommen als Text mit – sonst zählten sie doppelt. Feste Punkte und Reihen bleiben weg.
  */
@@ -281,7 +327,7 @@ export function vertagtBloecke(
     },
     zeile(
       `${id}-von`,
-      `vertagt aus der Sitzung vom ${vom} ${tag.slice(0, 4)}${mal > 1 ? ` · ${malText(mal)} vertagt` : ''}`,
+      `${herkunftText(x, zeitzone, true)}${mal > 1 ? ` · ${malText(mal)} vertagt` : ''}`,
       { italic: true },
     ),
     ...notizen,

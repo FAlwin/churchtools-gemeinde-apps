@@ -13,6 +13,7 @@
  *    absagen“ (`terminAbsagen`, `treffenLoeschen`), je nachgelesen. „Schon weg“ (404) ist erledigt.
  * 4. **Die Vermerke im Reiter „Termine“** (W14, `termin-stand` in „Mitarbeit“) – immer, wenn es „Mitarbeit“ gibt, nicht
  *    nur bei „Mitlöschen“: als gelöscht vermerkt (`termineAlsGeloescht`), nie hart (wie die To-Dos, S0), nachgelesen.
+ *    Dazu kommen **vertagte Punkte**, die dieses Protokoll übernommen hat, zurück in die Sammlung (`wiederSammeln`).
  *    Erst nach der zweiten Sperrprüfung – bleibt das Protokoll wegen einer Sperre stehen, bleiben auch seine Vermerke.
  * 5. **Das Protokoll selbst:** erst alle **Teile**, **zuletzt der Kopf**, dann nachlesen. Begründung: Der Kopf ist der
  *    Wegweiser – ohne ihn fände ein zweiter Versuch die Sitzung nicht mehr, übrig gebliebene Teile mit dem Text blieben für
@@ -35,6 +36,7 @@ import {
   unterbrochenText,
   type LoeschSchritt,
 } from '@shared/protokolle/loeschen';
+import { wiederSammeln } from '@shared/protokolle/vertagen';
 import type { SerienAbsage } from '@shared/protokolle/bearbeiten';
 import {
   sitzungAusWerten,
@@ -52,6 +54,7 @@ import type { ProtokollOrt } from './schreiben';
 import type { TerminRef } from './termin';
 import { termineAlsGeloescht } from './terminStandSchreiben';
 import { toDoLoeschen } from './todoSchreiben';
+import { vorschlagSchreiben, vorschlagWerte } from './vorschlaegeSchreiben';
 
 const VERWEIGERT = 'Du darfst in dieser Gruppe keine Protokolle löschen.';
 
@@ -187,9 +190,18 @@ export async function protokollLoeschen(q: LoeschPlan): Promise<LoeschErgebnis> 
 
   // 4. Die Vermerke im Reiter „Termine“ – als gelöscht vermerkt, nie hart.
   if (mitarbeit)
-    await schritt('termine', () =>
-      termineAlsGeloescht(mitarbeit, q.ort.sitzung, q.ich.person, jetzt().toISOString()),
-    );
+    await schritt('termine', async () => {
+      const am = jetzt().toISOString();
+      await termineAlsGeloescht(mitarbeit, q.ort.sitzung, q.ich.person, am);
+      // Auf dem frischen Stand noch einmal gerechnet – ein zweiter Versuch findet nichts mehr zu tun.
+      const zurueck = wiederSammeln(await vorschlagWerte(mitarbeit), q.ort.sitzung, q.ich, am);
+      for (const v of zurueck)
+        await vorschlagSchreiben(
+          mitarbeit,
+          v.id,
+          (x) => wiederSammeln([x], q.ort.sitzung, q.ich, am)[0] ?? x,
+        );
+    });
 
   // 5. Das Protokoll – zuletzt.
   await schritt('protokoll', () => protokollWeg(q.ort));

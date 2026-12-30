@@ -20,6 +20,7 @@ import { ausSchluessel, bereichSchluessel } from './vorschlaegeMerken';
 import * as L from './lesen';
 import * as V from './vorschlaegeSchreiben';
 import * as SCH from './schreiben';
+import { punktVertagen } from '@shared/protokolle/vertagen';
 import { Sitzungen } from './Sitzungen';
 import { neuAngebot, neuWaehlen } from './neuMenue.testutil';
 
@@ -770,6 +771,79 @@ describe('Punkt vorschlagen (W17)', () => {
     expect(
       screen.queryByRole('button', { name: 'Einen Punkt für diese Sitzung vorschlagen' }),
     ).toBeNull();
+  });
+});
+
+describe('Vertagtes in der Karte „Vorschläge“', () => {
+  const HERKUNFT: Sitzung = {
+    ...KOMMEND,
+    schluessel: 'p:alt',
+    beginn: '2027-01-05T17:00:00Z',
+    titel: 'Januar',
+    termin: null,
+    treffen: null,
+    kopf: { sitzung: 'alt', status: 'entwurf', titel: 'Januar' } as Sitzung['kopf'],
+  };
+  const v = punktVertagen(undefined, {
+    gruppe: 11,
+    sitzung: 'alt',
+    sitzungTitel: 'Januar',
+    beginn: HERKUNFT.beginn,
+    punkt: 'p',
+    titel: 'Technik',
+    vorschlaege: [],
+    ich: { person: 7, name: 'Johann Becker' },
+    am: HERKUNFT.beginn,
+  });
+  const laden = (kommend: Sitzung[]) => {
+    m.ladeSitzungen.mockResolvedValue({ ...DATEN, kommend });
+    m.ladeMitarbeit.mockResolvedValue({ aufgaben: [], todoVorschlaege: [], vorschlaege: [v] });
+    VS.stand.set(v.id, v);
+  };
+  const karte = () => screen.findByRole('region', { name: 'Vorschläge' });
+  const zeigen = () =>
+    render(
+      <Sitzungen
+        ich={ICH}
+        vollerName="Alwin Friesen"
+        modul={24}
+        gruppen={GRUPPEN}
+        schreibbar={[60]}
+        auswahl={{ gruppe: GRUPPEN[0].id }}
+      />,
+    );
+
+  it('einmal ganz oben, ohne Zahl an den Sitzungszeilen; „Sitzung wählen“ ohne die Herkunft', async () => {
+    const spaeter = { ...KOMMEND, schluessel: 'g:9', titel: 'April', treffen: 9, termin: null };
+    laden([HERKUNFT, KOMMEND, { ...spaeter, beginn: '2027-04-06T17:00:00Z' }]);
+    zeigen();
+    const k = await karte();
+    expect(
+      within(k).getByText('Vertagt · wird bei jeder kommenden Sitzung angeboten'),
+    ).toBeTruthy();
+    expect(within(k).getAllByRole('button', { name: /Technik/ })).toHaveLength(1);
+    expect(within(k).getByText('1 offen')).toBeTruthy();
+    expect(screen.queryByText('1 Vorschlag offen')).toBeNull();
+    fireEvent.click(within(k).getByRole('button', { name: /Technik/ }));
+    expect(within(k).getByRole('button', { name: 'Streichen' })).toBeTruthy();
+    expect(within(k).queryByRole('button', { name: 'Übernehmen' })).toBeNull();
+    fireEvent.click(within(k).getByRole('button', { name: 'Sitzung wählen …' }));
+    const wahl = screen.getByRole<HTMLSelectElement>('combobox');
+    expect([...wahl.options].map((o) => o.value)).not.toContain('p:alt');
+    expect(wahl.options).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Zuordnen' }));
+    // Zugeordnet steht er bei seiner Sitzung, und deren Zeile zählt ihn.
+    expect(await screen.findByText('1 Vorschlag offen')).toBeTruthy();
+    expect(within(k).queryByText(/wird bei jeder kommenden Sitzung/)).toBeNull();
+  });
+
+  it('gibt es nur die Herkunft, kein „Sitzung wählen“', async () => {
+    laden([HERKUNFT]);
+    zeigen();
+    const k = await karte();
+    fireEvent.click(within(k).getByRole('button', { name: /Technik/ }));
+    expect(within(k).queryByRole('button', { name: 'Sitzung wählen …' })).toBeNull();
+    expect(within(k).getByRole('button', { name: 'Streichen' })).toBeTruthy();
   });
 });
 

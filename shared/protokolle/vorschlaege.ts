@@ -5,6 +5,9 @@
  * - Ein Vorschlag gilt **für eine bestimmte Sitzung** – oder, wenn keine festgelegt ist, **für die nächste**: Er rutscht
  *   von selbst zu ihr, sobald die Leitung eine festlegt (`zielSitzung`). Fällt seine Sitzung weg (abgesagt, ohne ihn
  *   freigegeben), rutscht ein offener Vorschlag ebenso weiter – nichts geht verloren.
+ * - **Ein vertagter Punkt wird gesammelt** (Alwin 30.12.2026): Solange er offen ist, rutscht er nicht, sondern wird bei
+ *   **jeder** kommenden Sitzung der Gruppe angeboten, bis ihn jemand übernimmt (`angebotenBei`) – und nie von selbst
+ *   eingefügt, auch nicht bei „Direkt eintragen“.
  * - Alle in der Gruppe sehen alle Vorschläge. Ändern und zurückziehen darf, wer vorschlug, **solange er offen ist**.
  * - Die Leitung **übernimmt** (der Punkt kommt vor „Verschiedenes“, sonst ans Ende), schiebt ihn aufs **nächste Mal**
  *   oder **lehnt ab** (Begründung freiwillig). Bei „Direkt eintragen“ landen offene Vorschläge von selbst im Protokoll.
@@ -70,6 +73,8 @@ export interface Vertagt {
   beginn: string;
   /** Wie oft bis dahin vertagt – beim ersten Mal 1. */
   mal: number;
+  /** Titel der alten Sitzung – **freiwillig**, gelesen nur über `herkunftText` (`vertagen.ts`). */
+  titel?: string;
 }
 
 export interface Vorschlag {
@@ -299,8 +304,10 @@ export function annehmen(
 }
 
 /**
- * **„Sitzung wählen“** (W17): ein vorgemerkter Vorschlag bekommt eine Sitzung – er bleibt **offen** und steht danach bei ihr
- * (dort übernimmt die Leitung ihn wie jeden anderen; bei „Direkt eintragen“ kommt er von selbst hinein).
+ * **„Sitzung wählen“** (W17): ein vorgemerkter oder ein gesammelter vertagter Vorschlag bekommt eine Sitzung – er bleibt
+ * **offen** und steht danach bei ihr (dort übernimmt man ihn wie jeden anderen; bei „Direkt eintragen“ kommt ein normaler
+ * von selbst hinein, ein vertagter nicht). Beim vertagten steht im Verlauf „geändert“ statt „verschoben“: `malVertagt`
+ * zählte es sonst als weiteres Vertagen.
  */
 export function zuordnen(
   v: Vorschlag,
@@ -309,7 +316,8 @@ export function zuordnen(
   am: string,
 ): Vorschlag {
   nurOffen(v);
-  return { ...v, ziel: zielVon(s), verlauf: [...v.verlauf, eintrag('verschoben', ich, am)] };
+  const art = vertagtVon(v) ? 'geaendert' : 'verschoben';
+  return { ...v, ziel: zielVon(s), verlauf: [...v.verlauf, eintrag(art, ich, am)] };
 }
 
 /**
@@ -329,6 +337,57 @@ export function aufsNaechsteMal(
     ziel: { art: 'naechste', nach: s.beginn },
     verlauf: [...v.verlauf, eintrag('verschoben', ich, am)],
   };
+}
+
+/**
+ * **Einen vertagten Punkt für dieses Protokoll beanspruchen** – vor dem Einfügen, auf dem frisch gelesenen Stand `v`.
+ * Er wird bei jeder Sitzung angeboten: Ohne das stünde er in zwei Protokollen, wenn zwei Personen eins offen haben.
+ * Konflikt ist nur, was sich gegenüber `gesehen` (dem Stand, mit dem eingefügt werden soll) geändert hat – dann gibt es
+ * einen Fehler. Schon für dieses Protokoll beansprucht oder eingefügt bleibt, wie er ist.
+ */
+export function beanspruchen(
+  v: Vorschlag,
+  gesehen: Pick<Vorschlag, 'stand' | 'ziel'>,
+  s: Pick<Sitzung, 'beginn' | 'termin' | 'treffen'>,
+  sitzung: string,
+  ich: Vorschlagend,
+  am: string,
+): Vorschlag {
+  if (v.stand === 'imProtokoll' && v.sitzung === sitzung) return v;
+  if (v.stand === 'angenommen' && v.ziel.art === 'sitzung' && v.ziel.sitzung === sitzung) return v;
+  const ziel: VorschlagZiel = {
+    art: 'sitzung',
+    beginn: s.beginn,
+    termin: s.termin,
+    treffen: s.treffen,
+    sitzung,
+  };
+  // In der Karte schon übernommen, ohne Protokoll zur Sitzung (oder mit einem inzwischen gelöschten): nur nachtragen.
+  if (
+    v.stand === 'angenommen' &&
+    gesehen.stand === 'angenommen' &&
+    gleichesZiel(v.ziel, gesehen.ziel)
+  )
+    return { ...v, ziel };
+  if (v.stand !== 'offen' || gesehen.stand !== 'offen')
+    throw new SchonEntschieden(`„${v.titel}“ ist inzwischen schon vergeben.`);
+  return {
+    ...v,
+    stand: 'angenommen',
+    ziel,
+    verlauf: [...v.verlauf, eintrag('angenommen', ich, am)],
+  };
+}
+
+function gleichesZiel(a: VorschlagZiel, b: VorschlagZiel): boolean {
+  return (
+    a.art === 'sitzung' &&
+    b.art === 'sitzung' &&
+    a.sitzung === b.sitzung &&
+    a.beginn === b.beginn &&
+    // Objekte: nach Inhalt – „gesehen“ und der frische Stand sind getrennt gelesen.
+    JSON.stringify([a.termin, a.treffen]) === JSON.stringify([b.termin, b.treffen])
+  );
 }
 
 /** Steht im Protokoll `sitzung` (Kopf-ID). Schon vermerkt → bleibt, wie er ist (zweiter Versuch). */
@@ -384,6 +443,56 @@ export function darfAendern(v: Pick<Vorschlag, 'stand' | 'von' | 'vertagt'>, ich
   return v.stand === 'offen' && v.von === ich && !vertagtVon(v);
 }
 
+/**
+ * **Die Sitzung, der ein vertagter Punkt ausdrücklich zugeordnet ist** – `null`: keiner (er ist gesammelt), auch wenn es
+ * die gewählte nicht mehr gibt oder sie freigegeben ist. Nie seine Herkunft.
+ */
+export function zugeordneteSitzung(
+  v: Pick<Vorschlag, 'ziel' | 'vertagt'>,
+  kommend: readonly Sitzung[],
+): Sitzung | null {
+  const herkunft = vertagtVon(v)?.sitzung;
+  return (
+    genau(
+      v.ziel,
+      kommend.filter(
+        (s) => s.kopf?.status !== 'frei' && (!herkunft || s.kopf?.sitzung !== herkunft),
+      ),
+    ) ?? null
+  );
+}
+
+/**
+ * **Wird der offene Vorschlag in dieser Sitzung angeboten?** – die eine Regel für Kasten, Karte und Einfügen.
+ * - Normal: nur in der einen Sitzung, zu der er gehört (`zielSitzung`).
+ * - Vertagt: in **jeder** Sitzung außer der Herkunft, deren Protokoll nicht freigegeben ist und die nach `ziel.nach`
+ *   beginnt – **ohne** „ab heute“, sonst fehlte er in einem erst später begonnenen Protokoll.
+ * - Vertagt und zugeordnet: nur dort. Gibt es die Sitzung nicht mehr (oder ist sie freigegeben), ist er wieder gesammelt,
+ *   ab nach deren Beginn.
+ *
+ * `s` muss nicht in `kommend` stehen – `kommend` beantwortet nur, ob es die zugeordnete Sitzung anderswo noch gibt.
+ */
+export function angebotenBei(
+  v: Vorschlag,
+  s: Sitzung,
+  kommend: readonly Sitzung[],
+  heute: string,
+  zeitzone: string,
+): boolean {
+  if (v.stand !== 'offen') return false;
+  const x = vertagtVon(v);
+  if (!x) return zielSitzung(v, kommend, heute, zeitzone)?.schluessel === s.schluessel;
+  if (s.kopf?.status === 'frei' || s.kopf?.sitzung === x.sitzung) return false;
+  const z = v.ziel;
+  if (z.art === 'vorgemerkt') return false;
+  if (z.art === 'sitzung') {
+    if (genau(z, [s])) return true;
+    if (zugeordneteSitzung(v, kommend)) return false;
+  }
+  const nach = z.art === 'naechste' ? z.nach : z.beginn;
+  return nach === null || Date.parse(s.beginn) > Date.parse(nach);
+}
+
 export interface VorschlagGruppe {
   /** `null` = „Nächste Sitzung“ (noch nicht festgelegt). */
   sitzung: Sitzung | null;
@@ -398,6 +507,8 @@ export function vertagtesZuerst<T extends { vertagt?: unknown }>(liste: readonly
 /**
  * **Die Karte „Vorschläge“** (Reiter „Sitzungen“, W8c): nur die **offenen** Vorschläge – je kommende Sitzung (in ihrer
  * Reihenfolge), dann „Nächste Sitzung“, getrennt davon die vorgemerkten ohne Sitzung (`vorgemerkt`, W17, älteste zuerst).
+ * **Gesammelte vertagte** stehen nicht bei einer Sitzung, sondern **einmal** in `vertagt` (älteste zuerst); ein
+ * zugeordneter vertagter steht bei seiner Sitzung.
  * Übernommene (`angenommen`, `imProtokoll`), zurückgezogene und abgelehnte stehen nicht mehr in der Liste: Übernommene
  * zeigt die Sitzungszeile (`uebernommenFuer`), Abgelehnte eine eigene kleine Gruppe (`abgelehntSichtbar`). Gespeichert
  * bleiben alle – nie hart löschen.
@@ -407,16 +518,24 @@ export function vorschlaegeOrdnen(
   kommend: readonly Sitzung[],
   heute: string,
   zeitzone: string,
-): { gruppen: VorschlagGruppe[]; vorgemerkt: Vorschlag[] } {
+): { gruppen: VorschlagGruppe[]; vorgemerkt: Vorschlag[]; vertagt: Vorschlag[] } {
   const je = new Map<Sitzung | null, Vorschlag[]>();
   const vorgemerkt: Vorschlag[] = [];
+  const vertagt: Vorschlag[] = [];
   for (const v of liste) {
     if (v.stand !== 'offen') continue;
     if (istVorgemerkt(v)) {
       vorgemerkt.push(v);
       continue;
     }
-    const s = zielSitzung(v, kommend, heute, zeitzone);
+    let s: Sitzung | null;
+    if (vertagtVon(v)) {
+      s = zugeordneteSitzung(v, kommend);
+      if (!s) {
+        vertagt.push(v);
+        continue;
+      }
+    } else s = zielSitzung(v, kommend, heute, zeitzone);
     je.set(s, [...(je.get(s) ?? []), v]);
   }
   return {
@@ -426,11 +545,13 @@ export function vorschlaegeOrdnen(
         .map((s) => ({ sitzung: s, vorschlaege: vertagtesZuerst(je.get(s)!) })),
       ...(je.has(null) ? [{ sitzung: null, vorschlaege: vertagtesZuerst(je.get(null)!) }] : []),
     ],
-    vorgemerkt: vorgemerkt.sort((a, b) =>
-      (a.verlauf[0]?.am ?? '').localeCompare(b.verlauf[0]?.am ?? ''),
-    ),
+    vorgemerkt: vorgemerkt.sort(nachAlter),
+    vertagt: vertagt.sort(nachAlter),
   };
 }
+
+const nachAlter = (a: Vorschlag, b: Vorschlag): number =>
+  (a.verlauf[0]?.am ?? '').localeCompare(b.verlauf[0]?.am ?? '');
 
 /**
  * Wie viele Vorschläge für diese Sitzung **übernommen** sind – für die Marke „2 Vorschläge übernommen“ in der Liste
@@ -569,7 +690,7 @@ function genau(z: VorschlagZiel, kommend: readonly Sitzung[]): Sitzung | undefin
 /**
  * **Was beim Öffnen des Protokolls hinein soll** (Sitzung über ihren `schluessel` verglichen – nach einem Nachladen ist
  * sie ein neues Objekt): angenommene dieser Sitzung – und bei „Direkt eintragen“ auch die
- * offenen. Reihenfolge wie vorgeschlagen.
+ * offenen, **außer vertagten** (die übernimmt man von Hand). Reihenfolge wie vorgeschlagen.
  */
 export function zumEinfuegen(
   liste: readonly Vorschlag[],
@@ -582,10 +703,10 @@ export function zumEinfuegen(
   return liste
     .filter(
       (v) =>
-        (v.stand === 'angenommen' || (direkt && v.stand === 'offen')) &&
+        (v.stand === 'angenommen' || (direkt && v.stand === 'offen' && !vertagtVon(v))) &&
         zielSitzung(v, kommend, heute, zeitzone)?.schluessel === s.schluessel,
     )
-    .sort((a, b) => (a.verlauf[0]?.am ?? '').localeCompare(b.verlauf[0]?.am ?? ''));
+    .sort(nachAlter);
 }
 
 /** Die offenen Vorschläge einer Sitzung – für den Kasten beim Schreiben. */
@@ -596,10 +717,7 @@ export function offeneFuer(
   heute: string,
   zeitzone: string,
 ): Vorschlag[] {
-  return liste.filter(
-    (v) =>
-      v.stand === 'offen' && zielSitzung(v, kommend, heute, zeitzone)?.schluessel === s.schluessel,
-  );
+  return liste.filter((v) => angebotenBei(v, s, kommend, heute, zeitzone));
 }
 
 /** Block-ID des Tagesordnungspunkts, der aus dem Vorschlag entsteht. */

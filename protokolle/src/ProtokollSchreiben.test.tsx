@@ -945,9 +945,11 @@ describe('Freigeben (S6-1)', () => {
       zeigeFrei();
       await screen.findByRole('button', { name: 'Protokoll freigeben' });
       act(() => E.vertagen!.tun!('vertagen', 'p1', 'Parkplatz'));
-      expect(await screen.findByText(/„Parkplatz“ kommt in die nächste Sitzung/)).toBeTruthy();
+      expect(
+        await screen.findByText(/„Parkplatz“ wird bei den nächsten Sitzungen angeboten/),
+      ).toBeTruthy();
       await oeffnen();
-      expect(screen.queryByText(/kommt in die nächste Sitzung/)).toBeNull();
+      expect(screen.queryByText(/wird bei den nächsten Sitzungen angeboten/)).toBeNull();
       expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
     });
 

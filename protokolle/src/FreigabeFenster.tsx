@@ -280,7 +280,7 @@ function VertagenAbschnitt({
               : `${punkte.length} Punkte haben keine Notiz`}
           </h3>
           <p className={felder.leise}>
-            Angehakte kommen in die nächste Sitzung und stehen hier als „vertagt“.
+            Angehakte werden bei den nächsten Sitzungen angeboten und stehen hier als „vertagt“.
           </p>
           {punkte.map((p) => {
             const dazu = [

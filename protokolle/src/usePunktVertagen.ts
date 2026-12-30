@@ -6,7 +6,7 @@ import type { VertagErgebnis } from './useProtokollVorschlaege';
 type Art = 'vertagen' | 'zurueck';
 
 const MELDUNG: Record<Art, (titel: string) => string> = {
-  vertagen: (t) => `„${t}“ kommt in die nächste Sitzung.`,
+  vertagen: (t) => `„${t}“ wird bei den nächsten Sitzungen angeboten.`,
   zurueck: (t) => `„${t}“ wird doch heute besprochen.`,
 };
 

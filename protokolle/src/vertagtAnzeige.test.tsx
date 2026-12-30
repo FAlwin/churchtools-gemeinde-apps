@@ -88,8 +88,9 @@ describe('vertagt – Anzeige', () => {
       return screen.getAllByRole('button').map((b) => b.textContent);
     };
 
-    it('„Direkt eintragen“: ein vertagter Punkt lässt sich verschieben und streichen, nicht übernehmen', () => {
-      expect(zeile(VERTAGT, true).slice(1)).toEqual(['Nächstes Mal', 'Streichen']);
+    it('„Direkt eintragen“: ein vertagter Punkt kommt nie von selbst – er wird wie sonst entschieden', () => {
+      expect(zeile(VERTAGT, true).slice(1)).toEqual(['Übernehmen', 'Nächstes Mal', 'Streichen']);
+      expect(screen.queryByText('kommt ins Protokoll')).toBeNull();
     });
 
     it('„Direkt eintragen“: ein normaler Vorschlag hat weiter keine Knöpfe', () => {

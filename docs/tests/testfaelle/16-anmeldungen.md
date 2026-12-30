@@ -1222,3 +1222,26 @@ Erweiterung ändert an den Feldern nichts.
 - **Historie:** neu am 30.12.2026 (H2)
 
 </details>
+
+### TF-ANM-42 · Zahlungen beim Nachrücken und Absagen
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**), eine Wegwerf-Veranstaltung mit Warteliste und einem festen Preis je Person,
+zum Beispiel 6 €, und eine Anmeldung mit zwei erfundenen Kindern. Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Wer nachrückt, zahlt nur den eigenen Betrag. Sagt die erste Person ab, bleiben Betrag und „bezahlt“ der anderen erhalten.
+
+1. Kind A hat einen Platz, Kind B wartet. Bei A über **Betrag ändern** 3 € eintragen.
+2. B **nachrücken lassen**: Die Rückfrage nennt für B 6 €, nicht 9 €. Danach meldet die **Nachprüfung** zu dieser Anmeldung nichts.
+3. Bei B **bezahlt** eintragen, bei A nicht.
+4. A **absagen**: Danach stehen bei B 6 € und weiter „bezahlt“, mit Tag und Zahlart. Kontakt und Unterschrift sind bei B.
+5. **Rückgängig**: A ist wieder da mit 3 € „offen“, B hat wieder die eigene Zahlung mit 6 € „bezahlt“.
+6. Neue Anmeldung mit zwei Kindern, A mit Platz und bezahlt, B wartet. A absagen, danach B nachrücken lassen: Bei B stehen 6 € und „offen“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/bewegung.ts`, `shared/anmeldung/zahlung.ts`, `shared/anmeldung/nachpruefung.ts`, `anmeldungen/src/bewegung.ts`, `anmeldungen/src/AnmeldungAktion.tsx`
+- **Automatisiert:** ja – `shared/anmeldung/bewegung.test.ts` (Nachlass, Geschwisterrabatt, alle Kombinationen bezahlt/offen, Teilbetrag), `anmeldungen/src/bewegung.test.ts` (Schreiben und Rückgängig), `AnmeldungAktion.test.tsx` (Hinweis im Fenster). Von Hand bleibt, dass ChurchTools „bezahlt“ beim Rückgängig wieder annimmt
+- **Historie:** neu am 30.12.2026
+
+</details>

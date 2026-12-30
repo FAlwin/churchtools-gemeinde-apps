@@ -211,8 +211,14 @@ export function nachpruefen(
               0,
             );
       geprueft++;
-      // Von Hand geändert (A7-2) und seitdem unverändert → das Team hat entschieden, kein Befund.
-      if (ersterBetrag !== null && ersterBetrag === vonHandBetrag(erste.felder.aufschluesselung))
+      // Von Hand geändert (A7-2) und seitdem unverändert → das Team hat entschieden, kein Befund. Auch bei einer eigenen
+      // Zahlung (nachgerückt, dazu angemeldet): Ihr Nachlass steckt in der Summe.
+      if (
+        reihe.some((p) => {
+          const cent = centAusEuroText(p.felder.betrag);
+          return cent !== null && cent === vonHandBetrag(p.felder.aufschluesselung);
+        })
+      )
         continue;
       // Die gewählte Option gibt es nicht mehr (umbenannt, entfernt) → nachrechnen geht nicht.
       const unbekannt = s.auswahlFehlt;

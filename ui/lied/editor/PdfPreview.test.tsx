@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, act } from '@testing-library/react';
+import type { MitB } from '../schreibweise';
 
 /**
  * Die PDF-Vorschau des Editors holt ihr Logo über den Liedzugriff der App (LW1b-1, 06.11.2026) – vorher direkt aus der
@@ -13,6 +14,7 @@ type Optionen = {
   semitones?: number;
   displayKey?: string;
   originalImKopf?: string;
+  mitB?: MitB;
 };
 const pdf = vi.hoisted(() => ({ optionen: [] as Optionen[] }));
 vi.mock('../chordPdf', () => ({

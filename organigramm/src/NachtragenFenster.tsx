@@ -56,7 +56,7 @@ export function NachtragenFenster({
   const ferien = useLaden(() => ladeFerien(e, heute), [e, heute]);
   const kinder = useLaden(
     () =>
-      ladeKjDaten({ ...einrichtung, wechselGruppen: [] }, (rolleId) =>
+      ladeKjDaten({ ...einrichtung, wechselGruppen: [] }, { art: 'bereich' }, (rolleId) =>
         istLeitung(start.rollen, rolleId),
       ),
     [einrichtung, start.rollen],

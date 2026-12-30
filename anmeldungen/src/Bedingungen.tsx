@@ -3,7 +3,9 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { Segment } from '@ui/bedienung/Segment';
 import { Icon } from '@ui/icons/icons';
+import type { Lage } from '@shared/anmeldung/baukasten';
 import type { Feld, Formular } from '@shared/anmeldung/formular';
+import { quellenFuer, quellenHinweis } from '@shared/anmeldung/sortieren';
 import {
   KURZ_MAX,
   VERGLEICH_TEXT,
@@ -11,7 +13,6 @@ import {
   kaputteStellen,
   feldName,
   kurzname,
-  moeglicheQuellen,
   vergleicheFuer,
   vergleichMitWert,
   wahlAntworten,
@@ -242,16 +243,18 @@ export function DarstellungWahl({
 
 /**
  * **Das Fenster „Nur zeigen, wenn …“** – für eine Frage (`antwort` fehlt) oder eine einzelne Antwort. Als Quelle gehen
- * nur Fragen davor (`moeglicheQuellen`), so entstehen keine Kreise. „Speichern“ ohne Regel entfernt die Bedingung.
+ * nur Fragen davor (`quellenFuer`), so entstehen keine Kreise. „Speichern“ ohne Regel entfernt die Bedingung.
  */
 export function BedingungFenster({
   formular,
+  lage,
   ziel,
   antwort,
   onSpeichern,
   onClose,
 }: {
   formular: Formular;
+  lage: Omit<Lage, 'formular'>;
   ziel: Feld;
   /** Bei einer Antwort: ihr Text (der Schlüssel in `antwortBed`). */
   antwort?: string;
@@ -259,7 +262,9 @@ export function BedingungFenster({
   onSpeichern: (bed: Bedingung | AntwortBedingung | null) => void;
   onClose: () => void;
 }) {
-  const quellen = moeglicheQuellen(formular, ziel);
+  const hier: Lage = { ...lage, formular };
+  const quellen = quellenFuer(hier, [ziel]);
+  const nichtZurWahl = quellenHinweis(hier, ziel);
   const bisher = antwort === undefined ? ziel.bed : ziel.antwortBed?.[antwort];
   const [bed, setBed] = useState<AntwortBedingung>(() =>
     bisher
@@ -297,6 +302,7 @@ export function BedingungFenster({
     >
       <div className={k.bedFenster}>
         <BedingungBlock bed={bed} quellen={quellen} onBed={setBed} />
+        {nichtZurWahl && <p className={k.bedNotiz}>{nichtZurWahl}</p>}
 
         <section className={k.bedBlock} aria-label="Dann">
           <span className={k.bedBlockTitel}>Dann</span>

@@ -479,7 +479,8 @@ export function stricheAufRolle(
 /**
  * **Zurück: die Kerne der Rolle in eine A4-Seite schreiben** (#608). Jeder Kern dieser Seite wird auf der
  * Seite geleert und aus der Rolle neu gefüllt – Lücken bleiben unberührt (die werden auf der Rolle nicht
- * bearbeitet). `ctx` gehört zur Leinwand der A4-Seite, mit den bisherigen Strichen darauf.
+ * bearbeitet). `ctx` gehört zur Leinwand der A4-Seite, mit den bisherigen Strichen darauf. Was auf `rolle` neben
+ * allen Kernen steht (Luft zwischen den Teilen), kommt hier nirgends an – das rückt vorher `strichLuft.ts` in einen Kern.
  */
 export function kerneAufSeite(
   ctx: CanvasRenderingContext2D,
@@ -510,25 +511,6 @@ export function kerneAufSeite(
       h * q,
     );
   }
-}
-
-/**
- * **Wird auf der Rolle hier gespeichert?** (#615) Nur was über einem Kern steht, kommt zurück auf eine
- * A4-Seite (`kerneAufSeite`). Bei 2-Spalten-Liedern rechts neben dem schmalen Streifen – und tiefer, als die
- * A4-Seite unter dem letzten Teil Platz hat – gäbe es kein Ziel; ein Strich dort wäre beim Speichern weg. Das Lasso legt deshalb nur ab, wo
- * der ganze Rahmen auf Kernen liegt (geprüft an einem Raster von Punkten, Angaben in mm).
- */
-export function rahmenAufKernen(liste: Streifen[], r: Rechteck, raster = 6): boolean {
-  const kerne = liste.filter((s) => s.art === 'kern' && s.quelle.h > 0);
-  const aufKern = (x: number, y: number) =>
-    kerne.some(
-      (s) =>
-        x >= s.ziel.x && x <= s.ziel.x + s.quelle.w && y >= s.ziel.y && y <= s.ziel.y + s.quelle.h,
-    );
-  for (let i = 0; i <= raster; i++)
-    for (let j = 0; j <= raster; j++)
-      if (!aufKern(r.x + (r.w * i) / raster, r.y + (r.h * j) / raster)) return false;
-  return true;
 }
 
 /**

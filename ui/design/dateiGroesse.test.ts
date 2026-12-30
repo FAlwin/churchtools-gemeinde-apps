@@ -34,7 +34,7 @@ const OBERGRENZEN: Record<string, number> = {
   'ui/anmeldeformular/AnmeldeFormular.module.scss': 1400,
   'ui/lied/chordPdf.ts': 1400,
   'ui/abwesenheiten/AbwesenheitenSeite.tsx': 1350,
-  'anmeldungen/src/Baukasten.tsx': 1250,
+  'anmeldungen/src/Baukasten.tsx': 1200,
   'anmeldungen/src/AnmeldungenReiter.tsx': 1350,
   'dienstplaner/src/PersonenRaster.tsx': 1300,
   'dienstplaner/src/Planen.tsx': 1200,

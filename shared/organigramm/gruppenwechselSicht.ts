@@ -34,13 +34,24 @@ export function kjZugang(
   return stufen.length > 0 ? { art: 'leitung', stufen } : null;
 }
 
-/** Alle Gruppen, die der Reiter laden muss: Stufen und Wechsel-Gruppen. */
-export const kjGruppen = (e: Einrichtung): number[] => [
-  ...new Set([
-    ...e.einstellung.stufen.map((s) => s.gruppeId),
-    ...e.wechselGruppen.map((w) => w.gruppeId),
-  ]),
-];
+/**
+ * **Die Gruppen, die der Reiter laden muss** – Stufen und Wechsel-Gruppen. Eine Leitung lädt nur, was ihre Seite zeigt
+ * (30.12.2026): ihre Stufen, die davor (Vorschau „Kommen neu dazu“) und die Wechsel-Gruppen dazwischen und danach.
+ */
+export function kjGruppen(e: Einrichtung, zugang: KjZugang): number[] {
+  const stufen = e.einstellung.stufen.map((s) => s.gruppeId);
+  if (zugang.art === 'bereich')
+    return [...new Set([...stufen, ...e.wechselGruppen.map((w) => w.gruppeId)])];
+  const eigene = new Set(zugang.stufen);
+  return [
+    ...new Set([
+      ...stufen.filter((id, i) => eigene.has(id) || eigene.has(stufen[i + 1])),
+      ...e.wechselGruppen
+        .filter((w) => eigene.has(w.vonGruppeId) || eigene.has(w.nachGruppeId))
+        .map((w) => w.gruppeId),
+    ]),
+  ];
+}
 
 // ── Mitglieder mit Status ──────────────────────────────────────────────────────────────────────────────────────
 

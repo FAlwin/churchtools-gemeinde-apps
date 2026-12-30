@@ -87,6 +87,34 @@ geschützt, nicht nur in der Oberfläche (gemessen 16.10.2026):
   die Rolle braucht das gruppeninterne Recht **„Beitrag gruppenintern erstellen“**. Das Einrichten vergibt es **nicht**
   (Entscheidung 11.11.2026) – ein Admin setzt es in ChurchTools selbst, wo es gewünscht ist.
 
+### Die Rechte je Stufe
+
+Das setzt „Gruppe einrichten“ an jede Rolle der Gruppe. Die Schlüssel stehen so in den Rechte-Definitionen von
+ChurchTools; wer ein Recht von Hand prüft, sucht danach.
+
+| Recht                  | Wo          | Leitung | Schreibt mit | Lesen + eigene To-Dos |
+| ---------------------- | ----------- | :-----: | :----------: | :-------------------: |
+| `view`                 | Erweiterung |    ✓    |      ✓       |           ✓           |
+| `view custom category` | Protokolle  |    ✓    |      ✓       |           ✓           |
+| `view custom category` | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `view custom category` | Vorlagen    |    ✓    |      ✓       |           ✓           |
+| `view custom data`     | Protokolle  |    ✓    |      ✓       |           ✓           |
+| `view custom data`     | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `view custom data`     | Vorlagen    |    ✓    |      ✓       |           ✓           |
+| `create custom data`   | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `edit custom data`     | Mitarbeit   |    ✓    |      ✓       |           ✓           |
+| `create custom data`   | Protokolle  |    ✓    |      ✓       |                       |
+| `edit custom data`     | Protokolle  |    ✓    |      ✓       |                       |
+| `delete custom data`   | Protokolle  |    ✓    |      ✓       |                       |
+| `view category`        | Kalender    |    ✓    |      ✓       |           ✓           |
+| `edit category`        | Kalender    |    ✓    |              |                       |
+| `+do group meeting`    | Gruppe      |    ✓    |      ✓       |                       |
+| `+admin meetings`      | Gruppe      |    ✓    |              |                       |
+| `+see hidden group`    | Gruppe      |    ✓    |      ✓       |           ✓           |
+
+Die Kalender-Rechte gibt es nur, wenn die Gruppe einen Kalender gewählt hat, „versteckte Gruppe sehen“
+(`+see hidden group`) nur bei versteckten Gruppen. „Kein Zugriff“ bekommt nichts.
+
 **Vorlagen** (Reiter „Einstellungen“, Karte „Vorlagen“): gelten für alle Gruppen. Beim ersten Einrichten einer Gruppe
 entstehen drei zum Anpassen (Leitungssitzung, Teamtreffen, Klausur). Je Vorlage: Name, Tagesordnungspunkte mit
 vorbereitetem Text, feste Punkte („Offene To-Dos“, „Protokoll der letzten Sitzung“ – füllen sich selbst) und feste

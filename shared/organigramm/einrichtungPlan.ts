@@ -197,7 +197,8 @@ export function einrichtungsPlan(
       (wgArt === 'neu'
         ? `eingeschränkt sichtbar und im Organigramm ausgeblendet: ${wege.map(wechselGruppenName).join(', ')}`
         : wgArt === 'vorhanden'
-          ? `gibt es schon: ${wege.map(wechselGruppenName).join(', ')}`
+          ? // Mit dem Namen aus ChurchTools: Steht eine falsche Gruppe in der Einrichtung, sieht man es vor dem Schreiben.
+            `gibt es schon: ${wege.map((u, i) => name(vorhandene[i] ?? 0) || wechselGruppenName(u)).join(', ')}`
           : `neu: ${listeAuf(neueNamen)} – die übrigen gibt es schon`) +
       (verwaist.length > 0
         ? `. Nicht mehr gebraucht und unverändert: ${listeAuf(

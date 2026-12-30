@@ -14,9 +14,34 @@ export interface ScrollPosition {
   seite: number;
   versatz: number;
   mitte: number;
+  /** Wie hoch die Seite oben war, als `versatz` gemessen wurde – für eine neue Breite (`versatzBei`). */
+  hoehe?: number;
 }
 
 export const SCROLL_START: ScrollPosition = { seite: 0, versatz: 0, mitte: 0 };
+
+/**
+ * Dieselbe Stelle der Seite, wenn sie jetzt `hoehe` hoch ist – nach dem Drehen oder mit und ohne Sprungleiste. In
+ * Bildpunkten wäre die Stelle verrutscht, bei mehrseitigen Notenblättern sogar auf eine andere Seite.
+ */
+export function versatzBei(pos: ScrollPosition, hoehe: number): number {
+  return pos.hoehe ? (pos.versatz * hoehe) / pos.hoehe : pos.versatz;
+}
+
+/**
+ * Die Seiten wurden neu gebaut, und die gewählte hat eine andere Nummer (`jetzt` statt `pos.mitte`), weil ein Lied davor
+ * mehr oder weniger Seiten hat: die gemerkte Stelle dort. `null`, wenn es nicht mehr dasselbe Blatt ist (andere Maße,
+ * z. B. Akkorde statt Notenblatt) – dann beginnt das Lied oben.
+ */
+export function nachUmbau(
+  pos: ScrollPosition,
+  jetzt: number,
+  vorher: Pick<HTMLCanvasElement, 'width' | 'height'> | undefined,
+  nachher: Pick<HTMLCanvasElement, 'width' | 'height'> | undefined,
+): ScrollPosition | null {
+  if (!vorher || vorher.width !== nachher?.width || vorher.height !== nachher.height) return null;
+  return { ...pos, seite: Math.max(0, pos.seite + jetzt - pos.mitte), mitte: jetzt };
+}
 
 /**
  * **Welche Seite gilt im Scroll-Modus** – die in der Bildmitte, am Rand aber die erste bzw. letzte (Scheibe B4,

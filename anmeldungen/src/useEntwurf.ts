@@ -8,6 +8,7 @@ import type {
   OeffentlicheEinstellungen,
 } from '@shared/anmeldung/formular';
 import { bereichVon } from '@shared/anmeldung/baukasten';
+import { zuPersonenfragen } from '@shared/anmeldung/sortieren';
 import {
   bedingungenNachziehen,
   umbenannteAntworten,
@@ -76,6 +77,7 @@ export function useFeldEntwurf({
   tun,
   auftraege,
   formularRef,
+  werRef,
   setLokalF,
   ctFelder,
 }: {
@@ -86,6 +88,7 @@ export function useFeldEntwurf({
   auftraege: number;
   /** Der Stand von jetzt – die Zeitgeber feuern später als das Zeichnen, in dem sie gestellt wurden. */
   formularRef: { readonly current: Formular };
+  werRef: { readonly current: OeffentlicheEinstellungen['wer'] };
   setLokalF: (fo: Formular) => void;
   ctFelder: OeffentlicheEinstellungen['ctFelder'];
 }) {
@@ -117,16 +120,19 @@ export function useFeldEntwurf({
     const antworten = mit
       ? d.antworten.map((a) => ({ text: a.text.trim(), altId: a.altId, von: a.von }))
       : undefined;
-    const bereich = bereichVon(formularRef.current, feld.id) ?? 'person';
     // Bedingungen ziehen mit (F1c) – derselbe Schritt wie beim Speichern (`feldSpeichern` → `ersetzen`).
-    const { formular, weggefallen } = bedingungenNachziehen(
-      ersetzeFeld(formularRef.current, feld),
-      {
-        feldId: feld.id,
-        // F3c: auch die umbenannte freie Antwort – verglichen mit dem Stand vor diesem Speichern.
-        antworten: umbenannteAntworten(antworten, feldIn(formularRef.current, feld.id), feld),
-      },
-    );
+    const nachgezogen = bedingungenNachziehen(ersetzeFeld(formularRef.current, feld), {
+      feldId: feld.id,
+      // F3c: auch die umbenannte freie Antwort – verglichen mit dem Stand vor diesem Speichern.
+      antworten: umbenannteAntworten(antworten, feldIn(formularRef.current, feld.id), feld),
+    });
+    const { weggefallen } = nachgezogen;
+    // G2: Schaut die Frage jetzt auf eine Personenfrage, wird sie selbst eine (wie beim Speichern).
+    const formular = zuPersonenfragen({
+      wer: werRef.current,
+      formular: nachgezogen.formular,
+    });
+    const bereich = bereichVon(formular, feld.id) ?? 'person';
     setLokalF(formular);
     // Der Entwurf geht vom gespeicherten Stand aus weiter: Die Antworten heißen ab jetzt so (das nächste Umbenennen
     // zieht von hier aus mit, nicht vom Stand beim Laden), und die Bedingungen am Feld sind die nachgezogenen.
@@ -145,7 +151,7 @@ export function useFeldEntwurf({
       true,
       { feldId: feld.id, name: feld.frage },
     );
-  }, [id, tun, formularRef, setLokalF]);
+  }, [id, tun, formularRef, werRef, setLokalF]);
 
   function neuerEntwurf(f: Feld | null) {
     const vorher = entwurfRef.current;

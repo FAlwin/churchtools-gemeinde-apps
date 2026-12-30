@@ -1,23 +1,7 @@
-import { useLaden } from '@ui/ct/useLaden';
 import { VORLAGEN_HINWEIS } from '@shared/anmeldung/mailVorlage';
-import { mailVorlagenLaden, type MailVorlage } from './mailVorlage';
+import type { MailVorlage } from './mailVorlage';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
-
-/** Die Vorlagen fürs Fenster – einmal je Öffnen, `null`, solange sie laden oder nicht lesbar sind. */
-export function useMailVorlagen() {
-  const { stand } = useLaden(mailVorlagenLaden, []);
-  return {
-    vorlagen: stand.art === 'fertig' ? stand.daten : null,
-    fehler: stand.art === 'fehler' ? stand.fehler.text : null,
-  };
-}
-
-/** Lässt sich mit dieser Vorlage eine Vorschau zeigen? Ohne das Recht verweigert ChurchTools sie. */
-export const vorschauVorlage = (
-  vorlagen: readonly MailVorlage[] | null,
-  wert: number | null,
-): number | null => (vorlagen?.some((v) => v.id === wert && v.lage === 'da') ? wert : null);
 
 /**
  * **„Gestaltung“ im Fenster „Mails“** (G3) – eine E-Mail-Vorlage der Gemeinde um alle Mails an Gäste. Vorlagen ohne Stelle

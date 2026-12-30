@@ -72,6 +72,10 @@ const m = vi.mocked(E);
 vi.mock('./bezahlungSpeichern', () => ({ speichereBezahlung: vi.fn(), schlussPruefen: vi.fn() }));
 const bz = vi.mocked(BZ);
 vi.mock('./gemeinde', () => ({ gemeindeVorgaben: vi.fn() }));
+vi.mock('./mailVorlage', async (original) => ({
+  ...(await original<typeof import('./mailVorlage')>()),
+  mailVorlagenLaden: vi.fn(async () => []),
+}));
 vi.mock('./ablaeufe', async (original) => ({
   ...(await original<typeof import('./ablaeufe')>()),
   ablaeufeEinrichten: vi.fn(),

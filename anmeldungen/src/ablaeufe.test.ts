@@ -865,9 +865,7 @@ describe('Löschen (A9-3a)', () => {
   it('neues Datum heute oder früher, aber niemand angemeldet: ohne Rückfrage geschrieben – es geht nichts verloren', async () => {
     // Echte Prüfung 04.11.2026: Eine frisch freigegebene, leere Veranstaltung fragte „Sofort löschen?“.
     mitTermin('2026-07-28');
-    await expect(
-      ablaeufeEinrichten(165, 7, undefined, undefined, optionen),
-    ).resolves.toBeNull();
+    await expect(ablaeufeEinrichten(165, 7, undefined, undefined, optionen)).resolves.toBeNull();
     expect(ei.anmeldungenIn).toHaveBeenCalledWith(165);
     for (const r of ['active', 'waiting'])
       expect(routine(r).steps[1].actionData.untilDate).toBe('2026-10-28');
@@ -879,9 +877,7 @@ describe('Löschen (A9-3a)', () => {
       ...optionen,
       loeschenBestaetigt: true,
     });
-    await expect(
-      ablaeufeEinrichten(165, 9, undefined, undefined, optionen),
-    ).resolves.toBeNull();
+    await expect(ablaeufeEinrichten(165, 9, undefined, undefined, optionen)).resolves.toBeNull();
   });
 
   it('Termin entfernt: Warten und Entfernen fallen weg, Wartende werden beendet statt entfernt', async () => {
@@ -1884,6 +1880,17 @@ describe('E-Mail-Vorlage der Gemeinde (G3)', () => {
     vorlagen.set(29, MIT);
     expect((await abgleichen()).vorlagenHinweis).toBeUndefined();
     expect(new Set(haengt())).toEqual(new Set([29]));
+  });
+
+  it('nicht zu sehen und nur an einer Mail: Hinweis, aber kein Schreiben – das könnte ChurchTools ablehnen', async () => {
+    vorlagen.set(29, 403);
+    einst();
+    await einrichten();
+    mails()[0].actionData.templateId = 29;
+    aufrufe = [];
+    expect((await abgleichen()).vorlagenHinweis).toBe('unsichtbar');
+    expect(geschrieben()).toEqual([]);
+    expect(mails()[0].actionData.templateId).toBe(29);
   });
 
   it('ein Aussetzer beim Lesen der Vorlage ändert nichts', async () => {

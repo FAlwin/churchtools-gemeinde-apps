@@ -961,7 +961,7 @@ aber keine E-Mail-Vorlagen der Gemeinde benutzen darf, und eine eigene Adresse z
 
 <details><summary>Technisches</summary>
 
-- **Priorität:** mittel
+- **Priorität:** normal
 - **Betrifft:** `shared/anmeldung/mailVorlage.ts`, `anmeldungen/src/mailVorlage.ts`, `anmeldungen/src/MailVorlageWahl.tsx`, `anmeldungen/src/MailsFenster.tsx`, `anmeldungen/src/ablaeufe.ts`
 - **Automatisiert:** ja für die Regeln und jedes Schreiben – `mailVorlage.test.ts` (beide), `ablaeufe.test.ts`, `MailsFenster.test.tsx`. Nicht gemessen ist Schritt 7: ob ChurchTools eine Mail mit Vorlage von jemandem annimmt, der die Vorlage nicht sehen darf
 - **Historie:** neu am 30.12.2026

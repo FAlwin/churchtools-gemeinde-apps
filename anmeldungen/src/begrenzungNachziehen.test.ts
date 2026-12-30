@@ -203,10 +203,11 @@ describe('wer nicht alle Anmeldungen sieht, zählt nicht', () => {
 
   it('beendete Mitgliedschaften zählen nicht mit – der Platz ist wieder frei', async () => {
     stelle(e({ anmeldungen: 2, personen: 30 }), 2);
-    leute([2, 2]);
+    // Auch die Wartende ist beendet: Sonst bliebe die Anmeldung für immer zu.
+    leute([2, 2], 1);
     const m = await V.ctAlleSeiten<{ fields: { value: string }[] }>('', 200);
     alleSeiten.mockResolvedValue(
-      m.map((x) => (x.fields[0].value === 'F1' ? { ...x, memberEndDate: '2026-12-01' } : x)),
+      m.map((x) => (x.fields[0].value === 'F0' ? x : { ...x, memberEndDate: '2026-12-01' })),
     );
     expect(await begrenzungNachziehen(9)).toEqual({ maxPlaetze: 30, geaendert: true });
   });

@@ -24,6 +24,7 @@ import {
   type MitgliedRoh,
 } from './liste';
 import { letzterTagVon, loeschDatum } from './termin';
+import { hatMitgliedStatus, istAktiveMitgliedschaft } from '../ct/gruppen';
 import { grenzLage, type GrenzLage } from './begrenzung';
 import { preisKurz } from './preis';
 import { istEinladungGruppe } from './einladung';
@@ -199,8 +200,9 @@ export function belegungAus(
   let wartend = 0;
   for (const m of mitglieder) {
     if (m.groupTypeRoleId !== undefined && leitung.has(m.groupTypeRoleId)) continue;
-    if (m.groupMemberStatus === 'waiting') wartend++;
-    if (m.groupMemberStatus === 'active') aktiv++;
+    // Beendet zählt nicht mit, der Status bleibt dabei stehen – eine beendete Wartende hielte sonst die Anmeldung zu (G3).
+    if (hatMitgliedStatus(m, 'waiting')) wartend++;
+    if (istAktiveMitgliedschaft(m)) aktiv++;
   }
   if (!e) return { aktiv, wartend, unbezahlt: null };
   // Ohne Verlauf: Anmeldetag = Eintrittsdatum – reicht für `ohneFormular` (nur der Stichtag der Anmelde-Nr. zählt).

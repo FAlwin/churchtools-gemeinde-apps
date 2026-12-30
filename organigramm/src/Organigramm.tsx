@@ -51,7 +51,7 @@ interface Props {
   /** Was Gruppen-Admins für alle ausgeblendet haben (O7b-7). */
   fuerAlle: Sichtbarkeit;
   /** Ließ sich gerade nicht lesen – dann sind alle Gruppen zu sehen, Personen ohne Leitung ohne Namen; mit Hinweis. */
-  fuerAlleFehler: boolean;
+  fuerAlleFehler: false | 'gerade' | 'unlesbar';
   /** Wie viel man von den Personen je Gruppe sehen darf (#915 C) – für Kästchen, Liste und die Leitung auf den Karten. */
   grenze: PersonenGrenze;
   onFuerAlleNochmal: () => void;
@@ -398,9 +398,14 @@ export function Organigramm({
       )}
       {fuerAlleFehler && (
         <div className={styles.hinweis} role="status">
-          Was das Organigramm für alle zeigt, ließ sich gerade nicht laden –{' '}
+          {fuerAlleFehler === 'unlesbar'
+            ? 'Was das Organigramm für alle zeigt, ist gespeichert, aber diese Fassung der Erweiterung kann es nicht lesen'
+            : 'Was das Organigramm für alle zeigt, ließ sich gerade nicht laden'}{' '}
+          –{' '}
           {start.rechte.gruppenVerwalten
-            ? 'zu sehen ist alles.'
+            ? fuerAlleFehler === 'unlesbar'
+              ? 'zu sehen ist alles. Bitte die neueste Fassung der Erweiterung installieren.'
+              : 'zu sehen ist alles.'
             : 'zu sehen sind alle Gruppen, Personen vorsichtshalber ohne Namen (außer in Gruppen, die du leitest).'}
           <button type="button" className={styles.nochmal} onClick={onFuerAlleNochmal}>
             Erneut versuchen

@@ -148,6 +148,15 @@ describe('Regeln der Vorschau', () => {
     expect(arten(eine('Jörg Muster', 'maybe'), mehr)).toEqual(['nur-abwesend']);
     expect(arten(eine('Jörg Muster', 'no'), mehr)).toEqual(['neu']);
   });
+  it('gilt die Antwort nur für andere Dienste, geht nichts – auch nicht „schon so“ oder „Kann nicht“', () => {
+    const s = structuredClone(LEER);
+    s.personen[1].andereDienste = new Set([22]);
+    for (const wort of ['Ja', 'Vielleicht', 'Kann nicht'])
+      expect(arten(eine('Jörg Muster', wort), { stand: s })).toEqual(['andere-dienste']);
+    expect(arten(eine('Jörg Muster', 'Ja', '18.10.2026'), { stand: s })).not.toContain(
+      'andere-dienste',
+    );
+  });
   it('ohne geladenen Stand wird nichts als „neu“ ausgegeben', () => {
     const ohne = { ...stand(), termine: [] };
     expect(arten(eine('Jörg Muster', 'Ja'), { stand: ohne })).toEqual(['stand-fehlt']);

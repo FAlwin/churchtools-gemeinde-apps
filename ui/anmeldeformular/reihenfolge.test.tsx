@@ -305,9 +305,12 @@ describe('Frei gemischt, wenn sich jede Person selbst anmeldet (G2)', () => {
   }
   const soll = (e: OeffentlicheEinstellungen) => {
     const person = new Set(e.formular.person);
-    return folge(e.formular).map((f) =>
-      f.typ === 'price' ? 'preis' : `${person.has(f) ? 'personen.0' : 'anmeldung'}.${f.id}`,
-    );
+    // Alles, was eingeschaltet ist, muss da sein – nicht nur in der richtigen Folge.
+    return folge(e.formular)
+      .filter((f) => f.zustand !== 'aus' && f.id !== 'pname' && f.typ !== 'schritt')
+      .map((f) =>
+        f.typ === 'price' ? 'preis' : `${person.has(f) ? 'personen.0' : 'anmeldung'}.${f.id}`,
+      );
   };
   const titel = () => screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
 
@@ -326,8 +329,11 @@ describe('Frei gemischt, wenn sich jede Person selbst anmeldet (G2)', () => {
         />,
       );
       const dom = imDom();
-      pruefeReihenfolge(dom, soll(e));
+      expect(dom).toEqual(soll(e));
       expect(dom[0]).toBe('preis');
+      // Der Preis ist ein eigener Abschnitt, „Deine Angaben“ beginnt danach.
+      expect(document.querySelector('section section')).toBeNull();
+      expect(titel().indexOf('Deine Angaben')).toBe(1);
       expect(dom.indexOf('personen.0.birth')).toBeLessThan(dom.indexOf('anmeldung.name'));
       expect(titel().filter((x) => x === 'Deine Angaben')).toHaveLength(1);
       cleanup();
@@ -343,7 +349,8 @@ describe('Frei gemischt, wenn sich jede Person selbst anmeldet (G2)', () => {
       formular: mitFolge(roh.formular, [...ohne.slice(0, 4), 'price', ...ohne.slice(4)]),
     };
     render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
-    pruefeReihenfolge(imDom(), soll(e));
+    expect(imDom()).toEqual(soll(e));
+    expect(document.querySelector('section section')).toBeNull();
     expect(titel().filter((x) => x === 'Deine Angaben')).toHaveLength(1);
   });
 
@@ -357,14 +364,17 @@ describe('Frei gemischt, wenn sich jede Person selbst anmeldet (G2)', () => {
       ...roh,
       formular: mitFolge(
         { anmeldung: frei([...roh.formular.anmeldung, s2]), person: frei(roh.formular.person) },
-        [...ids.slice(0, 5), 's2', ...ids.slice(5)],
+        [...ids.slice(0, 4), 's2', ...ids.slice(4)],
       ),
     };
     render(<AnmeldeFormular ansicht={ansicht(e)} heute={HEUTE} vorschau />);
     const dom = imDom();
+    // Auf beiden Seiten steht eine Frage zur Person.
+    expect(dom.some((k) => k.startsWith('personen.'))).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Weiter' }));
+    expect(imDom().some((k) => k.startsWith('personen.'))).toBe(true);
     expect(imDom().some((k) => dom.includes(k))).toBe(false);
-    pruefeReihenfolge([...dom, ...imDom()], soll(e));
+    expect([...dom, ...imDom()]).toEqual(soll(e));
   });
 
   it('ohne sichtbare Personenfrage und mit dem Preis oben bleibt der Hinweis auf Warteliste oder „kein Platz“', () => {

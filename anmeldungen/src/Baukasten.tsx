@@ -508,7 +508,6 @@ export function Baukasten({
     // Die Stelle unter oder über dem Kasten erbt eine Kopie nicht – sie folgt dem Platz, an dem die Kopie eingefügt wird
     // (`einordnen`); sonst spränge der Kasten. „Nur für die erste Person“ gilt für die Kopie wie für das Original.
     delete kopie.unterKasten;
-    delete kopie.rang;
     einfuegen(
       { name: kopie.frage || 'Trennlinie', feld: kopie, bereich: bereichVon(fo, f.id) ?? 'person' },
       {

@@ -1724,12 +1724,12 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(gemischt.indexOf('allergy')).toBe(gemischt.indexOf('tel') - 1);
     expect(gemischt.at(-1)).toBe('f1');
     expect(ids(id).person).toContain('allergy');
-    const note = formularVon(id).anmeldung.find((f) => f.id === 'note')!;
+    const f1 = formularVon(id).person.find((f) => f.id === 'f1')!;
     // Ein Entwurf ohne `rang` (älterer Stand) verschiebt nichts.
-    const { rang: _r, ...alt } = note;
-    await feldSpeichern(id, 'anmeldung', { ...alt, frage: 'Noch etwas?' });
+    const { rang: _r, ...alt } = f1;
+    await feldSpeichern(id, 'person', { ...alt, frage: 'Größe?' });
     expect(reihenfolge(id)).toEqual(gemischt);
-    expect(formularVon(id).anmeldung.find((f) => f.id === 'note')!.frage).toBe('Noch etwas?');
+    expect(formularVon(id).person.find((f) => f.id === 'f1')!.frage).toBe('Größe?');
     await kastenSpeichern(id, 'weitere');
     expect(istGemischt(formularVon(id))).toBe(false);
   });

@@ -458,9 +458,7 @@ export function AnmeldeFormular({
   const ich = new Set(fuellt && schritt.mitPersonen ? felderVon(0) : []);
   const unten = new Set(teile.unten);
   const { kopf, vorher, schluss } = aufteilen(
-    (fuellt ? folge(e.formular) : [...teile.oben, ...teile.unten]).filter(
-      (f) => ich.has(f) || (!personFelder.includes(f) && gezeigt(f)),
-    ),
+    folge(e.formular).filter((f) => ich.has(f) || (!personFelder.includes(f) && gezeigt(f))),
     unten,
   );
   const personenFehlt = <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>;

@@ -2905,6 +2905,32 @@ describe('Baukasten (G2): eine Person – alle Felder frei mischen', () => {
     expect(reihenfolge(container)).toEqual(vorher);
   });
 
+  it('eine Bedingung auf „Allergien“ macht die eigene Frage zur Personenfrage – Zwischenstand und Speichern gleich, die Stelle bleibt', async () => {
+    const e = eine();
+    e.formular.anmeldung.push({
+      ...e.formular.person.find((f) => f.id === 'f1')!,
+      id: 'f9',
+      typ: 'text',
+      frage: 'Welche genau?',
+      antworten: [],
+    });
+    // Hinter den Personenfragen, vor Preis und Datenschutz.
+    for (const f of e.formular.anmeldung)
+      if (['price', 'priv', 'f9'].includes(f.id)) f.unterKasten = true;
+    const { huelle, container } = zeigen(e);
+    const vorher = reihenfolge(container);
+    expect(huelle('f9').getAttribute('data-bereich')).toBe('anmeldung');
+    fireEvent.click(huelle('f9'));
+    fireEvent.click(screen.getByRole('button', { name: 'Nur zeigen, wenn …' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Frage 1'), { target: { value: 'allergy' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(ff.feldSpeichern).toHaveBeenCalled());
+    expect(ff.feldSpeichern.mock.calls[0][1]).toBe('person');
+    expect(huelle('f9').getAttribute('data-bereich')).toBe('person');
+    expect(reihenfolge(container)).toEqual(vorher);
+  });
+
   it('mit Kasten: eine Personenfrage über den Block gezogen nennt denselben Grund wie der Pfeil', () => {
     const { huelle, container } = zeigen();
     const y = lage(container);

@@ -7,6 +7,7 @@ import { OHNE_EIGENEN_TEXT, warteBeschreibung } from '@shared/anmeldung/ablaeufe
 import * as AB from './ablaeufe';
 import * as E from './einrichten';
 import * as R from './rundmail';
+import * as MV from './mailVorlage';
 import { MailsFenster } from './MailsFenster';
 
 /** Fenster „Mails“ (A9-2a): eigener Text je Mail, Absender aus der Leitung, Vorschau mit dem Text im Fenster. */
@@ -25,6 +26,11 @@ vi.mock('./rundmail', async (original) => ({
   ...(await original<typeof import('./rundmail')>()),
   vorschauLaden: vi.fn(),
 }));
+vi.mock('./mailVorlage', async (original) => ({
+  ...(await original<typeof import('./mailVorlage')>()),
+  mailVorlagenLaden: vi.fn(),
+}));
+const mv = vi.mocked(MV);
 const ab = vi.mocked(AB);
 const ei = vi.mocked(E);
 const ru = vi.mocked(R);
@@ -45,6 +51,7 @@ const STAND: AB.AblaufStand = {
   anmeldeschluss: null,
   erinnerungen: [],
   zweite: null,
+  vorlage: null,
 };
 
 let gespeichert: ReturnType<typeof vi.fn<(text: string) => void>>;
@@ -77,7 +84,8 @@ beforeEach(() => {
     { personId: 7, name: 'Anna Leitung', leitung: true },
     { personId: 9, name: 'Ben Leitung', leitung: true },
   ]);
-  ab.ablaeufeEinrichten.mockResolvedValue();
+  ab.ablaeufeEinrichten.mockResolvedValue(null);
+  mv.mailVorlagenLaden.mockResolvedValue([]);
   ab.vorschauPerson.mockResolvedValue({ personId: 41, echt: true });
   ab.mailPlatzhalterLaden.mockResolvedValue({
     platzhalter: new Map([
@@ -530,5 +538,102 @@ describe('MailsFenster – Team-Mail (F7c)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Team-Mail bei jeder Anmeldung' }));
     await speichern();
     expect(geschrieben(e)).not.toHaveProperty('teamMail');
+  });
+});
+
+describe('Gestaltung (G3)', () => {
+  const V29 = { id: 29, name: 'Gemeindebrief', lage: 'da' as const };
+  const wahl = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Gestaltung' });
+  const speichern = async () => {
+    await waitFor(() =>
+      expect(screen.getByRole<HTMLSelectElement>('combobox', { name: 'Absender' }).disabled).toBe(
+        false,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(gespeichert).toHaveBeenCalled());
+  };
+  /** Was in den Einstellungen landet – `undefined`: Es wurde nichts daran geschrieben. */
+  const geschrieben = (e = neueEinstellungen('kinder')) =>
+    ei.aendereEinstellungen.mock.calls[0]?.[1](e);
+
+  it('wählen und speichern; Vorlagen ohne Stelle für den Text sind nicht wählbar; die Vorschau nimmt sie', async () => {
+    mv.mailVorlagenLaden.mockResolvedValue([V29, { id: 32, name: 'Nur Logo', lage: 'ohneText' }]);
+    zeigen();
+    await screen.findByRole('option', { name: 'Gemeindebrief' });
+    expect(wahl().value).toBe('');
+    expect(
+      screen.getByRole<HTMLOptionElement>('option', { name: /Nur Logo – geht nicht/ }).disabled,
+    ).toBe(true);
+    fireEvent.change(wahl(), { target: { value: '29' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
+    await waitFor(() => expect(ru.vorschauLaden).toHaveBeenCalled());
+    expect(ru.vorschauLaden.mock.calls[0][4]).toBe(29);
+    await speichern();
+    expect(geschrieben()?.mailVorlage).toBe(29);
+    // Erst die Wahl, dann die Mails – die lesen sie aus den Einstellungen.
+    expect(ei.aendereEinstellungen.mock.invocationCallOrder[0]).toBeLessThan(
+      ab.ablaeufeEinrichten.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('nichts gewählt: An den Einstellungen ändert Speichern nichts', async () => {
+    mv.mailVorlagenLaden.mockResolvedValue([V29]);
+    zeigen();
+    await speichern();
+    expect(ei.aendereEinstellungen).not.toHaveBeenCalled();
+  });
+
+  it('in ChurchTools von Hand angehängt: steht als gewählt da und wird beim Speichern übernommen', async () => {
+    mv.mailVorlagenLaden.mockResolvedValue([V29]);
+    zeigen({ ...STAND, vorlage: 29 });
+    await screen.findByRole('option', { name: 'Gemeindebrief' });
+    expect(wahl().value).toBe('29');
+    await speichern();
+    expect(geschrieben()?.mailVorlage).toBe(29);
+  });
+
+  it('… und auf „ohne“ gestellt: ausdrücklich gespeichert, sonst käme sie wieder', async () => {
+    mv.mailVorlagenLaden.mockResolvedValue([V29]);
+    zeigen({ ...STAND, vorlage: 29 });
+    await screen.findByRole('option', { name: 'Gemeindebrief' });
+    fireEvent.change(wahl(), { target: { value: '' } });
+    await speichern();
+    expect(geschrieben()?.mailVorlage).toBeNull();
+  });
+
+  it('ohne das Recht: Die Wahl steht da, lässt sich nicht ändern und bleibt; die Vorschau geht ohne sie', async () => {
+    const e = { ...neueEinstellungen('kinder'), mailVorlage: 29 };
+    zeigen({ ...STAND, vorlage: 29 }, e);
+    expect(await screen.findByText(/Die gewählte Vorlage bleibt/)).toBeTruthy();
+    expect(wahl().value).toBe('29');
+    expect(wahl().disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Vorschau' }));
+    expect(await screen.findByText(/ohne die gewählte Gestaltung/)).toBeTruthy();
+    expect(ru.vorschauLaden.mock.calls[0][4]).toBeNull();
+    await speichern();
+    expect(ei.aendereEinstellungen).not.toHaveBeenCalled();
+  });
+
+  it('Vorlagen nicht ladbar: Fehler im Fenster, die Wahl bleibt', async () => {
+    mv.mailVorlagenLaden.mockRejectedValue(new TypeError('Failed to fetch'));
+    zeigen(STAND, { ...neueEinstellungen('kinder'), mailVorlage: 29 });
+    expect(await screen.findByText(/Vorlagen nicht geladen/)).toBeTruthy();
+    expect(wahl().value).toBe('29');
+    await speichern();
+    expect(ei.aendereEinstellungen).not.toHaveBeenCalled();
+  });
+
+  it('hängt sie danach nicht dran, sagt es die Meldung', async () => {
+    ab.ablaeufeEinrichten.mockResolvedValue('weg');
+    zeigen(STAND, { ...neueEinstellungen('kinder'), mailVorlage: 29 });
+    await speichern();
+    expect(gespeichert.mock.calls[0][0]).toMatch(/Mails gespeichert\. .*gibt es .* nicht mehr/);
+  });
+
+  it('nicht bei der Team-Mail – die verschickt das Formular', () => {
+    zeigen();
+    fireEvent.click(screen.getByRole('button', { name: 'Team-Mail' }));
+    expect(screen.queryByRole('combobox', { name: 'Gestaltung' })).toBeNull();
   });
 });

@@ -22,6 +22,7 @@ import {
   neuerVorschlag,
   vorschlagBloecke,
   zielVon,
+  vorschlagBlockId,
   type Vorschlag,
 } from '@shared/protokolle/vorschlaege';
 import * as V from './vorschlaegeSchreiben';
@@ -31,6 +32,7 @@ import * as LO from './loeschen';
 import * as TS from './terminStandSchreiben';
 import * as VL from './vorlagen';
 import { ProtokollSchreiben } from './ProtokollSchreiben';
+import { punktVertagen } from '@shared/protokolle/vertagen';
 import type { FestePunkteWert } from './festePunkteKontext';
 
 /** Der Bildschirm „Protokoll schreiben“ (S4-1) – Schreiben bei ChurchTools und der Editor sind Attrappen. */
@@ -932,6 +934,62 @@ describe('Freigeben (S6-1)', () => {
       await freigabeKlick();
       await waitFor(() => expect(fertig).toHaveBeenCalled());
       expect(vertagte()).toEqual([]);
+    });
+
+    it.each([
+      [2, true],
+      [1, false],
+    ])('kam selbst aus einer Vertagung (%i-mal): die Zahl erst ab zwei', async (mal, zeigt) => {
+      const frueher = punktVertagen(undefined, {
+        gruppe: 194,
+        sitzung: 'alt',
+        beginn: '2026-09-09T17:00:00Z',
+        punkt: 'q',
+        titel: 'Stühle',
+        vorschlaege: [],
+        ich: { person: 1, name: 'Alwin Friesen' },
+        am: '2026-09-09T19:00:00Z',
+      });
+      const v: Vorschlag = {
+        ...frueher,
+        stand: 'imProtokoll',
+        sitzung: 's1',
+        vertagt: { ...frueher.vertagt!, mal },
+      };
+      vi.mocked(W.mitarbeitRoh).mockResolvedValueOnce([{ wert: 1, x: v }]);
+      E.zusatz.length = 0;
+      E.zusatz.push(punkt(vorschlagBlockId(v), 'Stühle'));
+      zeigeFrei();
+      const d = await oeffnen();
+      const name = (await haken(d, /Stühle/)).closest('label')!.textContent;
+      expect(name?.includes('mal vertagt')).toBe(zeigt);
+    });
+
+    it('ohne „Mitarbeit“: kein Abschnitt, keine Vorlagen gelesen, Freigeben geht', async () => {
+      vi.mocked(VL.ladeVorlagen).mockClear();
+      const fertig = vi.fn();
+      render(
+        <ProtokollSchreiben
+          leitung
+          sitzung={{ ...SITZUNG, kopf: MIT_TREFFEN }}
+          gruppe="Leitungsteam"
+          gruppeId={194}
+          modul={24}
+          kategorie={62}
+          mitarbeit={null}
+          protokolle={[]}
+          teile={[]}
+          zeitzone="Europe/Berlin"
+          onFreigegeben={fertig}
+          onZurueck={vi.fn()}
+          ich={{ person: 1, name: 'Alwin' }}
+        />,
+      );
+      const d = await oeffnen();
+      expect(within(d).queryByRole('region', { name: 'Punkte vertagen' })).toBeNull();
+      expect(VL.ladeVorlagen).not.toHaveBeenCalled();
+      await freigabeKlick();
+      await waitFor(() => expect(fertig).toHaveBeenCalled());
     });
 
     it('Vorlagen unlesbar: alle Punkte ohne Notiz', async () => {

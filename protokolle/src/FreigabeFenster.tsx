@@ -285,7 +285,8 @@ function VertagenAbschnitt({
           {punkte.map((p) => {
             const dazu = [
               p.mitgebracht ? 'nur Notizen vom letzten Mal' : '',
-              p.mal ? `${malText(p.mal)} vertagt` : '',
+              // Wie an der Zeile „vertagt aus …“: die Zahl erst ab dem zweiten Mal.
+              p.mal > 1 ? `${malText(p.mal)} vertagt` : '',
             ]
               .filter(Boolean)
               .join(' · ');

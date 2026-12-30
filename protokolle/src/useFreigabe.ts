@@ -2,7 +2,7 @@
  * **Freigeben eines Protokolls** (S6-1/S6-2) – was das Fenster zeigt und was beim Tipp auf „Freigeben“ geschieht.
  * Herausgelöst aus `ProtokollSchreiben`.
  */
-import { useState, type RefObject } from 'react';
+import { useState, type MutableRefObject, type RefObject } from 'react';
 import { ApiError } from '@ui/ct/fehler';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { ctBasis } from '@ui/ct/verbindung';
@@ -65,10 +65,10 @@ export function useFreigabe({
   geladenerKopf: ProtokollKopf | null;
   dok: Block[];
   editor: RefObject<EditorGriff | null>;
-  steuerung: RefObject<SchreibSteuerung | null>;
-  gespeichert: RefObject<boolean>;
-  neuesTreffenId: RefObject<number | null>;
-  todosRef: RefObject<ReadonlyMap<string, Aufgabe>>;
+  steuerung: MutableRefObject<SchreibSteuerung | null>;
+  gespeichert: MutableRefObject<boolean>;
+  neuesTreffenId: MutableRefObject<number | null>;
+  todosRef: MutableRefObject<ReadonlyMap<string, Aufgabe>>;
   abgleich: (d: readonly Block[]) => (() => Promise<void>) | undefined;
   /** „Mitarbeit“ – ohne sie lässt sich nicht vertagen. */
   mOrt: MitarbeitOrt | null;

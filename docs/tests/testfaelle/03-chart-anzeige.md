@@ -1341,7 +1341,7 @@ eins ohne Links. iPad und Handy.
 
 <details><summary>Technisches</summary>
 
-- **Priorität:** mittel
+- **Priorität:** normal
 - **Betrifft:** `client/src/components/AnhoerenFenster.tsx`, `client/src/utils/anhoeren.ts`, `client/src/components/BlattKopf.tsx`, `client/src/utils/werkzeuge.ts`, `shared/ct/arrangementLinks.ts`
 - **Automatisiert:** weitgehend – `anhoeren.test.ts`, `AnhoerenFenster.test.tsx`, `BlattKopf.test.tsx`, `arrangementLinks.test.ts`.
   Von Hand bleiben ein echter Link aus ChurchTools und das Öffnen in der App des Anbieters.

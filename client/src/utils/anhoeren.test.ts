@@ -23,7 +23,6 @@ describe('aufnahmenAus', () => {
   });
 
   it('eine unsichere Adresse fällt weg, auch wenn sie im Lied steht', () => {
-    // eslint-disable-next-line no-script-url
     const boese = { dienst: 'link', name: 'x', url: 'javascript:alert(1)' } as ArrangementLink;
     expect(aufnahmenAus({ links: [boese] })).toEqual([]);
   });

@@ -157,3 +157,101 @@ describe('Meldung bei „unklar“', () => {
     );
   });
 });
+
+/**
+ * `GET /logs`, wie am 30.12.2026 gemessen: höchstens 100 je Seite (101 → 400), `page` blättert, neueste zuerst, hinter der
+ * letzten Seite eine leere Liste. **Die Grenze gehört in die Attrappe** – ohne sie fiel `limit=500` nicht auf.
+ */
+describe('Nachlesen über mehrere Seiten (mehr als 20 Empfänger)', () => {
+  const adresse = (i: number) => `friesen.alwin+n${i}@ecg-donrath.de`;
+  const empfaenger = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ personId: i + 1, email: adresse(i) }));
+  /** Je Empfänger zwei Zeilen, wie ChurchTools sie schreibt – die Zeile „Speichere Mail“ und eine weitere. */
+  const zeilenFuer = (n: number) =>
+    Array.from({ length: n }, (_, i) => [
+      eintrag(adresse(i)),
+      { date: jetzt(), message: '1 E-Mails wurden gesendet (im Hintergrund)' },
+    ]).flat();
+  const fremde = (n: number, date = jetzt()) =>
+    Array.from({ length: n }, () => ({ date, message: 'Help page called' }));
+  const ALT = '2026-10-01T10:00:00Z';
+
+  function protokoll(zeilen: { date: string; message: string }[]) {
+    ct.ctDaten.mockImplementation((pfad: string) => {
+      const q = new URL(pfad, 'https://ct.example').searchParams;
+      const limit = Number(q.get('limit') ?? 10);
+      const seite = Number(q.get('page') ?? 1);
+      if (limit > 100)
+        return Promise.reject(new ApiError(400, '"limit" must be between 1 and 100'));
+      return Promise.resolve(zeilen.slice((seite - 1) * limit, seite * limit) as never);
+    });
+  }
+  const pfade = () => ct.ctDaten.mock.calls.map((c) => c[0]);
+
+  it.each([
+    [20, 1],
+    [21, 1],
+    [100, 2],
+    [150, 3],
+  ])('%i Empfänger: alle bestätigt, %i Seite(n) gelesen', async (anzahl, seiten) => {
+    protokoll([...zeilenFuer(anzahl), ...fremde(500, ALT)]);
+    await expect(mailSenden(165, empfaenger(anzahl), 'T', '')).resolves.toEqual({
+      bestaetigt: anzahl,
+    });
+    expect(pfade()).toEqual(
+      Array.from({ length: seiten }, (_, i) => `/logs?limit=100&page=${i + 1}`),
+    );
+  });
+
+  it('nach einem unklaren Fehler und 150 Empfängern: „verschickt“, nicht „unklar“', async () => {
+    ct.ctAltAnfrage.mockRejectedValue(new ApiError(504, 'Zeitgrenze'));
+    protokoll(zeilenFuer(150));
+    await expect(mailSenden(165, empfaenger(150), 'T', '')).resolves.toEqual({ bestaetigt: 150 });
+  });
+
+  it('erst viel Fremdes seit dem Senden: es wird weitergeblättert', async () => {
+    protokoll([...fremde(250), ...zeilenFuer(3), ...fremde(300, ALT)]);
+    await expect(mailSenden(165, empfaenger(3), 'T', '')).resolves.toEqual({ bestaetigt: 3 });
+    expect(pfade()).toHaveLength(3);
+  });
+
+  it('bei Einträgen von vor dem Senden ist Schluss – alte Mails an dieselbe Adresse zählen nicht', async () => {
+    const vonFrueher = [1, 2].map((i) => eintrag(adresse(i), ALT));
+    protokoll([
+      eintrag(adresse(0)),
+      ...fremde(150),
+      ...fremde(20, ALT),
+      ...vonFrueher,
+      ...fremde(500, ALT),
+    ]);
+    await expect(mailSenden(165, empfaenger(3), 'T', '')).resolves.toEqual({ bestaetigt: 1 });
+    expect(pfade()).toHaveLength(2);
+  });
+
+  it('nichts mehr im Protokoll: Schluss mit dem, was da ist', async () => {
+    protokoll([...fremde(120), ...zeilenFuer(2)]);
+    await expect(mailSenden(165, empfaenger(3), 'T', '')).resolves.toEqual({ bestaetigt: 2 });
+    expect(pfade()).toHaveLength(2);
+  });
+
+  it('Seite 2 scheitert: „nicht lesbar“, nicht „zu wenige“ – nach unklarem Fehler also „unklar“', async () => {
+    const ersteSeite = zeilenFuer(150).slice(0, 100);
+    ct.ctDaten.mockImplementation((pfad: string) =>
+      pfad.endsWith('page=1')
+        ? Promise.resolve(ersteSeite as never)
+        : Promise.reject(new ApiError(504, 'Zeit')),
+    );
+    await expect(mailSenden(165, empfaenger(150), 'T', '')).resolves.toEqual({ bestaetigt: null });
+    ct.ctAltAnfrage.mockRejectedValue(new ApiError(504, 'Zeitgrenze'));
+    await expect(mailSenden(165, empfaenger(150), 'T', '')).rejects.toBeInstanceOf(
+      UnklarObVerschickt,
+    );
+    expect(ct.ctAltAnfrage).toHaveBeenCalledTimes(2);
+  });
+
+  it('feste Obergrenze: nach 50 Seiten ist Schluss, das Ergebnis heißt „nicht lesbar“', async () => {
+    protokoll(fremde(10_000));
+    await expect(mailSenden(165, empfaenger(3), 'T', '')).resolves.toEqual({ bestaetigt: null });
+    expect(pfade()).toHaveLength(50);
+  });
+});

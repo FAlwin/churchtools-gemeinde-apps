@@ -3,7 +3,7 @@ import { _bremseLoesen, _vergissCsrf } from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
 import { mitSpaltenWahl, spalteZeigen, vorgabeWahl } from '@shared/anmeldung/tabelle';
 import { mitNeuerAnsicht } from '@shared/anmeldung/ansichten';
-import { folge } from '@shared/anmeldung/mischen';
+import { folge, istGemischt } from '@shared/anmeldung/mischen';
 import {
   EINSTELLUNGEN_KENNUNG,
   SYSTEMFELDER,
@@ -1716,9 +1716,13 @@ describe('Formularfelder in ChurchTools (A5)', () => {
   it('G2: verschieben zwischen Personenfragen, Text ändern lässt die Stelle stehen, ein Baustein stellt die Blöcke wieder her', async () => {
     const id = await neu();
     await kastenSpeichern(id, null);
+    // Zwei Personenfragen mit Anmeldungsfragen dazwischen – das geht nur gemischt.
+    await feldSpeichern(id, 'person', feld(), undefined, null);
     await feldEinordnen(id, 'allergy', 'person', 'tel');
+    expect(istGemischt(formularVon(id))).toBe(true);
     const gemischt = reihenfolge(id);
     expect(gemischt.indexOf('allergy')).toBe(gemischt.indexOf('tel') - 1);
+    expect(gemischt.at(-1)).toBe('f1');
     expect(ids(id).person).toContain('allergy');
     const note = formularVon(id).anmeldung.find((f) => f.id === 'note')!;
     // Ein Entwurf ohne `rang` (älterer Stand) verschiebt nichts.
@@ -1727,7 +1731,7 @@ describe('Formularfelder in ChurchTools (A5)', () => {
     expect(reihenfolge(id)).toEqual(gemischt);
     expect(formularVon(id).anmeldung.find((f) => f.id === 'note')!.frage).toBe('Noch etwas?');
     await kastenSpeichern(id, 'weitere');
-    expect(gruppen.get(id)!.note).not.toContain('"rang"');
+    expect(istGemischt(formularVon(id))).toBe(false);
   });
 
   it('G2: inzwischen „Weitere Personen“ eingesetzt → Verschieben und Einfügen in den anderen Block scheitern, nichts geändert', async () => {

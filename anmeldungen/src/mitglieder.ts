@@ -20,8 +20,10 @@ import { adresseVonPerson } from '@shared/anmeldung/adresse';
 import { einladungStatusAus, moechteZugangIds } from '@shared/anmeldung/zugangStatus';
 import { leitungsRollen } from './einrichten';
 
-/** Mehr gibt ChurchTools beim Verlauf nicht her – und es gibt keine Seiten (gemessen 19.10.2026). */
-export const VERLAUF_MAX = 500;
+/** Einträge je Anfrage – mehr lehnt ChurchTools beim Verlauf ab (400, gemessen 30.12.2026). */
+export const VERLAUF_JE_SEITE = 500;
+/** Höchstens so viele Anfragen (10.000 Einträge) – damit eine riesige Veranstaltung das Öffnen nicht endlos aufhält. */
+export const VERLAUF_SEITEN = 20;
 
 export interface GeladenerStand extends Mitgliederstand {
   /** Der Verlauf war zu lang (die ältesten Einträge fehlen) – Absagen und Anmeldetage können unvollständig sein. */
@@ -59,6 +61,33 @@ async function personenLaden(ids: number[]): Promise<Map<number, PersonDaten>> {
   return m;
 }
 
+/**
+ * **Der ganze Verlauf einer Veranstaltung**, neueste zuerst. ChurchTools blättert mit `offset_id`: Es kommen die nächsten
+ * Einträge, die ÄLTER sind als diese Nummer (gemessen 30.12.2026, lückenlos und ohne Doppelte; hinter dem ältesten eine
+ * leere Liste). Kommt währenddessen etwas Neues dazu, verschiebt sich deshalb nichts.
+ *
+ * `gekuerzt`: Die ältesten Einträge fehlen – weil es zu viele sind oder ChurchTools nicht weiterblättert (dieselbe Seite
+ * noch einmal, Einträge ohne Nummer). Ein Fehler mitten im Blättern wirft: Ein halber Verlauf sähe aus wie ein ganzer.
+ */
+async function verlaufLaden(id: number): Promise<{ verlauf: VerlaufRoh[]; gekuerzt: boolean }> {
+  const verlauf: VerlaufRoh[] = [];
+  let vor: number | null = null;
+  for (let seite = 0; seite < VERLAUF_SEITEN; seite++) {
+    const teil: VerlaufRoh[] = await ctDaten<VerlaufRoh[]>(
+      `/groups/${id}/members/history?limit=${VERLAUF_JE_SEITE}${vor === null ? '' : `&offset_id=${vor}`}`,
+    );
+    const nummern = teil.flatMap((v) => (typeof v.id === 'number' ? [v.id] : []));
+    const aelteste: number | null = nummern.length ? Math.min(...nummern) : null;
+    // Nicht weitergekommen: Was jetzt da ist, haben wir schon.
+    if (vor !== null && aelteste !== null && aelteste >= vor) return { verlauf, gekuerzt: true };
+    verlauf.push(...teil);
+    if (teil.length < VERLAUF_JE_SEITE) return { verlauf, gekuerzt: false };
+    if (aelteste === null) return { verlauf, gekuerzt: true };
+    vor = aelteste;
+  }
+  return { verlauf, gekuerzt: true };
+}
+
 /** **Die Gruppenfelder einer Veranstaltung** (je Nummer) – für die Liste und die Anmeldung von Hand (A7-4). */
 export async function gruppenfelderLaden(id: number): Promise<Map<number, CtGruppenfeld>> {
   return gruppenfelderAus(
@@ -90,8 +119,8 @@ export async function ladeMitglieder(
     if (verboten(x)) return null;
     throw x;
   }
-  const [verlauf, felder, moechte] = await Promise.all([
-    ohne403(ctDaten<VerlaufRoh[]>(`/groups/${id}/members/history?limit=${VERLAUF_MAX}`), []),
+  const [{ verlauf, gekuerzt }, felder, moechte] = await Promise.all([
+    ohne403(verlaufLaden(id), { verlauf: [], gekuerzt: false }),
     ohne403(gruppenfelderLaden(id), new Map<number, CtGruppenfeld>()),
     einladungGruppe === undefined
       ? Promise.resolve(new Set<number>())
@@ -109,7 +138,7 @@ export async function ladeMitglieder(
   const personen = await ohne403(personenLaden(ids), new Map<number, PersonDaten>());
   return {
     ...mitgliederstandAus(roh, verlauf, felder, leitung, personen, moechte),
-    verlaufGekuerzt: verlauf.length >= VERLAUF_MAX,
+    verlaufGekuerzt: gekuerzt,
     felder,
   };
 }

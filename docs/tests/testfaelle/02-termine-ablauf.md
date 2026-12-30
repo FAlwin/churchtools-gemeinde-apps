@@ -2657,8 +2657,10 @@ Live-Ansicht.
 5. Netz des Rechners trennen: Der letzte Stand bleibt und zählt weiter, unten erscheint „Keine Verbindung · Stand …“. Netz wieder an:
    Das Band verschwindet von selbst.
 6. Die Brücke beenden und neu starten: Die Bühne bleibt stehen, mit Band, und läuft danach weiter.
-7. Auf der Seite der Brücke **„Abmelden …“**: Die Bühne zeigt „Anmeldung abgelaufen“, keinen alten Stand.
-8. Die Adresse von einem anderen Gerät im WLAN öffnen (mit der IP des Rechners): keine Verbindung.
+7. ProPresenter öffnen, **bevor** die Brücke läuft, dann die Brücke starten: Notieren, ob die Bühne von selbst erscheint oder die
+   Web-Füllung neu geladen werden muss.
+8. Auf der Seite der Brücke **„Abmelden …“**: Die Bühne zeigt „Anmeldung abgelaufen“, keinen alten Stand.
+9. Die Adresse von einem anderen Gerät im WLAN öffnen (mit der IP des Rechners): keine Verbindung.
 
 <details><summary>Technisches</summary>
 

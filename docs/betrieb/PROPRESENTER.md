@@ -276,4 +276,5 @@ Das steht ehrlich offen:
   deshalb ab.
 - Kein Fenster unter Windows nach der Anmeldung, Autostart nach einem echten Neustart, ältere Systeme (macOS 13.5/14, Windows 10).
 - Die Bühne über mehr als 24 Stunden am Stück.
-- **Die Bühne von der Brücke** in ProPresenter selbst und mit einem echten Gottesdienst (bisher nur mit nachgebauten Daten).
+- **Die Bühne von der Brücke** in ProPresenter selbst und mit einem echten Gottesdienst (bisher nur mit nachgebauten Daten). Offen ist auch, ob
+  sie von selbst erscheint, wenn ProPresenter vor der Brücke startet.

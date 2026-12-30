@@ -978,10 +978,10 @@ mit Platz an.
    sagt „auf der Warteliste“, ohne Nummer.
 4. Eine einzelne Person einer Familie absagen: Es bleibt „2 von 2“, das Formular bleibt voll.
 5. Die ganze Familie absagen: Die Kachel „Warteliste“ wird blau („Platz für 1 Anmeldung“). Das Formular bleibt zu, weil jemand
-   wartet. Jede Person der wartenden Familie einzeln nachrücken lassen: wieder „2 von 2“. Nach der ersten ist die Kachel nicht
-   mehr blau, die übrigen findest du im Reiter „Warteliste“.
-6. Noch jemanden **Von Hand** anmelden und **Trotzdem einen Platz geben**: Dort steht „dann 3 von 2 Anmeldungen“. Danach steht
-   auf der Startseite „1 zu viel“. In der Karte „Anmeldung“ steht weiter „höchstens 2“.
+   wartet. Eine Person der wartenden Familie nachrücken lassen: wieder „2 von 2“, die Kachel bleibt blau („Rest einer Anmeldung
+   wartet“). Die übrigen nachrücken lassen: Die Kachel ist nicht mehr blau.
+6. Noch jemanden **Von Hand** anmelden: „Grenze von 2 auf 3 Anmeldungen anheben?“, **Ja, anheben**, **Anmelden**. Danach steht
+   „3 von 3“, auch in der Karte „Anmeldung“. Dann dort die Grenze von Hand auf 2 senken: „3 von 2“ und „1 zu viel“.
 7. Die Veranstaltung kopieren und als Vorlage speichern: In der Kopie steht „höchstens 2 Anmeldungen“, in ChurchTools aber
    keine Teilnehmerzahl.
 8. Die Veranstaltung offen lassen, die Grenze auf 4 stellen und zwei Familien anmelden: Spätestens nach zwei Minuten zeigt die
@@ -993,7 +993,7 @@ mit Platz an.
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/begrenzung.ts`, `anmeldungen/src/begrenzungNachziehen.ts`, `anmeldungen/src/useZaehlTakt.ts`, `anmeldungen/src/Bearbeiten.tsx`, `anmeldungen/src/Fuellstand.tsx`
 - **Automatisiert:** ja für die Regeln und das Schreiben – `begrenzung.test.ts`, `begrenzungNachziehen.test.ts`, `Begrenzung.test.tsx`, `VeranstaltungSeite.test.tsx`; dass ChurchTools mit der Sperrzahl zumacht, ist am 30.12.2026 gemessen, das Zusammenspiel zeigt dieser Durchlauf
-- **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+- **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0; Schritte 5 und 6 am selben Tag geändert (erst die Grenze anheben)
 
 </details>
 
@@ -1272,5 +1272,34 @@ zum Beispiel 6 €, und eine Anmeldung mit zwei erfundenen Kindern. Mails nur an
 - **Betrifft:** `shared/anmeldung/bewegung.ts`, `shared/anmeldung/zahlung.ts`, `shared/anmeldung/nachpruefung.ts`, `anmeldungen/src/bewegung.ts`, `anmeldungen/src/AnmeldungAktion.tsx`
 - **Automatisiert:** ja – `shared/anmeldung/bewegung.test.ts` (Nachlass, Geschwisterrabatt, alle Kombinationen bezahlt/offen, Teilbetrag), `anmeldungen/src/bewegung.test.ts` (Schreiben und Rückgängig), `AnmeldungAktion.test.tsx` (Hinweis im Fenster). Von Hand bleibt, dass ChurchTools „bezahlt“ beim Rückgängig wieder annimmt
 - **Historie:** neu am 30.12.2026
+
+</details>
+
+### TF-ANM-43 · Kein Platz frei: erst die Grenze anheben, Familie auf einmal nachrücken
+
+**Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**), eine Wegwerf-Veranstaltung mit Warteliste und 2 Plätzen, begrenzt nach
+**Personen**, und ChurchTools in einem zweiten Fenster. Zwei erfundene Personen mit Platz, dazu eine Familie mit drei Personen auf der Warteliste.
+Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Ist es voll, bekommt niemand einen Platz, bevor die Grenze angehoben ist. Eine Familie rückt mit einer Rückfrage zusammen nach.
+
+1. Bei einer Person der Familie **Nachrücken lassen**: „Kein Platz frei (2 von 2 belegt). Grenze von 2 auf 3 Plätze anheben?“ **Abbrechen**: Es bleibt
+   „2 von 2“, auch in ChurchTools.
+2. Im selben Fenster **Alle 3 nachrücken lassen**: Die Frage nennt „von 2 auf 5“ und einen Betrag für alle. **Ja, anheben und nachrücken**: „5 von 5“,
+   in ChurchTools steht die Teilnehmerzahl 5 und alle drei sind aktiv. Der Betrag steht einmal bei der ersten Person.
+3. Sind keine Mails eingerichtet: **Mail schreiben** öffnet eine Mail für alle drei. Sind sie eingerichtet: Es kommt je Person eine Bestätigung.
+4. **Von Hand** jemanden anmelden: Vorgewählt ist „Nein, Warteliste“. Mit **Ja, anheben** und **Anmelden** steht „6 von 6“. **Rückgängig**: wieder „5 von 5“,
+   auch in ChurchTools.
+5. Schritt 4 mit **Person dazu** im Fenster einer Anmeldung und mit **Zurückholen** (vorher jemanden absagen und mit einer anderen Person auffüllen).
+6. Noch einmal **Von Hand** mit „Ja, anheben“. Danach in der Karte „Anmeldung“ die Plätze auf 9 stellen, dann **Rückgängig**: Die 9 bleibt.
+7. Die Warteliste ausschalten und bei voller Veranstaltung **Von Hand** öffnen: „Anmelden“ ist gesperrt, bis du „Ja, anheben“ wählst.
+8. Auf **Anmeldungen** umstellen (Grenze gleich der jetzigen Zahl) und die Schritte 1, 2 und 4 wiederholen: Die Familie zählt als **eine** Anmeldung.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/begrenzung.ts`, `shared/anmeldung/bewegung.ts`, `shared/anmeldung/vonHand.ts`, `anmeldungen/src/grenzeAnheben.ts`, `anmeldungen/src/bewegung.ts`, `anmeldungen/src/vonHand.ts`, `anmeldungen/src/PlatzWahl.tsx`, `anmeldungen/src/usePlatz.ts`, `anmeldungen/src/nachgerueckt.ts`, `anmeldungen/src/AnmeldungAktion.tsx`
+- **Automatisiert:** ja – `grenzeAnheben.test.ts` (jeder Weg mit beiden Begrenzungen: Reihenfolge, Fehler beim Anheben, fehlendes Recht, inzwischen voll, Rückgängig; Familie mit Abbruch), `begrenzung.test.ts`, `shared/anmeldung/bewegung.test.ts` (Beträge), `AnmeldungenReiter.test.tsx` (die Fragen in allen vier Fenstern). Von Hand bleibt das Zusammenspiel mit dem echten ChurchTools und die Mails
+- **Historie:** neu am 30.12.2026 (Alwin: „Erst wenn die Grenze angehoben wurde, können weitere zugelassen werden“)
 
 </details>

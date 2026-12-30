@@ -8,7 +8,42 @@ const ALLE = {
   '+admin group member fields': true,
 };
 
+/** Wörtlich, was ChurchTools meldet (`messung-h4-2026-12-30.md`, Abschnitt 4) – ohne die Schlüssel, die hier nicht zählen. */
+const GEMESSEN = {
+  mitarbeiter: {
+    '+see group': 3,
+    '+edit group infos': false,
+    '+admin group member fields': false,
+    '+see persons': 3,
+    '+see group member fields': 3,
+    '+edit group member fields': 3,
+    '+see own group member fields': 0,
+    '+edit own group member fields': 0,
+    '+edit basic group memberships': true,
+  },
+  ohneRechte: {
+    '+see group': 0,
+    '+admin group member fields': false,
+    '+see persons': 0,
+    '+see group member fields': 0,
+    '+edit group member fields': 0,
+  },
+};
+
 describe('einteilungsRechteAus', () => {
+  it('gemessene Antworten: Mitarbeiter teilt ein, legt aber keine Gruppen an; ohne Rechte nichts', () => {
+    expect(einteilungsRechteAus(GEMESSEN.mitarbeiter, {})).toEqual({
+      einteilen: true,
+      gruppen: false,
+      stufe: 3,
+    });
+    expect(einteilungsRechteAus(GEMESSEN.ohneRechte, {})).toEqual({
+      einteilen: false,
+      gruppen: false,
+      stufe: 0,
+    });
+  });
+
   it('alle Rechte → beides', () => {
     expect(einteilungsRechteAus(ALLE, {})).toEqual({ einteilen: true, gruppen: true, stufe: 3 });
   });

@@ -1,7 +1,9 @@
 /**
  * **Wer darf einteilen?** (H4) – an den Rechten, die ChurchTools an der Veranstaltung meldet
- * (`GET /permissions/internal/groups/{id}` → `churchdb`). Gemessen: `messung-er6b.md` (Schlüssel und Stufen) und
- * `messung-h4-2026-12-30.md` (ohne „Gruppenmitgliedsfelder verwalten“ → 403 auf Antworten ändern und Feld anlegen).
+ * (`GET /permissions/internal/groups/{id}` → `churchdb`). Gemessen in `messung-h4-2026-12-30.md`, Abschnitt 4: Der
+ * Aufruf nennt jeden Schlüssel, auch ohne Recht (`0`/`false`); ohne „Gruppenmitgliedsfelder verwalten“ kommt 403 auf
+ * Antworten ändern und Feld anlegen. Fehlt ein Schlüssel doch einmal, gilt „kein Recht“ – das sagt die Meldung, statt
+ * dass eine leere Liste für die Wahrheit gehalten wird.
  *
  * Zum Einteilen gehört auch das SEHEN (`+see persons`, `+see group member fields`): Ohne liefert ChurchTools 200 mit
  * leerer Liste bzw. leeren Feldern (M11) – jede Person sähe aus wie ohne Gruppe.

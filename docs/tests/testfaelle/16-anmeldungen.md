@@ -928,7 +928,8 @@ mit Platz an.
    sagt „auf der Warteliste“, ohne Nummer.
 4. Eine einzelne Person einer Familie absagen: Es bleibt „2 von 2“, das Formular bleibt voll.
 5. Die ganze Familie absagen: Die Kachel „Warteliste“ wird blau („Platz für 1 Anmeldung“). Das Formular bleibt zu, weil jemand
-   wartet. Die wartende Familie nachrücken lassen: wieder „2 von 2“.
+   wartet. Jede Person der wartenden Familie einzeln nachrücken lassen: wieder „2 von 2“. Nach der ersten ist die Kachel nicht
+   mehr blau, die übrigen findest du im Reiter „Warteliste“.
 6. Noch jemanden **Von Hand** anmelden und **Trotzdem einen Platz geben**: Dort steht „dann 3 von 2 Anmeldungen“. Danach steht
    auf der Startseite „1 zu viel“. In der Karte „Anmeldung“ steht weiter „höchstens 2“.
 7. Die Veranstaltung kopieren und als Vorlage speichern: In der Kopie steht „höchstens 2 Anmeldungen“, in ChurchTools aber
@@ -941,7 +942,7 @@ mit Platz an.
 
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/begrenzung.ts`, `anmeldungen/src/begrenzungNachziehen.ts`, `anmeldungen/src/useZaehlTakt.ts`, `anmeldungen/src/Bearbeiten.tsx`, `anmeldungen/src/Fuellstand.tsx`
-- **Automatisiert:** ja für die Regeln und das Schreiben – `begrenzung.test.ts`, `begrenzungNachziehen.test.ts`, `Begrenzung.test.tsx`, `VeranstaltungSeite.test.tsx`; dass ChurchTools mit der Sperrzahl wirklich zumacht, zeigt nur dieser Durchlauf
+- **Automatisiert:** ja für die Regeln und das Schreiben – `begrenzung.test.ts`, `begrenzungNachziehen.test.ts`, `Begrenzung.test.tsx`, `VeranstaltungSeite.test.tsx`; dass ChurchTools mit der Sperrzahl zumacht, ist am 30.12.2026 gemessen, das Zusammenspiel zeigt dieser Durchlauf
 - **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0
 
 </details>

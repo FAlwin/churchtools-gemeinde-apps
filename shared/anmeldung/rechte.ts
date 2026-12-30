@@ -39,6 +39,18 @@ export function darfEinrichten(rechte: Rechte, global: Rechte): boolean {
 }
 
 /**
+ * **Sieht man alle Anmeldungen samt Anmelde-Nr.?** (G3) – vor jedem Zählen, das etwas ändert. ChurchTools antwortet ohne
+ * „Gruppenmitglieder sehen“ nicht mit 403, sondern mit **200 und leerer Liste**, und ohne „Gruppenmitgliedsfelder sehen“
+ * mit leeren Feldern (gemessen 27.11.2026, M11): „0 Anmeldungen“ würde eine volle Veranstaltung wieder öffnen. Die Rechte
+ * stehen als Stufe da (0 = keine); die Anmelde-Nr. liegt auf Stufe 1. Im Zweifel nein.
+ */
+export function siehtAnmeldungen(rechte: Rechte, global: Rechte): boolean {
+  if (verwaltetGruppen(global)) return true;
+  const stufe = (recht: string) => Number(rechte?.[recht] ?? 0);
+  return stufe('+see persons') >= 1 && stufe('+see group member fields') >= 1;
+}
+
+/**
  * **Darf man die Abläufe (Routinen) einrichten?** (A9-1) – Recht „Routinen verwalten“ (`+admin routines`) in der
  * Veranstaltung, oder Gruppen-Admin. Gemessen 24.10.2026: Die Leitung der Anmeldegruppe selbst hat es nicht (`POST
  * /routines` → 403), die Leitung des Teams laut Messung A2 schon. Ohne das Recht bleibt die Standard-Mail von ChurchTools.

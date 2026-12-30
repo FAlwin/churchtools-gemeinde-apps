@@ -126,7 +126,7 @@ export function NachrueckenFrage({
           <b>{plan.ueber}</b>. Eure Grenze bleibt, wie sie ist.
         </p>
       )}
-      {!plan.nachAnmeldungen && plan.neuesMax !== null && (
+      {plan.neuesMax !== null && (
         <p className={a.hinweisBlau}>
           <b>Alle {plan.max} Plätze sind belegt.</b> {vor} rückt trotzdem nach – die Plätze werden
           dabei auf <b>{plan.neuesMax}</b> erhöht. Neue Anmeldungen kommen danach weiter auf die

@@ -397,11 +397,7 @@ export function AnmeldungAnsehen({
   const knoepfe = nachPlan ? (
     <FrageKnoepfe
       arbeitet={arbeitet}
-      ja={
-        !nachPlan.nachAnmeldungen && nachPlan.neuesMax !== null
-          ? 'Plätze erhöhen und nachrücken'
-          : 'Nachrücken lassen'
-      }
+      ja={nachPlan.neuesMax !== null ? 'Plätze erhöhen und nachrücken' : 'Nachrücken lassen'}
       onJa={() => nachJa(nachPlan)}
       onAbbrechen={zurAnmeldung}
     />

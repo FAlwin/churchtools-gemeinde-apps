@@ -1617,6 +1617,8 @@ export function demoStarten(fall: string): void {
           churchdb: {
             '+create group': id === 9 ? [5] : 0,
             '+edit group infos': leitung,
+            '+see persons': leitung ? 3 : 0,
+            '+see group member fields': leitung ? 3 : 0,
             '+edit group basic settings': leitung,
             // L5 (E117): Die Leitung darf einladen – `?demo=vertrauen` ohne das Recht (kein Menüpunkt).
             '+invite person': leitung && fall !== 'vertrauen',

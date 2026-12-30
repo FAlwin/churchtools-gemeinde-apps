@@ -64,7 +64,8 @@ export interface NachrueckPlan {
   neuesMax: number | null;
   /**
    * G3, nur bei „höchstens … Anmeldungen“: was dabei über der Grenze des Teams läge („21 von 20 Anmeldungen“), sonst
-   * `null`. `neuesMax` ist dann nur die Technik (ChurchTools ist gesperrt) und wird niemandem gezeigt.
+   * `null`. `neuesMax` ist dann immer `null`: ChurchTools lässt auch bei gesperrter Gruppe nachrücken (gemessen 30.12.2026,
+   * `messung-g3`) – so bleibt zu, und es braucht kein Recht an den Grundeinstellungen.
    */
   ueber?: string | null;
   /** G3: Begrenzt die Veranstaltung nach Anmeldungen? */
@@ -107,7 +108,7 @@ export function nachrueckPlan(
     name: ganz(p),
     belegt: plaetze.belegt,
     max: plaetze.max,
-    neuesMax: voll ? plaetze.belegt + 1 : null,
+    neuesMax: voll && !g ? plaetze.belegt + 1 : null,
     vorher: davor,
     ...(g ? { nachAnmeldungen: true, ueber: ueber && danachText(g, ueber) } : {}),
   };

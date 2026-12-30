@@ -2508,6 +2508,29 @@ describe('„Höchstens … Anmeldungen“ (G3): zählen und nachziehen', () => 
     expect(gz.begrenzungNachziehen).toHaveBeenCalledTimes(2);
   });
 
+  it('„Von Hand“ mit Eingabe bleibt offen, wenn der Takt neu lädt – auch wenn das Laden scheitert', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const stand = { ...standListe(mitgliederListe('AAAAAA', [true], 10)), verlaufGekuerzt: false };
+    mg.ladeMitglieder.mockResolvedValue(stand);
+    onTestFinished(() => void mg.ladeMitglieder.mockReset().mockResolvedValue(null));
+    np.nachpruefungAus.mockReturnValue(PRUEF_OK);
+    gz.begrenzungNachziehen.mockResolvedValue({ maxPlaetze: 20, geaendert: false });
+    stelle(true, 1, { ...eListe(), ...einst });
+    zeigen(undefined, 'anmeldungen');
+    fireEvent.click(await screen.findByRole('button', { name: 'Von Hand' }));
+    const feld = () => screen.getByRole<HTMLInputElement>('searchbox', { name: 'Name' });
+    fireEvent.change(feld(), { target: { value: 'Probe' } });
+    gz.begrenzungNachziehen.mockResolvedValue({ maxPlaetze: 20, geaendert: true });
+    for (const scheitert of [false, true]) {
+      mg.ladeMitglieder.mockClear();
+      if (scheitert) mg.ladeMitglieder.mockRejectedValue(new ApiError(502, 'x'));
+      await act(() => vi.advanceTimersByTimeAsync(ZAEHL_TAKT_MS));
+      expect(mg.ladeMitglieder).toHaveBeenCalledTimes(1);
+      expect(feld().value).toBe('Probe');
+    }
+  });
+
   it('scheitert das Zählen, bleibt die Seite, wie sie ist', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     gz.begrenzungNachziehen.mockRejectedValue(new ApiError(502, 'x'));

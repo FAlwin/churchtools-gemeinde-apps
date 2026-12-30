@@ -100,12 +100,14 @@ könnt ihr eine Grenze für Personen setzen.
   sie die Anmeldung in ChurchTools zu. Neue kommen auf die Warteliste oder werden nicht mehr angenommen, je nachdem, was bei
   „Wenn alles belegt ist“ steht.
 - **Wann gezählt wird:** wenn jemand mit Bearbeiten-Recht „Anmeldungen“ oder die Veranstaltung öffnet, nach jeder Änderung
-  dort und alle zwei Minuten, solange die Veranstaltung offen ist. **Bis dahin können mehr ankommen.** Lasst die
+  dort und alle zwei Minuten, solange die Veranstaltung offen ist. Dafür braucht es auch „Gruppenmitglieder sehen“ und
+  „Gruppenmitgliedsfelder sehen“ (siehe „Rechte je Team“). **Bis dahin können mehr ankommen.** Lasst die
   Veranstaltung beim Anmeldestart also offen.
 - **Zu viele:** Dann steht „22 von 20 Anmeldungen, 2 zu viel“ auf der Startseite. Es wird niemand von selbst abgemeldet.
 - **Meldet sich jeder nur selbst an,** gilt die Grenze von Anfang an.
 - **Jemand sagt ab:** Eine einzelne Person aus einer Familie macht keinen Platz frei. Sagt eine ganze Familie ab, geht die
-  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken.
+  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken, bei einer Familie jede
+  Person einzeln. Nach der ersten ist die Kachel nicht mehr blau, die übrigen stehen im Reiter „Warteliste“.
 - **Trotzdem einen Platz geben** (nachrücken lassen oder von Hand) geht immer. Eure Grenze bleibt dabei stehen.
 - **In ChurchTools** steht dann bei „Maximale Teilnehmerzahl“ eine kleine Zahl, zum Beispiel 20 bei 62 Personen. Das ist die
   Sperre. Ändert sie dort nicht von Hand: Beim nächsten Zählen wird sie wieder gesetzt.

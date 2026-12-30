@@ -239,8 +239,8 @@ describe('Nachrücken', () => {
       20,
       1,
     );
-    // Technisch muss ChurchTools kurz einen Platz mehr bekommen – danach wird nachgezogen.
-    expect(p).toMatchObject({ neuesMax: 2, ueber: '2 von 1 Anmeldungen' });
+    // Nichts anzuheben: ChurchTools lässt auch bei gesperrter Gruppe nachrücken (gemessen).
+    expect(p).toMatchObject({ neuesMax: null, ueber: '2 von 1 Anmeldungen' });
     render(<NachrueckenFrage plan={p} vor="Lena" fehler={null} />);
     expect(screen.getByText('2 von 1 Anmeldungen')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Plätze/);
@@ -248,7 +248,7 @@ describe('Nachrücken', () => {
 
   it('aus einer Anmeldung, die schon einen Platz hat: Die Zahl bleibt, kein Hinweis', () => {
     const p = plan(mitglieder('AAAAAA', [true, false], 10), 11, 1);
-    expect(p).toMatchObject({ neuesMax: 2, ueber: null });
+    expect(p).toMatchObject({ neuesMax: null, ueber: null });
     render(<NachrueckenFrage plan={p} vor="Lena" fehler={null} />);
     expect(document.body.textContent).not.toMatch(/ist voll|Plätze/);
   });

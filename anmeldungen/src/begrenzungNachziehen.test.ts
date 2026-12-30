@@ -20,9 +20,16 @@ import type { AnmeldeEinstellungen } from './einrichten';
  */
 const ct = vi.hoisted(() => ({
   e: null as unknown as Record<string, unknown>,
-  a: { maxPlaetze: null, warteliste: true, ab: 'AB', bis: 'BIS' },
+  a: null as unknown as {
+    maxPlaetze: number | null;
+    warteliste: boolean;
+    ab: string | null;
+    bis: string | null;
+  },
   log: [] as string[],
   darf: true,
+  /** Sieht man alle Anmeldungen? Sonst liefert ChurchTools 200 mit leerer Liste. */
+  sieht: true,
   /** Diese Schreibaufrufe scheitern. */
   kaputt: new Set<string>(),
 }));
@@ -49,6 +56,7 @@ vi.mock('./einrichten', () => {
     anmeldungVon: vi.fn(async () => ct.a),
     leitungsRollen: vi.fn(async () => new Set([35])),
     darfVeranstaltungEinrichten: vi.fn(async () => ct.darf),
+    siehtAlleAnmeldungen: vi.fn(async () => ct.sieht),
     setzeMaxMembers: vi.fn(async (_id: number, max: number | null) => {
       schreiben('max');
       ct.a = { ...ct.a, maxPlaetze: max };
@@ -106,6 +114,7 @@ const A: AnmeldeEinstellungen = { maxPlaetze: null, warteliste: true, ab: 'AB', 
 beforeEach(() => {
   ct.log = [];
   ct.darf = true;
+  ct.sieht = true;
   ct.kaputt.clear();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
@@ -164,6 +173,21 @@ describe('begrenzungNachziehen', () => {
     const zweite = begrenzungNachziehen(9);
     await expect(erste).rejects.toThrow('antwortet nicht');
     expect(await zweite).toEqual({ maxPlaetze: 1, geaendert: true });
+  });
+});
+
+describe('wer nicht alle Anmeldungen sieht, zählt nicht', () => {
+  it('leere Liste ohne Fehler (gemessen): eine volle Veranstaltung bleibt zu', async () => {
+    const b = { anmeldungen: 3, personen: null };
+    stelle(e(b), 3);
+    leute([]);
+    ct.sieht = false;
+    await expect(begrenzungNachziehen(9)).rejects.toThrow(/nicht alle Anmeldungen/);
+    await expect(speichereAnmeldungMitGrenze(9, A, b, (x) => x)).rejects.toThrow(
+      /Gruppenmitglieder sehen/,
+    );
+    expect(ct.log).toEqual([]);
+    expect(ct.a.maxPlaetze).toBe(3);
   });
 });
 

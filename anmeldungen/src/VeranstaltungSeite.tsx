@@ -278,7 +278,10 @@ export function VeranstaltungSeite({
         },
         (x: unknown) =>
           lauf === ladeLauf.current &&
-          setMitglieder({ art: 'fehler', text: fehlerMeldung(x).text }),
+          // Leise (Zählen im Takt): Ein Aussetzer nimmt weder die gute Liste noch ein offenes Fenster weg.
+          setMitglieder((m) =>
+            leise && m?.art === 'fertig' ? m : { art: 'fehler', text: fehlerMeldung(x).text },
+          ),
       );
     },
     [id],

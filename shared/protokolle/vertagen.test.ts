@@ -245,7 +245,7 @@ describe('Vertagen – das Dokument', () => {
     );
     expect(zeilen).toEqual([
       'Thema',
-      'vertagt aus der Sitzung vom 2. Februar 2027 · 3-mal vertagt',
+      'vertagt aus der Sitzung vom 2. Februar 2027 · 3\u2011mal vertagt',
       'vorgeschlagen von Peter',
       '',
     ]);

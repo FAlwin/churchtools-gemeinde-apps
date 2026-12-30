@@ -711,7 +711,8 @@ export function ProtokollSchreiben({
         )}
       </header>
       <ZurueckVermerk kopf={laden.art === 'bereit' ? laden.kopf : null} zeitzone={zeitzone} />
-      {toast && <Toast message={toast} aktion={aktion} />}
+      {/* Nicht über dem Freigabe-Fenster: „Rückgängig“ läge dort genau auf „Freigeben“. */}
+      {toast && !freigabe && <Toast message={toast} aktion={aktion} />}
       {loeschenOffen && onGeloescht && (
         <ProtokollLoeschen
           sitzung={sitzung}

@@ -31,6 +31,7 @@ import { Unklar } from '@ui/ct/fehler';
 import * as LO from './loeschen';
 import * as TS from './terminStandSchreiben';
 import * as VL from './vorlagen';
+import type { PunktVertagen } from './PunktMenues';
 import { ProtokollSchreiben } from './ProtokollSchreiben';
 import { punktVertagen } from '@shared/protokolle/vertagen';
 import type { FestePunkteWert } from './festePunkteKontext';
@@ -43,6 +44,7 @@ const E = vi.hoisted(() => ({
   ersetzt: [] as unknown[],
   // Der Kontext der festen Punkte, wie die Blöcke ihn sehen (W16: `darfHaken`).
   feste: null as FestePunkteWert | null,
+  vertagen: undefined as PunktVertagen | undefined,
   // Was der Knopf „melden“ als Änderung meldet (W16: nur ein Schnappschuss).
   meldung: [] as unknown[],
 }));
@@ -148,11 +150,14 @@ vi.mock('./DokumentEditor', async () => {
       bearbeitbar,
       onAenderung,
       griff,
+      vertagen,
     }: {
       bearbeitbar: boolean;
       onAenderung: (d: unknown[]) => void;
       griff: { current: unknown };
+      vertagen?: PunktVertagen;
     }) => {
+      E.vertagen = vertagen;
       const k = useContext(AufgabenKontext);
       const feste = useContext(FestePunkteKontext);
       E.feste = feste;
@@ -934,6 +939,16 @@ describe('Freigeben (S6-1)', () => {
       await freigabeKlick();
       await waitFor(() => expect(fertig).toHaveBeenCalled());
       expect(vertagte()).toEqual([]);
+    });
+
+    it('der Hinweis vom Vertagen liegt nicht über dem Freigabe-Fenster („Rückgängig“ auf „Freigeben“)', async () => {
+      zeigeFrei();
+      await screen.findByRole('button', { name: 'Protokoll freigeben' });
+      act(() => E.vertagen!.tun!('vertagen', 'p1', 'Parkplatz'));
+      expect(await screen.findByText(/„Parkplatz“ kommt in die nächste Sitzung/)).toBeTruthy();
+      await oeffnen();
+      expect(screen.queryByText(/kommt in die nächste Sitzung/)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Rückgängig' })).toBeNull();
     });
 
     it('nur der vorbereitete Satz aus der Vorlage: zählt nicht als Notiz', async () => {

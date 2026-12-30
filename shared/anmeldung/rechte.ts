@@ -40,14 +40,20 @@ export function darfEinrichten(rechte: Rechte, global: Rechte): boolean {
 
 /**
  * **Sieht man alle Anmeldungen samt Anmelde-Nr.?** (G3) – vor jedem Zählen, das etwas ändert. ChurchTools antwortet ohne
- * „Gruppenmitglieder sehen“ nicht mit 403, sondern mit **200 und leerer Liste**, und ohne „Gruppenmitgliedsfelder sehen“
- * mit leeren Feldern (gemessen 27.11.2026, M11): „0 Anmeldungen“ würde eine volle Veranstaltung wieder öffnen. Die Rechte
- * stehen als Stufe da (0 = keine); die Anmelde-Nr. liegt auf Stufe 1. Im Zweifel nein.
+ * „Gruppenmitglieder sehen“ nicht mit 403, sondern mit **200 und leerer Liste** (gemessen 27.11.2026, M11): „0 Anmeldungen“
+ * würde eine volle Veranstaltung wieder öffnen. Das Recht steht als Stufe da (0 = keine, bei den Teams 3, gemessen A2).
+ *
+ * Ohne „Gruppenmitgliedsfelder sehen“ sind die Felder aller leer (M11) – dann fehlt die Anmelde-Nr. Das entscheidet
+ * `felderDa` an den Daten: Ob ChurchTools dieses Recht hier nennt, ist nicht gemessen, und ein fehlender Schlüssel hieße,
+ * dass still nie gesperrt wird. Im Zweifel nein.
  */
-export function siehtAnmeldungen(rechte: Rechte, global: Rechte): boolean {
+export function siehtAnmeldungenDerGruppe(
+  rechte: Rechte,
+  global: Rechte,
+  felderDa: boolean,
+): boolean {
   if (verwaltetGruppen(global)) return true;
-  const stufe = (recht: string) => Number(rechte?.[recht] ?? 0);
-  return stufe('+see persons') >= 1 && stufe('+see group member fields') >= 1;
+  return Number(rechte?.['+see persons'] ?? 0) >= 1 && felderDa;
 }
 
 /**

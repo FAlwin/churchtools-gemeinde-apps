@@ -5,7 +5,7 @@ import {
   darfEinladen,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
-  siehtAnmeldungen,
+  siehtAnmeldungenDerGruppe,
 } from './rechte';
 
 /** Antworten wie gemessen (12.10.2026, Spike in „Technik“ und Admin). */
@@ -36,17 +36,20 @@ describe('Rechte (A3, #486)', () => {
   });
 });
 
-describe('siehtAnmeldungen (G3)', () => {
-  it('Mitglieder UND ihre Felder ab Stufe 1, oder Gruppen-Admin – im Zweifel nein', () => {
-    const alles = { '+see persons': 3, '+see group member fields': 3 };
-    expect(siehtAnmeldungen(alles, {})).toBe(true);
-    expect(siehtAnmeldungen({ '+see persons': 1, '+see group member fields': 1 }, {})).toBe(true);
-    expect(siehtAnmeldungen({ ...alles, '+see persons': 0 }, {})).toBe(false);
-    expect(siehtAnmeldungen({ ...alles, '+see group member fields': 0 }, {})).toBe(false);
-    expect(siehtAnmeldungen({ '+edit group basic settings': true }, {})).toBe(false);
-    expect(siehtAnmeldungen(null, null)).toBe(false);
+describe('siehtAnmeldungenDerGruppe (G3)', () => {
+  it('Mitglieder ab Stufe 1 UND Felder da, oder Gruppen-Admin – im Zweifel nein', () => {
+    // So stand es bei einem Team-Mitglied (gemessen A2) – „Felder sehen“ kommt dort nicht vor und darf nicht sperren.
+    const team = { '+see persons': 3, '+edit group member fields': 3, '+add person': true };
+    expect(siehtAnmeldungenDerGruppe(team, {}, true)).toBe(true);
+    expect(siehtAnmeldungenDerGruppe({ '+see persons': 1 }, {}, true)).toBe(true);
+    expect(siehtAnmeldungenDerGruppe({ ...team, '+see persons': 0 }, {}, true)).toBe(false);
+    expect(siehtAnmeldungenDerGruppe(team, {}, false)).toBe(false);
+    expect(siehtAnmeldungenDerGruppe({ '+edit group basic settings': true }, {}, true)).toBe(false);
+    expect(siehtAnmeldungenDerGruppe(null, null, true)).toBe(false);
     // Beim Admin steht dort 0 (gemessen M11) – für ihn zählt „Gruppen verwalten“.
-    expect(siehtAnmeldungen({ '+see persons': 0 }, { 'administer groups': true })).toBe(true);
+    expect(
+      siehtAnmeldungenDerGruppe({ '+see persons': 0 }, { 'administer groups': true }, false),
+    ).toBe(true);
   });
 });
 

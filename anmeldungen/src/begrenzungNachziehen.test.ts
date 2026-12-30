@@ -56,7 +56,7 @@ vi.mock('./einrichten', () => {
     anmeldungVon: vi.fn(async () => ct.a),
     leitungsRollen: vi.fn(async () => new Set([35])),
     darfVeranstaltungEinrichten: vi.fn(async () => ct.darf),
-    siehtAlleAnmeldungen: vi.fn(async () => ct.sieht),
+    siehtAlleAnmeldungen: vi.fn(async (_id: number, felderDa: boolean) => ct.sieht && felderDa),
     setzeMaxMembers: vi.fn(async (_id: number, max: number | null) => {
       schreiben('max');
       ct.a = { ...ct.a, maxPlaetze: max };
@@ -188,6 +188,33 @@ describe('wer nicht alle Anmeldungen sieht, zählt nicht', () => {
     );
     expect(ct.log).toEqual([]);
     expect(ct.a.maxPlaetze).toBe(3);
+  });
+
+  it('Personen da, aber alle ohne Felder (gemessen): nichts ändern – die Felder der Leitung zählen nicht', async () => {
+    stelle(e({ anmeldungen: 3, personen: null }), null);
+    leute([2, 2], 0, 1);
+    const m = await V.ctAlleSeiten<{ groupTypeRoleId: number; fields: unknown[] }>('', 200);
+    alleSeiten.mockResolvedValue(
+      m.map((x) => (x.groupTypeRoleId === 35 ? x : { ...x, fields: [] })),
+    );
+    await expect(begrenzungNachziehen(9)).rejects.toThrow(/nicht alle Anmeldungen/);
+    expect(ct.log).toEqual([]);
+  });
+
+  it('beendete Mitgliedschaften zählen nicht mit – der Platz ist wieder frei', async () => {
+    stelle(e({ anmeldungen: 2, personen: 30 }), 2);
+    leute([2, 2]);
+    const m = await V.ctAlleSeiten<{ fields: { value: string }[] }>('', 200);
+    alleSeiten.mockResolvedValue(
+      m.map((x) => (x.fields[0].value === 'F1' ? { ...x, memberEndDate: '2026-12-01' } : x)),
+    );
+    expect(await begrenzungNachziehen(9)).toEqual({ maxPlaetze: 30, geaendert: true });
+  });
+
+  it('noch niemand angemeldet: Das ist eine echte 0', async () => {
+    stelle(e({ anmeldungen: 3, personen: 30 }), null);
+    leute([], 0, 1);
+    expect(await begrenzungNachziehen(9)).toEqual({ maxPlaetze: 30, geaendert: true });
   });
 });
 

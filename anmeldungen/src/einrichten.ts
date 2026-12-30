@@ -72,7 +72,7 @@ import {
   darfEinladen as darfEinladenAus,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
-  siehtAnmeldungen,
+  siehtAnmeldungenDerGruppe,
 } from '@shared/anmeldung/rechte';
 import {
   fehlendeBedingungen,
@@ -191,10 +191,10 @@ export async function darfVeranstaltungEinrichten(id: number): Promise<boolean> 
   return darfEinrichten(rechte, global.churchdb);
 }
 
-/** Sieht man hier alle Anmeldungen samt Anmelde-Nr.? Ohne das wäre jedes Zählen falsch (`siehtAnmeldungen`, G3). */
-export async function siehtAlleAnmeldungen(id: number): Promise<boolean> {
+/** Sieht man hier alle Anmeldungen samt Anmelde-Nr.? Ohne das wäre jedes Zählen falsch (`siehtAnmeldungenDerGruppe`, G3). */
+export async function siehtAlleAnmeldungen(id: number, felderDa: boolean): Promise<boolean> {
   const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
-  return siehtAnmeldungen(rechte, global.churchdb);
+  return siehtAnmeldungenDerGruppe(rechte, global.churchdb, felderDa);
 }
 
 // ── Anlegen ─────────────────────────────────────────────────────────────────────────────────────

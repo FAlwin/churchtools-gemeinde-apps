@@ -1490,10 +1490,11 @@ export function demoStarten(fall: string): void {
     }
     // R1: „Von Hand“ in der Lobpreisfreizeit – Eintragen, Nachlesen und Zurücknehmen wie bei ChurchTools (`PUT` mit
     // `only_add`, `GET`, `DELETE` je Person). Die Liste (`/groups/46/members`) ist dieselbe wie die Anmeldeliste.
-    r = /^\/groups\/46\/members\/(\d+)$/.exec(pfad);
-    if (r) {
-      const personId = Number(r[1]);
-      const liste = freizeitMitglieder.data;
+    // Ebenso in `?demo=begrenzung` (64, 67); dort auch nachrücken (`PATCH`).
+    r = /^\/groups\/(46|64|67)\/members\/(\d+)$/.exec(pfad);
+    if (r && MITGLIEDER[Number(r[1])]) {
+      const personId = Number(r[2]);
+      const liste = (MITGLIEDER[Number(r[1])] as typeof freizeitMitglieder).data;
       const da = liste.find((x) => x.personId === personId);
       if (m === 'PUT') {
         // Wie ChurchTools (M11): 403 mit `messageKey`, nichts wird überschrieben.
@@ -1523,6 +1524,13 @@ export function demoStarten(fall: string): void {
       }
       if (!da) return antwort({}, 404);
       if (m === 'GET') return antwort({ data: da });
+      if (m === 'PATCH' && Number(r[1]) !== 46) {
+        if (typeof body.groupMemberStatus === 'string') {
+          da.groupMemberStatus = body.groupMemberStatus;
+          if (body.groupMemberStatus === 'active') da.waitinglistPosition = null;
+        }
+        return antwort({ data: {} });
+      }
       if (m === 'DELETE') {
         liste.splice(liste.indexOf(da), 1);
         return antwort({}, 204);
@@ -1627,7 +1635,6 @@ export function demoStarten(fall: string): void {
             '+create group': id === 9 ? [5] : 0,
             '+edit group infos': leitung,
             '+see persons': leitung ? 3 : 0,
-            '+see group member fields': leitung ? 3 : 0,
             '+edit group basic settings': leitung,
             // L5 (E117): Die Leitung darf einladen – `?demo=vertrauen` ohne das Recht (kein Menüpunkt).
             '+invite person': leitung && fall !== 'vertrauen',

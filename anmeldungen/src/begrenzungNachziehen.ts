@@ -49,15 +49,18 @@ export function nacheinander<T>(id: number, tun: () => Promise<T>): Promise<T> {
  * und wenn man nicht alle Anmeldungen sieht: ChurchTools antwortet dann mit einer leeren Liste, nicht mit einem Fehler.
  */
 async function zaehlen(id: number, e: OeffentlicheEinstellungen): Promise<GrenzZahlen> {
-  if (!(await siehtAlleAnmeldungen(id)))
-    throw new ApiError(
-      403,
-      'Du siehst hier nicht alle Anmeldungen. Zum Zählen brauchst du in ChurchTools „Gruppenmitglieder sehen“ und „Gruppenmitgliedsfelder sehen“.',
-    );
   const [mitglieder, leitung] = await Promise.all([
     ctAlleSeiten<Parameters<typeof belegungAus>[0][number]>(`/groups/${id}/members`, 200),
     leitungsRollen(),
   ]);
+  // Ohne „Gruppenmitgliedsfelder sehen“ kommen alle ohne Felder, also ohne Anmelde-Nr.
+  const dabei = mitglieder.filter((m) => !leitung.has(Number(m.groupTypeRoleId)));
+  const felderDa = !dabei.length || dabei.some((m) => m.fields?.length);
+  if (!(await siehtAlleAnmeldungen(id, felderDa)))
+    throw new ApiError(
+      403,
+      'Du siehst hier nicht alle Anmeldungen. Zum Zählen brauchst du in ChurchTools „Gruppenmitglieder sehen“ und „Gruppenmitgliedsfelder sehen“.',
+    );
   const b = belegungAus(mitglieder, e, leitung);
   return { belegt: b.aktiv, wartend: b.wartend, anmeldungen: b.anmeldungen ?? 0 };
 }

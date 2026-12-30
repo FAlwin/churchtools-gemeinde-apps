@@ -304,6 +304,8 @@ churchtools-gemeinde-apps/
 - Zentrale/geteilte Typen in `shared/types/` – niemals lokal duplizieren
 - Commits auf Deutsch mit Conventional-Commit-Präfix (`feat:`/`fix:`/`docs:`/`ui:`/`chore:`),
   klein und präzise; pro abgeschlossenem Teilschritt ein Commit
+- **Große Dateien wachsen nicht weiter** (`ui/design/dateiGroesse.test.ts`, #1317): höchstens 800 Zeilen bzw. die
+  eingetragene Obergrenze – Obergrenzen nie erhöhen und keine neuen Einträge, sondern etwas herauslösen
 - **Formatierung macht Prettier, nicht die Hand** (#198): `npm run format` vor dem Commit; die CI
   prüft es mit `npm run format:check` und schlägt sonst fehl. Wichtig zu wissen: **ESLint prüft
   Formatierung NICHT** – `eslint-config-prettier` schaltet alle Formatregeln ab (steht in
@@ -996,7 +998,9 @@ Neue Nutzer bekommen beim ersten Mal eine geführte Einführung mit Hinweisblase
 - **Frontend-Update auf den Geräten (Service Worker, seit v2.5.0):** Nach dem Server-Update holt sich
   jedes Gerät den neuen Frontend-Build selbst – zuverlässig beim **Kaltstart/kompletten Neu-Öffnen**
   (bzw. Neuladen) und auf Knopfdruck über **„Nach Updates suchen“** auf der ersten Seite der „Einstellungen“ (nur eigene App; eine
-  gefundene Version bietet der Balken zum Laden an). Der schwebende **„Neue Version verfügbar"-Balken** ist der passive Bonus-Weg (auf
+  gefundene Version bietet der Balken zum Laden an). Wegen `skipWaiting` + `clientsClaim` hat die neue Version dann meist
+  schon übernommen; auch das erkennen Balken und Suche (`useSwUpdate`, behoben am 30.12.2026, noch nicht
+  veröffentlicht). Der schwebende **„Neue Version verfügbar"-Balken** ist der passive Bonus-Weg (auf
   iOS unzuverlässig). Davon getrennt: der ältere Hinweis **„Neue Version X verfügbar – Was ist neu"**
   (`useUpdateCheck`) verlinkt nur die GitHub-Release-Notes. `registerType: 'prompt'` lädt nie
   ungefragt mitten in der Nutzung neu.
@@ -1104,7 +1108,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   ChurchTools liegen und gelten mit v2.48.0 wieder; was eine noch offene v2.48.0-App in der Zwischenzeit umstellt, geht
   verloren (der Abgleich nimmt es auch vom Gerät). Eigene Einträge zeigt v2.47.0 rot als „fehlt im Text“, das Blatt
   lässt sie weg. Bekannt: Im Querformat mit zwei Seiten zählt das letzte Lied beim Weiterblättern nicht ein
-  (TF-CHART-34; danach behoben: ein weiteres „Weiter“ wählt das rechte Lied, mit „Live“ an unverändert); bei ausgeblendeten Leisten ist der Puls nicht zu sehen; „Auf meinem Blatt“ und „Akkord ohne Kapo“ machen
+  (TF-CHART-34; danach behoben: ein weiteres „Weiter“ wählt das rechte Lied; mit „Live“ an,
+  wenn dort nichts zu schalten ist, behoben am 30.12.2026, noch nicht veröffentlicht); bei ausgeblendeten Leisten ist der Puls nicht zu sehen; „Auf meinem Blatt“ und „Akkord ohne Kapo“ machen
   Anmerkungen vor dem Umschalten nicht fest; „Eigene Einträge auch im Blatt“ gilt für alle Lieder, festgemacht wird aber nur
   das offene Lied und nur aus dem Lied-Menü, aus den Einstellungen (`Settings.tsx`) nichts (am offenen Blatt danach behoben, Zweig
   `fix/notizen-festmachen`; `Settings.tsx` weiterhin nicht). **Auf dem NAS
@@ -1117,7 +1122,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   unverändert gültig. **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** – der Server v2.46.0 kennt `anker`
   nicht: Text-Notizen, die über ihn gespeichert werden, verlieren Teil und Kettenglied (auch bei einem Zurück auf v2.46.0). Bekannt: Striche in der Luft
   zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25; behoben nach v2.48.0, `ui/lied/strichLuft.ts`); festgemacht werden ältere
-  Anmerkungen nur in der gezeigten Darstellung des offenen Lieds, nicht in der anderen und nicht in anderen Liedern. **Auf dem NAS seit
+  Anmerkungen nur in der gezeigten Darstellung des offenen Lieds, nicht in der anderen und nicht in anderen Liedern
+  (andere Lieder: bei Werten für alle im offenen Ablauf behoben nach v2.48.0, noch nicht veröffentlicht). **Auf dem NAS seit
   23.12.2026** (Bundle `v2.47.0`).
 - **v2.46.0 (21.12.2026) = Bühne/OnSong OS1–OS3 + OS5 und Anmerkungen.** Pedal rechnet vom Ziel der laufenden Bewegung,
   OnSong-`Flow:` (#1401); „Scrollen“ Teil für Teil mit Trennbalken, Markierung und Sprungleiste (#1403, #1424); dunkles
@@ -1749,8 +1755,8 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   - `server/src/services/jsonStore.ts` – Lesen/Schreiben ALLER JSON-Ablagen. Nur `ENOENT` heißt „leer".
   - `client/src/services/pendingKeys.ts` – Merker für ausstehende Uploads (Anmerkungen UND Einstellungen).
   - `client/src/services/schreibSchlange.ts` – die Speicher-Warteschlange selbst (Anmerkungen UND Einstellungen, #846).
-  - `shared/ct/sichereAdresse.ts` – `sichererLink` (nur http(s), auf Wunsch mailto) und `adresseInInstanz` für JEDE
-    Adresse aus ChurchTools-Daten in `href`/`src` (#849; React blockt `javascript:` nicht). ESLint sperrt geschriebene
+  - `shared/ct/sichereAdresse.ts` – `sichererLink` (nur http(s) und nur mit `//`, auf Wunsch `mailto`/`tel` oder
+    nur https) und `adresseInInstanz` für JEDE Adresse aus ChurchTools-Daten in `href`/`src` (#849; React blockt `javascript:` nicht). ESLint sperrt geschriebene
     `javascript:`-Adressen.
   - `server/src/middleware/apiEingang.ts` `nurEigeneSeite` – schreibende Anfragen nur mit `Sec-Fetch-Site: same-origin`
     (#849; SameSite=Lax lässt andere `*.ecg-donrath.de`-Seiten durch). Fehlt der Kopf, bleibt es beim alten Verhalten.

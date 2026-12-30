@@ -101,7 +101,7 @@ export function saetzeAus(
   for (const [rolle, x] of fehlt) {
     const r = rollen.get(rolle);
     const wer = r ? rolleText(r) : 'Eine Rolle';
-    if (x.fehlt.length) abweichungen.push(`${wer}: Es fehlt ${rechteText(x.fehlt)}.`);
+    if (x.fehlt.length) abweichungen.push(`${wer}: Es fehlt: ${rechteText(x.fehlt)}.`);
     if (x.entzogen.length)
       abweichungen.push(`${wer}: In ChurchTools entzogen ist ${rechteText(x.entzogen)}.`);
   }

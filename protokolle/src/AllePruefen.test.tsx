@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { Angehalten, type Lauf } from '@shared/ct/lauf';
+import { type Lauf } from '@shared/ct/lauf';
 import { ApiError } from '@ui/ct/fehler';
 import * as E from './einrichten';
 import * as P from './einrichtungPruefen';
@@ -141,7 +141,7 @@ describe('Alle prüfen (ER-7b)', () => {
               lauf!.pruefeHalt();
             } catch (e) {
               clearInterval(uhr);
-              nein(e as Angehalten);
+              nein(e instanceof Error ? e : new Error());
             }
           }, 5);
         }),

@@ -161,7 +161,7 @@ describe('gruppenPruefen', () => {
     expect(p.gruppen.flatMap((g) => g.ungeprueft)).toEqual([]);
     // Die echte Abweichung bleibt sichtbar.
     expect(p.gruppen.find((g) => g.id === 194)!.abweichungen).toEqual([
-      'Rolle „Leiter“ (Stufe „Leitung“): Es fehlt Protokolle ansehen.',
+      'Rolle „Leiter“ (Stufe „Leitung“): Es fehlt: Protokolle ansehen.',
     ]);
   });
 

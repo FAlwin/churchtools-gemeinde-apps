@@ -87,7 +87,7 @@ export function AllePruefen({
   onZurueck: (geaendert: boolean) => void;
   onGespeichert: () => void;
 }) {
-  const ganz = useLauf();
+  const { anzeige, starten, anhalten } = useLauf();
   const einzeln = useLauf();
   /** Stand nach dem Nachprüfen einzelner Gruppen. */
   const [ersetzt, setErsetzt] = useState<Pruefung | null>(null);
@@ -100,14 +100,14 @@ export function AllePruefen({
 
   const { stand, neu } = useLaden(() => {
     // Selbst gefangen, damit die Meldung nach langem Warten die Restzeit nennt.
-    return gruppenPruefen(modul, ganz.starten()).then(
+    return gruppenPruefen(modul, starten()).then(
       (p) => ({ art: 'da' as const, p }),
       (e: unknown) =>
         e instanceof Angehalten
           ? { art: 'angehalten' as const }
           : { art: 'fehler' as const, fehler: einrichtungsMeldung(e) },
     );
-  }, [modul]);
+  }, [modul, starten]);
 
   const nochmal = () => {
     einzeln.anhalten();
@@ -157,9 +157,7 @@ export function AllePruefen({
         <Icon name="chev-left" size={18} />
         Gruppen
       </button>
-      {!ergebnis && (
-        <LaufStand anzeige={ganz.anzeige} text="Wird geprüft …" onAnhalten={ganz.anhalten} />
-      )}
+      {!ergebnis && <LaufStand anzeige={anzeige} text="Wird geprüft …" onAnhalten={anhalten} />}
       {ergebnis?.art === 'angehalten' && <AngehaltenHinweis onWeiter={nochmal} />}
       {ergebnis?.art === 'fehler' && <FehlerKasten fehler={ergebnis.fehler} onNochmal={nochmal} />}
       {pruefung && (

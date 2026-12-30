@@ -3,7 +3,7 @@ import { Icon } from '@ui/icons/icons';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { anmeldungenAus, listenZahlen } from '@shared/anmeldung/liste';
-import { freiText, grenzLage } from '@shared/anmeldung/begrenzung';
+import { freiText, grenzLage, nachrueckText } from '@shared/anmeldung/begrenzung';
 import { euroText } from '@shared/anmeldung/preis';
 import { tagAusIso } from '@shared/ct/zeit';
 import { tageBis } from '@shared/ct/datum';
@@ -180,7 +180,7 @@ export function Kennzahlen({
           !l
             ? ''
             : nachruecken
-              ? `${frei ?? 'Platz frei'} – nachrücken lassen`
+              ? `${nachrueckText(l) ?? 'Platz frei'} – nachrücken lassen`
               : frei === null
                 ? 'unbegrenzt'
                 : l.frei

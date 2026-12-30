@@ -214,28 +214,24 @@ describe('Platz', () => {
   it('frei und niemand wartet → Platz', () => {
     expect(handPlatz(lage, false)).toMatchObject({
       status: 'active',
-      neuesMax: null,
+      anheben: null,
       wuerdeWarten: false,
+      gesperrt: false,
     });
   });
-  it('jemand wartet → hinten an, auch bei freien Plätzen; trotzdem → Platz ohne mehr Plätze', () => {
+  it('jemand wartet → hinten an, auch bei freien Plätzen; trotzdem → Platz, ohne die Grenze anzuheben', () => {
     const l = { ...lage, wartende: 2 };
-    expect(handPlatz(l, false)).toMatchObject({ status: 'waiting', warteplatz: 3 });
-    expect(handPlatz(l, true)).toMatchObject({
-      status: 'active',
-      neuesMax: null,
-      wuerdeWarten: true,
-    });
+    expect(handPlatz(l, false)).toMatchObject({ status: 'waiting', warteplatz: 3, anheben: null });
+    expect(handPlatz(l, true)).toMatchObject({ status: 'active', anheben: null });
   });
-  it('voll → Warteliste; trotzdem → Plätze um eins mehr; ohne Warteliste geht es nur mit mehr Plätzen', () => {
+  it('voll → Warteliste; mit Ja erst die Grenze; ohne Warteliste und ohne Ja gesperrt', () => {
     const voll = { ...lage, belegt: 10 };
-    expect(handPlatz(voll, false)).toMatchObject({ status: 'waiting', warteplatz: 1 });
-    expect(handPlatz(voll, true)).toMatchObject({ status: 'active', neuesMax: 11 });
-    expect(handPlatz({ ...voll, warteliste: false }, false)).toMatchObject({
-      status: 'active',
-      neuesMax: 11,
-      nurMitPlatz: true,
-    });
+    const anheben = { personen: { von: 10, auf: 11 } };
+    expect(handPlatz(voll, false)).toMatchObject({ status: 'waiting', warteplatz: 1, anheben });
+    expect(handPlatz(voll, true)).toMatchObject({ status: 'active', anheben, gesperrt: false });
+    const ohne = { ...voll, warteliste: false };
+    expect(handPlatz(ohne, false)).toMatchObject({ anheben, gesperrt: true, wuerdeWarten: false });
+    expect(handPlatz(ohne, true)).toMatchObject({ status: 'active', anheben, gesperrt: false });
   });
   it('unbegrenzt → Platz', () => {
     expect(handPlatz({ ...lage, max: null, belegt: 99 }, false).status).toBe('active');

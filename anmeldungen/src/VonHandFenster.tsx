@@ -32,7 +32,6 @@ import {
   fuerWeitere,
   handFelder,
   handFormular,
-  handPlatz,
   handStart,
   mitUnterschrift,
   type HandLage,
@@ -59,6 +58,7 @@ import { PersonWahlFenster } from './PersonWahl';
 import { usePersonWahl } from './usePersonWahl';
 import { gruppenfelderLaden } from './mitglieder';
 import { PlatzWahl } from './PlatzWahl';
+import { usePlatz } from './usePlatz';
 import { fehlerMeldung } from './zustand';
 import type { Aenderung } from './Rueckgaengig';
 import f from './Formular.module.scss';
@@ -172,7 +172,6 @@ export function VonHandFenster({
   );
   const [extras, setExtras] = useState<boolean[]>(e.preis.extras.map(() => false));
   const [papier, setPapier] = useState(false);
-  const [trotzdem, setTrotzdem] = useState(false);
   /** F4c: Steht in ChurchTools eine andere Adresse, ersetzt sie nur, wer das einschaltet (Entwurf f4c-von-hand-v1). */
   const [adresseErsetzen, setAdresseErsetzen] = useState(false);
   const [fehlerFelder, setFehlerFelder] = useState<string[]>([]);
@@ -195,7 +194,7 @@ export function VonHandFenster({
   // Was gespeichert würde: ohne Ausgeblendetes (`leeren`, wie beim Absenden) – fürs Geburtsdatum unten.
   const geleert = leeren(e.formular, antworten);
   const mitGeburt = geburtsdatumAn(e.formular);
-  const platz = handPlatz(lage, trotzdem, !dazu?.personen.some((p) => p.status === 'aktiv'));
+  const { platz, onJa } = usePlatz(lage, !dazu?.personen.some((p) => p.status === 'aktiv'));
   const mitPlatz = platz.status === 'active';
   const betrag = betragAus(e, antworten, { option, extras }, heute, [mitPlatz]);
   // F2d: Von Hand blättert wie das Formular (Klick-Runde 8) – dasselbe Blättern (`useSchritte`), mit den Fragen von
@@ -484,7 +483,7 @@ export function VonHandFenster({
       beschaeftigt={arbeitet}
       knoepfe={
         seite.letzte ? (
-          <FensterKnopf disabled={arbeitet} onClick={anmelden}>
+          <FensterKnopf disabled={arbeitet || platz.gesperrt} onClick={anmelden}>
             {arbeitet ? 'Einen Moment …' : 'Anmelden'}
           </FensterKnopf>
         ) : (
@@ -621,8 +620,7 @@ export function VonHandFenster({
         <PlatzWahl
           lage={lage}
           platz={platz}
-          trotzdem={trotzdem}
-          onTrotzdem={setTrotzdem}
+          onJa={onJa}
           vor={vor}
           betrag={
             kostet

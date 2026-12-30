@@ -164,7 +164,13 @@ export function mailHinweis(
   art: 'nachruecken' | 'eintragen',
   mitBestaetigung: boolean,
   vor: string,
+  /** „Alle nachrücken lassen“: ChurchTools kennt keine Mail für mehrere – es schickt je Person eine. */
+  mehrere = false,
 ): string {
+  if (art === 'nachruecken' && mehrere)
+    return mitBestaetigung
+      ? 'ChurchTools schickt jeder Person ihre eigene Bestätigung. Betrag und Bankdaten stehen nur bei Personen mit einer Zahlung.'
+      : 'ChurchTools schickt jeder Person nur „Deine Anmeldung war erfolgreich“ – ohne Betrag. Danach gibt es hier „Mail schreiben“: eine Mail für alle zusammen.';
   if (art === 'nachruecken')
     return mitBestaetigung
       ? `ChurchTools schickt ${vor} die Bestätigung mit Betrag und Bankdaten.`

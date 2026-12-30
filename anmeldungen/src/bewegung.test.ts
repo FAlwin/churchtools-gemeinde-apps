@@ -1,8 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
-import * as E from './einrichten';
 import { ApiError } from '@ui/ct/fehler';
-import { grenzLage } from '@shared/anmeldung/begrenzung';
 import { absagePlan, nachrueckPlan } from '@shared/anmeldung/bewegung';
 import { anmeldungenAus, type MitgliedRoh } from '@shared/anmeldung/liste';
 import { STICHTAG, e, mitglieder, stand } from '@shared/anmeldung/liste.testdaten';
@@ -13,13 +11,11 @@ import { absagenLassen, nachrueckenLassen } from './bewegung';
  * wurde: PATCH ändert nur, was geschickt wird; DELETE entfernt (danach 404); PUT nimmt mit Feldern wieder auf.
  */
 vi.mock('@ui/ct/verbindung', () => ({ ctAnfrage: vi.fn(), ctDaten: vi.fn() }));
-vi.mock('./einrichten', async (original) => ({
-  ...(await original<typeof import('./einrichten')>()),
-  anmeldungVon: vi.fn(),
-  speichereAnmeldung: vi.fn(),
+// Platz ist da – die Grenze samt Reihenfolge prüft `grenzeAnheben.test.ts`.
+vi.mock('./grenzeAnheben', () => ({
+  platzSchaffen: vi.fn(async () => ({ belegt: null, zurueck: async () => {} })),
 }));
 const ct = vi.mocked(V);
-const ei = vi.mocked(E);
 
 const HEUTE = '2026-10-19';
 const JONAS = 10;
@@ -84,8 +80,6 @@ beforeEach(() => {
     }
     return null;
   });
-  ei.anmeldungVon.mockResolvedValue({ maxPlaetze: 10, warteliste: true, ab: null, bis: null });
-  ei.speichereAnmeldung.mockResolvedValue();
 });
 
 const anmeldung = (x = e()) => anmeldungenAus(x, stand([...gruppe.values()]), STICHTAG)[0];
@@ -103,35 +97,6 @@ describe('nachrueckenLassen', () => {
     ]);
     // Die Zahlung der Anmeldung (bei Jonas, bezahlt) bleibt.
     expect(feld(JONAS, x.ctFelder.bezahlt)).toBe('1');
-    expect(ei.speichereAnmeldung).not.toHaveBeenCalled();
-  });
-
-  it('„höchstens … Anmeldungen“ (G3): gesperrt – rückt nach, ohne die Sperre anzuheben', async () => {
-    const x = { ...e(), begrenzung: { anmeldungen: 1, personen: null } };
-    laden(mitglieder('AAAAAA', [true, false], JONAS));
-    const grenze = grenzLage(x, { belegt: 1, wartend: 1, anmeldungen: 1 }, 1);
-    const plan = nachrueckPlan(
-      x,
-      anmeldung(x),
-      LENA,
-      { belegt: 1, max: 1, wartende: [], grenze },
-      HEUTE,
-    );
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await nachrueckenLassen(165, x, plan);
-    expect(gruppe.get(LENA)!.groupMemberStatus).toBe('active');
-    expect(ei.speichereAnmeldung).not.toHaveBeenCalled();
-  });
-
-  it('voll → erst die Plätze erhöhen', async () => {
-    const x = e();
-    laden(mitglieder('AAAAAA', [true, false], JONAS));
-    const plan = nachrueckPlan(x, anmeldung(x), LENA, { belegt: 10, max: 10, wartende: [] }, HEUTE);
-    await nachrueckenLassen(165, x, plan);
-    expect(ei.speichereAnmeldung).toHaveBeenCalledWith(
-      165,
-      expect.objectContaining({ maxPlaetze: 11 }),
-    );
   });
 
   it('der Platz wird nicht übernommen → Fehler, und die Zahlung kommt wieder weg', async () => {

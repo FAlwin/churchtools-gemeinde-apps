@@ -65,6 +65,8 @@ export interface Belegung {
   ohneFormular?: number;
   /** Anmeldungen mit Platz (`listenZahlen`) – nur gezählt, wo nach Anmeldungen begrenzt wird (G3). */
   anmeldungen?: number;
+  /** Wartende aus einer Anmeldung mit Platz – ebenso nur dort gezählt. */
+  nachzuegler?: number;
 }
 
 export type Phase = 'entwurf' | 'anstehend' | 'vorbei';
@@ -150,7 +152,12 @@ const lageAus = (
 ): GrenzLage =>
   grenzLage(
     e,
-    { belegt: b.aktiv, wartend: b.wartend, anmeldungen: b.anmeldungen ?? 0 },
+    {
+      belegt: b.aktiv,
+      wartend: b.wartend,
+      anmeldungen: b.anmeldungen ?? 0,
+      nachzuegler: b.nachzuegler ?? 0,
+    },
     maxPlaetze,
   );
 
@@ -218,7 +225,7 @@ export function belegungAus(
     wartend,
     unbezahlt: e.ctFelder.bezahlt === undefined ? null : zahlen.offen,
     ...(ohne > 0 ? { ohneFormular: ohne } : {}),
-    ...(e.begrenzung ? { anmeldungen: zahlen.anmeldungen } : {}),
+    ...(e.begrenzung ? { anmeldungen: zahlen.anmeldungen, nachzuegler: zahlen.nachzuegler } : {}),
   };
 }
 

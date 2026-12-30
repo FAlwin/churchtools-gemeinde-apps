@@ -2,6 +2,7 @@ import type { AbsagePlan, Mail, NachrueckPlan } from '@shared/anmeldung/bewegung
 import { FensterKnopf, FensterLink } from '@ui/fenster/FensterKnopf';
 import { mailtoLink } from '@shared/anmeldung/bewegung';
 import { euroText } from '@shared/anmeldung/preis';
+import { anhebungFrage, vollText } from '@shared/anmeldung/begrenzung';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 import { mailHinweis } from './anzeige';
@@ -112,52 +113,69 @@ export function NachrueckenFrage({
   mitBestaetigung = false,
 }: {
   plan: NachrueckPlan;
+  /** Vorname – bei „Alle nachrücken lassen“ alle Vornamen („Miriam, Jonas und Lotte“). */
   vor: string;
   fehler: string | null;
   /** Bestätigungsmails eingerichtet (A9-1) – dann schickt ChurchTools die Bestätigung mit Betrag. */
   mitBestaetigung?: boolean;
 }) {
-  const max = plan.neuesMax ?? plan.max;
+  const { lage: l, anheben, dazu } = plan;
+  const alle = [plan, ...plan.weitere];
+  const mehrere = alle.length > 1;
+  const nachAnmeldungen = l.nach === 'anmeldungen';
+  const personenMax = nachAnmeldungen ? l.personen : l.grenze;
   return (
     <section className={a.teil}>
-      {plan.ueber && (
+      {anheben && (
         <p className={a.hinweisBlau}>
-          <b>Die Anmeldung ist voll.</b> {vor} rückt trotzdem nach – dann sind es{' '}
-          <b>{plan.ueber}</b>. Eure Grenze bleibt, wie sie ist.
-        </p>
-      )}
-      {plan.neuesMax !== null && (
-        <p className={a.hinweisBlau}>
-          <b>Alle {plan.max} Plätze sind belegt.</b> {vor} rückt trotzdem nach – die Plätze werden
-          dabei auf <b>{plan.neuesMax}</b> erhöht. Neue Anmeldungen kommen danach weiter auf die
-          Warteliste.
+          {vollText(l, anheben)} <b>{anhebungFrage(l, anheben)}</b> Erst danach{' '}
+          {mehrere ? 'rücken' : 'rückt'} {vor} nach. Bei „Abbrechen“ bleibt alles, wie es ist.
         </p>
       )}
       {plan.vorher.length > 0 && (
         <p className={a.hinweisBlau}>
-          {vor} wartet nicht als Erste – vor {vor} {plan.vorher.length === 1 ? 'wartet' : 'warten'}{' '}
-          {plan.vorher.join(', ')}.
+          {mehrere
+            ? `Andere warten schon länger: ${plan.vorher.join(', ')}.`
+            : `${vor} wartet nicht als Erste – vor ${vor} ${plan.vorher.length === 1 ? 'wartet' : 'warten'} ${plan.vorher.join(', ')}.`}
+        </p>
+      )}
+      {nachAnmeldungen && dazu.anmeldungen > 0 && (
+        <p className={a.summe}>
+          <span>Anmeldungen</span>
+          <span>
+            {platzText(l.anmeldungen, l.grenze)} →{' '}
+            <b>
+              {platzText(l.anmeldungen + dazu.anmeldungen, anheben?.anmeldungen?.auf ?? l.grenze)}
+            </b>
+          </span>
         </p>
       )}
       <p className={a.summe}>
-        <span>{plan.nachAnmeldungen ? 'Personen' : 'Plätze'}</span>
+        <span>{nachAnmeldungen ? 'Personen' : 'Plätze'}</span>
         <span>
-          {platzText(plan.belegt, plan.nachAnmeldungen ? null : plan.max)} →{' '}
-          <b>{platzText(plan.belegt + 1, plan.nachAnmeldungen ? null : max)}</b>
+          {platzText(l.belegt, personenMax)} →{' '}
+          <b>{platzText(l.belegt + dazu.personen, anheben?.personen?.auf ?? personenMax)}</b>
         </span>
       </p>
-      {plan.zahlung && (
-        <p className={a.summe}>
-          <span>
-            {plan.zahlung.art === 'eigene' ? `Neue Zahlung für ${vor}` : 'Zahlung der Anmeldung'}
-          </span>
-          <b>{euroText(plan.zahlung.betragCent)}</b>
-        </p>
+      {alle.map(
+        (s) =>
+          s.zahlung && (
+            <p key={s.personId} className={a.summe}>
+              <span>
+                {s.zahlung.art === 'eigene'
+                  ? `Neue Zahlung für ${mehrere ? s.name : vor}`
+                  : 'Zahlung der Anmeldung'}
+              </span>
+              <b>{euroText(s.zahlung.betragCent)}</b>
+            </p>
+          ),
       )}
       {plan.zahlung?.art === 'eigene' && (
         <p className={a.leise}>
-          Wie eine neue Anmeldung: {vor} bekommt eine eigene Zahlung („offen“). Die bisherige
-          Zahlung der Anmeldung bleibt, wie sie ist.
+          {mehrere
+            ? 'Wie neue Anmeldungen: Jede Person bekommt eine eigene Zahlung („offen“).'
+            : `Wie eine neue Anmeldung: ${vor} bekommt eine eigene Zahlung („offen“).`}{' '}
+          Die bisherige Zahlung der Anmeldung bleibt, wie sie ist.
         </p>
       )}
       {plan.auswahlFehlt && (
@@ -167,7 +185,7 @@ export function NachrueckenFrage({
         </p>
       )}
       <p className={a.leise}>
-        {mailHinweis('nachruecken', mitBestaetigung, vor)} Nachrücken lässt sich{' '}
+        {mailHinweis('nachruecken', mitBestaetigung, vor, mehrere)} Nachrücken lässt sich{' '}
         <b>nicht rückgängig</b> machen (ChurchTools würde sonst „Du stehst auf der Warteliste“
         schicken).
       </p>

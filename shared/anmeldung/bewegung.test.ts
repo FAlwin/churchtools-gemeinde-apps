@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { absagePlan, bescheidMail, dazuPlan, mailtoLink, nachrueckPlan } from './bewegung';
+import {
+  absagePlan,
+  bescheidMail,
+  dazuPlan,
+  familiePlan,
+  mailtoLink,
+  nachrueckPlan,
+  type NachrueckPlan,
+} from './bewegung';
 import { anmeldungenAus, type ListenAnmeldung } from './liste';
 import { nachpruefen, pruefMitgliederAus } from './nachpruefung';
 import { euroText } from './preis';
@@ -43,7 +51,7 @@ describe('Nachrücken', () => {
       { belegt: 1, max: 10, wartende: [{ personId: LENA, name: 'Lena Beispiel' }] },
       HEUTE,
     );
-    expect([plan.neuesMax, plan.vorher, plan.zahlung?.art, plan.zahlung?.betragCent]).toEqual([
+    expect([plan.anheben, plan.vorher, plan.zahlung?.art, plan.zahlung?.betragCent]).toEqual([
       null,
       [],
       'eigene',
@@ -75,7 +83,7 @@ describe('Nachrücken', () => {
     expect(n.betraege).toEqual([]);
   });
 
-  it('voll → Plätze danach um eins mehr; wer vorher dran wäre, steht im Plan', () => {
+  it('voll → die Grenze muss um eins steigen; wer vorher dran wäre, steht im Plan', () => {
     const x = e();
     const a = anmeldung(x, mitglieder('AAAAAA', [true, false], JONAS));
     const plan = nachrueckPlan(
@@ -92,7 +100,7 @@ describe('Nachrücken', () => {
       },
       HEUTE,
     );
-    expect([plan.neuesMax, plan.vorher]).toEqual([11, ['Max Lang']]);
+    expect([plan.anheben, plan.vorher]).toEqual([{ personen: { von: 10, auf: 11 } }, ['Max Lang']]);
   });
 
   it('alle warteten → die Nachgerückte trägt die Zahlung der Anmeldung (neu gerechnet)', () => {
@@ -116,6 +124,92 @@ describe('Nachrücken', () => {
     expect(() =>
       nachrueckPlan(x, a, JONAS, { belegt: 1, max: null, wartende: [] }, HEUTE),
     ).toThrow();
+  });
+});
+
+describe('Alle nachrücken lassen', () => {
+  const frei = { belegt: 0, max: 10, wartende: [] };
+  const zahlungen = (p: NachrueckPlan) =>
+    [p, ...p.weitere].map((s) => [s.personId, s.zahlung?.art, s.zahlung?.betragCent]);
+  it('alle warteten → eine Zahlung für alle bei der ersten, und was bei einem Abbruch gälte', () => {
+    const x = e();
+    const a = anmeldung(x, mitglieder('AAAAAA', [false, false], JONAS));
+    const p = familiePlan(x, a, frei, HEUTE);
+    expect(zahlungen(p)).toEqual([
+      [JONAS, 'anmeldung', 1200],
+      [LENA, undefined, undefined],
+    ]);
+    expect(p.zahlungTeilweise.map((z) => z.betragCent)).toEqual([600]);
+    expect(p.dazu).toEqual({ personen: 2, anmeldungen: 1 });
+    expect(p.zahlung!.aufschluesselung).toMatch(
+      /Jonas Beispiel: nachgerückt.*\nLena Beispiel: nach/,
+    );
+    expect(p.zahlung!.aufschluesselung).not.toMatch(/Warteliste/);
+    expect(p.zahlungTeilweise[0].aufschluesselung).toMatch(/Lena Beispiel: Warteliste/);
+  });
+
+  it('hat die erste schon einen Platz → jede bekommt dieselbe Zahlung wie einzeln nacheinander (Geschwisterrabatt)', () => {
+    const x = mitRabatt();
+    // Erst ab dem dritten Kind: Für die Zweite allein gilt er nicht, für die Dritte nach ihr schon.
+    x.preis.anpassungen[0].abKind = 3;
+    const roh = mitglieder('AAAAAA', [true, false], JONAS);
+    const mia = structuredClone(roh[1]);
+    mia.personId = 12;
+    mia.waitinglistPosition = 2;
+    const a = anmeldung(x, [...roh, mia]);
+    a.personen[2].geburtstag = a.personen[1].geburtstag;
+    const p = familiePlan(x, a, frei, HEUTE);
+    expect(p.dazu).toEqual({ personen: 2, anmeldungen: 0 });
+    // Einzeln nacheinander: erst Lena, dann (Lena hat einen Platz) die dritte.
+    const einzeln = [nachrueckPlan(x, a, LENA, frei, HEUTE)];
+    const danach = {
+      ...a,
+      personen: a.personen.map((y) =>
+        y.personId === LENA ? { ...y, status: 'aktiv' as const } : y,
+      ),
+    };
+    einzeln.push(nachrueckPlan(x, danach, 12, frei, HEUTE));
+    expect(zahlungen(p)).toEqual(einzeln.flatMap(zahlungen));
+    expect(p.zahlung!.betragCent).toBeGreaterThan(p.weitere[0].zahlung!.betragCent);
+    expect(p.zahlungTeilweise).toEqual([]);
+  });
+
+  it('wer die Zahlung trägt, kommt zuerst – auch mit späterem Warteplatz', () => {
+    const x = e();
+    const roh = mitglieder('AAAAAA', [false, false], JONAS);
+    roh[0].waitinglistPosition = 5;
+    expect(familiePlan(x, anmeldung(x, roh), frei, HEUTE).personId).toBe(JONAS);
+  });
+
+  it('die Grenze steigt gleich um die fehlende Zahl; übersprungen sind nur Fremde', () => {
+    const x = e();
+    const a = anmeldung(x, mitglieder('AAAAAA', [false, false], JONAS));
+    const wartende = [
+      { personId: JONAS, name: 'Jonas' },
+      { personId: 99, name: 'Max Lang' },
+      { personId: LENA, name: 'Lena' },
+      { personId: 98, name: 'Später' },
+    ];
+    const p = familiePlan(x, a, { belegt: 9, max: 10, wartende }, HEUTE);
+    expect([p.anheben, p.vorher]).toEqual([{ personen: { von: 10, auf: 11 } }, ['Max Lang']]);
+  });
+
+  it('eine fertige Mail für alle – im Plural, mit der Summe', () => {
+    const x = e();
+    const a = anmeldung(x, mitglieder('AAAAAA', [false, false], JONAS));
+    const m = bescheidMail(x, {
+      art: 'nachgerueckt',
+      veranstaltung: 'Kinderfreizeit',
+      x: a,
+      person: a.personen[0],
+      weitere: [a.personen[1]],
+      betragCent: 1200,
+      rueckzahlungCent: 0,
+      heute: HEUTE,
+    });
+    expect(m.betreff).toBe('Kinderfreizeit: Jonas und Lena haben einen Platz');
+    expect(m.text).toMatch(/Für Jonas und Lena sind Plätze frei geworden – sie sind jetzt bei/);
+    expect(m.text).toMatch(/12,00 €/);
   });
 });
 

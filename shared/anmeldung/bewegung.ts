@@ -1,7 +1,9 @@
 /**
  * **Nachrücken und Absagen planen** (A7-3, Entwurf `a7-3-nachruecken-v1`) – was geschrieben wird, ohne zu schreiben.
  * Entschieden 19.10.2026 (Alwin):
- * - Voll → Rückfrage, dann nachrücken **und die Plätze erhöhen**.
+ * - Voll → Rückfrage; mit Ja steigt **zuerst die Grenze**, dann rückt jemand nach (Alwin, 30.12.2026: „Erst wenn die Grenze
+ *   angehoben wurde, können weitere zugelassen werden“ – nach Personen wie nach Anmeldungen, `noetigeAnhebung`).
+ * - Warten mehrere aus einer Anmeldung, rücken sie auch zusammen nach (`familiePlan`, Alwin 30.12.2026).
  * - Nachgerückte bekommen **eine eigene Zahlung** („als ob ein Kind neu angemeldet wurde“): der Betrag, um den die
  *   Anmeldung nach den Regeln teurer wird (`sollBetrag` mit der Person minus ohne sie, Geschwisterrabatt eingerechnet).
  *   Nie „Soll minus bisher gemeldet“: Ein Nachlass von Hand bei anderen würde sonst nachgefordert (30.12.2026).
@@ -12,7 +14,8 @@
  */
 import { tagPunkt, plusTage } from '../ct/datum';
 import { bankZeilen } from './bezahlung';
-import { danachText, ueberGrenze, type GrenzLage } from './begrenzung';
+import { lageNach, noetigeAnhebung, type Anhebung, type Dazu, type GrenzLage } from './begrenzung';
+import { aufzaehlung } from './fuerWen';
 import { fristAn } from './zahlungsziel';
 import type { OeffentlicheEinstellungen } from './formular';
 import {
@@ -56,77 +59,134 @@ export interface ZahlungNeu {
 
 // ── Nachrücken ──────────────────────────────────────────────────────────────────────────────────
 
-export interface NachrueckPlan {
+/** Die Zahlung, die beim Nachrücken bei einer Person steht. */
+export type NachrueckZahlung = ZahlungNeu & {
+  /** `eigene`: neue Zahlung der Nachgerückten; `anmeldung`: sie trägt die Zahlung der Anmeldung (alle warteten). */
+  art: 'eigene' | 'anmeldung';
+  /** Beginnt offen – immer, außer die Zahlung der Anmeldung hatte schon einen Betrag. */
+  beginntOffen: boolean;
+};
+
+/** Eine Person rückt nach – mit ihrer Zahlung; `null`: kostenlos, oder die erste Person zahlt für sie mit. */
+export interface NachrueckSchritt {
   personId: number;
   name: string;
-  /** Plätze vorher; `max: null` = unbegrenzt. */
-  belegt: number;
-  max: number | null;
-  /** Voll → so viele Plätze danach (Alwin: „dann ändert sich auch das Limit“); sonst `null`. */
-  neuesMax: number | null;
+  zahlung: NachrueckZahlung | null;
+}
+
+export interface NachrueckPlan extends NachrueckSchritt {
+  /** „Alle nachrücken lassen“: die Übrigen derselben Anmeldung, in dieser Reihenfolge. Sonst leer. */
+  weitere: NachrueckSchritt[];
   /**
-   * G3, nur bei „höchstens … Anmeldungen“: was dabei über der Grenze des Teams läge („21 von 20 Anmeldungen“), sonst
-   * `null`. `neuesMax` ist dann immer `null`: ChurchTools lässt auch bei gesperrter Gruppe nachrücken (gemessen 30.12.2026,
-   * `messung-g3`) – so bleibt zu, und es braucht kein Recht an den Grundeinstellungen.
+   * Nur wenn die erste Person für alle zahlt: ihre Zahlung, wenn bloß die ersten 1, 2, … einen Platz bekommen – falls es
+   * mittendrin abbricht.
    */
-  ueber?: string | null;
-  /** G3: Begrenzt die Veranstaltung nach Anmeldungen? */
-  nachAnmeldungen?: boolean;
+  zahlungTeilweise: NachrueckZahlung[];
+  /** Die Lage vorher, nach der Grenze des Teams. */
+  lage: GrenzLage;
+  dazu: Dazu;
+  /** Dafür muss zuerst die Grenze steigen – das Fenster fragt danach. `null`: Es ist Platz für alle. */
+  anheben: Anhebung | null;
   /** Wer vorher dran wäre (Warteliste) – Hinweis, wenn jemand übersprungen wird. */
   vorher: string[];
-  /** `eigene`: neue Zahlung der Nachgerückten; `anmeldung`: sie trägt die Zahlung der Anmeldung (alle warteten). */
-  zahlung:
-    | (ZahlungNeu & {
-        art: 'eigene' | 'anmeldung';
-        /** Beginnt offen – immer, außer die Zahlung der Anmeldung hatte schon einen Betrag. */
-        beginntOffen: boolean;
-      })
-    | null;
   /** Die gespeicherte Auswahl gibt es nicht mehr – der Betrag ist dann nicht verlässlich. */
   auswahlFehlt: boolean;
 }
 
-export function nachrueckPlan(
+/** Plätze und Warteliste, wie die Liste sie zeigt. */
+export interface NachrueckLage {
+  belegt: number;
+  max: number | null;
+  wartende: { personId: number; name: string }[];
+  /** Die Lage nach der Grenze des Teams (G3) – ohne sie zählen die Plätze. */
+  grenze?: GrenzLage;
+}
+
+export const nachrueckPlan = (
   e: OeffentlicheEinstellungen,
   x: ListenAnmeldung,
   personId: number,
-  plaetze: {
-    belegt: number;
-    max: number | null;
-    wartende: { personId: number; name: string }[];
-    /** G3: die Lage nach der Grenze des Teams. */
-    grenze?: GrenzLage;
-  },
+  plaetze: NachrueckLage,
+  heute: string,
+): NachrueckPlan => nachrueckPlanFuer(e, x, [personId], plaetze, heute);
+
+/** Wer aus dieser Anmeldung wartet – wer die Zahlung der Anmeldung trägt, zuerst, sonst nach Warteplatz. */
+export const wartendeVon = (x: ListenAnmeldung) =>
+  x.personen
+    .filter((y) => y.status === 'wartet')
+    .sort(
+      (a, b) =>
+        Number(b.personId === x.zahlungBei) - Number(a.personId === x.zahlungBei) ||
+        (a.warteplatz ?? 999) - (b.warteplatz ?? 999),
+    );
+
+/**
+ * **„Alle nachrücken lassen“** (Alwin, 30.12.2026) – alle Wartenden einer Anmeldung auf einmal. Die Beträge sind dieselben
+ * wie nacheinander: Wartet auch, wer die Zahlung der Anmeldung trägt, steht dort **eine** Zahlung für alle (wie bei einer
+ * Anmeldung, die gleich Plätze bekam); hat diese Person schon einen Platz, bekommt jede Nachgerückte ihre eigene.
+ */
+export const familiePlan = (
+  e: OeffentlicheEinstellungen,
+  x: ListenAnmeldung,
+  plaetze: NachrueckLage,
+  heute: string,
+): NachrueckPlan =>
+  nachrueckPlanFuer(
+    e,
+    x,
+    wartendeVon(x).map((y) => y.personId),
+    plaetze,
+    heute,
+  );
+
+function nachrueckPlanFuer(
+  e: OeffentlicheEinstellungen,
+  x: ListenAnmeldung,
+  /** In dieser Reihenfolge; trägt eine die Zahlung der Anmeldung, steht sie vorn (`wartendeVon`). */
+  ids: number[],
+  plaetze: NachrueckLage,
   heute: string,
 ): NachrueckPlan {
-  const p = x.personen.find((y) => y.personId === personId);
-  if (!p || p.status !== 'wartet') throw new Error('Diese Person wartet nicht.');
-  const voll = plaetze.max !== null && plaetze.belegt >= plaetze.max;
-  const davor = plaetze.wartende
-    .slice(
-      0,
-      plaetze.wartende.findIndex((w) => w.personId === personId),
-    )
-    .map((w) => w.name);
-  const g = plaetze.grenze?.nach === 'anmeldungen' ? plaetze.grenze : null;
+  const wer = ids.map((id) => {
+    const p = x.personen.find((y) => y.personId === id);
+    if (!p || p.status !== 'wartet') throw new Error('Diese Person wartet nicht.');
+    return p;
+  });
+  if (!wer.length) throw new Error('Aus dieser Anmeldung wartet niemand.');
+  const letzte = Math.max(...ids.map((id) => plaetze.wartende.findIndex((w) => w.personId === id)));
+  const lage = lageNach({ ...plaetze, wartend: plaetze.wartende.length });
   // Hat jemand aus dieser Anmeldung schon einen Platz, kommt keine Anmeldung dazu.
-  const ueber = g && ueberGrenze(g, !x.personen.some((y) => y.status === 'aktiv'));
-  const basis = {
-    personId,
-    name: ganz(p),
-    belegt: plaetze.belegt,
-    max: plaetze.max,
-    neuesMax: voll && !g ? plaetze.belegt + 1 : null,
-    vorher: davor,
-    ...(g ? { nachAnmeldungen: true, ueber: ueber && danachText(g, ueber) } : {}),
+  const dazu: Dazu = {
+    personen: ids.length,
+    anmeldungen: x.personen.some((y) => y.status === 'aktiv') ? 0 : 1,
   };
-  if (!kannEtwasKosten(e.preis)) return { ...basis, zahlung: null, auswahlFehlt: false };
+  const basis = {
+    lage,
+    dazu,
+    anheben: noetigeAnhebung(lage, dazu),
+    vorher: plaetze.wartende
+      .slice(0, Math.max(0, letzte))
+      .filter((w) => !ids.includes(w.personId))
+      .map((w) => w.name),
+  };
+  const fertig = (
+    zahlungen: (NachrueckZahlung | null)[],
+    zahlungTeilweise: NachrueckZahlung[],
+    auswahlFehlt: boolean,
+  ): NachrueckPlan => {
+    const [erste, ...weitere] = wer.map((p, i) => ({
+      personId: p.personId,
+      name: ganz(p),
+      zahlung: zahlungen[i] ?? null,
+    }));
+    return { ...basis, ...erste, weitere, zahlungTeilweise, auswahlFehlt };
+  };
+  if (!kannEtwasKosten(e.preis)) return fertig([], [], false);
 
-  if (x.zahlungBei === personId) {
+  if (x.zahlungBei === ids[0]) {
     // Sie trägt die Zahlung der Anmeldung: neu gerechnet, ohne den Anteil derer, die eine eigene Zahlung haben – nach den
     // Regeln, nicht nach deren Betrag (der kann von Hand gesenkt sein).
-    const s = soll(e, x, x.personen, (y) => y.status === 'aktiv' || y.personId === personId, heute);
-    const eigene = new Set(x.zahlungen.map((z) => z.personId).filter((id) => id !== personId));
+    const eigene = new Set(x.zahlungen.map((z) => z.personId).filter((id) => id !== ids[0]));
     const anteil = soll(
       e,
       x,
@@ -134,32 +194,45 @@ export function nachrueckPlan(
       (y) => y.status === 'aktiv' && eigene.has(y.personId),
       heute,
     ).cent;
-    const betragCent = Math.max(0, s.cent - anteil);
-    const vorher = x.zahlungen.find((z) => z.personId === personId)?.betragCent ?? 0;
-    const nochWartend = x.personen.filter((y) => y.status === 'wartet' && y.personId !== personId);
-    return {
-      ...basis,
-      auswahlFehlt: s.auswahlFehlt,
-      zahlung: {
+    const vorher = x.zahlungen.find((z) => z.personId === ids[0])?.betragCent ?? 0;
+    const zahlungFuer = (anzahl: number) => {
+      const mit = new Set(ids.slice(0, anzahl));
+      const s = soll(e, x, x.personen, (y) => y.status === 'aktiv' || mit.has(y.personId), heute);
+      const betragCent = Math.max(0, s.cent - anteil);
+      const zahlung: NachrueckZahlung = {
         art: 'anmeldung',
         beginntOffen: vorher === 0,
-        personId,
+        personId: ids[0],
         betragCent,
         aufschluesselung: [
           aufschluesselungText(s.preis),
           ...(betragCent !== s.cent ? [`Davon hier: ${euroText(betragCent)}`] : []),
-          ...nochWartend.map((y) => wartelistenZeile(ganz(y))),
-          `${ganz(p)}: nachgerückt am ${tagPunkt(heute)}`,
+          ...x.personen
+            .filter((y) => y.status === 'wartet' && !mit.has(y.personId))
+            .map((y) => wartelistenZeile(ganz(y))),
+          ...wer.slice(0, anzahl).map((p) => `${ganz(p)}: nachgerückt am ${tagPunkt(heute)}`),
         ].join('\n'),
-      },
+      };
+      return { zahlung, auswahlFehlt: s.auswahlFehlt };
     };
+    const alle = zahlungFuer(ids.length);
+    return fertig(
+      [alle.zahlung],
+      ids.slice(1).map((_, i) => zahlungFuer(i + 1).zahlung),
+      alle.auswahlFehlt,
+    );
   }
-  const z = eigeneZahlung(e, x, x.personen, p, nachrueckKopf(heute), heute);
-  return {
-    ...basis,
-    auswahlFehlt: z.auswahlFehlt,
-    zahlung: { art: 'eigene', beginntOffen: true, personId, ...z.zahlung },
-  };
+
+  // Jede bekommt ihre eigene – gerechnet, als wären die vor ihr schon dabei (Geschwisterrabatt).
+  let personen = x.personen;
+  let auswahlFehlt = false;
+  const zahlungen = wer.map((p): NachrueckZahlung => {
+    const z = eigeneZahlung(e, x, personen, p, nachrueckKopf(heute), heute);
+    personen = personen.map((y) => (y === p ? { ...p, status: 'aktiv' as const } : y));
+    auswahlFehlt ||= z.auswahlFehlt;
+    return { art: 'eigene', beginntOffen: true, personId: p.personId, ...z.zahlung };
+  });
+  return fertig(zahlungen, [], auswahlFehlt);
 }
 
 /**
@@ -494,6 +567,8 @@ export function bescheidMail(
     veranstaltung: string;
     x: Pick<ListenAnmeldung, 'email' | 'wer' | 'nr'>;
     person: { vor: string; nach: string };
+    /** Nur `nachgerueckt`: wer mit ihr zusammen nachgerückt ist – eine Mail für alle, `betragCent` ist die Summe. */
+    weitere?: { vor: string }[];
     betragCent: number;
     rueckzahlungCent: number;
     heute: string;
@@ -507,7 +582,8 @@ export function bescheidMail(
   // Anmeldungen und bleibt darum weg.
   const wartePlatz = e.begrenzung ? '' : ` (Platz ${a.warteplatz})`;
   // E80: Bei Einzelpersonen meldet sich die Person selbst an – die Mail spricht sie direkt an (du).
-  const du = e.wer === 'einzeln';
+  const alle = [a.person, ...(a.weitere ?? [])].map((p) => p.vor);
+  const du = e.wer === 'einzeln' && alle.length === 1;
   const anrede = du ? a.person.vor : a.x.wer;
   const zahlen =
     a.betragCent <= 0
@@ -549,15 +625,19 @@ export function bescheidMail(
     };
   }
   if (a.art === 'nachgerueckt') {
+    const namen = aufzaehlung(alle);
+    const mehrere = alle.length > 1;
     return {
       an: a.x.email,
-      betreff: `${a.veranstaltung}: ${du ? 'Du hast' : `${a.person.vor} hat`} einen Platz`,
+      betreff: `${a.veranstaltung}: ${du ? 'Du hast' : mehrere ? `${namen} haben` : `${namen} hat`} einen Platz`,
       text: [
         `Hallo ${anrede},`,
         '',
         du
           ? `gute Nachricht: Für dich ist ein Platz frei geworden – du bist jetzt bei „${a.veranstaltung}“ dabei.`
-          : `gute Nachricht: Für ${a.person.vor} ist ein Platz frei geworden – ${a.person.vor} ist jetzt bei „${a.veranstaltung}“ dabei.`,
+          : mehrere
+            ? `gute Nachricht: Für ${namen} sind Plätze frei geworden – sie sind jetzt bei „${a.veranstaltung}“ dabei.`
+            : `gute Nachricht: Für ${namen} ist ein Platz frei geworden – ${namen} ist jetzt bei „${a.veranstaltung}“ dabei.`,
         ...zahlen,
         ...gruss,
       ].join('\n'),

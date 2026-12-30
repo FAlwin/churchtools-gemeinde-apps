@@ -29,6 +29,8 @@ export interface GrenzZahlen {
   belegt: number;
   /** Personen auf der Warteliste. */
   wartend: number;
+  /** Davon: aus einer Anmeldung, in der schon jemand einen Platz hat (halb nachgerückte Familie). */
+  nachzuegler?: number;
 }
 
 /**
@@ -98,7 +100,8 @@ export interface GrenzLage extends GrenzZahlen {
   zuViel: number;
   /**
    * **Platz frei, aber jemand wartet** – ChurchTools lässt dann niemanden von selbst nachrücken, Neue kommen hinten an
-   * (gemessen 17.10.2026, #619). Die eine Stelle für Kachel, Liste, Nachprüfung und Startseite.
+   * (gemessen 17.10.2026, #619). Auch bei voller Zahl der Anmeldungen, solange aus einer Anmeldung mit Platz noch jemand
+   * wartet: Diese Personen passen hinein (`nachzuegler`). Die eine Stelle für Kachel, Liste, Nachprüfung und Startseite.
    */
   wartenTrotzPlatz: boolean;
 }
@@ -115,7 +118,7 @@ export function grenzLage(
   const personen = b ? b.personen : null;
   const rest = grenze === null ? null : grenze - (b ? z.anmeldungen : z.belegt);
   const voll = (rest !== null && rest <= 0) || (personen !== null && z.belegt >= personen);
-  return {
+  const l: GrenzLage = {
     ...z,
     nach,
     grenze,
@@ -125,19 +128,65 @@ export function grenzLage(
     zuViel: b && rest !== null ? Math.max(0, -rest) : 0,
     wartenTrotzPlatz: z.wartend > 0 && !voll,
   };
+  if (voll && z.nachzuegler) l.wartenTrotzPlatz = !noetigeAnhebung(l, NACHZUEGLER);
+  return l;
 }
 
-/** Welche Grenze eine weitere Person überschreitet. */
-export type Ueber = 'anmeldungen' | 'personen';
+/** Jemand aus einer Anmeldung, die schon einen Platz hat. */
+export const NACHZUEGLER: Dazu = { personen: 1, anmeldungen: 0 };
+
+/** Die Lage nach der Grenze des Teams – ohne sie (ältere Aufrufer, Tests) nach Personen aus den Plätzen. */
+export const lageNach = (l: {
+  belegt: number;
+  max: number | null;
+  wartend: number;
+  grenze?: GrenzLage;
+}): GrenzLage =>
+  l.grenze ?? grenzLage(undefined, { belegt: l.belegt, wartend: l.wartend, anmeldungen: 0 }, l.max);
+
+/** Wer einen Platz bekommen soll: so viele Personen, und wie viele Anmeldungen dadurch neu mitzählen. */
+export interface Dazu {
+  personen: number;
+  /** 0, wenn aus der Anmeldung schon jemand einen Platz hat – sonst 1. */
+  anmeldungen: number;
+}
+
+/** Eine Grenze anheben: von … auf …. */
+export interface Schritt {
+  von: number;
+  auf: number;
+}
+
+/** **Was angehoben werden muss, damit alle hineinpassen** – nur, was wirklich nicht reicht. */
+export interface Anhebung {
+  anmeldungen?: Schritt;
+  personen?: Schritt;
+}
 
 /**
- * **Passt noch jemand hinein?** – fürs Nachrücken und Anmelden von Hand. `neueAnmeldung`: Die Person bringt eine neue
- * Anmeldung mit; kommt sie zu einer, die schon einen Platz hat, bleibt die Zahl der Anmeldungen gleich. `null`: passt.
+ * **Passen sie noch hinein – oder welche Grenze muss dafür zuerst steigen?** (Alwin, 30.12.2026: „Erst wenn die Grenze
+ * angehoben wurde, können weitere zugelassen werden.“) Die EINE Regel für Nachrücken, Von Hand, Person dazu und
+ * Zurückholen, nach Personen wie nach Anmeldungen. `null`: Es ist Platz für alle.
  */
-export function ueberGrenze(l: GrenzLage, neueAnmeldung: boolean): Ueber | null {
-  if (l.nach === 'personen') return l.grenze !== null && l.belegt >= l.grenze ? 'personen' : null;
-  if (neueAnmeldung && l.grenze !== null && l.anmeldungen >= l.grenze) return 'anmeldungen';
-  return l.personen !== null && l.belegt >= l.personen ? 'personen' : null;
+export function noetigeAnhebung(l: GrenzLage, dazu: Dazu): Anhebung | null {
+  const steigt = (von: number | null, auf: number) =>
+    von !== null && auf > von ? { von, auf } : undefined;
+  const anmeldungen =
+    l.nach === 'anmeldungen' && dazu.anmeldungen > 0
+      ? steigt(l.grenze, l.anmeldungen + dazu.anmeldungen)
+      : undefined;
+  const personen = steigt(l.nach === 'personen' ? l.grenze : l.personen, l.belegt + dazu.personen);
+  if (!anmeldungen && !personen) return null;
+  return { ...(anmeldungen ? { anmeldungen } : {}), ...(personen ? { personen } : {}) };
+}
+
+/** Deckt das Ja zu `erlaubt` auch `noetig`? Nur von derselben Grenze aus und nicht höher. */
+export function anhebungErlaubt(noetig: Anhebung, erlaubt: Anhebung | null): boolean {
+  return (['anmeldungen', 'personen'] as const).every((k) => {
+    const n = noetig[k];
+    const e = erlaubt?.[k];
+    return !n || (!!e && e.von === n.von && n.auf <= e.auf);
+  });
 }
 
 // ── Worte ───────────────────────────────────────────────────────────────────────────────────────
@@ -152,16 +201,40 @@ export function freiText(l: Pick<GrenzLage, 'nach' | 'frei'>): string | null {
     : `${l.frei} ${l.frei === 1 ? 'Platz' : 'Plätze'} frei`;
 }
 
+/**
+ * Warum jemand nachrücken kann: „3 Plätze frei“ – oder, bei voller Zahl der Anmeldungen, der Rest einer Familie, von der
+ * schon jemand einen Platz hat. `null` ohne Grenze.
+ */
+export const nachrueckText = (l: Pick<GrenzLage, 'nach' | 'frei'>): string | null =>
+  l.frei === 0 ? 'Rest einer Anmeldung wartet' : freiText(l);
+
 /** „22 von 20 Anmeldungen, 2 zu viel“ – der Satz, wenn vor der Sperre zu viele ankamen. */
 export function zuVielText(l: Pick<GrenzLage, 'anmeldungen' | 'grenze' | 'zuViel'>): string {
   return `${l.anmeldungen} von ${l.grenze} Anmeldungen, ${l.zuViel} zu viel`;
 }
 
-/** Was dabei herauskommt, wenn trotzdem noch jemand einen Platz bekommt: „21 von 20 Anmeldungen“. */
-export function danachText(l: GrenzLage, ueber: Ueber): string {
-  return ueber === 'anmeldungen'
-    ? `${l.anmeldungen + 1} von ${l.grenze} Anmeldungen`
-    : `${l.belegt + 1} von ${l.nach === 'personen' ? l.grenze : l.personen} Personen`;
+/** Warum gefragt wird: „Kein Platz frei (20 von 20 belegt).“ bzw. „Es ist voll (20 von 20 Anmeldungen).“ */
+export function vollText(l: GrenzLage, a: Anhebung): string {
+  if (a.anmeldungen) return `Es ist voll (${l.anmeldungen} von ${l.grenze} Anmeldungen).`;
+  const max = l.nach === 'personen' ? l.grenze : l.personen;
+  const rest = (max ?? 0) - l.belegt;
+  const wort = l.nach === 'personen' ? 'belegt' : 'Personen';
+  return rest <= 0
+    ? `Kein Platz frei (${l.belegt} von ${max} ${wort}).`
+    : `Nur noch ${rest} ${rest === 1 ? 'Platz' : 'Plätze'} frei (${l.belegt} von ${max} ${wort}).`;
+}
+
+/** Die Frage: „Grenze von 20 auf 21 Anmeldungen anheben?“ – auch beide Grenzen auf einmal. */
+export function anhebungFrage(l: Pick<GrenzLage, 'nach'>, a: Anhebung): string {
+  const teile = [
+    ...(a.anmeldungen ? [`von ${a.anmeldungen.von} auf ${a.anmeldungen.auf} Anmeldungen`] : []),
+    ...(a.personen
+      ? [
+          `von ${a.personen.von} auf ${a.personen.auf} ${l.nach === 'personen' ? 'Plätze' : 'Personen'}`,
+        ]
+      : []),
+  ];
+  return `Grenze ${teile.join(' und ')} anheben?`;
 }
 
 /** Die eingestellte Grenze in Worten: „höchstens 20 Anmeldungen, zusätzlich höchstens 60 Personen“. */

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AnmeldungenReiter, type MitgliederZustand } from './AnmeldungenReiter';
-import type { Mail } from '@shared/anmeldung/bewegung';
+import type { Mail, NachrueckPlan } from '@shared/anmeldung/bewegung';
 import type { Bedingung } from '@shared/anmeldung/bedingungen';
 import { MailAnsicht, MailKnoepfe } from './AnmeldungAktion';
 import { fertigHinweis } from './anmeldungText';
@@ -48,7 +48,11 @@ vi.mock('./zahlung', () => ({
 }));
 const zm = vi.mocked(Z);
 vi.mock('./bewegung', () => ({
-  nachrueckenLassen: vi.fn().mockResolvedValue(undefined),
+  // Alle aus dem Plan sind nachgerückt.
+  nachrueckenLassen: vi.fn(async (_id: number, _e: unknown, plan: NachrueckPlan) => ({
+    fertig: [plan, ...plan.weitere],
+    abbruch: null,
+  })),
   absagenLassen: vi.fn(),
 }));
 const bm = vi.mocked(B);
@@ -97,6 +101,7 @@ function zeigen(
   startRundmail = false,
   einst = e(),
   startOffen: string | null = null,
+  warteliste = true,
 ) {
   const onNeuLaden = vi.fn();
   const onGespeichert = vi.fn();
@@ -106,7 +111,7 @@ function zeigen(
       veranstaltung="Kinderfreizeit"
       e={einst}
       maxPlaetze={max}
-      warteliste
+      warteliste={warteliste}
       anmeldeschluss={null}
       entwurf={entwurf}
       zustand={zustand}
@@ -626,7 +631,7 @@ describe('Nachrücken und Absagen (A7-3)', () => {
     expect(screen.queryByText('Kopiert.')).toBeNull();
   });
 
-  it('der Knopf im Hinweis oben öffnet gleich die Rückfrage; voll → Plätze erhöhen', () => {
+  it('der Knopf im Hinweis oben öffnet gleich die Rückfrage; voll → fragt nach der Grenze', () => {
     zeigen(fertig());
     fireEvent.click(screen.getByRole('button', { name: /^Warteliste/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Lena nachrücken lassen' }));
@@ -637,8 +642,82 @@ describe('Nachrücken und Absagen (A7-3)', () => {
     fireEvent.click(
       within(karte('Lena Beispiel, 7')).getByRole('button', { name: 'Nachrücken lassen' }),
     );
-    expect(screen.getByText(/Alle 1 Plätze sind belegt\./)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Plätze erhöhen und nachrücken' })).toBeTruthy();
+    expect(screen.getByText('Grenze von 1 auf 2 Plätze anheben?')).toBeTruthy();
+    expect(screen.getByText('Plätze').nextSibling?.textContent).toBe('1 von 1 → 2 von 2');
+    // Nein: zurück in die Anmeldung, geschrieben wird nichts.
+    bm.nachrueckenLassen.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(bm.nachrueckenLassen).not.toHaveBeenCalled();
+    fireEvent.click(
+      within(karte('Lena Beispiel, 7')).getByRole('button', { name: 'Nachrücken lassen' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Ja, anheben und nachrücken' }));
+    expect(bm.nachrueckenLassen.mock.calls[0][2].anheben).toEqual({ personen: { von: 1, auf: 2 } });
+  });
+
+  it('Alle nachrücken lassen: im Hinweis und im Fenster, eine Rückfrage, eine Mail für alle', async () => {
+    const z = zeigen(fertig(mitglieder('AAAAAA', [false, false], 10)));
+    fireEvent.click(screen.getByRole('button', { name: /^Warteliste/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Alle 2 nachrücken lassen' }));
+    expect(screen.getByText('Alle 2 nachrücken lassen?')).toBeTruthy();
+    expect(screen.getByText('Zahlung der Anmeldung').nextSibling?.textContent).toBe('12,00 €');
+    expect(screen.getByText(/eine Mail für alle zusammen/)).toBeTruthy();
+    // Einzeln geht es weiter – und das Fenster bietet beides an.
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.getAllByRole('button', { name: 'Nachrücken lassen' })).toHaveLength(2);
+    const fenster = within(screen.getByRole('dialog'));
+    fireEvent.click(fenster.getByRole('button', { name: 'Alle 2 nachrücken lassen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nachrücken lassen' }));
+    await waitFor(() => expect(z.onGespeichert).toHaveBeenCalled());
+    const zeile = screen.getByRole('status');
+    expect(zeile.textContent).toMatch(/^Jonas Beispiel und Lena Beispiel sind nachgerückt\./);
+    fireEvent.click(within(zeile).getByRole('button', { name: 'Mail schreiben' }));
+    expect(screen.getByText('Kinderfreizeit: Jonas und Lena haben einen Platz')).toBeTruthy();
+  });
+
+  it('wartet nur eine Person der Anmeldung, gibt es „Alle“ nicht', () => {
+    zeigen(fertig());
+    fireEvent.click(screen.getByRole('button', { name: /^Warteliste/ }));
+    oeffnen();
+    expect(screen.queryByRole('button', { name: /^Alle \d nachrücken/ })).toBeNull();
+  });
+
+  it('Alle nachrücken, mittendrin abgebrochen: Das Fenster nennt, wer einen Platz hat und wer wartet', async () => {
+    bm.nachrueckenLassen.mockImplementationOnce(async (_id, _e, plan) => ({
+      fertig: [plan],
+      abbruch: { fehler: new Error('Netz'), betragPruefen: true },
+    }));
+    const z = zeigen(fertig(mitglieder('AAAAAA', [false, false], 10)));
+    oeffnen();
+    fireEvent.click(screen.getByRole('button', { name: 'Alle 2 nachrücken lassen' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Nachrücken lassen' }));
+    await waitFor(() => expect(z.onGespeichert).toHaveBeenCalled());
+    const zeile = screen.getByRole('status');
+    expect(zeile.textContent).toMatch(
+      /^Jonas Beispiel hat einen Platz\. Lena Beispiel wartet noch\./,
+    );
+    expect(screen.getByText(/Danach ging es nicht weiter/).textContent).toMatch(/bitte prüfen/);
+    // Der Betrag stimmt vielleicht nicht – dann keine fertige Mail damit.
+    expect(within(zeile).queryByRole('button', { name: 'Mail schreiben' })).toBeNull();
+  });
+
+  it('voll nach Anmeldungen: Der Hinweis bleibt, solange der Rest einer Familie wartet – mit der passenden Person', () => {
+    const x = { ...e(), begrenzung: { anmeldungen: 1, personen: null } };
+    const fremd = mitglieder('BBBBBB', [false, false], 20).slice(0, 1);
+    const familie = mitglieder('AAAAAA', [true, false], 10);
+    familie[1].waitinglistPosition = 2;
+    zeigen(fertig([...fremd, ...familie]), 1, false, true, false, false, x);
+    fireEvent.click(screen.getByRole('button', { name: /^Warteliste/ }));
+    expect(screen.getByText(/Rest einer Anmeldung wartet – 2 warten\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lena nachrücken lassen' }));
+    expect(screen.getByText('Lena Beispiel nachrücken lassen?')).toBeTruthy();
+    expect(screen.queryByText(/anheben\?/)).toBeNull();
+    cleanup();
+    // Wartet nur noch die fremde Anmeldung, ist es wirklich voll: kein Hinweis.
+    familie[1].groupMemberStatus = 'active';
+    zeigen(fertig([...fremd, ...familie]), 1, false, true, false, false, x);
+    fireEvent.click(screen.getByRole('button', { name: /^Warteliste/ }));
+    expect(screen.queryByText(/ChurchTools lässt niemanden von selbst/)).toBeNull();
   });
 
   it('Absagen: Rückfrage mit neuer Zahlung, danach Rückgängig im Fenster', async () => {
@@ -828,7 +907,7 @@ describe('Anmeldung von Hand (A7-4a)', () => {
     const x = e();
     expect(gruppe).toBe(165);
     expect(plan.person).toEqual({ art: 'da', personId: 50, geburtstagNachtragen: null });
-    expect(plan.platz).toMatchObject({ status: 'active', neuesMax: null });
+    expect(plan.platz).toMatchObject({ status: 'active', anheben: null });
     expect(plan.felder[x.ctFelder.betrag]).toBe('6,00 €');
     expect(plan.felder[x.ctFelder.kontakt]).toBe('Petra Probe');
     expect(plan.felder[x.ctFelder.sign]).toMatch(/^✓ auf Papier – vermerkt von Alwin Friesen, /);
@@ -882,6 +961,115 @@ describe('Anmeldung von Hand (A7-4a)', () => {
     expect(fensterKnoepfe()[0]).toBe('Zurück');
     fireEvent.click(screen.getByRole('button', { name: 'Trotzdem neu anlegen' }));
     expect(screen.getByText('Nina Neu anmelden')).toBeTruthy();
+  });
+});
+
+describe('Kein Platz frei: Von Hand, Person dazu und Zurückholen fragen nach der Grenze', () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = () => Promise.resolve() as unknown as void;
+    mm.gruppenfelderLaden.mockResolvedValue(FELDER);
+    hm.meinName.mockResolvedValue('Alwin Friesen');
+    pm.personenSuchen.mockResolvedValue([
+      {
+        personId: 50,
+        vor: 'Paul',
+        nach: 'Probe',
+        geburtstag: '2016-04-03',
+        email: null,
+        adresse: null,
+      },
+    ]);
+  });
+  afterEach(() => {
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+  });
+  const paulSuchen = async () => {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Name' }), {
+      target: { value: 'Paul' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Suchen' }));
+    fireEvent.click(await screen.findByRole('button', { name: /Paul Probe/ }));
+  };
+  const [jonas, lena] = mitglieder('AAAAAA', [true, true], 10);
+  const WEGE = [
+    {
+      name: 'Von Hand',
+      knopf: 'Anmelden',
+      stand: () => fertig([jonas, lena]),
+      belegt: 2,
+      auf: async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Von Hand' }));
+        await paulSuchen();
+      },
+    },
+    {
+      name: 'Person dazu',
+      knopf: 'Anmelden',
+      stand: () => fertig([jonas, lena]),
+      belegt: 2,
+      auf: async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Maria Beispiel/ }));
+        fireEvent.click(screen.getByRole('button', { name: '＋ Person dazu' }));
+        await paulSuchen();
+      },
+    },
+    {
+      name: 'Zurückholen',
+      knopf: 'Zurückholen',
+      stand: () => fertig([jonas], [dazu(10, '2026-10-17'), absage(lena, '2026-10-19', 1)]),
+      belegt: 1,
+      auf: async () => {
+        fireEvent.click(screen.getByRole('button', { name: /Abgesagt/ }));
+        fireEvent.click(screen.getByRole('button', { name: 'Lena Beispiel' }));
+        await screen.findByText(/in die Anmeldung von Maria Beispiel/);
+      },
+    },
+  ];
+  const knopf = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+  describe.each(WEGE)('$name', (w) => {
+    const frage = `Grenze von ${w.belegt} auf ${w.belegt + 1} Plätze anheben?`;
+
+    it('mit Warteliste: vorgewählt ist Nein (Warteliste), erst mit Ja gibt es einen Platz', async () => {
+      zeigen(w.stand(), w.belegt);
+      await w.auf();
+      expect(screen.getByText(frage)).toBeTruthy();
+      expect(knopf('Nein, Warteliste').getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByText('Warteliste 1')).toBeTruthy();
+      fireEvent.click(knopf('Ja, anheben'));
+      expect(screen.getByText('einen Platz')).toBeTruthy();
+      fireEvent.click(knopf('Nein, Warteliste'));
+      expect(screen.getByText('Warteliste 1')).toBeTruthy();
+    });
+
+    it('ohne Warteliste: Ohne Ja ist der Knopf gesperrt', async () => {
+      zeigen(w.stand(), w.belegt, false, true, false, false, e(), null, false);
+      await w.auf();
+      expect(screen.getByText(frage)).toBeTruthy();
+      expect(knopf(w.knopf).disabled).toBe(true);
+      fireEvent.click(knopf('Ja, anheben'));
+      expect(knopf(w.knopf).disabled).toBe(false);
+    });
+  });
+
+  it('das Ja geht mit dem Schritt der Grenze zum Schreiben', async () => {
+    hm.vonHandAnmelden.mockResolvedValue({
+      personId: 11,
+      warteplatz: null,
+      rueckgaengig: vi.fn(),
+      adresseFehlt: false,
+      anredeFehlt: false,
+    });
+    zeigen(WEGE[2].stand(), 1);
+    await WEGE[2].auf();
+    fireEvent.click(knopf('Ja, anheben'));
+    fireEvent.click(knopf('Zurückholen'));
+    await waitFor(() => expect(hm.vonHandAnmelden).toHaveBeenCalled());
+    expect(hm.vonHandAnmelden.mock.calls.at(-1)![1].platz).toMatchObject({
+      status: 'active',
+      ja: true,
+      anheben: { personen: { von: 1, auf: 2 } },
+    });
   });
 });
 

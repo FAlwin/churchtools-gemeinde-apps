@@ -136,9 +136,10 @@ könnt ihr eine Grenze für Personen setzen.
 - **Zu viele:** Dann steht „22 von 20 Anmeldungen, 2 zu viel“ auf der Startseite. Es wird niemand von selbst abgemeldet.
 - **Meldet sich jeder nur selbst an,** gilt die Grenze von Anfang an.
 - **Jemand sagt ab:** Eine einzelne Person aus einer Familie macht keinen Platz frei. Sagt eine ganze Familie ab, geht die
-  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken, bei einer Familie jede
-  Person einzeln. Nach der ersten ist die Kachel nicht mehr blau, die übrigen stehen im Reiter „Warteliste“.
-- **Trotzdem einen Platz geben** (nachrücken lassen oder von Hand) geht immer. Eure Grenze bleibt dabei stehen.
+  Anmeldung beim nächsten Zählen wieder auf. Wartet jemand, bleibt sie zu, und ihr lasst nachrücken, eine Familie auch auf
+  einmal. Hat erst ein Teil der Familie einen Platz, bleibt die Kachel „Warteliste“ blau, bis alle nachgerückt sind.
+- **Voll heißt: erst die Grenze anheben** (siehe „Kein Platz frei“ unten). „2 zu viel“ steht nur noch da, wenn vor dem Zählen
+  zu viele ankamen oder ihr die Grenze von Hand senkt.
 - **In ChurchTools** steht dann bei „Maximale Teilnehmerzahl“ eine kleine Zahl, zum Beispiel 20 bei 62 Personen. Das ist die
   Sperre. Ändert sie dort nicht von Hand: Beim nächsten Zählen wird sie wieder gesetzt.
 - **Gäste** sehen vorher keine Zahl. Ist es voll, steht dort „ausgebucht“. Die Mails nennen keinen Platz auf der Warteliste.
@@ -248,7 +249,10 @@ Karte „Mails“ – sofern die Mails eingerichtet sind (siehe „Mails“ unte
 ohne Betrag.
 
 **Nachrücken und Absagen:** Im Fenster einer Anmeldung hat jede wartende Person „Nachrücken lassen“, jede Person
-„Absagen“ – beides mit Rückfrage. Ist alles voll, erhöht das Nachrücken die Plätze. Wer nachrückt, bekommt eine eigene
+„Absagen“ – beides mit Rückfrage. Warten mehrere aus einer Anmeldung, gibt es dort und im Reiter „Warteliste“ auch **„Alle …
+nachrücken lassen“**: eine Rückfrage für alle, danach eine gemeinsame fertige Mail. Sind die Mails eingerichtet, schickt
+ChurchTools stattdessen jeder Person ihre eigene Bestätigung. Geht es mittendrin nicht weiter, sagt das Fenster, wer schon
+einen Platz hat und wer noch wartet. Wer nachrückt, bekommt eine eigene
 Zahlung (wie eine neue Anmeldung); beim Absagen wird die Zahlung der Anmeldung neu gerechnet und eine Rückzahlung
 notiert – die Aufschlüsselung bekommt die Zeile „Abgesagt am …“, auch wenn der Betrag gleich bleibt (wer wartet). Beim Nachrücken schickt ChurchTools die Bestätigung
 mit Betrag und Bankdaten, beim Absagen gar nichts – nach dem Absagen gibt es darum „Mail schreiben“ mit fertigem Text.
@@ -256,6 +260,13 @@ Sind die Mails nicht eingerichtet, schickt ChurchTools beim Nachrücken nur „w
 „Mail schreiben“. Absagen
 lässt sich im Fenster rückgängig machen – dabei kommt die Bestätigung noch einmal, das Fenster sagt es –, Nachrücken
 nicht (sonst schickt ChurchTools „Du stehst auf der Warteliste“).
+
+**Kein Platz frei:** Sind alle Plätze oder Anmeldungen vergeben, fragt die Erweiterung zuerst: „Grenze von 20 auf 21
+anheben?“ Das gilt beim Nachrücken, bei „Von Hand“, „Person dazu“ und „Zurückholen“, egal ob ihr nach Personen oder nach
+Anmeldungen begrenzt. Erst wenn die höhere Grenze in ChurchTools steht, bekommt die Person ihren Platz. Sagt ihr Nein oder
+klappt das Anheben nicht, kommt niemand dazu; bei „Von Hand“ und „Zurückholen“ geht die Person mit Nein auf die Warteliste,
+wenn es eine gibt. Die Grenze anheben darf nur, wer die Veranstaltung bearbeiten darf. **„Rückgängig“** setzt auch die Grenze
+zurück, außer jemand hat sie inzwischen geändert.
 
 **Anmeldung von Hand** (Telefon, Papier, auch nach dem Anmeldeschluss): Knopf „＋ Von Hand“ im Bereich „Anmeldungen“.
 Erst die Person in ChurchTools suchen; gibt es sie nicht, legt ihr sie neu an (mit Geburtsdatum, E-Mail und wer dem
@@ -265,7 +276,7 @@ freiwillig. Die **Anrede** (Baustein „Anrede / Geschlecht“) kommt ins Profil
 eine (auch „divers“), ist sie gesperrt und wird nicht geändert. Unterschreiben kann nur die Familie selbst – liegt die Unterschrift auf Papier vor, schaltet ihr „liegt
 auf Papier vor“ ein, dann steht in ChurchTools „auf Papier – vermerkt von …“ mit eurem Namen und dem Tag. Platz wie im
 Formular: Wartet jemand oder ist alles voll, kommt die Person hinten auf die Warteliste – oder ihr gebt ihr trotzdem
-einen Platz (bei voller Gruppe werden dabei die Plätze erhöht). Sind die Mails eingerichtet, schickt ChurchTools die
+einen Platz (ist keiner frei, hebt ihr dafür zuerst die Grenze an, siehe „Kein Platz frei“). Sind die Mails eingerichtet, schickt ChurchTools die
 Bestätigung (mit E-Mail-Adresse; ohne Link zu „Deine Anmeldung“); sonst gibt es danach „Mail schreiben“. Danach steht
 „Rückgängig“ da (nimmt die Person wieder aus der Anmeldung – eine neu angelegte Person bleibt in ChurchTools). Neue Personen anlegen darf, wer in ChurchTools das Recht dazu hat; Status, Standort und Bereich kommen
 aus den Vorgaben beim Freigeben.

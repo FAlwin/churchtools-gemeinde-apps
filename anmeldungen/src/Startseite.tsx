@@ -14,7 +14,7 @@ import type { Start } from './start';
 import type { ReiterId } from './reiter';
 import type { Uebersicht } from './veranstaltungen';
 import type { Aenderung } from './Rueckgaengig';
-import { freiText, zuVielText } from '@shared/anmeldung/begrenzung';
+import { nachrueckText, zuVielText } from '@shared/anmeldung/begrenzung';
 import { Fuellstand } from './Fuellstand';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { EndgueltigLoeschenFenster } from './EndgueltigLoeschenFenster';
@@ -350,7 +350,7 @@ function HinweisZeile({
         ? {
             etikett: (
               <Etikett ton="blau">
-                {freiText({
+                {nachrueckText({
                   nach: v.einstellungen.begrenzung ? 'anmeldungen' : 'personen',
                   frei: h.frei,
                 }) ?? 'Plätze frei'}

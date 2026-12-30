@@ -1,6 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { grenzLage, type Begrenzung } from '@shared/anmeldung/begrenzung';
 import { bescheidMail, nachrueckPlan } from '@shared/anmeldung/bewegung';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -24,6 +32,7 @@ import { Kennzahlen } from './Einstieg';
 import { Fuellstand } from './Fuellstand';
 import { NachpruefungKarte } from './NachpruefungKarte';
 import { PlatzWahl } from './PlatzWahl';
+import { usePlatz } from './usePlatz';
 
 /**
  * „Höchstens … Anmeldungen“ (G3) in der Oberfläche: das Fenster „Anmeldung“ und jede Stelle, die sagt, wie voll es ist.
@@ -233,24 +242,24 @@ describe('Nachrücken', () => {
     );
   };
 
-  it('neue Anmeldung bei voller Zahl: sagt „2 von 1 Anmeldungen“, nie „Plätze erhöhen“', () => {
+  it('neue Anmeldung bei voller Zahl: fragt, ob die Grenze steigen soll', () => {
     const p = plan(
       [...mitglieder('AAAAAA', [true], 10), ...mitglieder('BBBBBB', [false], 20)],
       20,
       1,
     );
-    // Nichts anzuheben: ChurchTools lässt auch bei gesperrter Gruppe nachrücken (gemessen).
-    expect(p).toMatchObject({ neuesMax: null, ueber: '2 von 1 Anmeldungen' });
+    expect(p.anheben).toEqual({ anmeldungen: { von: 1, auf: 2 } });
     render(<NachrueckenFrage plan={p} vor="Lena" fehler={null} />);
-    expect(screen.getByText('2 von 1 Anmeldungen')).toBeTruthy();
+    expect(screen.getByText('Grenze von 1 auf 2 Anmeldungen anheben?')).toBeTruthy();
+    expect(screen.getByText('Anmeldungen').nextSibling?.textContent).toBe('1 von 1 → 2 von 2');
     expect(document.body.textContent).not.toMatch(/Plätze/);
   });
 
-  it('aus einer Anmeldung, die schon einen Platz hat: Die Zahl bleibt, kein Hinweis', () => {
+  it('aus einer Anmeldung, die schon einen Platz hat: Die Zahl bleibt, keine Frage', () => {
     const p = plan(mitglieder('AAAAAA', [true, false], 10), 11, 1);
-    expect(p).toMatchObject({ neuesMax: null, ueber: null });
+    expect(p.anheben).toBeNull();
     render(<NachrueckenFrage plan={p} vor="Lena" fehler={null} />);
-    expect(document.body.textContent).not.toMatch(/ist voll|Plätze/);
+    expect(document.body.textContent).not.toMatch(/ist voll|anheben|Plätze/);
   });
 });
 
@@ -265,39 +274,39 @@ describe('Anmelden von Hand', () => {
 
   it('die Grenze des Teams entscheidet, nicht die Sperrzahl', () => {
     // 19 Anmeldungen, 58 Personen, in ChurchTools steht noch die alte Sperre: Platz ist da.
-    expect(handPlatz(lage(19, 58), false)).toMatchObject({ status: 'active', ueber: null });
+    expect(handPlatz(lage(19, 58), false)).toMatchObject({ status: 'active', anheben: null });
     // Umgekehrt: voll, aber in ChurchTools noch offen.
-    expect(handPlatz(lage(20, 58, true, 100), false)).toMatchObject({ status: 'waiting' });
+    expect(handPlatz(lage(20, 58, true, 100), false)).toMatchObject({
+      status: 'waiting',
+      anheben: { anmeldungen: { von: 20, auf: 21 } },
+    });
     // Dazu zu einer bestehenden Anmeldung: kein Problem.
     expect(handPlatz(lage(20, 58), false, false)).toMatchObject({ status: 'active' });
   });
 
-  it('gesperrt in ChurchTools: Der Platz dort wird für den Eintrag angehoben', () => {
-    expect(handPlatz(lage(20, 58), true)).toMatchObject({
-      status: 'active',
-      neuesMax: 59,
-      ueber: '21 von 20 Anmeldungen',
+  it('das Ja gilt nur für die Frage, die da stand – ändert sich die Lage, wird neu gefragt', () => {
+    const { result, rerender } = renderHook((l: HandLage) => usePlatz(l, true), {
+      initialProps: lage(20, 58),
     });
+    act(() => result.current.onJa(true));
+    expect(result.current.platz).toMatchObject({ ja: true, status: 'active' });
+    rerender(lage(21, 60));
+    expect(result.current.platz).toMatchObject({ ja: false, status: 'waiting' });
   });
 
-  it('die Anzeige nennt Anmeldungen und nie „Plätze erhöhen“', () => {
+  it('die Anzeige nennt Anmeldungen, nie Plätze – und fragt nach der Grenze', () => {
     const zeigen = (l: HandLage) => {
       cleanup();
       render(
-        <PlatzWahl
-          lage={l}
-          platz={handPlatz(l, false)}
-          trotzdem={false}
-          onTrotzdem={() => {}}
-          vor="Paul"
-          betrag={null}
-        />,
+        <PlatzWahl lage={l} platz={handPlatz(l, false)} onJa={() => {}} vor="Paul" betrag={null} />,
       );
       return document.body.textContent;
     };
     expect(zeigen(lage(20, 58))).toMatch(/20 von 20 · 58 Personen/);
-    expect(zeigen(lage(20, 58))).toMatch(/Trotzdem einen Platz geben \(dann 21 von 20 Anm/);
-    expect(zeigen(lage(20, 58, false))).toMatch(/dann sind es 21 von 20 Anmeldungen\./);
+    expect(zeigen(lage(20, 58))).toMatch(/Grenze von 20 auf 21 Anmeldungen anheben\?/);
+    expect(zeigen(lage(20, 58))).toMatch(/Nein, Warteliste.*Paul kommt aufWarteliste 1/);
+    expect(zeigen(lage(20, 58, false))).toMatch(/Ohne eine höhere Grenze kann Paul nicht dazu/);
+    expect(zeigen(lage(19, 58))).not.toMatch(/anheben/);
     for (const l of [lage(20, 58), lage(20, 58, false), lage(19, 58)])
       expect(zeigen(l)).not.toMatch(/Plätze/);
   });

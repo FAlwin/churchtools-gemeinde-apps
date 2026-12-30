@@ -2,13 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   GAESTE_OHNE_ZAHL,
   begrenzungText,
-  danachText,
+  anhebungErlaubt,
+  anhebungFrage,
+  nachrueckText,
+  noetigeAnhebung,
   eigeneGrenze,
   freiText,
   grenzLage,
   sollGrenze,
   sperrzahl,
-  ueberGrenze,
+  vollText,
   zuVielText,
   type Begrenzung,
 } from './begrenzung';
@@ -146,24 +149,91 @@ describe('grenzLage – eine Regel für alle Anzeigen', () => {
   });
 });
 
-describe('ueberGrenze – passt noch jemand?', () => {
+describe('noetigeAnhebung – muss zuerst die Grenze steigen?', () => {
+  const eine = (anmeldungen: number, personen = 1) => ({ personen, anmeldungen });
   const voll = grenzLage(familie(b(20, 70)), z(20, 62), 20);
-  it('neue Anmeldung bei voller Zahl: über den Anmeldungen', () => {
-    expect(ueberGrenze(voll, true)).toBe('anmeldungen');
-    expect(danachText(voll, 'anmeldungen')).toBe('21 von 20 Anmeldungen');
+  it('neue Anmeldung bei voller Zahl: um eine – eine Familie zählt auch nur einmal', () => {
+    expect(noetigeAnhebung(voll, eine(1))).toEqual({ anmeldungen: { von: 20, auf: 21 } });
+    expect(noetigeAnhebung(voll, eine(1, 4))).toEqual({ anmeldungen: { von: 20, auf: 21 } });
   });
   it('dazu zu einer bestehenden: Die Zahl der Anmeldungen bleibt', () => {
-    expect(ueberGrenze(voll, false)).toBeNull();
+    expect(noetigeAnhebung(voll, eine(0))).toBeNull();
   });
   it('die zusätzliche Personen-Grenze gilt für beide', () => {
     const l = grenzLage(familie(b(20, 62)), z(18, 62), 62);
-    expect(ueberGrenze(l, false)).toBe('personen');
-    expect(danachText(l, 'personen')).toBe('63 von 62 Personen');
+    expect(noetigeAnhebung(l, eine(0))).toEqual({ personen: { von: 62, auf: 63 } });
   });
-  it('nach Personen wie bisher', () => {
-    expect(ueberGrenze(grenzLage(familie(), z(3, 10), 10), false)).toBe('personen');
-    expect(ueberGrenze(grenzLage(familie(), z(3, 9), 10), true)).toBeNull();
-    expect(ueberGrenze(grenzLage(familie(), z(3, 9), null), true)).toBeNull();
+  it('beide Grenzen auf einmal', () => {
+    const l = grenzLage(familie(b(20, 62)), z(20, 61), 62);
+    expect(noetigeAnhebung(l, eine(1, 3))).toEqual({
+      anmeldungen: { von: 20, auf: 21 },
+      personen: { von: 62, auf: 64 },
+    });
+  });
+  it('nach Personen: um die fehlende Zahl; mit Platz oder ohne Grenze nichts', () => {
+    expect(noetigeAnhebung(grenzLage(familie(), z(3, 10), 10), eine(0))).toEqual({
+      personen: { von: 10, auf: 11 },
+    });
+    expect(noetigeAnhebung(grenzLage(familie(), z(3, 9), 10), eine(1, 3))).toEqual({
+      personen: { von: 10, auf: 12 },
+    });
+    expect(noetigeAnhebung(grenzLage(familie(), z(3, 9), 10), eine(1))).toBeNull();
+    expect(noetigeAnhebung(grenzLage(familie(), z(3, 9), null), eine(1))).toBeNull();
+  });
+  it('Altfall 22 von 20: auf 23', () => {
+    expect(noetigeAnhebung(grenzLage(familie(b(20)), z(22, 60), 20), eine(1))).toEqual({
+      anmeldungen: { von: 20, auf: 23 },
+    });
+  });
+
+  it('ein Ja gilt nur von derselben Grenze aus und nie für mehr', () => {
+    const p = (von: number, auf: number) => ({ personen: { von, auf } });
+    expect(anhebungErlaubt(p(10, 11), p(10, 11))).toBe(true);
+    expect(anhebungErlaubt(p(10, 11), p(10, 12))).toBe(true);
+    expect(anhebungErlaubt(p(10, 12), p(10, 11))).toBe(false);
+    expect(anhebungErlaubt(p(9, 11), p(10, 11))).toBe(false);
+    expect(anhebungErlaubt(p(10, 11), null)).toBe(false);
+    expect(anhebungErlaubt({ ...p(10, 11), anmeldungen: { von: 1, auf: 2 } }, p(10, 11))).toBe(
+      false,
+    );
+  });
+
+  it('Worte: warum, und die Frage', () => {
+    const fragen = (
+      l: Parameters<typeof vollText>[0],
+      dazu: Parameters<typeof noetigeAnhebung>[1],
+    ) => {
+      const a = noetigeAnhebung(l, dazu)!;
+      return `${vollText(l, a)} ${anhebungFrage(l, a)}`;
+    };
+    expect(fragen(grenzLage(familie(), z(3, 20), 20), eine(1))).toBe(
+      'Kein Platz frei (20 von 20 belegt). Grenze von 20 auf 21 Plätze anheben?',
+    );
+    expect(fragen(grenzLage(familie(), z(3, 19), 20), eine(1, 3))).toBe(
+      'Nur noch 1 Platz frei (19 von 20 belegt). Grenze von 20 auf 22 Plätze anheben?',
+    );
+    expect(fragen(voll, eine(1))).toBe(
+      'Es ist voll (20 von 20 Anmeldungen). Grenze von 20 auf 21 Anmeldungen anheben?',
+    );
+    expect(fragen(grenzLage(familie(b(20, 62)), z(20, 62), 62), eine(1))).toBe(
+      'Es ist voll (20 von 20 Anmeldungen). Grenze von 20 auf 21 Anmeldungen und von 62 auf 63 Personen anheben?',
+    );
+    expect(fragen(grenzLage(familie(b(20, 62)), z(18, 62), 62), eine(0))).toBe(
+      'Kein Platz frei (62 von 62 Personen). Grenze von 62 auf 63 Personen anheben?',
+    );
+  });
+});
+
+describe('Rest einer Familie wartet (blauer Hinweis)', () => {
+  it('voll nach Anmeldungen, aber jemand gehört zu einer mit Platz → bleibt an', () => {
+    const l = grenzLage(familie(b(20)), { ...z(20, 62, 3), nachzuegler: 1 }, 20);
+    expect(l).toMatchObject({ voll: true, wartenTrotzPlatz: true });
+    expect(nachrueckText(l)).toBe('Rest einer Anmeldung wartet');
+  });
+  it('sind auch die Personen voll oder wird nach Personen begrenzt → aus', () => {
+    const n = { ...z(20, 62, 3), nachzuegler: 1 };
+    expect(grenzLage(familie(b(20, 62)), n, 62).wartenTrotzPlatz).toBe(false);
+    expect(grenzLage(familie(), n, 62).wartenTrotzPlatz).toBe(false);
   });
 });
 

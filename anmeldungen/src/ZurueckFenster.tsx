@@ -5,11 +5,12 @@ import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { bescheidMail, zurueckPlan } from '@shared/anmeldung/bewegung';
 import type { Absage, CtGruppenfeld, ListenAnmeldung } from '@shared/anmeldung/liste';
 import { euroText, kannEtwasKosten } from '@shared/anmeldung/preis';
-import { handPlatz, type HandLage } from '@shared/anmeldung/vonHand';
+import type { HandLage } from '@shared/anmeldung/vonHand';
 import { tagPunkt } from '@shared/ct/datum';
 import { gruppenfelderLaden } from './mitglieder';
 import { vonHandAnmelden } from './vonHand';
 import { PlatzWahl } from './PlatzWahl';
+import { usePlatz } from './usePlatz';
 import type { VonHandFertig } from './VonHandFenster';
 import { fehlerMeldung } from './zustand';
 import f from './Formular.module.scss';
@@ -54,7 +55,6 @@ export function ZurueckFenster({
   mitBestaetigung?: boolean;
 }) {
   const [felder, setFelder] = useState<ReadonlyMap<number, CtGruppenfeld> | null>(null);
-  const [trotzdem, setTrotzdem] = useState(false);
   const [arbeitet, setArbeitet] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
@@ -64,9 +64,8 @@ export function ZurueckFenster({
 
   const nr = e.ctFelder.nr === undefined ? undefined : b.werte[e.ctFelder.nr];
   // G3: Kommt sie zu einer Anmeldung zurück, die noch einen Platz hat, zählt sie nicht als neue.
-  const platz = handPlatz(
+  const { platz, onJa } = usePlatz(
     lage,
-    trotzdem,
     !liste.some((y) => !!nr && y.nr === nr && y.personen.some((p) => p.status === 'aktiv')),
   );
   const mitPlatz = platz.status === 'active';
@@ -133,7 +132,10 @@ export function ZurueckFenster({
       onAbbrechen={zurueck ?? onClose}
       beschaeftigt={arbeitet}
       knoepfe={
-        <FensterKnopf disabled={arbeitet || !plan} onClick={() => void zurueckholen()}>
+        <FensterKnopf
+          disabled={arbeitet || !plan || platz.gesperrt}
+          onClick={() => void zurueckholen()}
+        >
           {arbeitet ? 'Einen Moment …' : 'Zurückholen'}
         </FensterKnopf>
       }
@@ -174,8 +176,7 @@ export function ZurueckFenster({
       <PlatzWahl
         lage={lage}
         platz={platz}
-        trotzdem={trotzdem}
-        onTrotzdem={setTrotzdem}
+        onJa={onJa}
         vor={vor}
         betrag={
           kostet

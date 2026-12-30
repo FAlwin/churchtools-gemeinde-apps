@@ -18,12 +18,12 @@ import {
   NichtUebernommen,
   anmeldungVon,
   neuePersonVorgaben,
-  speichereAnmeldung,
+  setzeMaxMembers,
   teilnehmerRolle,
-  type AnmeldeEinstellungen,
 } from './einrichten';
 import type { Begrenzung } from '@shared/anmeldung/begrenzung';
 import { mitNachziehen } from './begrenzungNachziehen';
+import { platzSchaffen, type PlatzDa } from './grenzeAnheben';
 import type { NeuePersonVorgaben } from '@shared/anmeldung/vorbereiten';
 import { angemeldeteId } from '@ui/ct/ich';
 import { personenRoh } from './mitglieder';
@@ -222,9 +222,9 @@ async function anredeSchreiben(personId: number, sexId: string): Promise<void> {
 }
 
 /**
- * **Von Hand anmelden** – Person anlegen (falls neu), bei voller Gruppe die Plätze erhöhen, eintragen. Scheitert das
- * Eintragen, werden die Plätze zurückgesetzt; eine eben angelegte Person bleibt (sie ist dann beim nächsten Versuch
- * zu finden).
+ * **Von Hand anmelden** – Platz sicherstellen (`platzSchaffen`: Grenze mit Ja anheben, sonst kommt niemand dazu), Person
+ * anlegen (falls neu), eintragen. Scheitert danach etwas, geht die Grenze zurück; eine eben angelegte Person bleibt (sie
+ * ist dann beim nächsten Versuch zu finden). „Rückgängig“ setzt auch die Grenze zurück, wenn sie seitdem niemand änderte.
  */
 export async function vonHandAnmelden(
   id: number,
@@ -238,7 +238,26 @@ export async function vonHandAnmelden(
 }
 
 async function anmelden(id: number, plan: VonHandPlan, heute: string): Promise<VonHandErgebnis> {
-  let personId: number;
+  // Schon dabei (auch wartend)? Dann nichts überschreiben – das wäre eine andere Anmeldung.
+  if (plan.person.art === 'da' && (await mitgliedDa(id, plan.person.personId)))
+    throw new ApiError(409, 'Diese Person ist schon bei dieser Veranstaltung angemeldet.');
+  const { platz } = plan;
+  const da: PlatzDa | null =
+    platz.status === 'active'
+      ? await platzSchaffen(id, platz.dazu, platz.ja ? platz.anheben : null)
+      : null;
+  try {
+    return await eintragen(id, plan, heute, da);
+  } catch (x) {
+    await da
+      ?.zurueck()
+      .catch((y: unknown) => console.warn('Grenze nach Fehler nicht zurückgesetzt', y));
+    throw x;
+  }
+}
+
+/** Die Person, wie sie eingetragen wird: neu angelegt, oder die vorhandene mit nachgetragenem Geburtsdatum. */
+async function personFuer(id: number, plan: VonHandPlan, heute: string): Promise<number> {
   if (plan.person.art === 'neu') {
     const v = await neuePersonVorgaben(id);
     if (!v)
@@ -246,65 +265,54 @@ async function anmelden(id: number, plan: VonHandPlan, heute: string): Promise<V
         422,
         'Für neue Personen fehlen Status, Standort oder Bereich. Das legt ein Gruppen-Admin beim Freigeben der Veranstaltung fest.',
       );
-    personId = await personAnlegen(v, plan.person.neu, heute, plan.person.trotzdem);
-  } else {
-    personId = plan.person.personId;
-    // Schon dabei (auch wartend)? Dann nichts überschreiben – das wäre eine andere Anmeldung.
-    if (await mitgliedDa(id, personId))
-      throw new ApiError(409, 'Diese Person ist schon bei dieser Veranstaltung angemeldet.');
-    if (plan.person.geburtstagNachtragen) {
-      await ctAnfrage(`/persons/${personId}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ birthday: plan.person.geburtstagNachtragen }),
-      });
-      const [p] = await personenRoh([personId]);
-      if (p?.birthday?.slice(0, 10) !== plan.person.geburtstagNachtragen)
-        throw new NichtUebernommen('das Geburtsdatum');
-    }
+    return personAnlegen(v, plan.person.neu, heute, plan.person.trotzdem);
   }
-  const rolle = await teilnehmerRolle(id);
+  const { personId, geburtstagNachtragen } = plan.person;
+  if (geburtstagNachtragen) {
+    await ctAnfrage(`/persons/${personId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ birthday: geburtstagNachtragen }),
+    });
+    const [p] = await personenRoh([personId]);
+    if (p?.birthday?.slice(0, 10) !== geburtstagNachtragen)
+      throw new NichtUebernommen('das Geburtsdatum');
+  }
+  return personId;
+}
 
-  let vorher: AnmeldeEinstellungen | null = null;
-  if (plan.platz.neuesMax !== null) {
-    const a = await anmeldungVon(id);
-    if (a.maxPlaetze !== null && a.maxPlaetze < plan.platz.neuesMax) {
-      vorher = a;
-      await speichereAnmeldung(id, { ...a, maxPlaetze: plan.platz.neuesMax });
-    }
+async function eintragen(
+  id: number,
+  plan: VonHandPlan,
+  heute: string,
+  da: PlatzDa | null,
+): Promise<VonHandErgebnis> {
+  const personId = await personFuer(id, plan, heute);
+  const rolle = await teilnehmerRolle(id);
+  // G3: In ChurchTools steht bei „höchstens … Anmeldungen“ nur die Sperrzahl. Für den Eintrag muss dort ein Platz sein;
+  // `mitNachziehen` setzt danach wieder die richtige.
+  if (plan.begrenzung && da?.belegt != null) {
+    const { maxPlaetze } = await anmeldungVon(id);
+    if (maxPlaetze !== null && maxPlaetze <= da.belegt) await setzeMaxMembers(id, da.belegt + 1);
   }
-  const plaetzeZurueck = async () => {
-    if (!vorher) return;
-    const jetzt = await anmeldungVon(id);
-    if (jetzt.maxPlaetze === plan.platz.neuesMax)
-      await speichereAnmeldung(id, { ...jetzt, maxPlaetze: vorher.maxPlaetze });
-  };
 
   const wartet = plan.platz.status === 'waiting';
-  let warteplatz: number | null = null;
-  try {
-    await mitgliedAnlegen(id, personId, {
-      groupTypeRoleId: rolle,
-      groupMemberStatus: plan.platz.status,
-      ...(wartet && plan.platz.warteplatz ? { waitinglistPosition: plan.platz.warteplatz } : {}),
-      fields: plan.felder,
-    });
-    const m = await mitgliedDa(id, personId);
-    const nr = plan.nrFeld === undefined ? undefined : plan.felder[plan.nrFeld];
-    const nrDa =
-      nr === undefined ||
-      (m?.fields ?? []).some((f) => Number(f.id) === plan.nrFeld && f.value === nr);
-    if (!m || m.groupMemberStatus !== plan.platz.status || !nrDa) {
-      // Halb übernommen (falscher Status, Nr. fehlt): wieder heraus – ein Fehler lässt nichts halb stehen.
-      if (m) await mitgliedEntfernen(id, personId);
-      throw new NichtUebernommen('die Anmeldung');
-    }
-    if (wartet) warteplatz = m.waitinglistPosition ?? plan.platz.warteplatz;
-  } catch (x) {
-    await plaetzeZurueck().catch((y: unknown) =>
-      console.warn('Plätze nach Fehler nicht zurückgesetzt', y),
-    );
-    throw x;
+  await mitgliedAnlegen(id, personId, {
+    groupTypeRoleId: rolle,
+    groupMemberStatus: plan.platz.status,
+    ...(wartet && plan.platz.warteplatz ? { waitinglistPosition: plan.platz.warteplatz } : {}),
+    fields: plan.felder,
+  });
+  const m = await mitgliedDa(id, personId);
+  const nr = plan.nrFeld === undefined ? undefined : plan.felder[plan.nrFeld];
+  const nrDa =
+    nr === undefined ||
+    (m?.fields ?? []).some((f) => Number(f.id) === plan.nrFeld && f.value === nr);
+  if (!m || m.groupMemberStatus !== plan.platz.status || !nrDa) {
+    // Halb übernommen (falscher Status, Nr. fehlt): wieder heraus – ein Fehler lässt nichts halb stehen.
+    if (m) await mitgliedEntfernen(id, personId);
+    throw new NichtUebernommen('die Anmeldung');
   }
+  const warteplatz = wartet ? (m.waitinglistPosition ?? plan.platz.warteplatz) : null;
 
   // F4c: erst nach dem Eintragen – fehlt das Recht an der Person, steht die Anmeldung trotzdem (sie ist wichtiger).
   let adresseGeschrieben = false;
@@ -340,7 +348,7 @@ async function anmelden(id: number, plan: VonHandPlan, heute: string): Promise<V
     rueckgaengig: async () => {
       await mitgliedEntfernen(id, personId);
       if (await mitgliedDa(id, personId)) throw new NichtUebernommen('das Zurücknehmen');
-      await plaetzeZurueck();
+      await da?.zurueck();
       // Die alte Adresse zurück – auch „keine“ (dann werden die Felder wieder geleert).
       if (adresseGeschrieben)
         await adresseSchreiben(personId, adresseVorher ?? adresseAus(undefined), true);

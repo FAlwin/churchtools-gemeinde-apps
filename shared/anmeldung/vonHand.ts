@@ -12,7 +12,7 @@
  *   **keine** Mail – Bescheid gibt es als fertige Mail (`bescheidMail`, Art `angemeldet`).
  */
 import type { Antworten, Feld, Formular, OeffentlicheEinstellungen } from './formular';
-import { danachText, ueberGrenze, type GrenzLage } from './begrenzung';
+import { lageNach, noetigeAnhebung, type Anhebung, type Dazu, type GrenzLage } from './begrenzung';
 import { gefragt } from './reihe';
 import { einmalFelder, type CtGruppenfeld, type ListenAnmeldung } from './liste';
 import { antwortenAus } from './antwortenAusListe';
@@ -139,56 +139,49 @@ export interface HandPlatz {
   status: 'active' | 'waiting';
   /** Bei `waiting`: hinten an. */
   warteplatz: number | null;
-  /** Die Plätze werden dafür erhöht – sonst `null`. */
-  neuesMax: number | null;
-  /** Ohne „trotzdem“ käme die Person auf die Warteliste. */
+  /** Wen das mitzählen lässt – danach wird vor dem Eintragen frisch gerechnet. */
+  dazu: Dazu;
+  /** Für einen Platz muss zuerst die Grenze steigen – dann fragt das Fenster. Sonst `null`. */
+  anheben: Anhebung | null;
+  /** Hat das Team zum Anheben (bzw. zum Platz trotz Warteliste) Ja gesagt? */
+  ja: boolean;
+  /** Ohne „Ja“ käme die Person auf die Warteliste. */
   wuerdeWarten: boolean;
-  /** Voll und keine Warteliste: Es geht nur mit mehr Plätzen. */
-  nurMitPlatz: boolean;
-  /**
-   * G3, nur bei „höchstens … Anmeldungen“: was mit diesem Platz über der Grenze läge („21 von 20 Anmeldungen“), sonst
-   * `null`. `neuesMax` ist dann nur die Technik (ChurchTools ist gesperrt) und wird niemandem gezeigt.
-   */
-  ueber?: string | null;
+  /** Voll und keine Warteliste: Ohne „Ja“ lässt sich die Person nicht anmelden. */
+  gesperrt: boolean;
 }
 
 /**
  * **Platz oder Warteliste** – nach der Regel des Formulars (`platzStandAus`, `platzPlan`): Wartet jemand, kommen Neue
- * hinten an, auch bei freien Plätzen. `trotzdem` gibt einen Platz und erhöht, falls voll, die Plätze um eins.
+ * hinten an, auch bei freien Plätzen. `ja` gibt trotzdem einen Platz – ist keiner frei, erst nach dem Anheben der Grenze
+ * (`anheben`, Alwin 30.12.2026). Es entscheidet die Grenze des Teams, nie die Sperrzahl in ChurchTools (G3).
  *
- * G3: Bei „höchstens … Anmeldungen“ entscheidet die Grenze des Teams, nicht die Sperrzahl in ChurchTools –
  * `neueAnmeldung: false`, wenn die Person zu einer Anmeldung kommt, die schon einen Platz hat.
  */
-export function handPlatz(lage: HandLage, trotzdem: boolean, neueAnmeldung = true): HandPlatz {
-  const g = lage.grenze?.nach === 'anmeldungen' ? lage.grenze : null;
-  const ueber = g && ueberGrenze(g, neueAnmeldung);
+export function handPlatz(lage: HandLage, ja: boolean, neueAnmeldung = true): HandPlatz {
+  const dazu: Dazu = { personen: 1, anmeldungen: neueAnmeldung ? 1 : 0 };
+  const l = lageNach({ ...lage, wartend: lage.wartende });
+  const anheben = noetigeAnhebung(l, dazu);
   const [platz] = platzPlan(
     platzStandAus({
-      maxMemberCount: g ? lage.belegt + (ueber ? 0 : 1) : lage.max,
+      maxMemberCount: lage.belegt + (anheben ? 0 : 1),
       currentMemberCount: lage.belegt,
-      requestedWaitinglistSeatsCount: lage.wartende,
+      // Ohne Grenze lässt ChurchTools auch dann sofort herein, wenn noch jemand wartet.
+      requestedWaitinglistSeatsCount: l.grenze === null ? 0 : lage.wartende,
       allowWaitinglist: lage.warteliste,
     }),
     1,
   );
-  const voll = lage.max !== null && lage.belegt >= lage.max;
-  const nurMitPlatz = platz === 'kein';
-  if (platz === 'platz' || trotzdem || nurMitPlatz)
-    return {
-      status: 'active',
-      warteplatz: null,
-      neuesMax: voll ? lage.belegt + 1 : null,
-      wuerdeWarten: platz !== 'platz',
-      nurMitPlatz,
-      ...(g ? { ueber: ueber && danachText(g, ueber) } : {}),
-    };
+  // Ohne Warteliste und mit freiem Platz (es wartet nur noch jemand von früher) gibt es nichts zu fragen.
+  const wartet = platz === 'warteliste' && !ja;
   return {
-    status: 'waiting',
-    warteplatz: lage.wartende + 1,
-    neuesMax: null,
-    wuerdeWarten: true,
-    nurMitPlatz,
-    ...(g ? { ueber: ueber && danachText(g, ueber) } : {}),
+    status: wartet ? 'waiting' : 'active',
+    warteplatz: wartet ? lage.wartende + 1 : null,
+    dazu,
+    anheben,
+    ja,
+    wuerdeWarten: platz === 'warteliste',
+    gesperrt: platz === 'kein' && !!anheben && !ja,
   };
 }
 

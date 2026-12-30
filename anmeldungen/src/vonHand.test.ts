@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as V from '@ui/ct/verbindung';
 import * as E from './einrichten';
+import * as G from './grenzeAnheben';
 import * as M from './mitglieder';
 import { ApiError } from '@ui/ct/fehler';
 import type { HandPlatz } from '@shared/anmeldung/vonHand';
@@ -14,11 +15,11 @@ import { GibtEsSchon, vonHandAnmelden, type VonHandPlan } from './vonHand';
 vi.mock('@ui/ct/verbindung', () => ({ ctAnfrage: vi.fn(), ctDaten: vi.fn() }));
 vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
-  anmeldungVon: vi.fn(),
-  speichereAnmeldung: vi.fn(),
   teilnehmerRolle: vi.fn(),
   neuePersonVorgaben: vi.fn(),
 }));
+// Platz ist da – die Grenze samt Reihenfolge und Rückgängig prüft `grenzeAnheben.test.ts`.
+vi.mock('./grenzeAnheben', () => ({ platzSchaffen: vi.fn() }));
 vi.mock('./mitglieder', () => ({ personenRoh: vi.fn() }));
 const ct = vi.mocked(V);
 const ei = vi.mocked(E);
@@ -36,7 +37,8 @@ interface Mitglied {
   fields: { id: number; value: unknown }[];
 }
 let gruppe: Map<number, Mitglied>;
-let max: number | null;
+/** Wie oft die Grenze zurückgesetzt wurde. */
+let grenzeZurueck: number;
 let personen: Map<
   number,
   {
@@ -64,7 +66,7 @@ const anfragen: { pfad: string; method: string; body: Record<string, unknown> }[
 
 beforeEach(() => {
   gruppe = new Map();
-  max = 10;
+  grenzeZurueck = 0;
   personen = new Map([[HANNA, { id: HANNA, firstName: 'Hanna', lastName: 'Handtest' }]]);
   andererStatus = null;
   putFehler = null;
@@ -74,15 +76,12 @@ beforeEach(() => {
   anfragen.length = 0;
   ei.teilnehmerRolle.mockResolvedValue(32);
   ei.neuePersonVorgaben.mockResolvedValue({ statusId: 2, campusId: 0, departmentId: 1 });
-  ei.anmeldungVon.mockImplementation(async () => ({
-    maxPlaetze: max,
-    warteliste: true,
-    ab: null,
-    bis: null,
+  vi.mocked(G.platzSchaffen).mockImplementation(async () => ({
+    belegt: null,
+    zurueck: async () => {
+      grenzeZurueck++;
+    },
   }));
-  ei.speichereAnmeldung.mockImplementation(async (_id, a) => {
-    max = a.maxPlaetze;
-  });
   mi.personenRoh.mockImplementation(async (ids: number[]) =>
     ids.flatMap((i) => (personen.has(i) ? [structuredClone(personen.get(i)!)] : [])),
   );
@@ -158,9 +157,11 @@ beforeEach(() => {
 const PLATZ: HandPlatz = {
   status: 'active',
   warteplatz: null,
-  neuesMax: null,
+  dazu: { personen: 1, anmeldungen: 1 },
+  anheben: null,
+  ja: false,
   wuerdeWarten: false,
-  nurMitPlatz: false,
+  gesperrt: false,
 };
 const plan = (mehr: Partial<VonHandPlan> = {}): VonHandPlan => ({
   person: { art: 'da', personId: HANNA, geburtstagNachtragen: null },
@@ -216,35 +217,24 @@ describe('vorhandene Person', () => {
   });
 });
 
-describe('Plätze', () => {
-  const voll: HandPlatz = { ...PLATZ, neuesMax: 11, wuerdeWarten: true };
-
-  it('voll und trotzdem → Plätze 10 → 11; Rückgängig setzt sie zurück', async () => {
-    const r = await vonHandAnmelden(GRUPPE, plan({ platz: voll }), HEUTE);
-    expect(max).toBe(11);
-    await r.rueckgaengig();
-    expect(max).toBe(10);
-  });
-
-  it('Rückgängig lässt die Plätze, wenn sie inzwischen jemand anders geändert hat', async () => {
-    const r = await vonHandAnmelden(GRUPPE, plan({ platz: voll }), HEUTE);
-    max = 15;
-    await r.rueckgaengig();
-    expect(max).toBe(15);
-  });
-
-  it('Eintragen scheitert → Plätze zurück, der Fehler kommt an', async () => {
-    putFehler = new ApiError(503, 'ChurchTools antwortet gerade nicht.');
-    await expect(vonHandAnmelden(GRUPPE, plan({ platz: voll }), HEUTE)).rejects.toBe(putFehler);
-    expect(max).toBe(10);
-  });
-
-  it('anderer Status übernommen → wieder heraus, Plätze zurück, „nicht übernommen“', async () => {
+describe('nichts bleibt halb stehen', () => {
+  it('anderer Status übernommen → wieder heraus, Grenze zurück, „nicht übernommen“', async () => {
     andererStatus = 'waiting';
-    await expect(vonHandAnmelden(GRUPPE, plan({ platz: voll }), HEUTE)).rejects.toThrow(
-      /nicht übernommen/,
+    await expect(vonHandAnmelden(GRUPPE, plan(), HEUTE)).rejects.toThrow(/nicht übernommen/);
+    expect([gruppe.has(HANNA), grenzeZurueck]).toEqual([false, 1]);
+  });
+
+  it('gleicher Name bei einer neuen Person → Grenze zurück', async () => {
+    doppelt = 149;
+    const person: VonHandPlan['person'] = {
+      art: 'neu',
+      neu: { vor: 'Nina', nach: 'Neu', geburtstag: null, email: null, zugestimmt: 'eltern' },
+      trotzdem: false,
+    };
+    await expect(vonHandAnmelden(GRUPPE, plan({ person }), HEUTE)).rejects.toBeInstanceOf(
+      GibtEsSchon,
     );
-    expect([gruppe.has(HANNA), max]).toEqual([false, 10]);
+    expect(grenzeZurueck).toBe(1);
   });
 });
 

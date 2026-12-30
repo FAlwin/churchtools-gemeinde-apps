@@ -8,7 +8,7 @@
  * Öffnen; jetzt nennt die Prüfliste sie, und „Beheben …“ ergänzt nach der Vorschau.
  *
  * Die Rechte je Team und Kalender stehen in `teamSoll.ts` (ER-6b), „Anmelden“ und die Einladung in `anmeldenSoll.ts` (ER-6c).
- * Nicht dabei: die Nachweise (`fremdeAblage`).
+ * Die Nachweise in `nachweisSoll.ts` (ER-6d); ihre Ablagen prüft ein eigener Durchgang (`fremdeAblage`).
  */
 import { ctId } from '../ct/ctId';
 import type { Punkt, RechtSoll } from '../ct/einrichtung';
@@ -18,6 +18,7 @@ import type { KategorieAngabe } from '../ct/modulDaten';
 import type { Dokumentart } from '../ct/versionierterWert';
 import { anmeldenAus, istAnmeldenPunkt } from './anmeldenSoll';
 import { ANSICHTEN_KATEGORIE } from './ansichtenAblage';
+import { istNachweisPunkt } from './nachweisSoll';
 import { EINSTELLUNGEN_KATEGORIE } from './einstellungenKategorie';
 import { istTeamPunkt, teamsAus, type TeamWahl } from './teamSoll';
 import { VORLAGEN_KATEGORIE } from './vorlagenAblage';
@@ -32,7 +33,10 @@ export const EINRICHTUNG_KATEGORIEN: readonly KategorieAngabe[] = [
   ANSICHTEN_KATEGORIE,
 ];
 
-/** Die Ablagen der Nachweise gehören nicht hierher: Wer sie nicht sieht, soll trotzdem einrichten können. */
+/**
+ * Die Ablagen der Nachweise. Sie werden für sich geprüft: Wer sie nicht sieht, soll die Grundeinrichtung trotzdem machen können –
+ * und umgekehrt darf eine unsichtbare Ablage der Nachweise nie als „fehlt“ gelten, sonst entstünde eine zweite.
+ */
 export const fremdeAblage = (name: string): boolean => name.startsWith('Nachweis-');
 
 const an = (k: KategorieAngabe, ...rechte: RechtSoll['recht'][]): RechtSoll[] =>
@@ -174,9 +178,11 @@ export type Abschnitt =
   | 'anmelden'
   | 'neuePersonen'
   | 'gruppenart'
+  | 'nachweise'
   | 'formular';
 
 export function abschnittVon(p: Punkt): Abschnitt {
+  if (istNachweisPunkt(p.id)) return 'nachweise';
   if (p.art === 'ablage') return 'ablagen';
   if (istTeamPunkt(p.id)) return 'teams';
   if (istAnmeldenPunkt(p.id)) return 'anmelden';

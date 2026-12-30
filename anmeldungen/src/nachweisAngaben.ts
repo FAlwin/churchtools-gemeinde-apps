@@ -15,7 +15,7 @@ import {
   type AngabenAenderung,
   type NachweisAngaben,
 } from '@shared/anmeldung/nachweisAngaben';
-import { kategorieSuchen } from '@shared/ct/modulDaten';
+import { kategorieAusListe, kategorienLesen, kategorieSuchen } from '@shared/ct/modulDaten';
 import { uebersetzt } from '@ui/einrichtung/meldung';
 
 const WER = 'Die Erweiterung „Anmeldungen“';
@@ -77,6 +77,12 @@ export async function nachweisAngabenKategorieDa(gruppe: number): Promise<boolea
   return (
     (await kategorieSuchen(modulPort, await modulId(WER), nachweisAngabenKuerzel(gruppe))) !== null
   );
+}
+
+/** Sind alle diese Ablagen zu sehen? Eine Anfrage für alle. */
+export async function nachweisKategorienDa(kuerzel: readonly string[]): Promise<boolean> {
+  const liste = await kategorienLesen(modulPort, await modulId(WER));
+  return kuerzel.every((k) => kategorieAusListe(liste, k) !== null);
 }
 
 /**

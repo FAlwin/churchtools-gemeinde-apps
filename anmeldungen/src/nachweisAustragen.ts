@@ -27,7 +27,7 @@ import { nachweisStandOhne } from './nachweisStandAblage';
 
 /** Die Meldung bei fehlendem Recht 10118 (E71). */
 export const AUSTRAGEN_VERWEIGERT =
-  'Dir fehlt in ChurchTools das Recht „Gruppenmitglieder entfernen“ in dieser Nachweis-Gruppe. Es kommt, sobald ein Admin die Erweiterung öffnet – bis dahin kann ein Admin austragen.';
+  'Dir fehlt in ChurchTools das Recht „Gruppenmitglieder entfernen“ in dieser Nachweis-Gruppe. Bitte jemanden mit „Berechtigungen verwalten“, in den Anmeldungen unter „Einstellungen“ die Einrichtung zu prüfen. Bis dahin kann ein Admin austragen.';
 
 /** Pause zwischen zwei Personen (429-Lehre). */
 export const AUSTRAGEN_PAUSE_MS = 500;

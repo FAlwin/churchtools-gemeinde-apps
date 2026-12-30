@@ -24,6 +24,7 @@ import { ctPortMit } from '@ui/ct/ctPort';
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { mitgliedAendern, mitgliedAnlegen } from '@ui/ct/mitglieder';
 import { ctId } from '@shared/ct/ctId';
+import { istAktiveMitgliedschaft, wiederOffen } from '@shared/ct/gruppen';
 import {
   GruppenartFehler,
   listeHolen,
@@ -238,13 +239,13 @@ async function einstellungenSichern(
 async function leitungSichern(id: number, art: number, ich: number): Promise<void> {
   const rolle = await leiterRolle(art);
   const vorher = await ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`);
-  const leitung = (m: MitgliedRoh) =>
-    m.groupTypeRoleId === rolle && m.groupMemberStatus === 'active';
+  const leitung = (m: MitgliedRoh) => m.groupTypeRoleId === rolle && istAktiveMitgliedschaft(m);
   if (vorher.some(leitung)) return;
-  const da = vorher.some((m) => m.personId === ich);
+  const da = vorher.find((m) => m.personId === ich);
   await (da ? mitgliedAendern : mitgliedAnlegen)(id, ich, {
     groupTypeRoleId: rolle,
     groupMemberStatus: 'active',
+    ...wiederOffen(da),
   });
   const nachher = await ctAlleSeiten<MitgliedRoh>(`/groups/${id}/members`);
   if (!nachher.some((m) => m.personId === ich && leitung(m)))

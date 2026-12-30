@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { anfangsOffen, anordnen, sichtbarerBaum } from '@shared/organigramm/ansichten';
+import { anfangsOffen, anordnen, GEMEINDE, sichtbarerBaum } from '@shared/organigramm/ansichten';
 import type { Knoten } from '@shared/organigramm/gruppen';
 import { sichtFarbe, TAILWIND_500 } from '@shared/organigramm/farbe';
 import type { PersonenWahl } from '@shared/organigramm/personen';
@@ -538,5 +538,51 @@ describe('Platzhalter im Diagramm (O10-4)', () => {
     expect(onGruppe).not.toHaveBeenCalled();
     // Die echten Gruppen daneben bleiben so klickbar, wie „klickbar“ es sagt.
     expect(screen.getByRole('button', { name: 'Gottesdienst' })).toBeTruthy();
+  });
+});
+
+describe('Diagramm bei einer Suche (30.12.2026)', () => {
+  const treffer = (name: string, pfad: string) => ({
+    sicht: sichtbarerBaum(
+      [g(10, 'Gottesdienst', [g(8, name)])],
+      'ECG',
+      null,
+      new Set([GEMEINDE, '10']),
+    ),
+    suche: { treffer: new Set([pfad]) },
+  });
+  const bild = (s: ReturnType<typeof sicht>, suche?: { treffer: Set<string> }) => (
+    <Diagramm
+      art="oben"
+      sicht={s}
+      onGruppe={vi.fn()}
+      onUmklappen={vi.fn()}
+      farbe={FARBE}
+      suche={suche}
+    />
+  );
+  const eingepasst = (s: ReturnType<typeof sicht>) =>
+    alsText(anfang(anordnen('oben', s, breite), FLAECHE));
+
+  it('passt die Treffer neu ein – auch beim nächsten Suchwort', () => {
+    const { rerender } = render(bild(sicht()));
+    const eins = treffer('Predigt', '10/8');
+    rerender(bild(eins.sicht, eins.suche));
+    expect(blick()).toBe(eingepasst(eins.sicht));
+    expect(blick()).not.toBe(eingepasst(sicht()));
+    const zwei = treffer('Predigt und Lehre und noch viel mehr Text', '10/9');
+    rerender(bild(zwei.sicht, zwei.suche));
+    expect(blick()).toBe(eingepasst(zwei.sicht));
+  });
+
+  it('nach der Suche steht der Blick wieder dort, wo er vorher war', () => {
+    const { rerender } = render(bild(sicht()));
+    fireEvent.click(screen.getByRole('button', { name: 'Vergrößern' }));
+    const vorher = blick();
+    const eins = treffer('Predigt', '10/8');
+    rerender(bild(eins.sicht, eins.suche));
+    expect(blick()).not.toBe(vorher);
+    rerender(bild(sicht()));
+    expect(blick()).toBe(vorher);
   });
 });

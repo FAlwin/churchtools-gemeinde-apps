@@ -216,8 +216,8 @@ von einer Vertrauensperson ausgetragen wurde, kommt für dieselbe Veranstaltung 
 5. Die Erweiterung in zwei Tabs gleichzeitig öffnen: höchstens einmal die Meldung, niemand doppelt.
 6. Als Leitung der Veranstaltung (keine Vertrauensperson) **Vorbereiten** öffnen: Die Karte **Nachweise** zeigt die Art mit
    ihrem Namen (nicht „Nachweis-Art Nr. …“), sobald einmal eine Vertrauensperson oder ein Admin die Erweiterung geöffnet hat.
-7. Fehlt einer Vertrauensperson das Recht, die Anmeldungen zu sehen (vor dem ersten Öffnen durch einen Admin): unten der
-   Hinweis „Dir fehlt noch ein Recht zum Eintragen …“, eingetragen wird nichts.
+7. Fehlt einer Vertrauensperson das Recht, die Anmeldungen zu sehen: unten der Hinweis „Niemand wurde neu eingetragen …“ mit
+   der Bitte, jemanden mit „Berechtigungen verwalten“ zu fragen. Eingetragen wird nichts.
 8. Eine angemeldete Person **ohne E-Mail-Adresse** in ChurchTools: Sie wird nicht eingetragen (keine Mail, nicht in der
    Nachweis-Gruppe). Bekommt sie in ChurchTools eine Adresse, wird sie beim nächsten Öffnen eingetragen.
 
@@ -876,6 +876,30 @@ hochgeladene Formular.
 
 </details>
 
+### TF-ANM-28 · Anleitung: Formular von Hand hochladen
+
+**Das brauchst du:** Das Formular-Paket eines Releases, einen leeren Ordner mit eigener Subdomain auf einem Webspace, ein
+FTP-Programm und die Test-Instanz.
+
+**Das muss passieren:** Wer kein Skript kennt, bekommt das Formular allein mit der Anleitung zum Laufen.
+
+1. `docs/betrieb/ANMELDUNGEN.md`, „Zum ersten Mal hochladen“, Schritt 1 bis 6 genau so ausführen. Die Adresse im Browser öffnen: Es
+   erscheint nicht „Diese Anmeldeseite ist noch nicht eingerichtet“ und kein Server-Fehler.
+2. In den Anmeldungen unter **Einstellungen** die Adresse eintragen, bevor sie in ChurchTools erlaubt ist: Der Hinweis nennt den Weg
+   **System-Einstellungen → Integrationen → Cross-Origin Resource Sharing**.
+3. Den Weg in ChurchTools gehen, die Adresse mit „Hinzufügen“ eintragen, zurück in den Einstellungen neu prüfen lassen: beides mit ✓. Unter
+   **Einstellungen → Einrichtung** steht „ChurchTools lässt das Formular zu“ ebenfalls in Ordnung, vorher nannte die Zeile denselben Weg.
+4. Den Anmelde-Link einer freigegebenen Veranstaltung öffnen: Das Formular erscheint.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `docs/betrieb/ANMELDUNGEN.md`, `shared/anmeldung/erlaubteHerkunft.ts`, `anmeldungen/src/GemeindeFenster.tsx`, `anmeldungen/src/ErstEinrichten.tsx`, `anmeldungen/src/einrichtungDaten.ts`
+- **Automatisiert:** nur der Klickweg – `erlaubteHerkunft.test.ts` (Anleitung und App nennen denselben), `GemeindeFenster.test.tsx`
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
 ### TF-ANM-29 · Einrichtung: „Anmelden“, Einladung, offene Veranstaltungen
 
 **Das brauchst du:** Eine Instanz mit den eingerichteten Anmeldungen und der Erweiterung „Anmelden“ (**nie die Live-Instanz**), dein Konto mit
@@ -909,5 +933,60 @@ ohne Vorschau gesetzt, nichts entzogen, ein zweiter Durchlauf ändert nichts.
 - **Betrifft:** `shared/anmeldung/anmeldenSoll.ts`, `anmeldungen/src/anmeldenDaten.ts`, `anmeldungen/src/AnmeldenFrage.tsx`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/EinladungBereich.tsx`, `anmeldungen/src/Assistent.tsx`, `anmeldungen/src/Pruefung.tsx`
 - **Automatisiert:** ja für die Regeln – `anmeldenSoll.test.ts` (Wächter gegen die Tabelle der Anleitung, Vorschlag, Altersgruppe, offene Veranstaltungen), `einrichtungDaten.test.ts` (ganzer Lauf gegen das nachgespielte ChurchTools, zweiter Lauf, nicht installiert, nicht lesbar), `einladung.test.ts` (entzogenes Recht), `Assistent.test.tsx`, `EinladungBereich.test.tsx`, `Pruefung.test.tsx`
 - **Historie:** neu mit ER-6c (29.12.2026); gemessen ist nur lesend, wo ChurchTools das Recht „Anmelden sehen“ und die Altersgruppen nennt, der Lauf über die Oberfläche noch nicht
+
+</details>
+
+### TF-ANM-34 · Einrichtung: Rechte und Ablagen der Nachweise
+
+**Das brauchst du:** Eine Instanz mit mindestens zwei fertigen Nachweis-Arten (**nie die Live-Instanz**), dein Konto mit „Berechtigungen
+verwalten“, ein Konto als Vertrauensperson einer Art ohne dieses Recht. Dazu eine Rolle, die die Anmeldungen noch nicht sieht.
+
+**Das muss passieren:** Beim Öffnen ändert die Erweiterung an Rechten und Ablagen nichts mehr. Was fehlt, nennt die Prüfliste, und erst
+„Beheben …“ ergänzt es nach der Vorschau. Vorhandene Angaben und Rechte bleiben unberührt.
+
+1. **Einstellungen → Einrichtung:** Der Abschnitt „Nachweise“ steht da. Ist irgendwo noch etwas offen, zuerst mit **Beheben …** ergänzen,
+   bis nichts mehr zu beheben ist.
+2. In ChurchTools der Rolle „Leiter“ des Gruppentyps „Nachweis“ das Recht „Gruppenmitglieder entfernen“ nehmen. Die Anmeldungen und die Seite
+   „Nachweise“ öffnen: In ChurchTools fehlt das Recht weiterhin. Auf der Seite steht der Hinweis mit **Zur Einrichtung**.
+3. Darauf tippen: Die Prüfliste öffnet sich und nennt genau dieses Recht bei „Vertrauenspersonen aller Nachweise“.
+4. Als Vertrauensperson eine Person mit abgelaufenem Nachweis austragen: Die Meldung nennt das fehlende Recht und wen man fragt.
+5. **Beheben …** → Vorschau mit einer Zeile → einrichten. Danach ist alles in Ordnung, der Hinweis auf der Seite ist weg, und die
+   eingetragenen Personen und Angaben sind unverändert.
+6. In der Einrichtung bei „Wer arbeitet mit den Anmeldungen?“ die neue Rolle dazunehmen: Die Vorschau nennt für sie auch den „Nachweis-Stand“.
+   Nach dem Lauf sieht diese Rolle in ihren Veranstaltungen, ob ein Nachweis gültig ist, aber kein Ergebnis.
+7. In ChurchTools das Recht aus Schritt 2 **entziehen** (rot), neu prüfen: Die Prüfliste nennt es als entzogen, in ChurchTools bleibt es so.
+8. Eine neue Nachweis-Art anlegen: Danach ist sie in der Prüfliste ohne weiteren Schritt in Ordnung.
+9. Nur in einer Instanz ohne den Gruppentyp „Nachweis“: Der Abschnitt „Nachweise“ fehlt ganz.
+10. Mit einem Konto, das „Berechtigungen verwalten“ hat, aber die Ablagen der Nachweise nicht sieht: Dort steht „nicht prüfbar“, nichts wird
+    doppelt angelegt, und die übrige Einrichtung lässt sich abschließen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/nachweisSoll.ts`, `anmeldungen/src/nachweisDaten.ts`, `anmeldungen/src/einrichtungDaten.ts`, `anmeldungen/src/Pruefung.tsx`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisEintragen.ts`, `anmeldungen/src/NachweisSeite.tsx`
+- **Automatisiert:** ja für die Regeln – `nachweisSoll.test.ts` (Wächter gegen die Tabelle der Anleitung, Umfang je Rolle, zweiter Lauf, Art ohne Ablage, entzogen, unsichtbare Ablage), `einrichtungDaten.test.ts` (Lücken und ganzer Lauf gegen das nachgespielte ChurchTools, beide Richtungen „unsichtbar“, Reihenfolge), `nachweisEinsicht.test.ts` und `nachweisEintragen.test.ts` (Öffnen richtet nichts ein, Hinweise), `NachweisSeite.test.tsx`, `Pruefung.test.tsx`. Von Hand bleibt der Lauf im echten ChurchTools
+- **Historie:** neu mit ER-6d (30.12.2026); gemessen sind nur lesend die Schlüssel der Rechte
+
+</details>
+
+### TF-ANM-35 · Beendete Mitgliedschaften zählen nicht mehr mit
+
+**Das brauchst du:** Eine freigegebene Veranstaltung (**nie live**) mit einer Anmeldung aus zwei Personen und offenem Betrag, dazu eine Nachweis-Art
+mit zwei Vertrauenspersonen. Beendet wird in ChurchTools in der Gruppe (Enddatum heute) oder im Organigramm mit „Austragen“.
+
+**Das muss passieren:** Wer beendet ist, zählt nicht mehr als angemeldet, als Leitung oder als Vertrauensperson. Nichts verschwindet still.
+
+1. Die erste Person der Anmeldung beenden, die Veranstaltung neu öffnen: Sie steht bei den Absagen, der offene Betrag ist noch zu sehen, die
+   zweite Person hat weiter ihren Platz.
+2. Eine Vertrauensperson beenden, die Seite „Nachweise“ neu öffnen: Sie steht nicht mehr bei der Nachweis-Art.
+3. Dieselbe Person dort wieder als Vertrauensperson eintragen und speichern: Sie steht wieder da, in ChurchTools ist das Enddatum leer.
+4. Am nächsten Tag nachsehen, ob ChurchTools die Person aus Schritt 1 noch in der Gruppe nennt. Bitte notieren, das ist noch nicht gemessen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/ct/gruppen.ts`, `shared/anmeldung/liste.ts`, `shared/anmeldung/nachweisEintragen.ts`, `shared/anmeldung/zugangStatus.ts`, `anmeldungen/src/einrichten.ts`, `anmeldungen/src/nachweisArten.ts`, `anmeldungen/src/nachweisPersonen.ts`, `anmeldungen/src/einladung.ts`, `anmeldungen/src/ablaeufe.ts`
+- **Automatisiert:** ja – je Stelle ein Test in `gruppen.test.ts`, `liste.test.ts`, `nachweisEintragen.test.ts`, `zugang.test.ts`, `einrichten.test.ts`, `nachweisArten.test.ts`, `nachweisPersonen.test.ts`, `einladung.test.ts`, `ablaeufe.test.ts`. Von Hand bleibt, was ChurchTools am Tag nach dem Beenden liefert
+- **Historie:** neu am 30.12.2026
 
 </details>

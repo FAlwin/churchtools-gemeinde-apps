@@ -77,6 +77,8 @@ export interface PBereich {
 
 export interface Praesentation {
   bereiche: PBereich[];
+  /** Wie viele davon echte Bereiche sind – ein Kasten für eine unsichtbare Obergruppe (`verborgen`) ist keiner. */
+  echteBereiche: number;
   /** Gruppen direkt unter den Bereichen, zusammengezählt. */
   gruppen: number;
   /** Personen in allen Bereichen, jede einmal. */
@@ -151,6 +153,7 @@ export function praesentationAus(
   });
   return {
     bereiche,
+    echteBereiche: bereiche.filter((b) => !b.knoten.verborgen).length,
     gruppen: bereiche.reduce((n, b) => n + b.knoten.kinder.length, 0),
     personen: alle.size,
   };

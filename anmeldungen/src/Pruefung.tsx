@@ -2,7 +2,6 @@ import { Pruefliste, type PruefAbschnitt } from '@ui/einrichtung/Pruefliste';
 import { useLadenMitWarten } from '@ui/einrichtung/useLadenMitWarten';
 import {
   ANMELDUNGEN_ANLEITUNG,
-  EINRICHTUNG_KATEGORIEN,
   VORGABEN_PUNKT,
   abschnittVon,
   type Abschnitt,
@@ -54,6 +53,11 @@ const ABSCHNITTE: {
     text: 'Daran erkennt die Erweiterung Veranstaltungen mit Anmeldung.',
   },
   {
+    id: 'nachweise',
+    titel: 'Nachweise',
+    text: 'Zum Beispiel das Führungszeugnis. Geprüft werden alle Nachweis-Arten, die du sehen darfst.',
+  },
+  {
     id: 'formular',
     titel: 'Formular für Gäste',
     text: 'Das prüft die App nur. Einrichten musst du es selbst.',
@@ -77,7 +81,9 @@ export function Pruefung({ onAssistent }: { onAssistent: (schritt: number | null
     // sonst nach „alles fertig“ aus.
     ...(a.id === 'anmelden' && ohneAnmelden && { text: OHNE_ANMELDEN, leer: null }),
     ...(a.id === 'anmelden' && anmeldenNiemand && { text: `${a.text} ${NIEMAND_ANMELDEN}` }),
-  }));
+  }))
+    // Ohne den Gruppentyp „Nachweis“ nutzt die Gemeinde keine Nachweise – dann steht hier auch nichts davon.
+    .filter((a) => a.id !== 'nachweise' || a.befunde.length > 0);
   // „Beheben …“ geht gleich zur Vorschau – außer es fehlt eine Antwort: Wurde nie (fertig) eingerichtet, wer Zugriff bekommt;
   // fehlt eine Angabe für neue Personen, diese.
   const vorgabenFragen =
@@ -86,7 +92,7 @@ export function Pruefung({ onAssistent }: { onAssistent: (schritt: number | null
   return (
     <Pruefliste
       abschnitte={abschnitte}
-      ablagen={EINRICHTUNG_KATEGORIEN}
+      ablagen={daten.ablagen}
       onBeheben={() => onAssistent(beheben)}
       onNeu={neu}
     >

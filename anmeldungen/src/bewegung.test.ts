@@ -226,13 +226,13 @@ describe('absagenLassen', () => {
       }
       laden(roh);
       const wo = (id: number) =>
-        [f.betrag, f.aufschluesselung, f.bezahlt, f.bezahltAm, f.zahlart].map((k) => feld(id, k!));
+        [f.betrag, f.aufschluesselung, f.bezahlt, f.bezahltAm, f.zahlart].map((k) => feld(id, k));
       const vorher = [wo(JONAS), wo(LENA)];
       const plan = absagePlan(x, anmeldung(x), wer, HEUTE, wahl);
       const zurueck = await absagenLassen(165, x, plan);
       const bleibt = wer === LENA ? JONAS : LENA;
-      expect([feld(bleibt, f.betrag), feld(bleibt, f.bezahlt!)]).toEqual([betrag, bezahlt]);
-      expect(feld(bleibt, f.zahlart!)).toBe(bezahlt === '1' ? 'Bar' : null);
+      expect([feld(bleibt, f.betrag), feld(bleibt, f.bezahlt)]).toEqual([betrag, bezahlt]);
+      expect(feld(bleibt, f.zahlart)).toBe(bezahlt === '1' ? 'Bar' : null);
       await zurueck();
       const nachher = [wo(JONAS), wo(LENA)];
       const leer = (v: unknown) => (v === '0' || v === '' ? null : v);

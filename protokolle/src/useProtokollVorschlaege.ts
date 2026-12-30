@@ -34,11 +34,15 @@ import { vertagtSchreiben, vorschlagSchreiben } from './vorschlaegeSchreiben';
 interface Eingefuegt {
   neu: number;
   vorVerschiedenes: boolean;
-  /** So viele vertagte Punkte kamen ohne Notizen – die gibt es nicht mehr. */
-  ohneNotizen: number;
-  /** Titel, deren Notizen sich nicht lesen ließen; sie sind noch nicht im Protokoll. */
-  fehlt: string[];
+  /** Titel der vertagten Punkte, die ohne Notizen kamen – die gibt es nicht mehr. */
+  ohneNotizen: string[];
+  /** Vorschläge, deren Notizen sich nicht lesen ließen; sie sind noch nicht im Protokoll. */
+  fehlt: Vorschlag[];
 }
+
+const titelListe = (titel: readonly string[]) => titel.map((t) => `„${t}“`).join(', ');
+const keineNotizen = (titel: readonly string[]) =>
+  `Die Notizen zu ${titelListe(titel)} gibt es nicht mehr.`;
 
 /**
  * **Vorschläge beim Schreiben eines Protokolls** (S5-4) – Liste, Einfügen ins Protokoll und was dabei gemeldet wird.
@@ -119,7 +123,7 @@ export function useProtokollVorschlaege({
 
   const einfuegen = useCallback(
     async (liste: readonly Vorschlag[]): Promise<Eingefuegt> => {
-      const nichts: Eingefuegt = { neu: 0, vorVerschiedenes: false, ohneNotizen: 0, fehlt: [] };
+      const nichts: Eingefuegt = { neu: 0, vorVerschiedenes: false, ohneNotizen: [], fehlt: [] };
       const g = editor.current;
       const st = steuerung.current;
       if (!g || !st || !mOrt || !liste.length) return nichts;
@@ -159,7 +163,7 @@ export function useProtokollVorschlaege({
       }
       const rein = liste.filter((v) => !fehlt.includes(v));
       let neu = 0;
-      let ohneNotizen = 0;
+      const ohneNotizen: string[] = [];
       const vorVerschiedenes = einfuegeStelle(g.dokument()) !== null;
       for (const v of rein) {
         if (schonImDokument(g.dokument(), v)) continue;
@@ -171,7 +175,7 @@ export function useProtokollVorschlaege({
           einfuegeStelle(g.dokument()),
         );
         neu++;
-        if (vertagt && !quelle) ohneNotizen++;
+        if (vertagt && !quelle) ohneNotizen.push(v.titel);
       }
       if (neu) st.geaendert();
       // Auch ohne Neues: Steht der Punkt schon drin, aber noch nicht gespeichert, wird erst gespeichert.
@@ -188,7 +192,7 @@ export function useProtokollVorschlaege({
               imProtokoll(x, protokoll, ichV, new Date().toISOString()),
             ),
           );
-      return { neu, vorVerschiedenes, ohneNotizen, fehlt: fehlt.map((v) => v.titel) };
+      return { neu, vorVerschiedenes, ohneNotizen, fehlt };
     },
     [mOrt, modul, kategorie, protokoll, ichV, vorschlagNeu, editor, steuerung],
   );
@@ -207,20 +211,18 @@ export function useProtokollVorschlaege({
       );
       reihe.current = lauf;
       return lauf.then((r) => {
-        if (r.ohneNotizen)
-          setVorschlagHinweis(
-            r.ohneNotizen === 1
-              ? 'Die Notizen gibt es nicht mehr.'
-              : `Zu ${r.ohneNotizen} Punkten gibt es die Notizen nicht mehr.`,
-          );
-        if (r.fehlt.length)
+        if (r.ohneNotizen.length) setVorschlagHinweis(keineNotizen(r.ohneNotizen));
+        if (r.fehlt.length) {
+          // Von selbst noch einmal kommt nur, was beim Öffnen eingefügt wird – sonst muss man wieder „Übernehmen“.
+          const vonSelbst = r.fehlt.every((v) => direkt || v.stand === 'angenommen');
           setVorschlagFehler(
-            `Die Notizen zu ${r.fehlt.map((t) => `„${t}“`).join(', ')} konnten nicht gelesen werden – der Punkt ist noch nicht im Protokoll. Beim nächsten Öffnen wird es noch einmal versucht.`,
+            `Die Notizen zu ${titelListe(r.fehlt.map((v) => v.titel))} konnten nicht gelesen werden – der Punkt ist noch nicht im Protokoll. ${vonSelbst ? 'Beim nächsten Öffnen wird es noch einmal versucht.' : 'Bitte gleich noch einmal übernehmen.'}`,
           );
+        }
         return r;
       });
     },
-    [einfuegen],
+    [einfuegen, direkt],
   );
 
   // Beim Öffnen: angenommene Vorschläge dieser Sitzung – und bei „Direkt eintragen“ auch die offenen – einfügen. Nur,
@@ -243,7 +245,7 @@ export function useProtokollVorschlaege({
       (r) => {
         if (r.neu)
           setVorschlagHinweis(
-            `${r.neu === 1 ? 'Ein Vorschlag wurde' : `${r.neu} Vorschläge wurden`} als Punkt ${r.vorVerschiedenes ? 'vor „Verschiedenes“' : 'am Ende'} eingefügt.${r.ohneNotizen ? ' Die Notizen dazu gibt es nicht mehr.' : ''}`,
+            `${r.neu === 1 ? 'Ein Vorschlag wurde' : `${r.neu} Vorschläge wurden`} als Punkt ${r.vorVerschiedenes ? 'vor „Verschiedenes“' : 'am Ende'} eingefügt.${r.ohneNotizen.length ? ` ${keineNotizen(r.ohneNotizen)}` : ''}`,
           );
       },
       (e: unknown) => setVorschlagFehler(`Vorschläge: ${fehlerMeldung(e).text}`),

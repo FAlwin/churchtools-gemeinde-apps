@@ -155,7 +155,9 @@ describe('Vertagte Punkte übernehmen', () => {
     await act(() => h.result.current.insProtokoll(v));
     expect(ids().filter((i) => i.includes('-notiz-'))).toEqual([]);
     expect(ids()).toContain(`vorschlag-${v[1].id}-text`);
-    expect(h.result.current.vorschlagHinweis).toBe('Zu 2 Punkten gibt es die Notizen nicht mehr.');
+    expect(h.result.current.vorschlagHinweis).toBe(
+      'Die Notizen zu „Bau“, „Fort“ gibt es nicht mehr.',
+    );
     expect(v.map(stand)).toEqual(['imProtokoll', 'imProtokoll']);
   });
 
@@ -175,6 +177,17 @@ describe('Vertagte Punkte übernehmen', () => {
     expect(ids()).toContain(`vorschlag-${gut.id}`);
     expect([stand(kaputt), stand(gut)]).toEqual(['angenommen', 'imProtokoll']);
     expect(h.result.current.vorschlagFehler).toContain('„Bau“');
+    expect(h.result.current.vorschlagFehler).toContain('Beim nächsten Öffnen');
+  });
+
+  it('ein offener, von Hand übernommener kommt nicht von selbst wieder – das sagt die Meldung', async () => {
+    const offener = vertagt('p1', 'Bau');
+    ablegen(offener);
+    lesen.mockRejectedValue(new Error('Netz weg'));
+    const h = hook();
+    await act(() => h.result.current.insProtokoll([offener]));
+    expect(h.result.current.vorschlagFehler).toContain('Bitte gleich noch einmal übernehmen.');
+    expect(stand(offener)).toBe('offen');
   });
 
   it('verliert das Fenster beim Lesen die Sperre, wird nichts eingefügt', async () => {

@@ -1524,8 +1524,7 @@ nirgends doppelt.
 1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Saal streichen“ steht das graue Etikett **vertagt**, bei den
    anderen Punkten nicht.
 2. **Teilen / PDF** dort: Hinter den beiden Titeln steht dezent **(vertagt)**, nicht fett.
-3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom
-   9. September“ (bei „Saal streichen“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
+3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom 9. September“ (bei „Saal streichen“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
    Sitzung kommen beim Übernehmen mit.“, die Knöpfe **Übernehmen · Nächstes Mal · Streichen**.
 4. **Übernehmen** bei „Saal streichen“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
    beide Aufzählungspunkte, eine leere Zeile. Bei „Technik“ steht der Beschluss als „Beschluss vom 9. September: …“ (kein

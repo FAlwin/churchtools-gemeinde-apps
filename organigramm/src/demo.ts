@@ -2,7 +2,7 @@
  * **Nur zum Entwickeln** (`npm run dev -w organigramm`, dann `…/ccm/organigramm/?demo`): spielt die
  * ChurchTools-Antworten nach, in der Form, die gemessen wurde (Live 19.10.2026, Test-Instanz 22.10.2026),
  * damit die Seite ohne Instanz zu sehen ist. `?demo=mitglied` zeigt jemanden ohne Gruppen-Admin-Recht (zwei
- * Gruppen ohne Leserecht), `?demo=wackel` eine Gruppe, deren Mitglieder vorübergehend nicht laden, `?demo=fehler`
+ * Gruppen ohne Leserecht), `?demo=leitung` die Leitung einer Kindergruppe („Meine Gruppe“), `?demo=wackel` eine Gruppe, deren Mitglieder vorübergehend nicht laden, `?demo=fehler`
  * den Fehlerfall beim Start, `?demo=konflikt` einen gleichzeitigen Plan-Schreiber (O7), `?demo=neu` den Gruppenwechsel „noch
  * nicht eingerichtet“ (Fenster „Einrichten“, O9-5c-2) und `?demo=fremd` eine Stufe mit fremder Regel (Stopp im Fenster).
  * Seit O9-5d spielen Einrichten, Stufen ändern, Wechseltage nachtragen und Rechte setzen **nur im Speicher der Demo**
@@ -777,7 +777,7 @@ const ROLLEN_BASIS: Record<string, unknown>[] = [
 ];
 
 function daten(fall: string): Record<string, unknown> {
-  const admin = fall !== 'mitglied';
+  const admin = fall !== 'mitglied' && fall !== 'leitung';
   return {
     '/api/whoami': { data: { id: 1, firstName: 'Alex' } },
     '/api/persons/1/groups': {
@@ -787,6 +787,15 @@ function daten(fall: string): Record<string, unknown> {
           groupTypeRoleId: 16,
           groupMemberStatus: 'active',
         },
+        ...(fall === 'leitung'
+          ? [
+              {
+                group: { title: 'Fische', domainIdentifier: '302' },
+                groupTypeRoleId: 42,
+                groupMemberStatus: 'active',
+              },
+            ]
+          : []),
       ],
     },
     '/api/services': {

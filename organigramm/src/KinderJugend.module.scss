@@ -85,6 +85,43 @@
   background: var(--blue-soft);
 }
 
+// Am Handy EINE Karte mit drei Zeilen statt drei Karten untereinander – die Kinder stehen sonst erst nach dem Scrollen da.
+@media (max-width: 600px) {
+  .jahr {
+    @include m.card-list;
+    grid-template-columns: 1fr;
+    gap: 0;
+
+    > div {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      column-gap: 12px;
+      align-items: baseline;
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    > div + div {
+      border-top: 1px solid var(--border);
+    }
+
+    b {
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    span {
+      font-size: 14px;
+    }
+
+    small {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
 .hinweis {
   display: flex;
   gap: 8px;

@@ -971,6 +971,33 @@ mit Platz an.
 
 </details>
 
+### TF-ANM-31 · Baukasten: warum sich eine Frage nicht weiter verschieben lässt
+
+**Das brauchst du:** Eine Veranstaltung mit „Weitere Personen“ und eine mit „Kinder anmelden“, jeweils mit „Bemerkungen“ und
+„Geburtsdatum“ im Formular. Am besten einmal am Rechner und einmal am Handy.
+
+**Das muss passieren:** An der Grenze der Fragen je Person sagt der graue Pfeil, warum es nicht weitergeht.
+
+1. Im Formular-Baukasten die oberste Frage je Person antippen (bei „Weitere Personen“ zum Beispiel „Geburtsdatum“), dann den grauen Pfeil
+   nach oben. Oben steht „Nicht hier: …“ mit dem Grund. Verschoben und gespeichert wird nichts.
+2. Weit nach unten scrollen und Schritt 1 wiederholen: Die Meldung ist trotzdem zu sehen.
+3. Nennt die Meldung einen Ausweg („Du kannst stattdessen …“), ihn ausprobieren: Die genannte Frage antippen und mit dem Pfeil auf die
+   andere Seite setzen. Danach „Rückgängig“.
+4. Die letzte Frage je Person antippen, Pfeil nach unten: Auch hier steht der Grund.
+5. Am Preis direkt unter dem Kasten den Pfeil nach oben antippen: Der Preis bleibt unter den Personen, der Grund steht oben.
+6. Eine andere Frage antippen: Die Meldung verschwindet.
+7. Das ⓘ am Kasten antippen: Der Text sagt, warum die Fragen zusammenbleiben.
+8. Bei „Kinder anmelden“ die Schritte 1 und 4 wiederholen: Der Satz spricht von „jedes Kind“.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `anmeldungen/src/baukastenReihe.ts`, `anmeldungen/src/Baukasten.tsx`, `anmeldungen/src/FeldWerkzeug.tsx`, `anmeldungen/src/hinweise.ts`
+- **Automatisiert:** ja für die Regeln – `baukastenReihe.test.ts`, `Baukasten.test.tsx`; im Browser mit der Demo durchgeklickt („Weitere Personen“ am Rechner und in 375 px, „Kinder anmelden“ in 375 px)
+- **Historie:** neu am 29.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
 ### TF-ANM-33 · Mails mit der E-Mail-Vorlage der Gemeinde
 
 **Das brauchst du:** Die Test-Instanz, eine freigegebene Veranstaltung mit eingerichteten Mails und Warteliste, zwei Vorlagen der Gemeinde

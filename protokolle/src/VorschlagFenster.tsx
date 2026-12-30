@@ -9,6 +9,7 @@ import {
   neuerVorschlag,
   TITEL_MAX,
   VORGEMERKT,
+  vertagtVon,
   zielVon,
   type Vorschlag,
   type Vorschlagend,
@@ -358,7 +359,7 @@ export function VorschlagAblehnen({
   onAblehnen,
   onClose,
 }: {
-  vorschlag: Pick<Vorschlag, 'titel' | 'name'>;
+  vorschlag: Pick<Vorschlag, 'titel' | 'name'> & { vertagt?: Vorschlag['vertagt'] };
   sieht?: string;
   onAblehnen: (grund: string) => Promise<void>;
   onClose: () => void;
@@ -377,14 +378,16 @@ export function VorschlagAblehnen({
     }
   };
   const vorname = vorschlag.name.split(' ')[0];
+  // Einen vertagten Punkt lehnt man nicht ab, man streicht ihn.
+  const streichen = !!vertagtVon(vorschlag);
   return (
     <Sheet
-      title="Vorschlag ablehnen"
+      title={streichen ? 'Punkt streichen' : 'Vorschlag ablehnen'}
       onClose={onClose}
       beschaeftigt={laeuft}
       knoepfe={
         <FensterKnopf disabled={laeuft} art="gefahr" onClick={() => void ablehnen()}>
-          {laeuft ? 'Wird gespeichert …' : 'Ablehnen'}
+          {laeuft ? 'Wird gespeichert …' : streichen ? 'Streichen' : 'Ablehnen'}
         </FensterKnopf>
       }
     >

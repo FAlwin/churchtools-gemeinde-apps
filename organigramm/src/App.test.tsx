@@ -10,12 +10,7 @@ import { diensteAus } from '@shared/ct/dienste';
 import { App } from './App';
 import { ladeStart, type Start } from './start';
 import { ladeAktivStatus } from './struktur';
-import {
-  fehlendeNachladen,
-  gruppenNachladen,
-  ladeMitglieder,
-  type MitgliederDaten,
-} from './ladeMitglieder';
+import { ladeMitglieder, type MitgliederDaten } from './ladeMitglieder';
 import { ladeEinsaetze } from './ladeEinsaetze';
 import { ladePlan } from './plan';
 import { ladeSichtbarkeit, speichereSichtbarkeit } from './sichtbarkeitSpeicher';
@@ -49,11 +44,9 @@ import {
 } from './spitzenAuswahl.testutil';
 
 vi.mock('./start', () => ({ ladeStart: vi.fn() }));
-vi.mock('./ladeMitglieder', () => ({
+vi.mock('./ladeMitglieder', async (original) => ({
+  ...(await original<typeof import('./ladeMitglieder')>()),
   ladeMitglieder: vi.fn(),
-  fehlendeNachladen: vi.fn(),
-  neueGruppenNachladen: vi.fn((d: unknown) => Promise.resolve(d)),
-  gruppenNachladen: vi.fn((d: unknown) => Promise.resolve(d)),
 }));
 // Ein nachgebautes ChurchTools für Mitgliedschaften (O6): je Person Rolle/Status/Ende – und die Rechte je Gruppe.
 const cm = vi.hoisted(() => {
@@ -92,6 +85,7 @@ const cm = vi.hoisted(() => {
         });
         return Promise.resolve();
       },
+      schonDabei: () => new Error('schon dabei'),
       entfernen: (_g: number, p: number) => {
         log.push(`entfernen ${p}`);
         m.delete(p);
@@ -207,7 +201,6 @@ const laden = vi.mocked(ladeStart);
 const sichtbarkeitLaden = vi.mocked(ladeSichtbarkeit);
 const sichtbarkeitSpeichern = vi.mocked(speichereSichtbarkeit);
 const mitgliederLaden = vi.mocked(ladeMitglieder);
-const nachladen = vi.mocked(fehlendeNachladen);
 const einsaetzeLaden = vi.mocked(ladeEinsaetze);
 
 const g = (id: number, name: string, typId = 2, farbe: string | null = null): OrgGruppe => ({
@@ -443,13 +436,13 @@ describe('App des Organigramms (O2)', () => {
   });
 
   it('vorübergehender Fehler bei einer Gruppe → dort gesagt und „Erneut versuchen“ lädt nur nach', async () => {
-    nachladen.mockResolvedValue(MITGLIEDER);
     render(<App />);
     // Café ist ein Bereich: sein Kopf sagt es selbst (nicht nur der Hinweis oben)
     const cafe = within(await screen.findByRole('region', { name: 'Café' }));
     expect(cafe.getByText('Mitglieder gerade nicht ladbar')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
-    expect(nachladen).toHaveBeenCalledWith(MITGLIEDER);
+    expect(mitgliederLaden).toHaveBeenCalledTimes(2);
+    expect(mitgliederLaden).toHaveBeenLastCalledWith([47]);
     expect(laden).toHaveBeenCalledTimes(1);
   });
 
@@ -1359,6 +1352,25 @@ describe('O5: Gruppen umhängen und anlegen', () => {
     // Die Seite steht noch (kein Fehler für alles), und Rückgängig ist da
     expect(knopf('Rückgängig')).toBeTruthy();
   });
+
+  it('Untergruppe angelegt, während die Mitglieder noch laden: Ihre Mitglieder werden danach geholt', async () => {
+    let fertig: (d: MitgliederDaten) => void = () => {};
+    mitgliederLaden.mockReturnValueOnce(new Promise((r) => (fertig = r)));
+    const mitNeuer = start({ gruppen: [...GRUPPEN, g(300, 'Kamera')] });
+    laden.mockResolvedValueOnce(start()).mockResolvedValue(mitNeuer);
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(zeile('Technik'));
+    fireEvent.click(knopf('＋ Untergruppe anlegen'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Kamera' },
+    });
+    fireEvent.click(knopf('Anlegen'));
+    await screen.findByText('„Kamera“ ist angelegt.');
+    expect(mitgliederLaden).toHaveBeenCalledTimes(1);
+    act(() => fertig(MITGLIEDER));
+    await vi.waitFor(() => expect(mitgliederLaden).toHaveBeenLastCalledWith([300]));
+  });
 });
 
 describe('O6: Leitung und Mitglieder', () => {
@@ -1387,6 +1399,56 @@ describe('O6: Leitung und Mitglieder', () => {
     expect(knopf('Rolle von Carl Clau')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Carl Clau austragen' })).toBeNull();
     expect(vi.mocked(ladeGruppenRechte)).toHaveBeenCalledWith(7);
+  });
+
+  it('eine langsame Antwort von „Erneut versuchen“ stellt nicht die alte Liste wieder her', async () => {
+    cm.m.set(3, { rolleId: 15, status: 'active', ende: null });
+    await technikOeffnen();
+    // „Erneut versuchen“ (Café) läuft noch …
+    let spaet: (d: MitgliederDaten) => void = () => {};
+    mitgliederLaden.mockReturnValueOnce(new Promise((r) => (spaet = r)));
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen', hidden: true }));
+    // … währenddessen wird Carl aus Technik ausgetragen, ChurchTools liefert die Gruppe ohne ihn.
+    const je = new Map(MITGLIEDER.je);
+    const technik = je.get(7)!;
+    if (technik.art !== 'sichtbar') throw new Error('Testdaten');
+    mitgliederLaden.mockResolvedValueOnce({
+      je: new Map([
+        [7, { ...technik, mitglieder: technik.mitglieder.filter((m) => m.personId !== 3) }],
+      ]),
+      personen: new Map(),
+    });
+    fireEvent.click(knopf('Carl Clau austragen'));
+    fireEvent.click(knopf('Austragen'));
+    await screen.findByRole('button', { name: 'Rückgängig' });
+    expect(screen.queryByRole('button', { name: 'Rolle von Carl Clau' })).toBeNull();
+    await act(async () => {
+      spaet({ je: new Map([[47, { art: 'verborgen' }]]), personen: new Map() });
+      await Promise.resolve();
+    });
+    // Die übrigen stehen noch da, nur Carl nicht.
+    expect(knopf('Rolle von Alwin Friesen')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Rolle von Carl Clau' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen', hidden: true })).toBeNull();
+  });
+
+  it('nicht bekannte Rolle: das Feld zeigt sie als „(jetzt)“ statt der ersten der Liste', async () => {
+    const je = new Map(MITGLIEDER.je);
+    const technik = je.get(7)!;
+    if (technik.art !== 'sichtbar') throw new Error('Testdaten');
+    je.set(7, {
+      ...technik,
+      mitglieder: technik.mitglieder.map((m) => (m.personId === 3 ? { ...m, rolleId: 999 } : m)),
+    });
+    mitgliederLaden.mockResolvedValue({ ...MITGLIEDER, je });
+    await technikOeffnen();
+    fireEvent.click(knopf('Rolle von Carl Clau'));
+    const feld = screen.getByRole<HTMLSelectElement>('combobox', { name: 'Rolle' });
+    expect(feld.selectedOptions[0].textContent).toBe('unbekannte Rolle (jetzt)');
+    expect(feld.selectedOptions[0].disabled).toBe(true);
+    expect((knopf('Ändern') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(feld, { target: { value: '16' } });
+    expect((knopf('Ändern') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('nur Mitglied: keine Knöpfe; Rechte nicht ladbar → Hinweis, Knöpfe bleiben zu', async () => {
@@ -1449,7 +1511,7 @@ describe('O6: Leitung und Mitglieder', () => {
     ).toBeTruthy();
     expect(cm.m.get(5)).toEqual({ rolleId: 15, status: 'active', ende: null });
     // nur DIESE Gruppe neu laden, nicht alle
-    expect(vi.mocked(gruppenNachladen)).toHaveBeenLastCalledWith(expect.anything(), [7]);
+    expect(mitgliederLaden).toHaveBeenLastCalledWith([7]);
     fireEvent.click(knopf('Rückgängig'));
     await screen.findByText('Rückgängig gemacht.');
     expect(cm.log.at(-1)).toBe('entfernen 5');

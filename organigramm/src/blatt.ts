@@ -103,6 +103,9 @@ export const EINRUECKEN = 7;
 export const PERSON_ZEILE = 4.4;
 export const ROLLE_GROESSE = 2.469; // 7 pt
 export const PERSON_GROESSE = 2.999; // 8,5 pt
+/** Name einer Gruppe – die Spitze etwas größer (mm). */
+export const NAME_GROESSE = 3.528; // 10 pt
+export const SPITZE_GROESSE = 4.233; // 12 pt
 /** Zwischen Rolle und Namen (mm). */
 const ROLLE_ABSTAND = 1.5;
 
@@ -143,6 +146,24 @@ export const namenX = (f: { x: number }, tiefe: number) =>
  * vor den Untergruppen.
  */
 export const personenX = (f: { x: number }, tiefe: number) => namenX(f, tiefe) + KACHEL_PLATZ_MM;
+
+/**
+ * Der Name einer Gruppe, wie er in die Zeile passt: Tief eingerückt lief ein langer Name über den Blattrand hinaus und war im
+ * Druck abgeschnitten (30.12.2026). Gemessen in der Schrift, in der er gezeichnet wird. `x` = wo der Name beginnt. Der
+ * Platzhalter (O10-4) wird wie im Diagramm nie gekürzt – sein Name ist der Hinweis.
+ */
+export const listenName = (
+  k: SichtKnoten,
+  f: { x: number; breite: number },
+  x: number,
+  fett: boolean,
+  mass: ListenMass,
+): string =>
+  k.verborgen
+    ? k.name
+    : kuerzenAuf(k.name, f.x + f.breite - x, (t) =>
+        mass(t, fett, k.ebene === 0 ? SPITZE_GROESSE : NAME_GROESSE),
+      );
 
 const zeilenHoehe = (z: ListenZeile) => (z.art === 'gruppe' ? ZEILE : PERSON_ZEILE);
 

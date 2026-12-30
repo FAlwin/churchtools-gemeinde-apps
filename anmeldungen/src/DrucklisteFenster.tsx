@@ -7,6 +7,7 @@ import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { Schalter } from '@ui/bedienung/Schalter';
 import { listenPdf } from '@ui/teilen/listenPdf';
 import { downloadPdf, sharePdf } from '@ui/teilen/sharePdf';
+import { downloadExcel, shareExcel } from '@ui/teilen/excel';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { listenZahlen, type ListenAnmeldung } from '@shared/anmeldung/liste';
 import {
@@ -20,6 +21,7 @@ import {
   type ListenArt,
   type DruckWahl,
 } from '@shared/anmeldung/druckliste';
+import { druckExcel } from '@shared/anmeldung/excelListe';
 import { aendereEinstellungen } from './einrichten';
 import { SpaltenHaken } from './SpaltenHaken';
 import { spaltenInGruppen } from './spaltenGruppen';
@@ -40,8 +42,8 @@ export interface DruckAnsicht {
 type Auswahl = ListenArt | 'frei' | `ansicht:${string}`;
 
 /**
- * **Druckliste** (A8, Entwurf `a8-druckliste-v1`, abgenommen 23.10.2026) – Listen als PDF, auf Wunsch mit Warteliste;
- * Vorschau und PDF kommen aus derselben Tabelle (`druckTabelle`). Vorn stehen die Listen, die zum Formular passen,
+ * **Druckliste** (A8, Entwurf `a8-druckliste-v1`, abgenommen 23.10.2026) – Listen als PDF oder Excel-Datei (H2), auf
+ * Wunsch mit Warteliste; Vorschau, PDF und Excel kommen aus derselben Tabelle (`druckTabelle`). Vorn stehen die Listen, die zum Formular passen,
  * „＋ weitere“ öffnet den Rest (A8-2). Bei den Teilnehmern: Spalten aus den Fragen und Sortierung – die Wahl merkt sich
  * die Veranstaltung, gespeichert beim Teilen/Herunterladen, wenn sie sich geändert hat und man sie ändern darf.
  *
@@ -112,6 +114,7 @@ export function DrucklisteFenster({
   const zaehlen = kannZaehlen && (zaehlenWahl ?? true);
   const [merkFehler, setMerkFehler] = useState<string | null>(null);
   const [geladen, setGeladen] = useState(false);
+  const [format, setFormat] = useState<'pdf' | 'excel'>('pdf');
 
   const spalten = teilnehmerSpalten(e);
   const tabelle = useMemo(
@@ -129,11 +132,12 @@ export function DrucklisteFenster({
     [titel, stand, tabelle, listenTitel],
   ).stand;
   const pdf = gebaut.art === 'fertig' ? gebaut.daten : null;
-  const fehler = gebaut.art === 'fehler' ? gebaut.fehler.text : null;
-  // „Heruntergeladen“ gilt nur für das PDF, das heruntergeladen wurde.
+  const excel = format === 'excel';
+  const fehler = gebaut.art === 'fehler' && !excel ? gebaut.fehler.text : null;
+  // „Heruntergeladen“ gilt nur für die Datei, die heruntergeladen wurde.
   useEffect(() => {
     setGeladen(false);
-  }, [titel, stand, tabelle, listenTitel]);
+  }, [titel, stand, tabelle, listenTitel, format]);
 
   /** Spalten ändern: Wer Haken setzt, stellt frei zusammen – die Wahl springt auf „Frei zusammenstellen“. */
   const spaltenSetzen = (neu: (w: DruckWahl) => string[]) => {
@@ -168,6 +172,9 @@ export function DrucklisteFenster({
   }
 
   const datei = druckDateiname(veranstaltung, listenTitel);
+  // Die Excel-Datei ist sofort fertig, sie entsteht erst beim Tippen – das PDF muss vorher da sein (siehe oben).
+  const blatt = () => druckExcel(e, tabelle, { liste: listenTitel, titel, stand });
+  const bereit = excel || !!pdf;
   const sichtbar = angebot.filter((l) => l.passt || alleZeigen || l.art === auswahl);
   const listenKnopf = (id: Auswahl, text: string, eigene = false) => (
     <button
@@ -194,10 +201,10 @@ export function DrucklisteFenster({
         <>
           <FensterKnopf
             art="hell"
-            disabled={!pdf}
+            disabled={!bereit}
             onClick={() => {
-              if (!pdf) return;
-              downloadPdf(pdf, datei);
+              if (excel) downloadExcel(blatt(), datei);
+              else if (pdf) downloadPdf(pdf, datei);
               setGeladen(true);
               merken();
             }}
@@ -205,14 +212,14 @@ export function DrucklisteFenster({
             Herunterladen
           </FensterKnopf>
           <FensterKnopf
-            disabled={!pdf}
+            disabled={!bereit}
             onClick={() => {
-              if (!pdf) return;
-              void sharePdf(pdf, datei);
+              if (excel) void shareExcel(blatt(), datei);
+              else if (pdf) void sharePdf(pdf, datei);
               merken();
             }}
           >
-            {pdf ? 'Teilen …' : 'PDF wird erstellt …'}
+            {bereit ? 'Teilen …' : 'PDF wird erstellt …'}
           </FensterKnopf>
         </>
       }
@@ -245,6 +252,18 @@ export function DrucklisteFenster({
       </section>
       <section className={a.teil}>
         <h3>Einstellungen</h3>
+        <div className={d.zeile}>
+          <span>Datei</span>
+          <Segment
+            value={format}
+            options={[
+              { value: 'pdf', label: 'PDF' },
+              { value: 'excel', label: 'Excel' },
+            ]}
+            onChange={setFormat}
+            ariaLabel="Datei"
+          />
+        </div>
         {wartend > 0 && (
           <div className={d.zeile}>
             <span>Wer</span>
@@ -355,15 +374,16 @@ export function DrucklisteFenster({
           <div className={d.fuss}>
             <span>{stand}</span>
             <span>
-              {pdf
+              {pdf && !excel
                 ? `${pdf.getNumberOfPages()} ${pdf.getNumberOfPages() === 1 ? 'Seite' : 'Seiten'}`
                 : ''}
             </span>
           </div>
         </div>
         <p className={a.leise}>
-          Das PDF verlässt ChurchTools – nur drucken, was gebraucht wird, und nach der Veranstaltung
-          wegwerfen.
+          {excel
+            ? 'Die Datei verlässt ChurchTools – nur weitergeben, was gebraucht wird, und nach der Veranstaltung löschen.'
+            : 'Das PDF verlässt ChurchTools – nur drucken, was gebraucht wird, und nach der Veranstaltung wegwerfen.'}
         </p>
       </section>
       {(fehler || merkFehler) && (

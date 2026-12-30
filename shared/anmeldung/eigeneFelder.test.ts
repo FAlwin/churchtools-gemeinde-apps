@@ -304,8 +304,8 @@ describe('Druckliste', () => {
     const t = teilnehmerTabelle(x, liste(x), wahl, false, true);
     expect(t.kopf).toEqual(['Name', 'Stamm', 'Impfung am']);
     expect(t.zeilen).toEqual([
-      { zellen: ['Beispiel, Jonas', 'Füchse', '10.02.2026'] },
-      { zellen: ['Beispiel, Lena', 'Adler', '30.11.2025'] },
+      { zellen: ['Beispiel, Jonas', 'Füchse', '10.02.2026'], tage: [null, null, '2026-02-10'] },
+      { zellen: ['Beispiel, Lena', 'Adler', '30.11.2025'], tage: [null, null, '2025-11-30'] },
     ]);
     expect(t.zaehlung).toEqual([{ titel: 'Stamm', zahlen: ['Adler: 1', 'Füchse: 1'] }]);
     expect(zaehlbareFragen(x, wahl.spalten).map((f) => f.frage)).toEqual(['Stamm']);

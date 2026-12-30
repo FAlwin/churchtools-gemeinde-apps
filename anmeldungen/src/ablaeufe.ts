@@ -30,7 +30,6 @@
 import { ApiError, NichtUebernommen } from '@ui/ct/fehler';
 import { hatMitgliedStatus } from '@shared/ct/gruppen';
 import { gemeindeZeitzone, heuteImKalender } from '@shared/ct/zeit';
-import { tagPunkt } from '@shared/ct/datum';
 import { ctAlleSeiten, ctAnfrage, ctBasis, ctDaten } from '@ui/ct/verbindung';
 import type { AnmeldeOrt } from '@shared/anmeldung/oeffentlich';
 import {
@@ -62,6 +61,7 @@ import {
   type ZweiteWann,
 } from '@shared/anmeldung/ablaeufe';
 import { loeschDatum } from '@shared/anmeldung/termin';
+import { vorlagenAus, type VorlagenHinweis } from '@shared/anmeldung/mailVorlage';
 import {
   STATUS,
   anmeldungenIn,
@@ -72,7 +72,11 @@ import {
   type MitgliedRoh,
 } from './einrichten';
 import { ctFelderLesen } from './formularFelder';
+import { LoeschdatumVorbei } from './loeschdatumVorbei';
+import { vorlageFuerMails } from './mailVorlage';
 import { platzhalterLaden } from './rundmail';
+
+export { LoeschdatumVorbei };
 
 const json = (body: unknown) => JSON.stringify(body);
 
@@ -88,6 +92,7 @@ interface SchrittRoh {
     sender?: { title?: string } | null;
     untilDate?: string;
     duration?: { numDays?: number } | null;
+    templateId?: number | null;
   } | null;
 }
 
@@ -158,23 +163,10 @@ export interface AblaufStand {
   erinnerungen: { datum: string; an: boolean }[];
   /** F7b: die zweite Mail – `null`: keine. */
   zweite: ZweiteMail | null;
-}
-
-/**
- * **Das Löschdatum ist schon da** (A9-3a): Geschrieben entfernte ChurchTools sofort alle Anmeldungen – darum erst nach
- * ausdrücklicher Rückfrage (`loeschenBestaetigt`).
- */
-export class LoeschdatumVorbei extends Error {
-  /** `anzahl`: so viele Anmeldungen entfernte ChurchTools – gezählt, wenn abgeschaltete Abläufe wieder angehen (D5). */
-  constructor(
-    readonly datum: string,
-    readonly anzahl?: number,
-  ) {
-    super(
-      `Das Löschdatum (${tagPunkt(datum)}) ist schon erreicht – ChurchTools würde sofort ${anzahl === undefined ? 'alle Anmeldungen' : anzahl === 1 ? 'die eine Anmeldung' : `alle ${anzahl} Anmeldungen`} entfernen. Bitte unter „Datenschutz“ die Frist oder den Termin prüfen.`,
-    );
-    this.name = 'LoeschdatumVorbei';
-  }
+  /** G3: die E-Mail-Vorlage der Gemeinde, wie sie in ChurchTools an unseren Mails hängt – `null`: keine. */
+  vorlage: number | null;
+  /** G3, nur vom Abgleich: warum die gewählte Vorlage gerade nicht an den Mails hängt. */
+  vorlagenHinweis?: VorlagenHinweis;
 }
 
 /** Ein Schritt nach seiner Nummer. */
@@ -303,6 +295,7 @@ export async function ablaeufeLesen(id: number): Promise<AblaufStand> {
     anmeldeschluss: g.settings?.signUpClosingDate ?? null,
     erinnerungen: erinnerungenIn(platz).map(({ datum, an }) => ({ datum, an })),
     zweite: zweiteVon(zuordnungen, rolle),
+    vorlage: vorlagenIn(zuordnungen, rolle).find((x) => x !== null) ?? null,
   };
 }
 
@@ -335,6 +328,10 @@ function texteVon(zuordnungen: ZuordnungRoh[], rolle: number): Record<MailArt, E
   };
 }
 
+/** G3: die E-Mail-Vorlage je Mail-Schritt unserer beiden Routinen. */
+const vorlagenIn = (zuordnungen: ZuordnungRoh[], rolle: number): (number | null)[] =>
+  ROUTINEN.flatMap((r) => vorlagenAus(unsereFuer(zuordnungen, rolle, r.status)?.steps ?? []));
+
 /** F7b: die zweite Mail aus den Beschreibungen beider Routinen. */
 function zweiteVon(zuordnungen: ZuordnungRoh[], rolle: number): ZweiteMail | null {
   return zweiteMailAus(
@@ -347,12 +344,16 @@ function zweiteVon(zuordnungen: ZuordnungRoh[], rolle: number): ZweiteMail | nul
  * **Den eigenen Text der Vorlage** (A9-2a) – bei einer Kopie („Wie eine frühere Veranstaltung“) aus den Routinen der
  * Veranstaltung, von der sie stammt. Nur ein Angebot: Ist die Vorlage weg oder nicht lesbar, gilt der Standard.
  */
-async function textVonVorlage(
-  vorlageId: number | undefined,
-): Promise<{ texte: Record<MailArt, EigenerText>; zweite: ZweiteMail | null }> {
+async function textVonVorlage(vorlageId: number | undefined): Promise<{
+  texte: Record<MailArt, EigenerText>;
+  zweite: ZweiteMail | null;
+  /** G3: von Hand angehängte E-Mail-Vorlagen – die Wahl aus den Einstellungen kommt mit der Kopie selbst. */
+  vorlagen: (number | null)[];
+}> {
   const ohne = {
     texte: { platz: OHNE_EIGENEN_TEXT, warte: OHNE_EIGENEN_TEXT, erinnerung: OHNE_EIGENEN_TEXT },
     zweite: null,
+    vorlagen: [],
   };
   if (!vorlageId) return ohne;
   try {
@@ -365,6 +366,7 @@ async function textVonVorlage(
     return {
       texte: texteVon(zuordnungen, rolle),
       zweite: zweite?.wann.art === 'datum' ? null : zweite,
+      vorlagen: vorlagenIn(zuordnungen, rolle),
     };
   } catch (x) {
     console.warn('Mailtext der Vorlage nicht gelesen', vorlageId, x);
@@ -384,6 +386,8 @@ async function textVonVorlage(
  * mit `loeschenBestaetigt` geschrieben – sonst `LoeschdatumVorbei`, bevor irgendetwas geschrieben ist. Schon Angemeldete
  * kommen ohne Mail ins Warten (`nachstarten`). Die Anmeldung schließt spätestens am Tag vor dem Löschdatum
  * (`anmeldeschlussBegrenzen`) – geschrieben vor den Routinen, damit nie ein Löschdatum bei offener Anmeldung steht.
+ *
+ * G3: Die E-Mail-Vorlage der Gemeinde geht bei jedem Schreiben mit. Zurück kommt, warum sie nicht dranhängt (sonst `null`).
  */
 export async function ablaeufeEinrichten(
   id: number,
@@ -391,7 +395,7 @@ export async function ablaeufeEinrichten(
   eigen?: Partial<Record<MailArt, EigenerText>> & { zweite?: ZweiteMail | null },
   qr?: boolean,
   { loeschenBestaetigt = false, heute = heuteImKalender(), zeitzone = gemeindeZeitzone() } = {},
-): Promise<void> {
+): Promise<VorlagenHinweis | null> {
   // Die Erinnerung zählt mit der Bestätigung zusammen (E4) – geprüft wird darum je Beschreibung, unten.
   for (const art of ['platz', 'warte', 'erinnerung'] as const) {
     const t = eigen?.[art];
@@ -421,6 +425,13 @@ export async function ablaeufeEinrichten(
       : unsereFuer(zuordnungen, rolle, 'active')
         ? zweiteVon(zuordnungen, rolle)
         : vorlage.zweite;
+  const haengen = vorlagenIn(zuordnungen, rolle);
+  // Eine neue Routine einer Kopie übernimmt auch eine Vorlage, die dort jemand von Hand angehängt hatte.
+  const { vorlage: rahmen, hinweis } = await vorlageFuerMails(
+    e.mailVorlage,
+    haengen,
+    haengen.length ? [] : vorlage.vorlagen,
+  );
   const beschreibung = (art: RoutinenArt) =>
     art === 'platz'
       ? eigenerTextAlsBeschreibung(texte.platz, texte.erinnerung, zweite)
@@ -489,7 +500,17 @@ export async function ablaeufeEinrichten(
     // Erinnerungen und die zweite Mail nur in „Platz“ (A9-3b, F7b) – Erinnerungen nur mit Löschdatum (Termin).
     const er = r.art === 'platz' && datum !== null ? { mail: mails.erinnerung, liste } : null;
     const zr = r.art === 'platz' ? z : null;
-    const schritte = routinenSchritte(mail, absenderId, vorher, datum, true, er, zr, vorherWann);
+    const schritte = routinenSchritte(
+      mail,
+      absenderId,
+      vorher,
+      datum,
+      true,
+      er,
+      zr,
+      vorherWann,
+      rahmen,
+    );
     // Warte-Schritte, die wegfallen (Erinnerung weniger, zweite Mail aus oder an anderer Stelle): Mit Löschdatum erst ohne
     // Mail auf heute – wer dort wartet, läuft weiter (gemessen M5-5, M3); einen Schritt mit Wartenden nähme ChurchTools
     // sonst nur mit `finish` weg, und die fielen aus dem Löschen. Ohne Löschdatum (Termin entfernt) werden sie beendet.
@@ -497,7 +518,7 @@ export async function ablaeufeEinrichten(
     if (datum !== null && weg.length)
       await ctAnfrage(`/routines/${routineId}`, {
         method: 'PATCH',
-        body: json({ steps: durchlassSchritte(vorher, weg, heute) }),
+        body: json({ steps: durchlassSchritte(vorher, weg, heute, rahmen) }),
       });
     const beschr = beschreibung(r.art);
     await ctAnfrage(`/routines/${routineId}`, {
@@ -531,14 +552,15 @@ export async function ablaeufeEinrichten(
           x.mail?.subject !== er?.mail.betreff ||
           x.mail?.senderId !== absenderId,
       ) ||
-      (r.art === 'platz' && !zweitePasst(nachher, zr, absenderId))
+      (r.art === 'platz' && !zweitePasst(nachher, zr, absenderId)) ||
+      vorlagenAus(nachher.steps ?? []).some((x) => x !== rahmen)
     )
       throw new NichtUebernommen('den Ablauf „' + r.name + '“');
     // Nur in einer freigegebenen Gruppe: Im Entwurf laufen Routinen nicht – neu gestartete Läufe blieben am Anfang stehen
     // und liefen beim Freigeben über die längst wieder eingeschaltete Bestätigung (echte Prüfung #866, 05.11.2026: zwei
     // Mails). Das Freigeben richtet darum nach dem Statuswechsel noch einmal ein (`FreigebenFenster`).
     if (datum !== null && g.information?.groupStatusId === STATUS.freigegeben)
-      await nachstarten(routineId, mail, absenderId, nachher, datum, er, zr, heute);
+      await nachstarten(routineId, mail, absenderId, nachher, datum, er, zr, heute, rahmen);
   }
 
   // Check-in in einem Aufruf mit der eigenen Code-Mail aus – sonst bekämen beim Einschalten alle schon Angemeldeten eine
@@ -557,6 +579,7 @@ export async function ablaeufeEinrichten(
     throw new NichtUebernommen('das Abschalten der Standard-Mail von ChurchTools');
   if (checkinAn(nachher) !== mitQr || (mitQr && qrMailAn(nachher)))
     throw new NichtUebernommen('den Check-in-Code');
+  return hinweis;
 }
 
 /**
@@ -602,6 +625,7 @@ async function nachstarten(
   erinnerung: { mail: AblaufMail; liste: readonly Erinnerung[] } | null,
   zweite: ZweiteSchritte | null,
   heute: string,
+  vorlage: number | null,
 ): Promise<void> {
   const schritte = routine.steps ?? [];
   const wann = zweiteWannAus(routine.description);
@@ -655,6 +679,7 @@ async function nachstarten(
           // wartet, soll sie bekommen; Neugestartete, die dort hängen bleiben, bekommen sie dann auch (Alwin: so lassen).
           zweite && { ...zweite, an: an || zweite.wann.art !== 'sofort' },
           wann,
+          vorlage,
         ),
       }),
     });
@@ -732,7 +757,14 @@ export async function ablaeufeAbgleichen(
   // A9-3b: Termin oder Tage geändert, oder ein Tag erreicht (R7: ältere vorbeie aus) → die Erinnerungen ziehen mit.
   const sollEr = datum === null ? [] : erinnerungen(e, heute);
   const istEr = erinnerungenIn(unsereFuer(zuordnungen, rolle, 'active'));
+  // G3: Die E-Mail-Vorlage muss an jeder Mail hängen – auch nach einer Änderung in ChurchTools selbst. Wer sie nicht sehen
+  // darf, kann das nicht richten und schreibt darum ihretwegen nichts.
+  const haengen = vorlagenIn(zuordnungen, rolle);
+  const { vorlage, hinweis } = await vorlageFuerMails(e.mailVorlage, haengen);
+  const mitHinweis = (s: AblaufStand): AblaufStand =>
+    hinweis ? { ...s, vorlagenHinweis: hinweis } : s;
   const passt =
+    (hinweis === 'unsichtbar' || haengen.every((x) => x === vorlage)) &&
     istEr.length === sollEr.length &&
     istEr.every(
       (x, i) =>
@@ -760,16 +792,16 @@ export async function ablaeufeAbgleichen(
     // … und die Anmeldung schließt vorher – auch, wenn jemand den Anmeldeschluss später wieder geöffnet hat.
     (datum === null ||
       anmeldeschlussVorLoeschen(g.settings?.signUpClosingDate, datum, zeitzone) === null);
-  if (passt) return stand;
+  if (passt) return mitHinweis(stand);
   // E3 (Alwin, 28.10.2026): Ein neues Löschdatum heute oder früher schreibt der Abgleich nie still – ChurchTools entfernte
   // sonst beim bloßen Öffnen alle Anmeldungen. Die Karte „Datenschutz“ zeigt es, gelöscht wird nach der Rückfrage.
   try {
     await ablaeufeEinrichten(id, stand.absenderId, undefined, undefined, { heute, zeitzone });
   } catch (x) {
-    if (x instanceof LoeschdatumVorbei) return { ...stand, loeschenOffen: x.datum };
+    if (x instanceof LoeschdatumVorbei) return mitHinweis({ ...stand, loeschenOffen: x.datum });
     throw x;
   }
-  return ablaeufeLesen(id);
+  return mitHinweis(await ablaeufeLesen(id));
 }
 
 /**

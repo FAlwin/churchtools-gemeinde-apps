@@ -8,15 +8,16 @@ import type { Feld, Formular } from '@shared/anmeldung/formular';
 import {
   bedingungAufbereiten,
   bedingungSatz,
-  gemeinsameQuellen,
   kaputteStellen,
   regelGruppen,
-  zielKandidaten,
   type AntwortBedingung,
   type Bedingung,
   type RegelGruppe,
   type RegelZiel,
 } from '@shared/anmeldung/bedingungen';
+import type { Lage } from '@shared/anmeldung/baukasten';
+import { folge } from '@shared/anmeldung/mischen';
+import { quellenFuer, zieleFuer } from '@shared/anmeldung/sortieren';
 import { BedingungBlock, DarstellungWahl } from './Bedingungen';
 import { antwortSatz, standardRegel, zeigeSatz, zielName } from './bedingungTexte';
 import k from './Baukasten.module.scss';
@@ -40,10 +41,12 @@ function sonstText(bed: AntwortBedingung): string {
 
 export function RegelListe({
   formular,
+  lage,
   darf,
   onBearbeiten,
 }: {
   formular: Formular;
+  lage: Omit<Lage, 'formular'>;
   darf: boolean;
   /** `null` = neue Regel. */
   onBearbeiten: (g: RegelGruppe | null) => void;
@@ -53,7 +56,7 @@ export function RegelListe({
     label: 'Neue Regel',
     onClick: () => onBearbeiten(null),
     sichtbar: darf,
-    disabled: gemeinsameQuellen(formular, []).length === 0,
+    disabled: quellenFuer({ ...lage, formular }, []).length === 0,
   });
   const gruppen = regelGruppen(formular);
   const kaputt = kaputteStellen(formular);
@@ -123,17 +126,19 @@ export function RegelListe({
 
 /**
  * **Das Fenster „Neue Regel“ / „Regel bearbeiten“.** Bei einer Regel für Fragen wählt man die Ziele per Häkchen:
- * angeboten werden nur Felder, die auf jede Quelle schauen dürfen (`zielKandidaten`), und als Quelle nur Fragen, die
- * vor allen gewählten Zielen stehen (`gemeinsameQuellen`) – so bleibt beides stimmig. Bei einer Regel für eine
+ * angeboten werden nur Felder, die auf jede Quelle schauen dürfen (`zieleFuer`), und als Quelle nur Fragen, die
+ * vor allen gewählten Zielen stehen (`quellenFuer`) – so bleibt beides stimmig. Bei einer Regel für eine
  * Antwort bleiben die Ziele, wie sie sind.
  */
 export function RegelFenster({
   formular,
+  lage,
   gruppe,
   onSpeichern,
   onClose,
 }: {
   formular: Formular;
+  lage: Omit<Lage, 'formular'>;
   /** `null` = neue Regel (für Fragen). */
   gruppe: RegelGruppe | null;
   /** `bed = null` = Regel entfernen. */
@@ -144,7 +149,8 @@ export function RegelFenster({
   ) => void;
   onClose: () => void;
 }) {
-  const alle = [...formular.anmeldung, ...formular.person];
+  const alle = folge(formular);
+  const hier: Lage = { ...lage, formular };
   const feldVon = (id: string) => alle.find((x) => x.id === id);
   const alt = gruppe?.ziele ?? [];
   const anAntwort = gruppe?.antwort !== undefined;
@@ -154,14 +160,14 @@ export function RegelFenster({
       ? { art: 'grau', ...structuredClone(gruppe.bed) }
       : {
           modus: 'eine',
-          regeln: [standardRegel(gemeinsameQuellen(formular, []))],
+          regeln: [standardRegel(quellenFuer(hier, []))],
           art: 'grau',
           grund: '',
         },
   );
   const zielFelder = ziele.map((z) => feldVon(z.id)).filter((x): x is Feld => !!x);
-  const quellen = gemeinsameQuellen(formular, zielFelder);
-  const kandidaten = anAntwort ? [] : zielKandidaten(formular, bed);
+  const quellen = quellenFuer(hier, zielFelder);
+  const kandidaten = anAntwort ? [] : zieleFuer(hier, bed);
 
   const umschalten = (f: Feld, an: boolean) => {
     const rest = ziele.filter((z) => z.id !== f.id);

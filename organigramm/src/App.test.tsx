@@ -1371,6 +1371,26 @@ describe('O5: Gruppen umhängen und anlegen', () => {
     act(() => fertig(MITGLIEDER));
     await vi.waitFor(() => expect(mitgliederLaden).toHaveBeenLastCalledWith([300]));
   });
+
+  it('… und auch, wenn das erste Laden fertig wird, während die Struktur gerade neu gelesen wird', async () => {
+    let fertig: (d: MitgliederDaten) => void = () => {};
+    mitgliederLaden.mockReturnValueOnce(new Promise((r) => (fertig = r)));
+    let strukturDa: (s: Start) => void = () => {};
+    laden.mockResolvedValueOnce(start()).mockReturnValueOnce(new Promise((r) => (strukturDa = r)));
+    render(<App />);
+    await screen.findByRole('button', { name: 'Präsentieren' });
+    fireEvent.click(zeile('Technik'));
+    fireEvent.click(knopf('＋ Untergruppe anlegen'));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Kamera' },
+    });
+    fireEvent.click(knopf('Anlegen'));
+    await vi.waitFor(() => expect(laden).toHaveBeenCalledTimes(2));
+    await act(async () => fertig(MITGLIEDER));
+    expect(mitgliederLaden).toHaveBeenCalledTimes(1);
+    await act(async () => strukturDa(start({ gruppen: [...GRUPPEN, g(300, 'Kamera')] })));
+    await vi.waitFor(() => expect(mitgliederLaden).toHaveBeenLastCalledWith([300]));
+  });
 });
 
 describe('O6: Leitung und Mitglieder', () => {
@@ -1947,6 +1967,27 @@ describe('O7b-7: Was das Organigramm für alle zeigt', () => {
     fireEvent.click(within(hinweis).getByRole('button', { name: 'Erneut versuchen' }));
     await vi.waitFor(() => expect(screen.queryByRole('region', { name: 'Infos' })).toBeNull());
     expect(screen.queryByText(/ließ sich gerade nicht laden/)).toBeNull();
+  });
+
+  it('gespeichert, aber nicht lesbar: sagt genau das – und Personen bleiben für andere ohne Namen', async () => {
+    sichtbarkeitLaden.mockResolvedValue({ ok: false, grund: 'unlesbar', version: 4 });
+    const { unmount } = render(<App />);
+    await screen.findByRole('region', { name: 'Infos' });
+    expect(
+      screen.getByText(/ist gespeichert, aber diese Fassung der Erweiterung kann es nicht lesen/)
+        .textContent,
+    ).toContain('Bitte die neueste Fassung der Erweiterung installieren');
+    // Im Fenster: Speichern ersetzt den unlesbaren Wert – mit dessen Version, sonst käme ein falscher Konflikt.
+    fireEvent.click(screen.getByRole('button', { name: 'Einstellungen' }));
+    expect(screen.getByText(/lässt sich nicht lesen/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await vi.waitFor(() =>
+      expect(sichtbarkeitSpeichern).toHaveBeenCalledWith(expect.anything(), expect.anything(), 4),
+    );
+    unmount();
+    laden.mockResolvedValue(start({ rechte: rechte() }));
+    render(<App />);
+    expect(await screen.findByText(/Personen vorsichtshalber ohne Namen/)).toBeTruthy();
   });
 
   it('„Einstellungen“ gibt es nur für Gruppen-Admins', async () => {

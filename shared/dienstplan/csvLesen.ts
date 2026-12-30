@@ -38,19 +38,19 @@ export type CsvGelesen =
     }
   | { ok: false; fehler: CsvFehler; text: string };
 
-const TEXTE: Record<CsvFehler, string> = {
+export const CSV_FEHLER_TEXT: Record<CsvFehler, string> = {
   leer: 'Die Datei ist leer.',
   'zu-gross': 'Die Datei ist zu groß.',
   anfuehrung: 'Die Datei ist beschädigt: Ein Anführungszeichen passt nicht.',
   'keine-spalten': 'Das ist keine Tabelle mit Spalten. Bitte als CSV speichern.',
-  spalten: 'Eine Zeile hat mehr Spalten als die Überschrift.',
+  spalten: 'In einer Zeile steht mehr, als die Überschrift Spalten benennt.',
   'kein-text': 'Das ist keine CSV-Textdatei. Bitte als „CSV UTF-8“ speichern.',
 };
 
 const fehler = (art: CsvFehler, zusatz = ''): CsvGelesen => ({
   ok: false,
   fehler: art,
-  text: zusatz ? `${TEXTE[art]} ${zusatz}` : TEXTE[art],
+  text: zusatz ? `${CSV_FEHLER_TEXT[art]} ${zusatz}` : CSV_FEHLER_TEXT[art],
 });
 
 /** Zerlegt mit einem Trennzeichen. `kaputt` = Zeile des unpassenden Anführungszeichens; `saetze` sind die davor. */
@@ -133,9 +133,13 @@ export function csvLesen(roh: string): CsvGelesen {
   const [ueberschrift, ...rest] = beste.saetze;
   const breite = ueberschrift.felder.length;
   if (breite > CSV_MAX_SPALTEN || beste.saetze.length > CSV_MAX_ZEILEN) return fehler('zu-gross');
+  // Hinter der letzten benannten Spalte darf nichts stehen.
+  const benannt = breite - [...ueberschrift.felder].reverse().findIndex((x) => x.trim() !== '');
   const zeilen: CsvZeile[] = [];
   for (const s of rest) {
-    if (s.felder.slice(breite).some((f) => f.trim() !== ''))
+    // Auch wenn das Überzählige leer ist: Dann sind die Antworten davor vielleicht verrutscht. Excel und Numbers hängen Trennzeichen
+    // an alle Zeilen, auch an die Überschrift – das passt.
+    if (s.felder.length > breite || s.felder.slice(benannt).some((f) => f.trim() !== ''))
       return fehler('spalten', `(Zeile ${s.nr})`);
     zeilen.push({
       nr: s.nr,

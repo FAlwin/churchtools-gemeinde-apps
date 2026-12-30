@@ -8,7 +8,16 @@ import {
   type ReactNode,
 } from 'react';
 import { type Antwort, type Antworten, type Feld } from '@shared/anmeldung/formular';
-import { ersteFuelltAus, gefragt, mehrerePersonen, reihe } from '@shared/anmeldung/teilnehmende';
+import {
+  ersteFuelltAus,
+  gefragt,
+  kastenVon,
+  mehrerePersonen,
+  reihe,
+} from '@shared/anmeldung/teilnehmende';
+import { folge, istGemischt } from '@shared/anmeldung/mischen';
+import { nieUebersprungen } from '@shared/anmeldung/reihe';
+import { aufteilen } from './abschnitte';
 import { kontaktnameEinsetzen, personNameVersteckt } from '@shared/anmeldung/einzelnName';
 import { datumText } from '@shared/ct/datum';
 import { loeschDatum } from '@shared/anmeldung/termin';
@@ -178,7 +187,7 @@ export function AnmeldeFormular({
   // A2-3a: Die Reihenfolge kommt aus `reihe` – dieselbe Quelle wie die Seiten (`formularSchritte.ts`). Anmeldungsfragen
   // über dem Kasten, die Personen, Anmeldungsfragen darunter; Preis und Datenschutz an ihrer Stelle. Fest am Ende steht
   // nur „Verbindlich anmelden“. Ältere Einstellungen: wie bisher (Kontakt, Personen, Preis, Datenschutz).
-  const folge = reihe(e.formular);
+  const teile = reihe(e.formular);
   // Der Preisbereich zeigt sich nur mit Auswahl oder Extras – sonst steht der Betrag allein in der Summe unten.
   const preisBereich = e.preis.grundpreis.art === 'auswahl' || e.preis.extras.length > 0;
   // Im Baukasten steht der Preis immer da (mit Platzhalter): Er ist ein Baustein, den man an seine Stelle ziehen kann.
@@ -284,13 +293,6 @@ export function AnmeldeFormular({
     schritt.zurueck();
     nachOben();
   }
-  const kopfHier = folge.oben.filter(gezeigt);
-  // Unter dem Kasten: Der letzte Teil (nach dem letzten Preis) steht mit Summe und „Anmelden“ in einem Abschnitt –
-  // so sah es immer aus (Preis, darunter Datenschutz und Summe).
-  const untenHier = folge.unten.filter(gezeigt);
-  const preisZuletzt = untenHier.map((f) => f.typ).lastIndexOf('price');
-  const untenVorher = untenHier.slice(0, preisZuletzt + 1);
-  const untenSchluss = untenHier.slice(preisZuletzt + 1);
   // F2b: Auf späteren Seiten steht der Name nicht mehr dabei – dort heißt die Person wie eingetragen (Entwurf).
   const namen = personenNamen(e, antworten);
   const mitNamen = login ? true : schritt.mit && !schritt.personenAnlegen;
@@ -387,30 +389,6 @@ export function AnmeldeFormular({
     </section>
   );
 
-  /** Anmeldungsfragen in Abschnitten: der Preis als eigener, die übrigen am Stück zusammen. */
-  const abschnitte = (liste: Feld[]) => {
-    const aus: ReactNode[] = [];
-    let stueck: Feld[] = [];
-    const schliessen = () => {
-      if (stueck.length)
-        aus.push(
-          <section key={`s-${stueck[0].id}`} className={s.sec}>
-            {stueck.map(anmeldungFeld)}
-          </section>,
-        );
-      stueck = [];
-    };
-    for (const f of liste) {
-      if (f.typ !== 'price') stueck.push(f);
-      else {
-        schliessen();
-        aus.push(anmeldungFeld(f));
-      }
-    }
-    schliessen();
-    return aus;
-  };
-
   // ── Die Personen (A2-3b, E86) ──
   // Füllt Person 1 selbst aus (`einzeln`, `familie`), stehen ihre Fragen oben bei „Deine Angaben“ – ohne „Person 1“.
   // Bei „Weitere Personen“ folgen Person 2 … N im Kasten, je nur mit den Fragen, die auch für sie gelten (`gefragt`).
@@ -426,7 +404,6 @@ export function AnmeldeFormular({
     personFelder.filter(
       (f) => gefragt(e, f, i) && !nameVersteckt(f, i) && zeigen(f, i) && schritt.zeigtPerson(f),
     );
-  const ichFelder = fuellt && schritt.mitPersonen ? felderVon(0) : [];
   const personFeld = (p: Antworten['personen'][number], i: number, f: Feld, vorschau = false) =>
     (vorschau ? (_f: Feld, _b: 'anmeldung' | 'person', inhalt: ReactNode) => inhalt : huelle)(
       f,
@@ -476,7 +453,86 @@ export function AnmeldeFormular({
       </>
     );
   };
+  // ── Von oben nach unten (`aufteilen`) ──
+  // Füllt Person 1 selbst aus, stehen ihre Fragen zwischen denen der Anmeldung – meldet sich jede Person selbst an, auch
+  // frei gemischt (G2, `folge`). Sonst (Kinder, Login) haben die Personen ihren eigenen Abschnitt.
+  const ich = new Set(fuellt && schritt.mitPersonen ? felderVon(0) : []);
+  // Gemischt gibt es kein „unter dem Kasten“: Alles steht in einer Karte, nur Preis und Datenschutz schließen ab.
+  const unten = new Set(
+    istGemischt(e.formular) ? teile.unten.filter(nieUebersprungen) : teile.unten,
+  );
+  const { kopf, vorher, schluss } = aufteilen(
+    folge(e.formular).filter((f) => ich.has(f) || (!personFelder.includes(f) && gezeigt(f))),
+    unten,
+  );
   const personenFehlt = <p className={s.warnline}>Bitte mindestens eine Person eintragen.</p>;
+  /** Was vor der ersten Frage zur eigenen Person steht: ob es noch einen Platz gibt. */
+  const ichHinweise = fuellt && schritt.mitPersonen && (
+    <>
+      {alleWarten && platzBanner}
+      {platzHinweise(0)}
+    </>
+  );
+  const alleHier = [...kopf, ...vorher, ...schluss];
+  const ersteIch = alleHier.find((f) => ich.has(f));
+  const letzteIch = alleHier.filter((f) => ich.has(f)).at(-1);
+  const ichFehlt = ichHinweise && fehler.includes('personen') && personenFehlt;
+  const angabenTitel = (
+    <>
+      <h2>
+        {mitHinweis(
+          // A2-3b: Wer selbst teilnimmt, gibt oben seine Angaben – Kontakt und eigene Fragen in einem Block.
+          fuellt
+            ? 'Deine Angaben'
+            : login
+              ? 'Für die ganze Anmeldung'
+              : // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
+                schritt.mit && !schritt.erste
+                ? 'Für die ganze Anmeldung'
+                : 'Kontakt der Eltern',
+          baukasten?.hinweis?.('kontakt'),
+        )}
+      </h2>
+      {baukasten?.hinweisText?.('kontakt')}
+    </>
+  );
+  // Steht der Preis ganz oben (G2), beginnt „Deine Angaben“ mit dem ersten Stück danach, das nach der Person fragt.
+  const istAngabe = (f: Feld) => ich.has(f) || f.id === 'name' || f.id === 'mail';
+  const ersteAngabe =
+    fuellt && kastenVon(e.wer) === null && !kopf.length ? alleHier.find(istAngabe) : undefined;
+  /** Fragen am Stück, jede an ihrer Stelle – der Rahmen (`section`) kommt vom Aufrufer. */
+  const stueck = (felder: Feld[]) => (
+    <>
+      {ersteAngabe && felder.includes(ersteAngabe) && (
+        <>
+          {angabenTitel}
+          {!ersteIch && ichHinweise}
+        </>
+      )}
+      {felder.map((f) => (
+        <Fragment key={f.id}>
+          {f === ersteIch && ichHinweise}
+          {ich.has(f) ? personFeld(antworten.personen[0] ?? {}, 0, f) : anmeldungFeld(f)}
+          {f === letzteIch && ichFehlt}
+        </Fragment>
+      ))}
+    </>
+  );
+  /** In Abschnitten: der Preis als eigener, die übrigen Fragen am Stück zusammen. */
+  const abschnitte = (liste: Feld[]) => {
+    const preis = liste.findIndex((f) => f.typ === 'price');
+    const teil = (felder: Feld[]) =>
+      felder.length > 0 && <section className={s.sec}>{stueck(felder)}</section>;
+    return preis < 0 ? (
+      teil(liste)
+    ) : (
+      <>
+        {teil(liste.slice(0, preis))}
+        {anmeldungFeld(liste[preis])}
+        {teil(liste.slice(preis + 1))}
+      </>
+    );
+  };
   /** Eine Person mit eigenem Kopf: jedes Kind, bei „Weitere Personen“ Person 2 … N (Person 1 steht oben, ohne Kopf). */
   const personKarte = (p: Antworten['personen'][number], i: number, vorschau = false) => (
     <div key={i} className={s.person}>
@@ -635,32 +691,12 @@ export function AnmeldeFormular({
             />
           )}
           {baukasten?.schrittEins}
-          {(kopfHier.length > 0 || ichFelder.length > 0) && (
+          {kopf.length > 0 && (
             <section className={s.sec}>
-              <h2>
-                {mitHinweis(
-                  // A2-3b: Wer selbst teilnimmt, gibt oben seine Angaben – Kontakt und eigene Fragen in einem Block.
-                  fuellt
-                    ? 'Deine Angaben'
-                    : login
-                      ? 'Für die ganze Anmeldung'
-                      : // Nach Schritt 1 stehen hier die übrigen Fragen einmal je Anmeldung (Entwurf f2-schritte-v1).
-                        schritt.mit && !schritt.erste
-                        ? 'Für die ganze Anmeldung'
-                        : 'Kontakt der Eltern',
-                  baukasten?.hinweis?.('kontakt'),
-                )}
-              </h2>
-              {baukasten?.hinweisText?.('kontakt')}
-              {kopfHier.map(anmeldungFeld)}
-              {fuellt && schritt.mitPersonen && (
-                <>
-                  {alleWarten && platzBanner}
-                  {platzHinweise(0)}
-                  {ichFelder.map((f) => personFeld(antworten.personen[0] ?? {}, 0, f))}
-                  {fehler.includes('personen') && personenFehlt}
-                </>
-              )}
+              {angabenTitel}
+              {stueck(kopf)}
+              {!ersteIch && ichHinweise}
+              {!ersteIch && ichFehlt}
             </section>
           )}
           {schritt.mitPersonen &&
@@ -698,8 +734,8 @@ export function AnmeldeFormular({
                 {(baukasten || schritt.personenAnlegen) && dazuKnopf}
               </section>,
             )}
-          {abschnitte(untenVorher)}
-          {!schritt.letzte && abschnitte(untenSchluss)}
+          {abschnitte(vorher)}
+          {!schritt.letzte && abschnitte(schluss)}
           {!schritt.letzte && (
             // F2b: Seiten vor der letzten enden mit „Weiter“ – „Verbindlich anmelden“ steht nur auf der letzten.
             <section className={s.sec}>
@@ -718,7 +754,7 @@ export function AnmeldeFormular({
           )}
           {schritt.letzte && (
             <section className={s.sec}>
-              {untenSchluss.map(anmeldungFeld)}
+              {stueck(schluss)}
               {kostet && (
                 <div className={s.sumbox} aria-label="Preis">
                   {zeilen.map((p, i) => (

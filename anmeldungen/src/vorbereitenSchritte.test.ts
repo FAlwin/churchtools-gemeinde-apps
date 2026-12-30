@@ -39,6 +39,7 @@ const ablauf = (x: Partial<AblaufStand> = {}): AblaufStand => ({
   anmeldeschluss: null,
   erinnerungen: [],
   zweite: null,
+  vorlage: null,
   ...x,
 });
 

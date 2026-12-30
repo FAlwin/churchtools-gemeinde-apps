@@ -998,6 +998,68 @@ mit Platz an.
 
 </details>
 
+### TF-ANM-32 · Baukasten: Felder frei mischen, wenn sich eine Person anmeldet
+
+**Das brauchst du:** Eine Veranstaltung ohne „Weitere Personen“ und ohne „Kinder anmelden“, noch ohne Anmeldungen, mit
+„Geburtsdatum“, „Allergien“, „Telefon“, „Bemerkungen“ und einem Preis mit Auswahl. Das neue Formular liegt auf dem Webspace. Einmal
+am Rechner, einmal am Handy.
+
+**Das muss passieren:** Jedes Feld lässt sich an jede Stelle setzen, und Gäste sehen genau diese Reihenfolge.
+
+1. Im Baukasten „Bemerkungen“ zwischen „Geburtsdatum“ und „Allergien“ ziehen (am Handy: antippen und mit den Pfeilen). Oben steht
+   „Verschoben.“, das Feld bleibt dort.
+2. Den Preis ganz nach oben setzen: Direkt darunter beginnt „Deine Angaben“.
+3. Aus der Leiste „Adresse“ zwischen zwei Felder ziehen: Sie landet genau dort.
+4. „Vorschau“ öffnen und das öffentliche Formular neu laden: Die Reihenfolge ist überall dieselbe. Eine Test-Anmeldung abschicken:
+   Alle Antworten stehen in der Liste.
+5. Einer eigenen Frage eine Bedingung geben („Nur zeigen, wenn …“): Zur Wahl stehen alle Fragen darüber, auch „Geburtsdatum“ und
+   „Allergien“. Danach die Frage über die gewählte ziehen: Das geht nicht, oben steht der Grund.
+6. „Weitere Personen“ in das Formular setzen: Die Fragen je Person stehen wieder zusammen, nichts fehlt. „Rückgängig“ bringt die
+   gemischte Reihenfolge zurück.
+7. Eine ältere Veranstaltung öffnen, an der nichts gemischt wurde: Das Formular sieht aus wie vorher.
+8. Bei „Weitere Personen“ eine Frage je Person über den Kontakt ziehen: Die Meldung nennt den Grund und den Ausweg.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/mischen.ts`, `shared/anmeldung/sortieren.ts`, `ui/anmeldeformular/abschnitte.ts`, `ui/anmeldeformular/AnmeldeFormular.tsx`, `anmeldungen/src/Baukasten.tsx`, `anmeldungen/src/formularFelder.ts`
+- **Automatisiert:** ja für die Regeln, das Speichern und die Reihenfolge im Formular (`mischen.test.ts`, `sortieren.test.ts`, `einrichten.test.ts`, `reihenfolge.test.tsx`, `Baukasten.test.tsx`); nicht das echte Ziehen am Rechner und das Abschicken an ChurchTools
+- **Historie:** neu am 30.12.2026, Rückmeldung einer Freizeit zu v1.1.0
+
+</details>
+
+### TF-ANM-33 · Mails mit der E-Mail-Vorlage der Gemeinde
+
+**Das brauchst du:** Die Test-Instanz, eine freigegebene Veranstaltung mit eingerichteten Mails und Warteliste, zwei Vorlagen der Gemeinde
+(Personen → E-Mails → „Vorlagen verwalten“): eine mit Logo und `{{body}}`, eine ohne `{{body}}`. Dazu ein Konto, das die Veranstaltung leitet,
+aber keine E-Mail-Vorlagen der Gemeinde benutzen darf, und eine eigene Adresse zum Anmelden.
+
+**Das muss passieren:** Die gewählte Vorlage liegt um jede Mail an Gäste und geht nie still verloren. Unser Text kommt immer an.
+
+1. **Vorbereiten → Mails & Datenschutz → Mails → Bearbeiten:** Unter „Gestaltung“ stehen „ohne Vorlage“ und die Vorlagen der Gemeinde.
+   Die ohne `{{body}}` lässt sich nicht wählen, der Grund steht dabei. Persönliche Vorlagen fehlen.
+2. Die Vorlage mit Logo wählen → **Vorschau** zeigt Logo und Text → **Speichern**.
+3. Dich anmelden: Die Bestätigung kommt mit Logo, Name, Betrag und Link. Auf der Warteliste ebenso.
+4. In ChurchTools die Farbe der Vorlage ändern und noch jemanden anmelden: Die neue Mail hat die neue Farbe.
+5. Den Ort der Veranstaltung ändern und sie neu öffnen: In ChurchTools hängt die Vorlage weiter an allen Mails, der Ort ist neu.
+6. In ChurchTools die Vorlage von einer Mail nehmen, die Veranstaltung neu öffnen: Sie hängt wieder dran.
+7. Mit dem Konto ohne das Recht das Fenster öffnen: Die Wahl steht da, lässt sich aber nicht ändern. Einen anderen Text speichern:
+   Er ist gespeichert, die Vorlage hängt weiter dran.
+8. In der Vorlage `{{body}}` entfernen, die Veranstaltung als Admin neu öffnen: Die Karte „Mails“ nennt den Grund, die Mails gehen ohne
+   Vorlage raus. `{{body}}` wieder einsetzen, neu öffnen: Die Vorlage hängt wieder dran.
+9. Eine zweite Veranstaltung ohne Wahl: In ChurchTools eine Vorlage an die Bestätigung hängen, die Veranstaltung öffnen: Sie hängt nun an
+   allen Mails, und im Fenster steht sie als gewählt.
+10. Eine neue Veranstaltung **wie eine frühere** anlegen und freigeben: Sie hat dieselbe Vorlage. Ebenso eine aus **„Als Vorlage speichern“**.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/mailVorlage.ts`, `anmeldungen/src/mailVorlage.ts`, `anmeldungen/src/MailVorlageWahl.tsx`, `anmeldungen/src/MailsFenster.tsx`, `anmeldungen/src/ablaeufe.ts`
+- **Automatisiert:** ja für die Regeln und jedes Schreiben – `mailVorlage.test.ts` (beide), `ablaeufe.test.ts`, `MailsFenster.test.tsx`. Nicht gemessen ist Schritt 7: ob ChurchTools eine Mail mit Vorlage von jemandem annimmt, der die Vorlage nicht sehen darf
+- **Historie:** neu am 30.12.2026
+
+</details>
+
 ### TF-ANM-34 · Einrichtung: Rechte und Ablagen der Nachweise
 
 **Das brauchst du:** Eine Instanz mit mindestens zwei fertigen Nachweis-Arten (**nie die Live-Instanz**), dein Konto mit „Berechtigungen

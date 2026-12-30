@@ -16,6 +16,7 @@
  * Wird nie mitgebaut (siehe `main.tsx`).
  */
 import { beitragDemo, DEMO_GESANG_GRUPPEN } from './demoBeitrag';
+import { csvImportDemo } from './demoCsvImport';
 import { einrichtungDemo, grosseAblagen, grosseDaten, istEinrichtenDemo } from './demoEinrichtung';
 import { liveListe } from '@shared/ct/liveAgenda';
 import { ausnahmeSetzen, wechselAus, zusammenfuehren, type Wechsel } from '@shared/ct/liveVerlauf';
@@ -1648,6 +1649,7 @@ export function demoStarten(fall: string): void {
   const antworten = daten(fall);
   const speicher = speicherDemo(fall);
   const einrichtung = einrichtungDemo(fall);
+  const csvImport = csvImportDemo(antworten, TERMINE, mitglieder);
   const ablaeufe = [
     ablaufDemo(fall),
     ablaufDemo(fall, 103, 11, ABLAUF_103, 80),
@@ -1669,6 +1671,8 @@ export function demoStarten(fall: string): void {
     const personenDatei = await personenDateiDemo(methode, url.pathname, init?.body);
     if (personenDatei) return personenDatei;
     const rumpf = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
+    const absenz = await csvImport(methode, url, rumpf);
+    if (absenz) return absenz;
     const s =
       speicher.anfrage(methode, url.pathname, rumpf) ??
       einrichtung(methode, url.pathname, rumpf, url.searchParams) ??

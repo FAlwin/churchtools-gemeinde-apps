@@ -1117,14 +1117,56 @@ mehrere gezeigt, wählt man im Fenster eine.
 
 - **Form:** „Eine Spalte je Termin“ (eine Zeile je Person) oder „Eine Zeile je Person und Termin“ (Name, Datum, Uhrzeit,
   Termin, Antwort). Datum und Uhrzeit in der Zeit der Gemeinde.
-- **Werte** wie in „Personen“: „Ja“, „Vielleicht“, „Kann nicht“ (Abwesenheit, schlägt jede Antwort) oder leer. „Nur für
-  bestimmte Dienste“ steht nicht dabei, Notizen kommen nicht mit. Gruppen mit „Nur abwesend“: nur „Kann nicht“ oder leer.
+- **Werte** wie in „Personen“: „Ja“, „Vielleicht“, „Kann nicht“ (Abwesenheit, schlägt jede Antwort) oder leer. Hat jemand „nur
+  bestimmte Dienste“ gewählt und keiner davon ist in dieser Dienstgruppe seiner, bleibt das Feld leer. Notizen kommen nicht mit. Gruppen mit „Nur abwesend“: nur „Kann nicht“ oder leer.
 - **Wer:** die Mitglieder der Gruppen aller Dienste der Dienstgruppe, ohne Gäste.
 - **Lieber keine Datei als eine halbe:** Lassen sich Antworten, Art der Abfrage, Mitglieder oder Abwesenheiten nicht lesen,
   gibt es eine Meldung. Fehlt nur das **Recht**, fremde Abwesenheiten zu sehen, gibt es die Datei, und das Fenster sagt, dass
   eine leere Zelle auch „abwesend“ heißen kann.
 - **Format:** UTF-8 mit BOM, Semikolon, CRLF. Texte, die wie eine Formel beginnen (`=`, `+`, `-`, `@`), bekommen ein `'`
   davor. Regeln: `shared/dienstplan/csv.ts` und `verfuegbarkeitCsv.ts`.
+
+## Antworten aus einer CSV-Datei einlesen (Z4)
+
+**Planen** → **⋯** → **„Aus CSV einlesen …“** übernimmt Antworten aus einer Datei, zum Beispiel aus dem Export oder einer
+eigenen Excel-Liste. Drei Schritte: Datei, Prüfen, Fertig. Geschrieben wird erst mit „… Antworten übernehmen“. Den Eintrag
+sieht nur, wer die Dienstgruppe planen darf.
+
+- **Datei:** CSV in UTF-8, eine Spalte je Termin oder eine Zeile je Person und Termin. Sie bleibt auf dem Gerät. Beschädigt,
+  zu groß, nicht UTF-8 oder in einer Zeile mehr, als die Überschrift Spalten benennt: Es wird nichts eingelesen. Erkennt das Fenster die Spalten nicht, wählt man sie selbst.
+- **Prüfen:** Neu, Ändert sich, Nicht übernehmbar (mit Grund), Schon so. Leere Felder ändern nichts. Unklare Namen und
+  Termine sucht man aus oder lässt sie weg; Gleichnamige stehen mit ihren Diensten da. Haben sie dieselben Dienste, lassen sie
+  sich nicht unterscheiden und müssen selbst antworten. Verglichen wird mit den Terminen, die in „Planen“ geladen sind:
+  Für spätere dort zuerst einen weiteren Zeitraum wählen.
+- **Ja und Vielleicht** kommen als **Nachtrag** neben die Antworten der Person. Was sie selbst gespeichert hat, ändert der
+  Import nie: andere Antworten, Notiz, „nur bestimmte Dienste“, Vertretungen und „Fertig“ bleiben. Hat sie seit der Prüfung
+  selbst geantwortet oder ist jetzt abwesend, bleibt das, und das Fenster meldet es. Gilt ihre Antwort an dem Termin nur für
+  andere Dienste, ist das Feld nicht übernehmbar – das kann nur sie selbst ändern.
+- **„Kann nicht“** wird eine Abwesenheit in ChurchTools, für die Zeit des Termins. Dafür braucht man das Recht
+  „Abwesenheiten verwalten“ (`churchservice: manage absent`); ohne es geht alles andere. Deckt schon eine Abwesenheit den
+  Termin, kommt keine zweite dazu. Eine vorhandene löscht der Import nie, auch nicht bei „Ja“.
+- **Recht am Speicher:** Die Ablage „Antworten“ der gewählten Dienstgruppe muss man sehen und ändern dürfen (auch bei „Nur
+  abwesend“). Sonst sagt es das Fenster, bevor man eine Datei wählt.
+- **Speicher:** ein eigener Wert je Person (`dienstplaner-nachtrag`) in der Ablage der **gewählten** Dienstgruppe, je Termin
+  Antwort und Zeitpunkt. Beim Lesen gilt der neueste eigene Stand der Person; darüber legen sich die Nachträge aus allen
+  gelesenen Ablagen, die neuer sind. Speichert die Person danach selbst, gilt ihr Stand. Zieht sie alles zurück, bleibt ein
+  leerer Wert stehen, damit nichts Altes wieder auftaucht. Regeln: `nachtrag.ts` und `geltenderStand` in `verfuegbarkeit.ts`.
+- **Gelesen** wird aus jeder Ablage „Antworten“, die man sehen darf. Ist eine davon gerade nicht lesbar, wird nichts geschrieben.
+- **Grenzen:**
+  - Den Nachtrag sieht nur, wer die Ablage der gewählten Dienstgruppe liest. Wer nur eine andere plant, sieht für die Person
+    weiter ihren eigenen Stand. Darf die **Person** diese Ablage nicht sehen, sieht sie den Nachtrag nicht. Darf sie dort nicht
+    speichern, kann er nach dem Zurückziehen für Planer, die nur diese Ablage lesen, wieder gelten.
+  - Hat die Person „Verfügbarkeit“ schon vor dem Import offen und speichert danach, gilt ihr Stand als Ganzes: Der Nachtrag
+    ist dann überholt. Seiten, die noch mit v2.11.0 oder älter offen sind,
+    zeigen Nachträge nicht. Zieht die Person dort **alles** zurück, löscht die alte Fassung ihren Wert, und der Nachtrag gilt wieder.
+  - Lesen zwei Planer im selben Moment für dieselbe Person ein, kann ein Eintrag fehlen. Das Fenster meldet ihn als nicht
+    übernommen, wenn er beim Nachlesen schon weg ist.
+  - Je Person und Dienstgruppe passen gut 100 kommende Termine in einen Nachtrag. Mehr wird gemeldet, nicht gekürzt.
+- **Fertig** nennt, was ankam (nachgelesen) und was nicht. Bei „nicht bestätigt“ in ChurchTools nachsehen, ob die Abwesenheit
+  da ist. Dieselbe Datei noch einmal einzulesen schadet nicht: Was schon da ist, bleibt.
+- **Demo:** `?demo&csv=alles`, `&csv=recht` (Recht fehlt), `&csv=fehler` (zwei Schreibfehler); die Beispieldateien liegen dort
+  unten rechts. Regeln: `csvImport.ts`, `csvImportPruefen.ts`, `csvImportSchreiben.ts`, `nachtrag.ts` in
+  `shared/dienstplan/`.
 
 ## Plätze sperren (Z2, seit v2.7.0)
 

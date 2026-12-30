@@ -84,6 +84,8 @@ export type ImportGrund =
   | 'kein-recht'
   /** Die Dienstgruppe fragt nur nach Abwesenheiten. */
   | 'nur-abwesend'
+  /** Die Person hat „nur bestimmte Dienste“ gewählt, und keiner davon ist hier ihrer: Der Import ließe das stehen und wirkte nicht. */
+  | 'andere-dienste'
   /** In ChurchTools abwesend: Ja/Vielleicht blieben wirkungslos, und der Import löscht keine Abwesenheit. */
   | 'abwesend';
 
@@ -256,7 +258,9 @@ export function importVorschau(o: ImportAngaben): ImportVorschau {
       if (wert === null) return nicht('wort-unbekannt');
       const spalte = spalteImStand.get(termin.id);
       if (spalte === undefined) return nicht('stand-fehlt');
-      const alt = WERT_AUS_TEXT.get(personen.get(personId!)!.werte[spalte]) ?? null;
+      const person = personen.get(personId!)!;
+      if (person.andereDienste?.has(termin.id)) return nicht('andere-dienste');
+      const alt = WERT_AUS_TEXT.get(person.werte[spalte]) ?? null;
       // „Gleich“ vor allen Rechten: Was schon so dasteht, braucht keines.
       if (alt === wert) return { ...basis, art: 'gleich', wert };
       if (wert === 'nein') {

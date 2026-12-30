@@ -144,6 +144,11 @@ export interface Feld {
    * Datenschutz unten (Lese-Übergang, `teilnehmende.ts`: `mitKastenMarken`). Gespeichert wird nur `true`.
    */
   unterKasten?: true;
+  /**
+   * **Stelle in der gemischten Reihenfolge** (G2) – nur wenn sich jede Person selbst anmeldet (`wer: 'einzeln'`) und
+   * Anmeldungs- und Personenfragen wirklich gemischt sind. Gelesen und geschrieben nur über `mischen.ts`.
+   */
+  rang?: number;
 }
 
 /** Die freie Antwort einer Auswahlfrage (F3, Klick-Runde 9). */
@@ -821,6 +826,11 @@ export interface OeffentlicheEinstellungen extends RechtsLinkAngaben {
    * eingeschaltet sind (hält die Einstellungen kurz). Die Routine dazu baut `erinnerungen` in `ablaeufe.ts`.
    */
   erinnerungTage?: number[];
+  /**
+   * **E-Mail-Vorlage der Gemeinde** um die Mails an Gäste (G3) – Nummer der Vorlage in ChurchTools, `null` = ausdrücklich ohne.
+   * Fehlt = noch nie gewählt; dann gilt eine von Hand angehängte (`gewollteVorlage` in `mailVorlage.ts`).
+   */
+  mailVorlage?: number | null;
   /** F7c: die Team-Mail – fehlt = an, ohne eigenen Text, alle Antworten (`TeamMailEinstellung`). */
   teamMail?: TeamMailEinstellung;
   /**
@@ -1016,6 +1026,8 @@ const feldSchema = z.object({
   // strippt Unbekanntes) und zeigt das alte Layout – Paket und Erweiterung deshalb zusammen hochladen.
   nurErste: z.literal(true).optional(),
   unterKasten: z.literal(true).optional(),
+  // Seit G2. Dasselbe: Ein älteres Formular-Paket zeigt die Fragen in Blöcken (`mischen.ts`).
+  rang: z.number().int().min(0).max(999).optional(),
 });
 // Farben nur in Hex-Schreibweise – sie landen in einem style-Attribut.
 const hex = z.string().regex(/^#[0-9a-fA-F]{6}$/);
@@ -1155,6 +1167,8 @@ const einstellungenSchema = z.object({
   loeschfristMonate: z.number().int().min(1).max(36).default(3),
   // Seit A9-3b: nur, wenn Erinnerungen eingeschaltet sind.
   erinnerungTage: z.array(z.number().int().min(1).max(30)).max(3).optional(),
+  // Seit G3: eine kaputte Nummer zählt als „nicht gewählt“, die Einstellungen bleiben gültig.
+  mailVorlage: z.number().int().positive().nullable().optional().catch(undefined),
   // Seit F7c: nur, wenn die Leitung die Team-Mail angepasst hat.
   teamMail: z
     .object({

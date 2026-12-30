@@ -25,6 +25,7 @@
 
 import { ctId } from '../ct/ctId';
 import { modulRechtAus } from '../ct/gruppenart';
+import { inhaltAus, type Wert } from '../ct/modulDaten';
 import {
   datenRechteNummernAus,
   istDatenRechtAn,
@@ -284,4 +285,16 @@ export function istEinstellung(x: unknown): x is GruppenEinstellung {
             (r.dataId === null || typeof r.dataId === 'number'),
         )))
   );
+}
+
+/** **Die Einstellung einer Gruppe unter den Werten ihrer Kategorie „Protokolle“** – `null`: keine lesbare dabei. */
+export function einstellungAus(
+  werte: readonly Wert[],
+  gruppe: number,
+): { id: number; inhalt: GruppenEinstellung } | null {
+  for (const w of werte) {
+    const inhalt = inhaltAus<unknown>(w, 'einstellung', 1);
+    if (istEinstellung(inhalt) && inhalt.gruppe === gruppe) return { id: w.id, inhalt };
+  }
+  return null;
 }

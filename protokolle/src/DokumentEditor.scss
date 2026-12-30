@@ -1,3 +1,5 @@
+@use '@ui/design/mixins' as m;
+
 // BlockNote im Protokoll-Editor (S4-1) – auf unsere Werte gebracht. Hell und dunkel aus EINER Liste: die Werte schalten
 // selbst um (html[data-theme]). Doppelte Klasse, damit es gegen `.bn-root[data-color-scheme=dark]` gewinnt
 // (S0-Durchstich). Nur Selektoren mit Klasse – sie treffen ChurchTools nicht (cssBereich, Pack-Prüfung).
@@ -117,4 +119,38 @@
   color: var(--text2);
   font-weight: 700;
   white-space: nowrap;
+}
+
+// „⋯“ am Tagesordnungspunkt (V1b, `punktMarken.ts`): ein Platz ohne Höhe VOR dem Block, der Knopf steht darüber rechts in der
+// Überschriftzeile. Kein z-index: Die klebende Werkzeugleiste und das aufgeklappte Menü behalten so ihre Reihenfolge.
+.bn-container .protokoll-punkt-menue {
+  // Auch am iPad mindestens 40px zum Tippen (`KopfKnopf` misst sonst 38px).
+  --knopf-hoehe: 40px;
+
+  position: relative;
+  height: 0;
+  user-select: none;
+
+  > * {
+    position: absolute;
+    top: 4px;
+    right: 0;
+  }
+}
+
+// Lange Titel enden vor dem „⋯“.
+.bn-container .bn-block-content.protokoll-punkt-mit-menue {
+  padding-right: 48px;
+}
+
+// Vermerk „vertagt“ hinter dem Titel – wie `<Etikett>` in der Lese-Ansicht; der Titel tritt etwas zurück.
+.bn-container .bn-block-content.protokoll-punkt-vertagt > h1 {
+  color: var(--text2);
+
+  &::after {
+    @include m.etikett;
+    content: 'vertagt';
+    margin-left: 8px;
+    vertical-align: middle;
+  }
 }

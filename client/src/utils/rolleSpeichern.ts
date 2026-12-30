@@ -4,7 +4,8 @@
  * Die Anmerkungen leben auf den A4-Seiten (#614). Gemalt wird auf der Rolle in einem **Entwurf**: einer
  * Leinwand in Rollen-Koordinaten, die beim Start aus den KERNEN der A4-Seiten zusammengesetzt wird. Jede Änderung geht von hier zurück auf die A4-Seiten – Kern für Kern (die
  * Lücken bleiben unberührt; sie liegen auf der Rolle über dem nächsten Teil). Nur das Lasso holt
- * Lücken-Striche ausdrücklich in den Entwurf (`lueckenStricheHolen`, #615). Gespeichert wird wie beim Blättern: im Gerät
+ * Lücken-Striche ausdrücklich in den Entwurf (`lueckenStricheHolen`, #615). Was in der Luft zwischen zwei Teilen steht,
+ * die es auf A4 nicht gibt, rückt beim Speichern an den Nachbarteil (`ausDerLuft`, Regeln in `ui/lied/strichLuft.ts`). Gespeichert wird wie beim Blättern: im Gerät
  * (`lokalSchreiben`) und zum Konto (`pushField`), beides über `stricheSchreiben` samt Lage (OSN N7). **Texte** gehen seit OSN N4b nicht mehr über den Entwurf, sondern
  * über die Umleitung von `usePageDraw` (`rollenNotizen.ts`).
  */
@@ -12,6 +13,7 @@ import { stricheSchreiben, type SatzMitLage } from '../services/annotations';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 import { hatInhalt, lassoPfad, pixelRahmen, type Punkt } from './lasso';
 import { kerneAufSeite, stricheAufRolle, type Streifen } from '@ui/lied/rollenAbbildung';
+import { bloecke, nebenBloecken, stricheAusDerLuft } from '@ui/lied/strichLuft';
 
 /** Ein gespeichertes Strich-Bild laden – `null`, wenn es keins gibt oder es kaputt ist. */
 export function bildLaden(daten: string | null): Promise<HTMLImageElement | null> {
@@ -63,6 +65,78 @@ function a4Leinwand(breite: number): HTMLCanvasElement {
   return c;
 }
 
+type RollenBild = CanvasImageSource & { width: number; height: number };
+
+/** iOS gibt den Speicher von Leinwänden spät frei und deckelt ihn – darum gleich leeren. */
+function freigeben(c: HTMLCanvasElement) {
+  c.width = 0;
+  c.height = 0;
+}
+
+function leinwandAus(bild: RollenBild, x: number, y: number, w: number, h: number) {
+  const c = document.createElement('canvas');
+  try {
+    c.width = w;
+    c.height = h;
+    c.getContext('2d')?.drawImage(bild, x, y, w, h, 0, 0, w, h);
+    return c;
+  } catch (e) {
+    freigeben(c);
+    throw e;
+  }
+}
+
+/**
+ * Die Rolle, wie sie gespeichert wird, wenn etwas in der Luft steht: an seinen Teil gerückt, auf einer eigenen Leinwand
+ * (danach `freigeben`). `null` = dort steht nichts, der Normalfall – dafür wird nur die Luft angesehen, nicht das große Bild.
+ * Wirft, wenn der Speicher nicht reicht – darum nur über `ausDerLuftOderNicht`.
+ */
+function ausDerLuft(rolle: RollenBild, liste: Streifen[]): HTMLCanvasElement | null {
+  const { width, height } = rolle;
+  const mm = width / PAGE_W;
+  const b = bloecke(liste, height, mm);
+  const steht = nebenBloecken(b, width, height).some((r) => {
+    const probe = leinwandAus(rolle, r.x, r.y, r.w, r.h);
+    try {
+      return hatInhalt(probe);
+    } finally {
+      freigeben(probe);
+    }
+  });
+  if (!steht) return null;
+  const c = leinwandAus(rolle, 0, 0, width, height);
+  try {
+    const ctx = c.getContext('2d');
+    if (!ctx) throw new Error('keine Zeichenfläche');
+    const umzuege = stricheAusDerLuft(ctx.getImageData(0, 0, width, height), b, mm);
+    // Erst alles wegnehmen, dann aus dem Original an die neue Stelle – ein Umzug darf keinen anderen überschreiben.
+    for (const u of umzuege) for (const r of u.rechtecke) ctx.clearRect(r.x, r.y, r.w, r.h);
+    for (const u of umzuege)
+      for (const r of u.rechtecke)
+        ctx.drawImage(rolle, r.x, r.y, r.w, r.h, r.x + u.dx, r.y + u.dy, r.w, r.h);
+    return c;
+  } catch (e) {
+    freigeben(c);
+    throw e;
+  }
+}
+
+/**
+ * Das Rücken ist eine Zugabe: Scheitert es (am iPad etwa am Speicher), werden die Striche ungerückt gespeichert –
+ * sonst ginge die ganze Änderung verloren, nicht nur der Strich in der Luft.
+ */
+function ausDerLuftOderNicht(rolle: RollenBild, liste: Streifen[]): HTMLCanvasElement | null {
+  try {
+    return ausDerLuft(rolle, liste);
+  } catch (e) {
+    console.warn(
+      '[rolle] Striche zwischen den Teilen nicht gerückt:',
+      e instanceof Error ? e.name : 'Fehler',
+    );
+    return null;
+  }
+}
+
 /**
  * Die Entwurfs-Leinwand (als Bild) zurück in die A4-Seiten schreiben. `rolle === null` heißt: alles
  * gelöscht – dann werden die Kerne geleert. Jede Seite, die einen Schlüssel hat, wird geschrieben.
@@ -81,27 +155,32 @@ export async function stricheZurueck(
    */
   lies: Leser = lesen,
 ): Promise<void> {
-  let quelle: CanvasImageSource & { width: number; height: number };
+  let quelle: RollenBild;
   const bild = await bildLaden(rolle);
-  if (bild) quelle = bild;
-  else {
-    // Leere Rolle in derselben Größe – die Kerne werden dann einfach geleert.
-    const leer = document.createElement('canvas');
-    leer.width = rollenBreite;
-    leer.height = rollenHoehe;
-    quelle = leer;
+  const gerueckt = bild && ausDerLuftOderNicht(bild, liste);
+  try {
+    if (bild) quelle = gerueckt ?? bild;
+    else {
+      // Leere Rolle in derselben Größe – die Kerne werden dann einfach geleert.
+      const leer = document.createElement('canvas');
+      leer.width = rollenBreite;
+      leer.height = rollenHoehe;
+      quelle = leer;
+    }
+    const alt = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
+    eigene.forEach((key, seite) => {
+      if (!key) return;
+      const vorher = alt[seite];
+      const c = a4Leinwand(vorher?.width ?? rollenBreite);
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      if (vorher) ctx.drawImage(vorher, 0, 0, c.width, c.height);
+      kerneAufSeite(ctx, quelle, liste, seite, c.width);
+      stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz);
+    });
+  } finally {
+    if (gerueckt) freigeben(gerueckt);
   }
-  const alt = await Promise.all(eigene.map((k) => bildLaden(k ? lies(k) : null)));
-  eigene.forEach((key, seite) => {
-    if (!key) return;
-    const vorher = alt[seite];
-    const c = a4Leinwand(vorher?.width ?? rollenBreite);
-    const ctx = c.getContext('2d');
-    if (!ctx) return;
-    if (vorher) ctx.drawImage(vorher, 0, 0, c.width, c.height);
-    kerneAufSeite(ctx, quelle, liste, seite, c.width);
-    stricheSchreiben(key, c.toDataURL('image/png', 0.7), inSatz);
-  });
 }
 
 /**

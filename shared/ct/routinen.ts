@@ -21,6 +21,8 @@ export type RoutinenSchritt =
         senderId: number;
         /** Wer keine Adresse hat, wird übersprungen, sein Lauf geht weiter (gemessen R1, 25.11.2026). Nur der Dienstplaner setzt es. */
         skipIfEmailAddressMissing?: boolean;
+        /** E-Mail-Vorlage der Gemeinde. Fehlt sie beim Schreiben, nimmt ChurchTools sie weg (gemessen 30.12.2026). */
+        templateId?: number;
       };
     }
   | { id?: number; actionKey: 'special:wait'; isEnabled: true; actionData: { untilDate: string } }

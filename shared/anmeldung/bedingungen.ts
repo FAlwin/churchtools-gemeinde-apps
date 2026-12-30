@@ -18,7 +18,8 @@
 import { z } from 'zod';
 import type { Antwort, Antworten, Feld, Formular } from './formular';
 import { freiGewaehlt, freiName, freiSchluessel } from './freieAntwort';
-import { nieUebersprungen, reihe } from './reihe';
+import { folge, regelnVon } from './mischen';
+import { nieUebersprungen } from './reihe';
 
 /**
  * Höchstlänge einer Antwort – dieselbe für die Antworten selbst, ausgeblendete, die freie Antwort und Bedingungen
@@ -176,18 +177,17 @@ export function feldName(x: Feld): string {
 
 /**
  * **Zu welchem Schritt ein Feld gehört** (F2a): der letzte eingeschaltete Baustein „Neuer Schritt“ davor – in der
- * Reihenfolge, in der das Formular sie zeigt (`reihe`: Anmeldungsfragen oben, Personen, Anmeldungsfragen unten).
+ * Reihenfolge, in der das Formular sie zeigt (`folge`: Anmeldungsfragen oben, Personen, Anmeldungsfragen unten – oder gemischt).
  * `null` = Schritt 1 (oder ein Formular ohne Schritte). Ein Schritt gehört zu keinem anderen; Preis und Datenschutz
  * gehören zu keinem (`nieUebersprungen`) – so blendet sie kein übersprungener Schritt aus.
  */
 export function schrittVon(f: Formular, x: Feld): Feld | null {
   if (x.typ === 'schritt' || nieUebersprungen(x)) return null;
   const istSchritt = (y: Feld) => y.typ === 'schritt' && y.zustand !== 'aus';
-  const r = reihe(f);
-  const folge = [...r.oben, ...r.person, ...r.unten];
-  const i = folge.findIndex((y) => y.id === x.id);
+  const alle = folge(f);
+  const i = alle.findIndex((y) => y.id === x.id);
   if (i < 0) return null;
-  return folge.slice(0, i).filter(istSchritt).at(-1) ?? null;
+  return alle.slice(0, i).filter(istSchritt).at(-1) ?? null;
 }
 
 /** Wo ein Feld steht: Teil und Stelle. */
@@ -198,12 +198,14 @@ function ortVon(f: Formular, id: string): { teil: 'anmeldung' | 'person'; i: num
   return p >= 0 ? { teil: 'person', i: p } : null;
 }
 
+/** Taugt die Frage als Quelle? Ausgeschaltete werden nicht gefragt – eine Bedingung darauf könnte nie zutreffen. */
+export const kannQuelle = (x: Feld) => QUELLE.has(x.typ) && x.zustand !== 'aus';
+
 /** Darf `ziel` auf `quelle` schauen? Davor im selben Teil – oder jede Kontakt-Frage für eine Frage je Person. */
 export function quelleErlaubt(f: Formular, ziel: Feld, quelle: Feld): boolean {
   const z = ortVon(f, ziel.id);
   const q = ortVon(f, quelle.id);
-  // Ausgeschaltete Felder werden nicht gefragt – eine Bedingung darauf könnte nie zutreffen.
-  if (!z || !q || !QUELLE.has(quelle.typ) || quelle.zustand === 'aus') return false;
+  if (!z || !q || !kannQuelle(quelle)) return false;
   if (q.teil === z.teil) return q.i < z.i;
   return z.teil === 'person' && q.teil === 'anmeldung';
 }
@@ -738,17 +740,16 @@ export function verschiebenSperre(alt: Formular, neu: Formular): string | null {
   const teilQ = ortVon(neu, s.quelle.id)?.teil;
   const teilZ = ortVon(neu, s.ziel.id)?.teil;
   return teilQ === teilZ || teilZ === 'person'
-    ? `${q} muss vor ${z} bleiben – dort ist sie Bedingung.`
+    ? davorSatz(s.quelle, s.ziel)
     : `${z} schaut auf ${q} – beide müssen bei den Kontakt-Fragen stehen, ${q} davor.`;
 }
 
+export const davorSatz = (quelle: Feld, ziel: Feld) =>
+  `${feldName(quelle)} muss vor ${feldName(ziel)} bleiben – dort ist sie Bedingung.`;
+
 /** **Schaut eine Bedingung auf diese Frage?** – dann bietet der Baukasten den Kurznamen an (Alwin, 12.11.2026). */
 export function istQuelle(f: Formular, feldId: string): boolean {
-  return [...f.anmeldung, ...f.person].some(
-    (x) =>
-      x.bed?.regeln.some((r) => r.feld === feldId) ||
-      Object.values(x.antwortBed ?? {}).some((b) => b.regeln.some((r) => r.feld === feldId)),
-  );
+  return [...f.anmeldung, ...f.person].some((x) => regelnVon(x).some((r) => r.feld === feldId));
 }
 
 /** Der Satz zu einer Bedingung: „„Zeitraum“ enthält KidsWoche oder „Taufe“ ist Ja“ – für Chips und das Fenster. */

@@ -53,6 +53,7 @@ function blatt(
       const live = useLiveBlatt({
         live: angaben,
         owners,
+        punkteJeLied: PUNKTE,
         ...nav,
         sichtbar,
         gewaehlt: nav.activeIdx,
@@ -306,6 +307,156 @@ describe('useLiveBlatt', () => {
     await weiter(result);
     expect([ct.pos, ...wo(result)]).toEqual([5, 1, 2]);
     expect(result.current.live.weiterAmEnde).toBe(false);
+  });
+
+  /** Schalten scheitert, solange `geht` falsch ist – auf Wunsch erst, wenn der Test es freigibt. */
+  const mitStoerung = () => {
+    const st = { geht: false, warten: false, frei: () => {}, ziele: [] as (number | null)[] };
+    const dienst: LiveDienst = {
+      ...geraet(),
+      liveSchalten: async (e, a) => {
+        st.ziele.push(a.ziel);
+        if (st.warten) await new Promise<void>((r) => (st.frei = r));
+        return st.geht ? liveSchalten(e, a) : { art: 'fehler', grund: 'voruebergehend' };
+      },
+    };
+    return { st, dienst };
+  };
+
+  it('„Nochmal“ gilt der Stelle, an der das Blatt steht: Weitergeblättert verschwindet es samt Meldung', async () => {
+    const { st, dienst } = mitStoerung();
+    const { result } = blatt({ dienst });
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result); // B → C scheitert
+    expect(wo(result)).toEqual([2, 2]);
+    expect(result.current.live.meldung).toMatchObject({ art: 'fehler', nochmal: true });
+    act(() => result.current.nav.prev());
+    await ruhe();
+    expect(result.current.live.meldung).toBeNull();
+    st.geht = true;
+    act(() => result.current.live.nochmal());
+    await ruhe();
+    expect(st.ziele).toEqual([PUNKT.liedC]);
+    expect(ct.pos).toBe(2);
+  });
+
+  it('scheitert das Schalten erst nach dem Weiterblättern, kommt die Meldung ohne „Nochmal“', async () => {
+    const { st, dienst } = mitStoerung();
+    const { result } = blatt({ dienst });
+    await einschalten(result);
+    await weiter(result);
+    st.warten = true;
+    await weiter(result);
+    act(() => result.current.nav.goToSong(0));
+    st.frei();
+    await ruhe();
+    expect(result.current.live.meldung).toMatchObject({ art: 'fehler', nochmal: false });
+    expect(result.current.live.verbunden).toBe(true);
+  });
+
+  it('das Liedblatt geschlossen und bei einem anderen Lied geöffnet: kein „Nochmal“ von vorher', async () => {
+    const { st, dienst } = mitStoerung();
+    const erstes = blatt({ dienst });
+    await einschalten(erstes.result);
+    await weiter(erstes.result);
+    await weiter(erstes.result);
+    expect(erstes.result.current.live.meldung).toMatchObject({ nochmal: true });
+    erstes.unmount();
+    const { result } = blatt({ dienst });
+    await ruhe();
+    expect(result.current.live).toMatchObject({ an: true, meldung: null });
+    expect(st.ziele).toHaveLength(1);
+  });
+
+  it('ohne weiteres Blättern bleibt „Nochmal“ stehen und schaltet – auch nach einem Neuaufbau', async () => {
+    const { st, dienst } = mitStoerung();
+    const hook = blatt({ dienst });
+    const { result } = hook;
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result);
+    hook.rerender({ gesperrt: false, owners: aufbau(2, 1, 1) });
+    await ruhe();
+    expect(result.current.live.meldung).toMatchObject({ nochmal: true });
+    st.geht = true;
+    act(() => result.current.live.nochmal());
+    await ruhe();
+    expect(ct.pos).toBe(4);
+  });
+
+  it('quer, letztes Paar, und es läuft ein Punkt ohne Blatt: „Weiter“ wählt das rechte Lied, ohne zu schalten', async () => {
+    landscape.mockReturnValue(true);
+    ct.schalte(1);
+    const { result } = blatt({ start: 1 });
+    await einschalten(result);
+    act(() => result.current.nav.setPage(1));
+    expect([...wo(result), result.current.live.weiterAmEnde]).toEqual([1, 1, false]);
+    expect(result.current.nav.weiterRechts).toBe(true);
+    await weiter(result);
+    expect(wo(result)).toEqual([1, 2]);
+    await weiter(result);
+    expect(wo(result)).toEqual([1, 2]);
+    expect(stellen()).toEqual([]);
+  });
+
+  /** Dreht das Gerät – samt `PageDeck`, das die gewählte Seite ins sichtbare Fenster holt. */
+  const drehe = (hook: ReturnType<typeof blatt>, quer: boolean) => {
+    landscape.mockReturnValue(quer);
+    hook.rerender({ gesperrt: false, owners: OWNERS });
+    const { nav } = hook.result.current;
+    if (nav.activeIdx > nav.pageIdx + (quer ? 1 : 0))
+      act(() => nav.setActivePage(nav.pageIdx, false));
+  };
+
+  it('hochkant geschaltet, dann quer gedreht: Zurückwischen nimmt Live mit zurück', async () => {
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result);
+    expect([ct.pos, ...wo(result)]).toEqual([4, 2, 2]);
+    drehe(hook, true);
+    expect(wo(result)).toEqual([1, 2]);
+    expect(result.current.live.zurueckNimmtMit).toBe(true);
+    act(() => result.current.nav.prev());
+    await ruhe();
+    expect([ct.pos, ...wo(result)]).toEqual([2, 1, 1]);
+  });
+
+  it('quer war das rechte Lied gewählt: Nach dem Drehen auf hochkant führt Zurück zu ihm, nicht zum linken', async () => {
+    landscape.mockReturnValue(true);
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    act(() => result.current.nav.setActivePage(1));
+    expect([ct.pos, ...wo(result)]).toEqual([2, 0, 1]);
+    const c = result.current.live.punkte.find((p) => p.id === PUNKT.liedC)!;
+    act(() => result.current.live.schalte(c, c.id));
+    await ruhe();
+    expect([ct.pos, ...wo(result)]).toEqual([4, 1, 2]);
+    drehe(hook, false);
+    expect(result.current.live.zurueckNimmtMit).toBe(true);
+    act(() => result.current.nav.prev());
+    await ruhe();
+    drehe(hook, false);
+    expect([ct.pos, ...wo(result)]).toEqual([2, 1, 1]);
+  });
+
+  it('quer am letzten Paar geschaltet, dann hochkant gedreht: Zurückwischen nimmt Live mit zurück', async () => {
+    landscape.mockReturnValue(true);
+    const hook = blatt();
+    const { result } = hook;
+    await einschalten(result);
+    await weiter(result);
+    await weiter(result);
+    expect([ct.pos, ...wo(result)]).toEqual([4, 1, 2]);
+    drehe(hook, false);
+    expect(wo(result)).toEqual([1, 1]);
+    expect(result.current.live.zurueckNimmtMit).toBe(true);
+    act(() => result.current.nav.prev());
+    await ruhe();
+    expect([ct.pos, ...wo(result)]).toEqual([2, 1, 1]);
   });
 
   it.each([

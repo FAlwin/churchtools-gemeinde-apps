@@ -390,6 +390,11 @@ export interface VorschlagGruppe {
   vorschlaege: Vorschlag[];
 }
 
+/** **Vertagtes zuerst** – es wartet seit der letzten Sitzung; sonst bleibt die Reihenfolge. Karte UND Kasten nutzen das. */
+export function vertagtesZuerst<T extends { vertagt?: unknown }>(liste: readonly T[]): T[] {
+  return [...liste].sort((a, b) => Number(!!vertagtVon(b)) - Number(!!vertagtVon(a)));
+}
+
 /**
  * **Die Karte „Vorschläge“** (Reiter „Sitzungen“, W8c): nur die **offenen** Vorschläge – je kommende Sitzung (in ihrer
  * Reihenfolge), dann „Nächste Sitzung“, getrennt davon die vorgemerkten ohne Sitzung (`vorgemerkt`, W17, älteste zuerst).
@@ -416,8 +421,10 @@ export function vorschlaegeOrdnen(
   }
   return {
     gruppen: [
-      ...kommend.filter((s) => je.has(s)).map((s) => ({ sitzung: s, vorschlaege: je.get(s)! })),
-      ...(je.has(null) ? [{ sitzung: null, vorschlaege: je.get(null)! }] : []),
+      ...kommend
+        .filter((s) => je.has(s))
+        .map((s) => ({ sitzung: s, vorschlaege: vertagtesZuerst(je.get(s)!) })),
+      ...(je.has(null) ? [{ sitzung: null, vorschlaege: vertagtesZuerst(je.get(null)!) }] : []),
     ],
     vorgemerkt: vorgemerkt.sort((a, b) =>
       (a.verlauf[0]?.am ?? '').localeCompare(b.verlauf[0]?.am ?? ''),

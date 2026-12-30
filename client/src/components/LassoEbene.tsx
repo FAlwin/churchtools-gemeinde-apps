@@ -42,7 +42,7 @@ interface LassoEbeneProps {
    */
   vorAuswahl?: (form: Punkt[]) => Promise<Dazugeholt>;
   /**
-   * Darf hier abgelegt werden? Auf der Rolle nur über dem Lied – darunter gäbe es keine A4-Stelle, und das
+   * Darf hier abgelegt werden? Auf der Rolle nicht neben dem Lied – dort gäbe es keine A4-Stelle in der Nähe, und das
    * Abgelegte wäre beim Speichern weg. Nein heißt: Hinweis zeigen, die Auswahl schwebt weiter.
    */
   ablegbar?: (z: Rahmen) => boolean;

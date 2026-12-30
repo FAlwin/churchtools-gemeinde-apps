@@ -679,12 +679,18 @@ Scroll-Modus kein Spalten-Schalter (`ohneSpalten`). Welche
 eigene Ebene gilt, entscheidet für Blättern UND Scrollen `pageKeys.eigenerSchluessel`.
 Leinwände nur in Bildschirmnähe (IntersectionObserver), sonst freigegeben. Die **Seite in der Bildmitte** ist
 die aktive (Kopfzeile, Ablauf-Leiste) – ganz oben die erste, ganz unten die letzte (`seiteInDerMitte`, B4: ein kurzes
-letztes Lied erreichte die Mitte sonst nie). **Malen (#608):** direkt auf der Seite in der Bildmitte
+letztes Lied erreichte die Mitte sonst nie). **Nach einem Sprung** (Lied-Tipp, Pedal, Pfeil, Sprungleiste) gilt das
+angesprungene Lied, bis jemand weiterscrollt (`fest` in `ScrollDeck`; auch über Neuaufbau und neue Größe) – sonst war bei
+kurzen Liedern schon das nächste gewählt, samt Klick, Malen und Live. **Malen (#608):** direkt auf der Seite in der Bildmitte
 (`components/RollenMalen.tsx`) – derselbe Kern wie beim Blättern (`usePageDraw`, `usePointerStrokes`,
 `PageTextLayer`, `PageDrawToolbar`, Text-Bedienung in `hooks/useTextEingabe.ts`, aus `PageDeck` herausgelöst).
 Bei der Rolle wird in einem nur lokalen **Entwurf** gemalt (Kerne der A4-Seiten in Rollen-Koordinaten,
 Schlüssel `worship:rolle-entwurf:…`); `utils/rolleSpeichern.ts` schreibt jede Änderung Kern für Kern auf die
 A4-Seiten zurück (Striche gesammelt nach 700 ms und beim Verlassen; Texte seit OSN N4b über den Anker, siehe oben).
+**Striche in der Luft** zwischen zwei Teilen und am `----` (nur auf der Rolle) rücken dabei an den Nachbarteil
+(`ui/lied/strichLuft.ts`, 30.12.2026 – vorher verloren): Zusammenhängendes als Ganzes, was frei in derselben Luft steht gemeinsam; quer
+von Teil zu Teil bleiben beide Enden, das Stück dazwischen entfällt. Gerechnet bei jedem Speichern aus dem Entwurf, der
+selbst nie rückt – die neue Stelle zeigt die Rolle nach dem Beenden.
 Ein Finger malt, **zwei Finger scrollen** (selbst gemacht in `ScrollDeck`, die Mal-Leinwand hat
 `touch-action: none`); ein Tipp schaltet beim Malen keine Leisten. Gemalt wird auf EINER Seite (`malSeite`,
 beim Einschalten die in der Bildmitte); ein Tipp auf eine andere macht sie dazu, die übrigen sind abgeblendet
@@ -695,8 +701,9 @@ in `utils/lasso.ts`). Striche werden ausgeschnitten und schweben bis zum Ablegen
 Schlüssel vom Zeitpunkt der Auswahl, weil schon weitergeblättert sein kann); Texte bewegen sich live
 (`aendereTexte`). Ein Verlaufsschritt; Rückgängig/Wiederherstellen/Löschen legen über `setAbschliessen` zuerst ab
 (und lassen den Schritt im Verlauf). Auf der Rolle holt `vorAuswahl` die Lücken-Striche von den A4-Seiten
-(`lueckenStricheHolen`, nur über Kernen; Texte stehen seit OSN N4b ohnehin in der Anzeige) und `ablegbar` (`rahmenAufKernen`) sperrt das
-Ablegen, wo kein Kern ist (2 Spalten: rechts neben dem schmalen Streifen) – dort ginge es beim Speichern verloren. Geprüft wird
+(`lueckenStricheHolen`, nur über Kernen; Texte stehen seit OSN N4b ohnehin in der Anzeige) und `ablegbar` (`lassoAblegbar`
+in `strichLuft.ts`, dieselben Blöcke wie beim Speichern) sperrt nur neben dem schmalen 2-Spalten-Streifen und über den Rand
+der Rolle hinaus; in der Luft zwischen den Teilen legt es ab wie der Stift. Geprüft wird
 nur die Fläche mit Strichen (`Auswahl.striche` aus `inhaltRahmen`, mitgeführt über `innenVerwandelt`), nicht der gezogene
 Rahmen – Texte gar nicht; der Hinweis steht weg von der gesperrten Stelle (`hinweisUnten`). **„⋯“ an der Auswahl (LM1, 23.12.2026):** `LassoMenue` (Lage,
 Ausweichen vor der Werkzeugleiste, einmaliger Hinweis `HINT_LASSO_MENUE`) um den Baustein `ui/bedienung/SchwebeMenue`;
@@ -706,7 +713,9 @@ ersten Stelle aus `kopieVersatz`, die auf der Seite und `ablegbar` ist. Text-Kop
 neue ganzzahlige Kennung, ohne `quelle` und Anker – den rechnet `aenderungen` neu, „bei jedem Chorus“ geht nicht mit.
 „Malt Striche?“ ist EINE Regel
 (`utils/malwerkzeug.ts`). Demo mit langem Lied: `?demo=chart&lied=lang`. Die Position (`ScrollPosition`
-in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten.
+in `utils/scrollPosition.ts`) überdauert einen Neuaufbau der Seiten – auch wenn die gewählte Seite dabei eine neue Nummer
+bekommt (`nachUmbau`) – und eine neue Breite (Drehen, Sprungleiste): `groessePruefen` stellt dann dieselbe Stelle her
+(`versatzBei`; Safari verankert beim Umbruch nicht selbst).
 Ein Tipp aufs Blatt = Leisten aus/ein. **Doppeltipp in die Mitte schließt das Blatt** (#1419, 21.12.2026, je Gerät
 `worship:doppeltipp-schliesst`, Vorgabe aus; Einstellungen › Blättern und Tippen, Vorschlag nach 3× „← Ablauf“ in 10 Min.,
 `utils/zurueckVorschlag.ts`): Zonen und Erkennung EINMAL in `utils/doppeltipp.ts` für Blättern UND Scrollen, Zeitfenster
@@ -1107,7 +1116,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   (#1441). Tour `chart-v10` nicht erhöht – die zwei neuen Bedienelemente erklären sich über einmalige Hinweise; README-Bilder
   unverändert gültig. **Ausliefern: erst das NAS, dann die Erweiterungs-ZIP** – der Server v2.46.0 kennt `anker`
   nicht: Text-Notizen, die über ihn gespeichert werden, verlieren Teil und Kettenglied (auch bei einem Zurück auf v2.46.0). Bekannt: Striche in der Luft
-  zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25); festgemacht werden ältere
+  zwischen zwei Teilen der Rolle gehen weiter verloren (TF-CHART-25; behoben nach v2.48.0, `ui/lied/strichLuft.ts`); festgemacht werden ältere
   Anmerkungen nur in der gezeigten Darstellung des offenen Lieds, nicht in der anderen und nicht in anderen Liedern. **Auf dem NAS seit
   23.12.2026** (Bundle `v2.47.0`).
 - **v2.46.0 (21.12.2026) = Bühne/OnSong OS1–OS3 + OS5 und Anmerkungen.** Pedal rechnet vom Ziel der laufenden Bewegung,
@@ -1118,7 +1127,7 @@ npm run dev:server # Backend (Health-Endpoint) -> http://localhost:3001
   Blatt (#1419); Zuständige im Vollbild (#1415). Touren `chart-v10` und neu `teil-fuer-teil-v1` (nur wer scrollt). Im
   Changelog nur Musik-/alle-Apps-Einträge (Alwin, 21.12.), die übrigen bleiben in `changelog.d/`. iPad-Abnahme OS1–OS5
   mit ZIP `test-21.12`. README-Video neu (Skript kennt das Lied-Menü B3). Bekannt: Striche in der Luft zwischen zwei
-  Teilen der Rolle gehen verloren (TF-CHART-25) – auch mit v2.47.0 noch. **Auf dem NAS seit 22.12.2026** (Bundle `v2.46.0`,
+  Teilen der Rolle gehen verloren (TF-CHART-25) – behoben erst nach v2.48.0. **Auf dem NAS seit 22.12.2026** (Bundle `v2.46.0`,
   `doppeltipp-schliesst` im `index`-Chunk).
 - **`anmeldung-v1.1.0` (27.12.2026) = geführt einrichten (ER-6a, #1472).** Assistent mit Vorschau und Prüfliste, kein
   stilles Setzen mehr für Einstellungen, Vorlagen und Ansichten. „Anmelden“ nur mit genauerer Meldung bei fehlendem Recht,

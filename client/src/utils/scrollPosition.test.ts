@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { seiteInDerMitte } from './scrollPosition';
+import { nachUmbau, seiteInDerMitte, versatzBei } from './scrollPosition';
 
 /**
  * **Welche Seite im Scroll-Modus gilt** (Scheibe B4, 30.10.2026): die in der Bildmitte – am Rand die erste bzw. letzte.
@@ -32,5 +32,32 @@ describe('seiteInDerMitte', () => {
 
   it('ohne Seiten: 0', () => {
     expect(seiteInDerMitte([], 0, SICHT, 0)).toBe(0);
+  });
+});
+
+describe('versatzBei – neue Breite', () => {
+  it('die Stelle wandert mit der Höhe der Seite', () => {
+    expect(versatzBei({ seite: 3, versatz: 300, mitte: 3, hoehe: 1000 }, 1500)).toBe(450);
+    expect(versatzBei({ seite: 3, versatz: 450, mitte: 3, hoehe: 1500 }, 1000)).toBe(300);
+  });
+  it('ohne gemerkte Höhe bleiben die Bildpunkte', () => {
+    expect(versatzBei({ seite: 0, versatz: 40, mitte: 0 }, 1500)).toBe(40);
+  });
+});
+
+describe('nachUmbau – die gewählte Seite hat eine neue Nummer', () => {
+  const A4 = { width: 100, height: 141 };
+  const pos = { seite: 2, versatz: 300, mitte: 3, hoehe: 1000 };
+  it('dasselbe Blatt: Stelle und Abstand zur Bildmitte bleiben', () => {
+    expect(nachUmbau(pos, 7, A4, { ...A4 })).toEqual({ ...pos, seite: 6, mitte: 7 });
+  });
+  it('nie vor die erste Seite', () => {
+    expect(nachUmbau(pos, 0, A4, A4)?.seite).toBe(0);
+  });
+  it('anderes Blatt (Akkorde statt Notenblatt) oder unbekannt: von vorn', () => {
+    expect(nachUmbau(pos, 1, A4, { width: 100, height: 60 })).toBeNull();
+    expect(nachUmbau(pos, 1, A4, { width: 90, height: 141 })).toBeNull();
+    expect(nachUmbau(pos, 1, undefined, A4)).toBeNull();
+    expect(nachUmbau(pos, 1, A4, undefined)).toBeNull();
   });
 });

@@ -218,11 +218,12 @@ describe('vertage und holeZurueck', () => {
   it('legt an (nach dem Speichern), zählt in `vertagt` mit und holt zurück – ohne Offenes entsteht nichts', async () => {
     dokument = ALT;
     const h = hook();
-    await act(() => h.result.current.vertage(['p1', 'n']));
+    const ok = { ok: true, fehler: null };
+    expect(await act(() => h.result.current.vertage(['p1', 'n']))).toEqual(ok);
     const v = h.result.current.vertagt.get('p1')!;
     expect(v).toMatchObject({ stand: 'offen', titel: 'Bau', vertagt: { sitzung: 's2', mal: 1 } });
     expect([...h.result.current.vertagt.keys()]).toEqual(['p1']);
-    await act(() => h.result.current.holeZurueck('p1'));
+    expect(await act(() => h.result.current.holeZurueck('p1'))).toEqual(ok);
     await waitFor(() => expect(h.result.current.vertagt.size).toBe(0));
     expect(stand(v)).toBe('zurueckgezogen');
     expect(gespeichert).not.toHaveBeenCalled();
@@ -233,9 +234,19 @@ describe('vertage und holeZurueck', () => {
     const h = hook();
     const echt = steuerung.current.jetzt;
     steuerung.current.jetzt = () => Promise.resolve(false);
-    await act(() => h.result.current.vertage(['p1']));
+    const r = await act(() => h.result.current.vertage(['p1']));
     steuerung.current.jetzt = echt;
+    expect(r.ok).toBe(false);
+    expect(r.fehler).toContain('noch nicht gespeichert');
     expect(VS.stand.size).toBe(0);
     expect(h.result.current.vorschlagFehler).toContain('noch nicht gespeichert');
+  });
+
+  it('gibt es nichts zu schreiben (kein Punkt, nicht vertagt), ist das kein Erfolg', async () => {
+    dokument = ALT;
+    const h = hook();
+    const nichts = { ok: false, fehler: null };
+    expect(await act(() => h.result.current.vertage(['n']))).toEqual(nichts);
+    expect(await act(() => h.result.current.holeZurueck('p1'))).toEqual(nichts);
   });
 });

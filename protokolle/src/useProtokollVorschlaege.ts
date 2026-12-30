@@ -40,6 +40,12 @@ interface Eingefuegt {
   fehlt: Vorschlag[];
 }
 
+/** Was beim Vertagen oder Zurückholen herauskam: `ok` nur, wenn wirklich etwas geschrieben wurde. */
+export interface VertagErgebnis {
+  ok: boolean;
+  fehler: string | null;
+}
+
 const titelListe = (titel: readonly string[]) => titel.map((t) => `„${t}“`).join(', ');
 const keineNotizen = (titel: readonly string[]) =>
   `Die Notizen zu ${titelListe(titel)} gibt es nicht mehr.`;
@@ -252,13 +258,19 @@ export function useProtokollVorschlaege({
     );
   }, [bereit, lage, vorschlaege, sitzung, direkt, kommend, insProtokoll]);
 
-  const vorschlagTun = (f: () => Promise<unknown>) => async () => {
+  const versuchen = async (f: () => Promise<unknown>): Promise<string | null> => {
     setVorschlagFehler(null);
     try {
       await f();
+      return null;
     } catch (e) {
-      setVorschlagFehler(fehlerMeldung(e).text);
+      const { text } = fehlerMeldung(e);
+      setVorschlagFehler(text);
+      return text;
     }
+  };
+  const vorschlagTun = (f: () => Promise<unknown>) => async () => {
+    await versuchen(f);
   };
   const zone = gemeindeZeitzone();
   const offeneVorschlaege = direkt
@@ -279,8 +291,9 @@ export function useProtokollVorschlaege({
   };
 
   /** **Punkte aufs nächste Mal** (Block-IDs der Überschriften); was nicht vertagbar ist, bleibt außen vor. */
-  const vertage = (blockIds: readonly string[]) =>
-    vorschlagTun(async () => {
+  const vertage = async (blockIds: readonly string[]): Promise<VertagErgebnis> => {
+    let n = 0;
+    const fehler = await versuchen(async () => {
       const g = editor.current;
       if (!g || !mOrt) return;
       await gesichert();
@@ -303,12 +316,16 @@ export function useProtokollVorschlaege({
             }),
           ),
         );
+        n++;
       }
-    })();
+    });
+    return { ok: !fehler && n > 0, fehler };
+  };
 
   /** **Zurückholen** – nur, solange der Punkt noch offen ist. */
-  const holeZurueck = (blockId: string) =>
-    vorschlagTun(async () => {
+  const holeZurueck = async (blockId: string): Promise<VertagErgebnis> => {
+    let geschrieben = false;
+    const fehler = await versuchen(async () => {
       const v = vertagt.get(blockId);
       if (!v || !mOrt) return;
       await gesichert();
@@ -317,7 +334,10 @@ export function useProtokollVorschlaege({
           punktZurueckholen(x, ichV, new Date().toISOString()),
         ),
       );
-    })();
+      geschrieben = true;
+    });
+    return { ok: geschrieben, fehler };
+  };
 
   return {
     vertagt,

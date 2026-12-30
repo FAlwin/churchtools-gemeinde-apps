@@ -17,6 +17,7 @@ import {
 } from './EditorBloecke';
 import { ohneVerlauf } from './ohneVerlauf';
 import { einrueckenTasten } from './einruecken';
+import { punktMarken } from './punktMarken';
 import { punktNummern } from './punktNummern';
 import { tabellenZeile } from './tabellenZeile';
 import { zellenListe } from './zellenListe';
@@ -107,6 +108,7 @@ const heading = {
     ...(ueberschrift.extensions ?? []),
     einrueckenTasten,
     punktNummern,
+    punktMarken,
     zellenListe,
     tabellenZeile,
   ],

@@ -1547,28 +1547,39 @@ Speichern im Fenster die Gruppe neu.
 
 ### TF-PROT-42 · Vertagte Punkte: Vorschlag, Übernehmen mit Notizen, Vermerk „vertagt“
 
-**Das brauchst du:** Vorerst die **Demo** (den Knopf „Vertagen“ am Punkt gibt es noch nicht): im normalen Fall stehen die im
-September vertagten Punkte „Technik“ und „Saal streichen“ als Vorschläge für den Entwurf vom 21.10. bereit.
+**Das brauchst du:** Ein Konto, das schreiben darf, und einen Entwurf mit eigenen Punkten. In der **Demo** stehen dazu die im
+September vertagten Punkte „Technik“ und „Neue Stühle für den Saal“ als Vorschläge für den Entwurf vom 21.10. bereit.
 
 **Das muss passieren:** Der vertagte Punkt trägt im alten Protokoll den Vermerk, kommt mit seinen Notizen ins neue und steht
 nirgends doppelt.
 
-1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Saal streichen“ steht das graue Etikett **vertagt**, bei den
+1. Das Protokoll vom **9. September** öffnen: Hinter „Technik“ und „Neue Stühle für den Saal“ steht das graue Etikett **vertagt**, bei den
    anderen Punkten nicht.
 2. **Teilen / PDF** dort: Hinter den beiden Titeln steht dezent **(vertagt)**, nicht fett.
-3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom 9. September“ (bei „Saal streichen“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
+3. Den Entwurf vom 21.10. öffnen: Im Kasten **Vorschläge** stehen die beiden zuerst, mit „vertagt aus der Sitzung vom 9. September“ (bei „Neue Stühle für den Saal“ zusätzlich „2-mal“) und „von Johann Becker“. Aufgeklappt: „Die Notizen aus der letzten
    Sitzung kommen beim Übernehmen mit.“, die Knöpfe **Übernehmen · Nächstes Mal · Streichen**.
-4. **Übernehmen** bei „Saal streichen“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
+4. **Übernehmen** bei „Neue Stühle für den Saal“: Überschrift, kursiv „vertagt aus der Sitzung vom 9. September 2026 · 2-mal vertagt“,
    beide Aufzählungspunkte, eine leere Zeile. Bei „Technik“ steht der Beschluss als „Beschluss vom 9. September: …“ (kein
    zweiter Beschluss in der Liste unter dem Protokoll).
 5. **Streichen** bei einem (nach dem Neuladen): Das Fenster heißt „Punkt streichen“. Im September-Protokoll bleibt das
-   Etikett stehen.
+   Etikett stehen; im Reiter „Sitzungen“ trägt der Punkt unter „Abgelehnt“ das Etikett **gestrichen**.
+6. **Am Punkt vertagen:** Im Entwurf rechts neben „Gemeindefreizeit 2027 – Haus anfragen“ auf **⋯** tippen, **Aufs nächste
+   Mal**. Hinter dem Titel steht **vertagt**, der Titel ist etwas blasser, unten erscheint „… kommt in die nächste Sitzung.“ mit
+   **Rückgängig**. Neben „Offene To-Dos“ und den anderen festen Punkten gibt es kein ⋯.
+7. **Rückgängig** tippen: Der Vermerk ist weg. Noch einmal vertagen und über **⋯ → Doch heute besprechen** zurückholen.
+8. **Weiterschreiben (iPad und iPhone, Safari):** Den Punkt vertagen, ans Titelende tippen und weiterschreiben, mit Enter
+   teilen, mit der Rücktaste löschen – der Cursor springt nicht, Vermerk und ⋯ bleiben am richtigen Punkt. Auch nach **Punkte
+   ordnen**. Ein langer Titel läuft nicht unter das ⋯.
+9. Seite verlassen und den Entwurf neu öffnen: Der Vermerk ist noch da, auch unter **Lesen**.
+10. **Ohne Netz** (Flugmodus) vertagen: Unten steht der Fehler mit **Erneut versuchen**, kein „kommt in die nächste Sitzung“.
+11. Gruppe mit **„Direkt eintragen“**, Reiter „Sitzungen“: Ein vertagter Punkt hat aufgeklappt **Nächstes Mal** (wer schreibt)
+    und **Streichen** (Leitung), aber kein **Übernehmen**.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
-- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`; **nur von Hand:** Aussehen, PDF, echtes ChurchTools (erst mit dem Knopf)
-- **Historie:** 30.12.2026 neu (Scheibe V1a).
+- **Betrifft:** `protokolle/src/PunktMenues.tsx`, `protokolle/src/punktMarken.ts`, `protokolle/src/usePunktVertagen.ts`, `shared/protokolle/vertagen.ts`, `protokolle/src/useProtokollVorschlaege.ts`, `protokolle/src/Vorschlaege.tsx`, `protokolle/src/ProtokollAnsicht.tsx`, `shared/protokolle/protokollBlatt.ts`, `ui/teilen/protokollPdf.ts`, `protokolle/src/AnfangWahl.tsx`
+- **Automatisiert:** Regeln `shared/protokolle/vertagen.test.ts`, Übernehmen `protokolle/src/useProtokollVorschlaege.test.ts`, Anzeige `protokolle/src/vertagtAnzeige.test.tsx`, „⋯“ und Vermerk `protokolle/src/PunktMenues.test.tsx`, Rückmeldung `protokolle/src/usePunktVertagen.test.ts`; **nur von Hand:** Aussehen, PDF, Cursor in Safari, echtes ChurchTools
+- **Historie:** 30.12.2026 neu (Scheibe V1a); 30.12.2026 Schritte 6–11 (V1b, „⋯“ am Punkt).
 
 </details>

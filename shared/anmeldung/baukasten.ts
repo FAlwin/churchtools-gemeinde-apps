@@ -12,6 +12,7 @@ import {
   type OeffentlicheEinstellungen,
 } from './formular';
 import { feldName } from './bedingungen';
+import { regelnVon } from './mischen';
 import {
   kastenMarkenKnapp,
   kastenStelle,
@@ -301,10 +302,7 @@ export function kastenSperre(anmeldungenDa: boolean): string | null {
 
 /** Schaut eine Bedingung von `g` auf die Frage `id`? (Sichtbarkeit oder einzelne Antworten.) */
 function schautAuf(g: Feld, id: string): boolean {
-  return (
-    !!g.bed?.regeln.some((r) => r.feld === id) ||
-    Object.values(g.antwortBed ?? {}).some((b) => b.regeln.some((r) => r.feld === id))
-  );
+  return regelnVon(g).some((r) => r.feld === id);
 }
 
 /**

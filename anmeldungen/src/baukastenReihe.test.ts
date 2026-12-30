@@ -87,7 +87,8 @@ describe('pfeil – an der Grenze des Blocks sagt er, warum es nicht weitergeht'
   it('der Preis direkt unter dem Kasten sagt, warum er nicht höher kann', () => {
     const e = mit('familie');
     expect(grund(pfeil(e, feld(e, 'price'), 'anmeldung', -1))).toMatch(/^Der Preis rechnet aus/);
-    expect(pfeil(mit('einzeln'), feld(e, 'price'), 'anmeldung', -1).art).toBe('ende');
+    // Frei sortiert (G2) gibt es keinen Kasten: Der Preis darf überall stehen.
+    expect(pfeil(mit('einzeln'), feld(e, 'price'), 'anmeldung', -1).art).toBe('frei');
   });
 
   it('innerhalb des Bereichs frei; ganz oben und ganz unten im Formular ist einfach Schluss', () => {

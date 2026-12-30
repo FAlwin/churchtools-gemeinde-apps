@@ -33,6 +33,10 @@ const text = (t: string, einzug = 0): BlattTeil => ({
 const roh = async (b: ProtokollBlatt) => (await protokollPdf(b, 'helvetica')).output();
 
 describe('Protokoll als PDF', () => {
+  it('der geschützte Bindestrich fehlt in der PDF-Schrift – dort steht ein normaler', async () => {
+    expect(await roh(blatt([text('2\u2011mal vertagt')]))).toContain('(2-mal)');
+  });
+
   it('Kopf, Vermerk, Punkte mit Nummer, Text, Übersicht mit Anzahl und Punkt, Fuß', async () => {
     const r = await roh(
       blatt([

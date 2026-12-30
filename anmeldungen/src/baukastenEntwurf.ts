@@ -31,7 +31,7 @@ export const mitAntworten = (f: Feld) =>
 
 /**
  * **Das Feld im Formular durch `feld` ersetzen** – an seinem Platz. Die Stelle unter oder über dem Kasten
- * (`unterKasten`) kommt immer vom Feld, das schon im Formular steht, nicht von `feld`: Ein Entwurf hält die Marke vom
+ * (`unterKasten`) und in der Mischung (`rang`, G2) kommt immer vom Feld, das schon im Formular steht, nicht von `feld`: Ein Entwurf hält die Marke vom
  * Zeitpunkt, an dem das Feld gewählt wurde. Wurde es seither verschoben, schriebe das Speichern des Entwurfs sie
  * zurück, und der Kasten spränge (A2-4). Ein neues Feld (noch nicht im Formular) trägt seine Marke selbst.
  */
@@ -39,8 +39,12 @@ export const ersetzeFeld = (fo: Formular, feld: Feld): Formular => {
   const ersetze = (liste: Feld[]) =>
     liste.map((f) => {
       if (f.id !== feld.id) return f;
-      const { unterKasten: _u, ...rest } = feld;
-      return f.unterKasten ? { ...rest, unterKasten: true as const } : rest;
+      const { unterKasten: _u, rang: _r, ...rest } = feld;
+      return {
+        ...rest,
+        ...(f.unterKasten ? { unterKasten: true as const } : {}),
+        ...(f.rang === undefined ? {} : { rang: f.rang }),
+      };
     });
   return { anmeldung: ersetze(fo.anmeldung), person: ersetze(fo.person) };
 };
@@ -57,3 +61,6 @@ export const darfEntfernen = (f: Feld) => !istFest(f);
 
 /** Wie lange eine Frage nach einem Tipp auf „Schon im Formular“ hervorgehoben bleibt (A1). */
 export const HERVOR_MS = 1600;
+
+/** Setzt `inert`: Die Felder im Baukasten zeigen nur, wie es aussieht – Klicks gehen an die Hülle. */
+export const inert = (el: HTMLElement | null) => el?.setAttribute('inert', '');

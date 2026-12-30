@@ -86,8 +86,10 @@ export function EinrichtenFenster({
   const kinder = useLaden(
     () =>
       aktiv
-        ? ladeKjDaten({ ...berechnet.einrichtung, wechselGruppen: [] }, (rolleId) =>
-            istLeitung(start.rollen, rolleId),
+        ? ladeKjDaten(
+            { ...berechnet.einrichtung, wechselGruppen: [] },
+            { art: 'bereich' },
+            (rolleId) => istLeitung(start.rollen, rolleId),
           )
         : null,
     [aktiv, berechnet, start.rollen],

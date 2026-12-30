@@ -1,5 +1,6 @@
 import { setzeGeburtsdatum, type OeffentlicheEinstellungen } from './formular';
 import { bedingungenAufraeumen } from './bedingungen';
+import { ohneRang } from './mischen';
 
 // Lese-Übergang und Reihenfolge stehen in `reihe.ts` (ohne Laufzeit-Abhängigkeiten – `bedingungen.ts` braucht sie für
 // die Schritte, und `formular.ts` hängt an `bedingungen.ts`). Hier mit angeboten, damit die Stelle für alles rund um
@@ -46,7 +47,8 @@ export function ersteFuelltAus(wer: Wer): boolean {
  * **Den Baustein ändern** – und, wenn angegeben, ob das Geburtsdatum abgefragt wird (die Preise nach Alter brauchen
  * es). Die EINE Stelle für das Fenster im Reiter Veranstaltung und die Leiste im Baukasten (vorher `mitWer` und ein
  * eigenes Schreiben von `wer` im Baukasten). Schaut eine Bedingung auf das Geburtsdatum und wird es ausgeschaltet,
- * fällt sie mit weg (`bedingungenAufraeumen`, F1c). Ohne `geburtsdatum` bleibt das Formular, wie es ist.
+ * fällt sie mit weg (`bedingungenAufraeumen`, F1c). Ohne `geburtsdatum` bleibt das Formular, wie es ist – außer der
+ * freien Mischung (G2): Mit einem Baustein stehen die Personenfragen wieder zusammen (`ohneRang`).
  */
 export function mitKasten(
   e: OeffentlicheEinstellungen,
@@ -54,7 +56,8 @@ export function mitKasten(
   geburtsdatum?: boolean,
 ): OeffentlicheEinstellungen {
   const wer = werVon(kasten);
-  if (geburtsdatum === undefined) return { ...e, wer };
-  const formular = bedingungenAufraeumen(setzeGeburtsdatum(e.formular, geburtsdatum)).formular;
+  const fo = kasten ? ohneRang(e.formular) : e.formular;
+  if (geburtsdatum === undefined) return { ...e, wer, formular: fo };
+  const formular = bedingungenAufraeumen(setzeGeburtsdatum(fo, geburtsdatum)).formular;
   return { ...e, wer, formular };
 }

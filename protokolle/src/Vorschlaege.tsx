@@ -3,12 +3,13 @@ import { Icon } from '@ui/icons/icons';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
 import { tagMonatName } from '@shared/ct/datum';
 import { gemeindeZeitzone, tagAusIso } from '@shared/ct/zeit';
-import { malVertagt } from '@shared/protokolle/vertagen';
+import { malText, malVertagt } from '@shared/protokolle/vertagen';
 import {
   abgelehntNoch,
   abgelehntSichtbar,
   bereichOffen,
   darfAendern,
+  vertagtesZuerst,
   vertagtVon,
   vorschlaegeOrdnen,
   type Vorschlag,
@@ -52,6 +53,8 @@ export interface VorschlagAktionen<T extends ZeilenDaten = Vorschlag> {
 function standMarke(v: ZeilenDaten, direkt: boolean): ReactNode {
   if (v.stand === 'offen' && direkt) return <Etikett ton="blau">kommt ins Protokoll</Etikett>;
   if (v.stand === 'abgelehnt') {
+    // Ein vertagter Punkt wird gestrichen, nicht abgelehnt – das sagt die Gruppe „Abgelehnt“ nicht.
+    if (vertagtVon(v)) return <Etikett ton="rot">gestrichen</Etikett>;
     // Am Handy entfällt es: Die Gruppe heißt schon „Abgelehnt“ (Entwurf W8c).
     return (
       <span className={styles.nurBreit}>
@@ -102,11 +105,13 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
   const x = vertagtVon(v);
   const mal = x ? malVertagt(v) : 0;
   const herkunft = x
-    ? `vertagt aus der Sitzung vom ${tagMonatName(tagAusIso(x.beginn, gemeindeZeitzone()))}${mal > 1 ? ` · ${mal}-mal` : ''} · `
+    ? `vertagt aus der Sitzung vom ${tagMonatName(tagAusIso(x.beginn, gemeindeZeitzone()))}${mal > 1 ? ` · ${malText(mal)}` : ''} · `
     : '';
   const eigen = darfAendern(v, ich);
   const verschoben = v.stand === 'offen' && v.verlauf[v.verlauf.length - 1]?.art === 'verschoben';
   const entscheiden = v.stand === 'offen' && !direkt;
+  // Bei „Direkt eintragen“ kommt ein vertagter Punkt von selbst – verschieben oder streichen muss trotzdem gehen.
+  const verschiebbar = entscheiden || (v.stand === 'offen' && !!x);
   // Der blaue Knopf: „Übernehmen“ – oder bei einem vorgemerkten ohne Sitzung (W17) „Sitzung wählen …“.
   const haupt =
     v.stand === 'offen' && aktionen.zuordnen
@@ -148,7 +153,7 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
         {haupt.text}
       </button>
     ),
-    entscheiden && aktionen.naechstesMal && (
+    verschiebbar && aktionen.naechstesMal && (
       <button
         key="n"
         type="button"
@@ -159,7 +164,7 @@ export function VorschlagZeile<T extends ZeilenDaten = Vorschlag>({
         Nächstes Mal
       </button>
     ),
-    entscheiden && aktionen.ablehnen && (
+    verschiebbar && aktionen.ablehnen && (
       <button
         key="x"
         type="button"
@@ -417,8 +422,6 @@ export function VorschlaegeKasten({
   const [offen, setOffen] = useState(true);
   const [aufId, setAufId] = useState<string | null>(null);
   if (!liste.length && !fehler) return null;
-  // Vertagtes zuerst – es wartet seit der letzten Sitzung.
-  const sortiert = [...liste].sort((a, b) => Number(!!vertagtVon(b)) - Number(!!vertagtVon(a)));
   return (
     <section className={styles.karte} aria-label="Vorschläge">
       <button
@@ -437,7 +440,7 @@ export function VorschlaegeKasten({
       )}
       {offen && liste.length > 0 && (
         <ul className={styles.liste}>
-          {sortiert.map((v) => (
+          {vertagtesZuerst(liste).map((v) => (
             <VorschlagZeile
               key={v.id}
               v={v}

@@ -38,7 +38,8 @@
   }
 }
 .kopfleisteKlebt {
-  // Bei einem Fehler bleibt die Leiste beim Scrollen oben stehen – die Meldung soll nie außer Sicht sein (E82).
+  // Bei einem Fehler oder „Nicht hier: …“ bleibt die Leiste beim Scrollen oben stehen – die Meldung soll nie außer Sicht
+  // sein (E82).
   position: sticky;
   top: 0;
   z-index: 3;
@@ -553,7 +554,7 @@
     cursor: pointer;
 
     @media (hover: hover) {
-      &:hover:not(:disabled) {
+      &:hover:not(:disabled, [aria-disabled='true']) {
         background: var(--p-fill, #eef3f3);
         color: var(--p-text, #17242a);
       }
@@ -562,6 +563,11 @@
     &:disabled {
       opacity: 0.35;
       cursor: default;
+    }
+    // Grau, aber antippbar: nennt den Grund.
+    &[aria-disabled='true'] {
+      opacity: 0.35;
+      cursor: help;
     }
   }
 }

@@ -9,7 +9,9 @@ import { letztesProtokoll } from '@shared/protokolle/festePunkte';
 import { dokumentDerSitzung, type ProtokollTeil } from '@shared/protokolle/speicher';
 import type { Sitzung } from '@shared/protokolle/sitzungen';
 import type { Vorlage } from '@shared/protokolle/vorlagen';
+import { vertagtePunkte } from '@shared/protokolle/vertagen';
 import { ladeVorlagen } from './vorlagen';
+import { vorschlagWerte } from './vorschlaegeSchreiben';
 import styles from './AnfangWahl.module.scss';
 
 type Laden =
@@ -31,6 +33,8 @@ const punkte = (dok: readonly Block[]): string =>
  */
 export function useAnfangWahl(q: {
   modul: number;
+  /** Kategorie „Mitarbeit“ der Gruppe – dort stehen die vertagten Punkte. */
+  mitarbeit: number | null;
   protokolle: readonly Sitzung[];
   teile: readonly ProtokollTeil[];
   /** Beginn des neuen Protokolls – „Wie letztes Mal“ nimmt das letzte davor. */
@@ -43,7 +47,7 @@ export function useAnfangWahl(q: {
   /** Die Knöpfe zur Wahl (`gesperrt`, solange angelegt wird). */
   auswahl: (gesperrt: boolean) => ReactNode;
 } {
-  const { modul, protokolle, teile, beginn, zeitzone } = q;
+  const { modul, mitarbeit, protokolle, teile, beginn, zeitzone } = q;
   const vorlagen = useLaden(
     () => ladeVorlagen(modul).then(({ vorlagen: v }) => v.map((x) => x.vorlage)),
     [modul],
@@ -62,6 +66,27 @@ export function useAnfangWahl(q: {
     return s && dok ? { sitzung: s, dokument: dok } : null;
   }, [protokolle, beginn, teile]);
 
+  // Was beim letzten Mal vertagt wurde, gehört nicht in „Wie letztes Mal“. Ein Lesefehler ist nicht „nichts vertagt“: dann
+  // gibt es diese Wahl nicht.
+  const herkunft = letztes?.sitzung.kopf?.sitzung ?? null;
+  const gelesen = useLaden(
+    () =>
+      mitarbeit === null || herkunft === null
+        ? null
+        : vorschlagWerte({ modul, kategorie: mitarbeit }),
+    [modul, mitarbeit, herkunft],
+  ).stand;
+  const vertagt: ReadonlySet<string> | null =
+    mitarbeit === null || herkunft === null
+      ? new Set()
+      : gelesen.art === 'fertig'
+        ? new Set(vertagtePunkte(gelesen.daten ?? [], herkunft).keys())
+        : null;
+  const letztesDokument =
+    letztes && vertagt
+      ? letztes.dokument.filter((b) => !vertagt.has(b.id))
+      : (letztes?.dokument ?? []);
+
   // Vorbelegt: „Wie letztes Mal“, wenn es ein letztes Protokoll gibt – sonst die erste Vorlage. Abgeleitet statt einmal
   // gesetzt: Kommen die Protokolle der Gruppe erst nach den Vorlagen an („Neues Protokoll“, K2a), stand sonst die erste
   // Vorlage fest (beim Durchklicken 29.10.2026 gefunden).
@@ -78,7 +103,7 @@ export function useAnfangWahl(q: {
   const anfang = (): Anfang | null => {
     if (gewaehlt === 'leer') return { art: 'leer' };
     if (gewaehlt === 'letztes')
-      return letztes ? { art: 'letztes', dokument: letztes.dokument } : null;
+      return letztes && vertagt ? { art: 'letztes', dokument: letztes.dokument, vertagt } : null;
     const v =
       laden.art === 'fertig' ? laden.vorlagen.find((x) => `v:${x.id}` === gewaehlt) : undefined;
     return v ? { art: 'vorlage', vorlage: v } : null;
@@ -113,9 +138,14 @@ export function useAnfangWahl(q: {
           knopf(
             'letztes',
             'Wie letztes Mal',
-            `Tagesordnung vom ${tagPunkt(tagAusIso(letztes.sitzung.beginn, zeitzone))}: ${punkte(letztes.dokument)}`,
+            `Tagesordnung vom ${tagPunkt(tagAusIso(letztes.sitzung.beginn, zeitzone))}: ${punkte(letztesDokument)}`,
             gesperrt,
           )}
+        {letztes && gelesen.art === 'fehler' && (
+          <p className={styles.fehler} role="alert">
+            „Wie letztes Mal“ geht gerade nicht: {gelesen.fehler.text}
+          </p>
+        )}
         {knopf('leer', 'Leer', 'Ohne Vorlage beginnen', gesperrt)}
       </div>
     );

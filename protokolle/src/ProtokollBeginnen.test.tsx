@@ -8,12 +8,16 @@ import { STANDARD_VORLAGEN } from '@shared/protokolle/vorlagen';
 import { NichtUebernommen } from '@ui/ct/fehler';
 import * as B from './beginnen';
 import * as V from './vorlagen';
+import * as VS from './vorschlaegeSchreiben';
+import { punktVertagen } from '@shared/protokolle/vertagen';
 import { ProtokollBeginnen } from './ProtokollBeginnen';
 import { SitzungAnsicht } from './SitzungAnsicht';
 
 /** Fenster „Protokoll beginnen“ und der Einstieg dazu (S5-1) – Schreiben und Vorlagen sind Attrappen. */
 vi.mock('./beginnen', () => ({ protokollBeginnen: vi.fn() }));
 vi.mock('./vorlagen', () => ({ ladeVorlagen: vi.fn() }));
+// Die vertagten Punkte für „Wie letztes Mal“.
+vi.mock('./vorschlaegeSchreiben', () => ({ vorschlagWerte: vi.fn(() => Promise.resolve([])) }));
 
 const beginnen = vi.mocked(B.protokollBeginnen);
 
@@ -87,6 +91,34 @@ beforeEach(() => {
 });
 
 describe('ProtokollBeginnen', () => {
+  const VERTAGT = punktVertagen(undefined, {
+    gruppe: 194,
+    sitzung: 'okt',
+    beginn: ALT.beginn,
+    punkt: 'p',
+    titel: 'Finanzen',
+    vorschlaege: [],
+    ich: { person: 1, name: 'Alwin' },
+    am: ALT.beginn,
+  });
+
+  it('„Wie letztes Mal“ lässt weg, was dort vertagt wurde – in der Zeile und beim Anlegen', async () => {
+    vi.mocked(VS.vorschlagWerte).mockResolvedValueOnce([VERTAGT]);
+    beginnen.mockResolvedValue({ art: 'ok', sitzung: 'neu', hinweis: null });
+    zeige();
+    await waitFor(() => expect(screen.getByText('Tagesordnung vom 14.10.2026:')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'Beginnen' }));
+    await waitFor(() => expect(beginnen).toHaveBeenCalled());
+    expect(beginnen.mock.calls[0][0].dokument).toEqual([]);
+  });
+
+  it('lassen sich die vertagten Punkte nicht lesen, gilt das nicht als „keine“', async () => {
+    vi.mocked(VS.vorschlagWerte).mockRejectedValueOnce(new Error('Netz weg'));
+    zeige();
+    expect(await screen.findByText(/„Wie letztes Mal“ geht gerade nicht/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Beginnen' })).toBeNull();
+  });
+
   it('bietet Vorlagen, „Wie letztes Mal“ (mit Datum und Punkten) und „Leer“ – vorbelegt ist „Wie letztes Mal“', async () => {
     zeige();
     await screen.findByText('Leitungssitzung');

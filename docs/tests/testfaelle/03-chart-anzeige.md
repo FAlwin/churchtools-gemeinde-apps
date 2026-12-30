@@ -802,24 +802,28 @@ beim **Teilen als PDF** ändert sich nichts.
 8. Auf dem iPhone: die Einstellungen sind dort noch auf der Vorgabe (je Gerät). Sprungleiste und Balken wie am iPad.
 9. Etwas auf einen Teil malen und schreiben (Anmerken) → beim **Blättern** steht es an derselben Stelle wie vorher.
    **Lied teilen → PDF:** keine Balken, keine zusätzliche Luft zwischen den Teilen.
+10. **In die Luft malen:** Anmerken, zwischen zwei Teile dicht unter den Balken „2x“ schreiben und daneben einen Pfeil
+    malen. Solange der Stift an ist, bleibt beides, wo es ist; Radierer und Rückgängig wirken. **Anmerken beenden** → beides
+    rückt gemeinsam ein kleines Stück an den näheren Teil und bleibt da, auch nach dem Neuladen und beim **Blättern**.
+    Dasselbe am `----`.
+11. Danach noch zweimal anderswo etwas malen und beenden → „2x“ und Pfeil rücken nicht weiter.
+12. Einen langen Strich von einem Teil über den Balken in den nächsten ziehen, beenden → beide Enden stehen genau, wo du sie
+    gemalt hast; nur zwischen den Teilen ist eine Lücke. Beim **Blättern** ist der Strich durchgehend.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/teilFuerTeil.ts`, `client/src/utils/pedalSchritt.ts`, `ui/lied/Sprungleiste.tsx`, `ui/lied/chordPdf.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/utils/devicePrefs.ts`, `client/src/hooks/useTeilFuerTeil.ts`, `client/src/pages/Settings.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/utils/onboarding.ts`
+- **Betrifft:** `client/src/components/ScrollDeck.tsx`, `client/src/utils/teilFuerTeil.ts`, `client/src/utils/pedalSchritt.ts`, `ui/lied/Sprungleiste.tsx`, `ui/lied/chordPdf.ts`, `ui/lied/strichLuft.ts`, `client/src/utils/rolleSpeichern.ts`, `ui/lied/rollenAbbildung.ts`, `client/src/utils/devicePrefs.ts`, `client/src/hooks/useTeilFuerTeil.ts`, `client/src/pages/Settings.tsx`, `client/src/components/ChartAppearanceMenu.tsx`, `client/src/utils/onboarding.ts`
 - **Automatisiert:** weitgehend – `chordPdf.test.ts` (Luft zwischen den Teilen, Bereiche und Zeilen nur auf der Rolle,
   A4 unverändert), `rollenAbbildung.test.ts` (Anmerkungen je Stück umgerechnet, `----` mitten im Teil), `kopfHoehe.test.ts`
   (A4-Kopf unverändert), `pedalSchritt.test.ts` (Zeile für Zeile), `teilFuerTeil.test.ts` (Bereiche, Sprungleiste),
   `ScrollDeck.test.tsx` (Balken, Markierung, Leiste, Aufleuchten, Sofort, Rand), `Settings.test.tsx`,
   `devicePrefs.teilFuerTeil.test.ts`, `e2e/chart-scrollen.spec.ts` (Zeile für Zeile im langen Lied),
-  `e2e/blatt-einfuehrung.spec.ts` (kurze Einführung einmal). Von Hand bleiben echtes Pedal, Apple TV und das Gefühl
+  `e2e/blatt-einfuehrung.spec.ts` (kurze Einführung einmal), `strichLuft.test.ts` und `e2e/chart-rolle-luft.spec.ts`
+  (Striche in der Luft). Von Hand bleiben echtes Pedal, Apple TV und das Gefühl
   beim Gleiten
-- **Bekannte Grenze (Alwin, 18.12.2026: so lassen, mit OSN neu ansehen):** Die Luft zwischen den Teilen gibt es nur auf der Rolle, nicht auf A4. Ein
-  **Strich** dort geht beim Speichern verloren (im Browser nachgestellt: ein Strich in die Luft über „Vers 2“ und einer auf
-  den Text von Vers 2, Anmerken aus, neu laden → der auf dem Text bleibt, der in der Luft ist weg); ein **Text** dort rückt
-  laut Code (`rolleNachA4`) an den nächstgelegenen Teil davor oder danach (nicht im Browser geprüft). Also nicht in die
-  Luft malen.
-- **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026)
+- **Historie:** OS2 aus dem Bauplan „Bühne/OnSong“ (Entwurf 4, 18.12.2026); Striche in der Luft gingen bis 30.12.2026
+  beim Speichern verloren (Schritte 10–12)
 
 ### TF-CHART-26 · Dunkles Blatt: weiß auf fast Schwarz, Rand sichtbar, Teilen bleibt hell
 

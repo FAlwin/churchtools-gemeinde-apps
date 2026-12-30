@@ -4,7 +4,8 @@
  * Die Anmerkungen leben auf den A4-Seiten (#614). Gemalt wird auf der Rolle in einem **Entwurf**: einer
  * Leinwand in Rollen-Koordinaten, die beim Start aus den KERNEN der A4-Seiten zusammengesetzt wird. Jede Änderung geht von hier zurück auf die A4-Seiten – Kern für Kern (die
  * Lücken bleiben unberührt; sie liegen auf der Rolle über dem nächsten Teil). Nur das Lasso holt
- * Lücken-Striche ausdrücklich in den Entwurf (`lueckenStricheHolen`, #615). Gespeichert wird wie beim Blättern: im Gerät
+ * Lücken-Striche ausdrücklich in den Entwurf (`lueckenStricheHolen`, #615). Was in der Luft zwischen zwei Teilen steht,
+ * die es auf A4 nicht gibt, rückt beim Speichern an den Nachbarteil (`ausDerLuft`, Regeln in `ui/lied/strichLuft.ts`). Gespeichert wird wie beim Blättern: im Gerät
  * (`lokalSchreiben`) und zum Konto (`pushField`), beides über `stricheSchreiben` samt Lage (OSN N7). **Texte** gehen seit OSN N4b nicht mehr über den Entwurf, sondern
  * über die Umleitung von `usePageDraw` (`rollenNotizen.ts`).
  */
@@ -12,6 +13,7 @@ import { stricheSchreiben, type SatzMitLage } from '../services/annotations';
 import { PAGE_H, PAGE_W } from '@ui/lied/blattMasse';
 import { hatInhalt, lassoPfad, pixelRahmen, type Punkt } from './lasso';
 import { kerneAufSeite, stricheAufRolle, type Streifen } from '@ui/lied/rollenAbbildung';
+import { bloecke, nebenBloecken, stricheAusDerLuft } from '@ui/lied/strichLuft';
 
 /** Ein gespeichertes Strich-Bild laden – `null`, wenn es keins gibt oder es kaputt ist. */
 export function bildLaden(daten: string | null): Promise<HTMLImageElement | null> {
@@ -63,6 +65,37 @@ function a4Leinwand(breite: number): HTMLCanvasElement {
   return c;
 }
 
+type RollenBild = CanvasImageSource & { width: number; height: number };
+
+function leinwandAus(bild: RollenBild, x = 0, y = 0, w = bild.width, h = bild.height) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')?.drawImage(bild, x, y, w, h, 0, 0, w, h);
+  return c;
+}
+
+/**
+ * Die Rolle, wie sie gespeichert wird: Was in der Luft steht, ist an seinen Teil gerückt. Steht dort nichts – der
+ * Normalfall –, kommt `rolle` selbst zurück; nur die Luft wird dafür angesehen, nicht das ganze (große) Bild.
+ */
+function ausDerLuft(rolle: RollenBild, liste: Streifen[]): RollenBild {
+  const { width, height } = rolle;
+  const mm = width / PAGE_W;
+  const b = bloecke(liste, height, mm);
+  const luft = nebenBloecken(b, mm, width, height);
+  if (!luft.some((r) => hatInhalt(leinwandAus(rolle, r.x, r.y, r.w, r.h)))) return rolle;
+  const c = leinwandAus(rolle);
+  const ctx = c.getContext('2d')!;
+  const umzuege = stricheAusDerLuft(ctx.getImageData(0, 0, width, height), b, mm);
+  // Erst alles wegnehmen, dann aus dem Original an die neue Stelle – ein Umzug darf keinen anderen überschreiben.
+  for (const u of umzuege) for (const r of u.rechtecke) ctx.clearRect(r.x, r.y, r.w, r.h);
+  for (const u of umzuege)
+    for (const r of u.rechtecke)
+      ctx.drawImage(rolle, r.x, r.y, r.w, r.h, r.x + u.dx, r.y + u.dy, r.w, r.h);
+  return c;
+}
+
 /**
  * Die Entwurfs-Leinwand (als Bild) zurück in die A4-Seiten schreiben. `rolle === null` heißt: alles
  * gelöscht – dann werden die Kerne geleert. Jede Seite, die einen Schlüssel hat, wird geschrieben.
@@ -81,9 +114,9 @@ export async function stricheZurueck(
    */
   lies: Leser = lesen,
 ): Promise<void> {
-  let quelle: CanvasImageSource & { width: number; height: number };
+  let quelle: RollenBild;
   const bild = await bildLaden(rolle);
-  if (bild) quelle = bild;
+  if (bild) quelle = ausDerLuft(bild, liste);
   else {
     // Leere Rolle in derselben Größe – die Kerne werden dann einfach geleert.
     const leer = document.createElement('canvas');

@@ -202,14 +202,18 @@ Kopfzeile wackelt dabei nicht.
 4. **Die Eins** ist am Punkt größer als die übrigen Schläge.
 5. Zu einem Lied **ohne** Tempo blättern: Der Punkt steht still. Im Fenster ist das Feld leer, der Startknopf grau,
    darunter steht „Kein Tempo eingestellt“. Mit **+** oder **Tippen** lässt sich eins einstellen, ohne zu speichern.
-6. Das Liederheft verlassen und neu öffnen: Es läuft nichts.
+6. Takt laufen lassen und aufs Blatt tippen (Leisten aus): Der Punkt schlägt jetzt klein links oben im leeren Rand, neben
+   dem Text – auf hellem und dunklem Blatt, beim Blättern und Scrollen, am Handy unter der Uhr. Leisten wieder an: Der
+   Punkt am Rand ist weg. Ist **Puls** aus oder steht der Takt, erscheint er nicht.
+7. Das Liederheft verlassen und neu öffnen: Es läuft nichts.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** normal
 - **Betrifft:** `client/src/components/KlickAnzeigen.tsx`, `client/src/utils/schlagAnzeige.ts`, `client/src/utils/bpmPulse.ts`, `client/src/components/BlattKopf.tsx`, `client/src/hooks/useMetronome.ts`, `client/src/utils/activeSongView.ts`
 - **Automatisiert:** weitgehend – `useMetronome.test.ts` (Raster mit gestellter Uhr, auch ohne Ton), `schlagAnzeige.test.ts`,
-  `BlattKopf.test.tsx`. Von Hand bleibt der Abgleich gegen ein echtes Metronom.
+  `BlattKopf.test.tsx`, `e2e/chart-puls.spec.ts` (Punkt am Rand ohne Leisten: Lage, wann er erscheint). Von Hand bleibt der
+  Abgleich gegen ein echtes Metronom.
 - **Historie:** #145; seit 24.12.2026 ist der Puls ein Signal des Klicks statt eines eigenen Schalters
 
 </details>

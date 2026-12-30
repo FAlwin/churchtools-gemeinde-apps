@@ -20,6 +20,18 @@ export function KlickPunkt({ an }: { an: boolean }) {
   );
 }
 
+/**
+ * Der Puls bei ausgeblendeten Leisten: Mit der Kopfzeile ist auch der Tempo-Knopf weg, darum schlägt derselbe Punkt
+ * klein im leeren Rand links oben am Blatt.
+ */
+export function PulsAmRand() {
+  return (
+    <div className={styles.amRand} data-puls-am-rand aria-hidden="true">
+      <KlickPunkt an />
+    </div>
+  );
+}
+
 /** Signal „Rand“: Rahmen ums Blatt, der auf dem Schlag kurz aufleuchtet. */
 export function BlattBlitz() {
   const s = useSchlag();

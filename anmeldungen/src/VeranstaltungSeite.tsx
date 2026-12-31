@@ -598,7 +598,8 @@ export function VeranstaltungSeite({
         reiter={[
           { id: 'vorbereiten', label: 'Vorbereiten', icon: 'cog' },
           { id: 'anmeldungen', label: 'Anmeldungen', icon: 'people' },
-          ...(hatEinteilung || offen === 'einteilung'
+          // Nicht lesbar: Der Bereich ist da und sagt es, mit „Erneut versuchen“.
+          ...(hatEinteilung || einteilung.stand.art === 'fehler' || offen === 'einteilung'
             ? [{ id: 'einteilung' as const, label: 'Einteilung', icon: 'columns' as const }]
             : []),
         ]}

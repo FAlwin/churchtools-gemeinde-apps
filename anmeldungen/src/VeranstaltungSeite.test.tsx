@@ -2695,6 +2695,16 @@ describe('Einteilung in Gruppen (H4)', () => {
     expect(screen.queryByRole('menuitem', { name: 'Einteilen …' })).toBeNull();
   });
 
+  it('lässt sie sich nicht lesen: Reiter da (dort steht die Meldung), aber kein „Einteilen …“', async () => {
+    ef.einteilungsFeld.mockRejectedValue(new ApiError(503, 'x'));
+    mitListe();
+    zeigen(undefined, 'anmeldungen');
+    await screen.findByRole('button', { name: 'Mehr zur Liste' });
+    await waitFor(() => expect(reiter()).toBeTruthy());
+    menue();
+    expect(screen.queryByRole('menuitem', { name: 'Einteilen …' })).toBeNull();
+  });
+
   it('ohne das Recht einzurichten: kein „Einteilen …“', async () => {
     mitListe(false);
     zeigen(undefined, 'anmeldungen');

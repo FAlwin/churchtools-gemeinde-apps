@@ -1,13 +1,20 @@
 import { AuswahlFenster } from '@ui/bedienung/OptionWaehlen';
+import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
-import { Icon } from '@ui/icons/icons';
+import { Icon, type IconName } from '@ui/icons/icons';
 import type { EinteilungsGruppe } from '@shared/anmeldung/einteilung';
 import { aufzaehlung } from '@shared/anmeldung/einteilungSicht';
 import { gruppenFarbeAus } from './einteilungFarben';
 import styles from './EinteilungReiter.module.scss';
 
-/** **Die Leiste „n gewählt“.** Am Handy höchstens zwei Zeilen: Text gekürzt, die Knöpfe darunter. */
+/** So viele Namen nennt die Leiste; bei mehr steht nur die Anzahl. */
+const NAMEN_HOECHSTENS = 3;
+
+/**
+ * **Die Leiste „n gewählt“.** Am Handy höchstens zwei Zeilen, damit sie nicht die Liste verdeckt: Text gekürzt, Knöpfe
+ * darunter. Was neben „Aus der Gruppe nehmen“ keinen Platz hat, liegt im ⋯.
+ */
 export function EinteilungAuswahl({
   handy,
   anzahl,
@@ -42,10 +49,22 @@ export function EinteilungAuswahl({
   const text = block
     ? `${aufzaehlung(namen)} gehören zusammen`
     : `${anzahl} gewählt${mitGruppen ? ' – jetzt eine Gruppe antippen' : ''}`;
+  const moeglich: (false | { label: string; symbol: IconName; onClick: () => void })[] = [
+    !block && anzahl > 1 && { label: 'Gehören zusammen', symbol: 'kette', onClick: onBinden },
+    block &&
+      heraus !== null && {
+        label: `Nur ${heraus} herausnehmen`,
+        symbol: 'minus',
+        onClick: onHeraus,
+      },
+    block && { label: 'Lösen', symbol: 'x', onClick: onLoesen },
+  ];
+  const weitere = moeglich.filter((k) => k !== false);
+  const imMenue = !!onRaus && (handy || weitere.length > 1);
   return (
     <div className={styles.auswahl}>
       <span role="status" className={styles.auswahlText}>
-        {handy && block ? (
+        {block && (handy || anzahl > NAMEN_HOECHSTENS) ? (
           <>
             <span aria-hidden="true">{anzahl} gehören zusammen</span>
             <span className={styles.nurVorlesen}>{text}</span>
@@ -60,20 +79,22 @@ export function EinteilungAuswahl({
             Aus der Gruppe nehmen
           </FensterKnopf>
         )}
-        {!block && anzahl > 1 && (
-          <FensterKnopf art="zweit" disabled={gesperrt} onClick={onBinden}>
-            Gehören zusammen
-          </FensterKnopf>
-        )}
-        {block && heraus !== null && (
-          <FensterKnopf art="zweit" disabled={gesperrt} onClick={onHeraus}>
-            Nur {heraus} herausnehmen
-          </FensterKnopf>
-        )}
-        {block && (
-          <FensterKnopf art="zweit" disabled={gesperrt} onClick={onLoesen}>
-            Lösen
-          </FensterKnopf>
+        {imMenue ? (
+          <MehrMenue
+            handy={handy}
+            titel="Mehr zur Auswahl"
+            optionen={weitere.map((k) => ({
+              ...k,
+              gesperrt,
+              symbol: <Icon name={k.symbol} size={18} />,
+            }))}
+          />
+        ) : (
+          weitere.map((k) => (
+            <FensterKnopf key={k.label} art="zweit" disabled={gesperrt} onClick={k.onClick}>
+              <span>{k.label}</span>
+            </FensterKnopf>
+          ))
         )}
       </div>
       <div className={styles.aufheben}>

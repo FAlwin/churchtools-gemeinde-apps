@@ -6,7 +6,7 @@ import * as V from '@ui/ct/verbindung';
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
 import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
-import { VERANSTALTUNG, mitglied, nachbau } from './einteilungCt.testutil';
+import { KAT, VERANSTALTUNG, mitglied, nachbau } from './einteilungCt.testutil';
 import { EinteilungReiter } from './EinteilungReiter';
 
 vi.mock('@ui/ct/verbindung', async (original) => ({
@@ -34,7 +34,7 @@ beforeEach(() => {
   }));
   n = nachbau();
   n.anschliessen(vi.mocked(V));
-  n.ct.feld(FELD, 'Zimmer', 'select', ['Rot', 'Blau']);
+  n.ct.feld(FELD, 'Zimmer', 'select', ['Rot', 'Blau', 'Gelb']);
   n.ct.mitglieder = [
     mitglied(1, {}, { vor: 'Mia', nach: 'Berg' }),
     mitglied(2, {}, { vor: 'Ben', nach: 'Ernst' }),
@@ -122,6 +122,8 @@ describe('Gehören zusammen', () => {
   it('verschiedene Gruppen: Fenster; Schließen ändert nichts', async () => {
     const fenster = await zweiGruppen();
     expect(fenster.textContent).toContain('Mia und Ben gehören zusammen');
+    // Nur die Gruppen, in denen sie stehen.
+    expect(within(fenster).queryByRole('button', { name: 'Gelb' })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(kachel('Rot').textContent).toContain('1 von');
@@ -138,17 +140,53 @@ describe('Gehören zusammen', () => {
     expect(kachel('Rot').textContent).toContain('1 von');
   });
 
-  it('nicht beisammen: „nicht bei …“ an der Zeile', async () => {
+  /** So hat es jemand gespeichert: Mia, Ben, Leon und David gehören zusammen, nur Mia ist in Rot. */
+  function gespeichertGetrennt() {
+    const rot = n.ct.felder.get(FELD)!.options![0].id;
+    n.ct.mitglieder[0] = mitglied(1, { [FELD]: rot }, { vor: 'Mia', nach: 'Berg' });
+    n.ct.werte = [
+      {
+        id: 500,
+        dataCategoryId: KAT,
+        value: JSON.stringify({
+          art: `anmeldungen-einteilung-${VERANSTALTUNG}`,
+          fassung: 1,
+          version: 1,
+          zeit: 'x',
+          von: { personId: 9, name: '' },
+          inhalt: { einteilungen: [{ feld: FELD, gruppen: {}, zusammen: [[1, 2, 3, 9]] }] },
+        }),
+      },
+    ];
+  }
+
+  it('nicht beisammen: „nicht bei …“ an der Zeile; Antippen wählt alle', async () => {
+    gespeichertGetrennt();
     await zeigen();
+    expect(person(/Ben Ernst/).textContent).toContain('nicht bei Mia');
+    tippe(person(/Ben Ernst/));
+    // Ab vier Personen nennt die Leiste nur noch die Anzahl.
+    expect(screen.getByText('4 gehören zusammen')).toBeTruthy();
+    tippe(kachel('Rot'));
+    tippe(kachel('Rot'));
+    expect(within(rahmen()!).getAllByRole('button')).toHaveLength(4);
+    expect(screen.queryByText(/nicht bei/)).toBeNull();
+  });
+
+  it('am Handy in einer Gruppe: neben „Aus der Gruppe nehmen“ liegt der Rest im ⋯', async () => {
+    handy = true;
+    gespeichertGetrennt();
+    await zeigen();
+    tippe(kachel('Rot'));
     tippe(person(/Mia Berg/));
-    tippe(person(/Ben Ernst/));
-    tippe(knopf('Gehören zusammen'));
-    tippe(kachel('Rot'));
-    tippe(kachel('Rot'));
-    expect(person(/Mia Berg/).textContent).not.toContain('nicht bei');
-    tippe(person(/Ben Ernst/));
-    // Antippen wählt den ganzen Block.
-    expect(gedrueckt()).toHaveLength(2);
+    expect(knopf('Aus der Gruppe nehmen')).toBeTruthy();
+    expect(ohne('Lösen')).toBeNull();
+    tippe(knopf('Mehr zur Auswahl'));
+    expect(knopf('Nur Mia herausnehmen')).toBeTruthy();
+    tippe(knopf('Lösen'));
+    expect(gedrueckt()).toEqual([]);
+    tippe(person(/Mia Berg/));
+    expect(gedrueckt()).toHaveLength(1);
   });
 
   it('am Handy: kurzer Text, der volle bleibt zum Vorlesen', async () => {

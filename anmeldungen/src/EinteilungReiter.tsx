@@ -5,7 +5,13 @@ import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { offene, type Arbeit } from '@shared/anmeldung/einteilung';
-import { binden, gruppenUebernehmen, kurznamen, listen } from '@shared/anmeldung/einteilungSicht';
+import {
+  bindeGruppen,
+  binden,
+  gruppenUebernehmen,
+  kurznamen,
+  listen,
+} from '@shared/anmeldung/einteilungSicht';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
 import { BindeFenster } from './EinteilungAuswahl';
@@ -132,7 +138,9 @@ export function EinteilungReiter({
       {binde && (
         <BindeFenster
           namen={binde.map((id) => kurznamen(daten.personen).get(id) ?? 'Jemand')}
-          gruppen={arbeit.jetzt.gruppen}
+          gruppen={arbeit.jetzt.gruppen.filter((g) =>
+            bindeGruppen(arbeit.jetzt, binde).includes(g.key),
+          )}
           onClose={() => setBinde(null)}
           onWahl={(key) => {
             setBinde(null);

@@ -157,6 +157,21 @@
   @media (max-width: 759px) {
     grid-column: 1 / -1;
     grid-row: 2;
+    flex-wrap: nowrap;
+
+    // Ein langer Name kürzt den Knopf, statt eine dritte Zeile aufzumachen.
+    > button:first-child:not(:only-child) {
+      min-width: 0;
+
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    > button:not(:first-child) {
+      flex: none;
+    }
   }
 }
 
@@ -223,7 +238,6 @@
   }
 }
 
-p.nichtDabei,
 .nichtDabei {
   margin: 0;
   padding: 12px 16px;

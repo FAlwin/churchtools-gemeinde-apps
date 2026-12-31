@@ -11,7 +11,7 @@ import {
 } from '@shared/anmeldung/familie.testdaten';
 import { anmeldungenAus } from '@shared/anmeldung/liste';
 import { STICHTAG } from '@shared/anmeldung/liste.testdaten';
-import { bestaetigenMailText } from './anfrageText';
+import { abgelehntText, bestaetigenMailText } from './anfrageText';
 import { ARTEN } from './aufmerksamkeitArten';
 import { anfragenText } from './anzeige';
 
@@ -45,6 +45,24 @@ describe('bestaetigenMailText', () => {
 
   it('ohne eingerichtete Mails', () => {
     expect(sagt([JONAS], undefined, false)).toContain('nicht eingerichtet');
+  });
+});
+
+describe('abgelehntText', () => {
+  const r = (abbruch: boolean) => ({
+    fertig: [{ name: 'Jonas Beispiel' }] as never,
+    abbruch: abbruch ? { fehler: new Error('x') } : null,
+    zurueck: async () => {},
+  });
+  const alle = [{ name: 'Jonas Beispiel' }, { name: 'Lotte Beispiel' }];
+
+  it('der Hinweis zur Mail nur, wenn ChurchTools sie schickt – auch nach einem Abbruch', () => {
+    const t = (abbruch: boolean, mail: boolean) =>
+      abgelehntText(r(abbruch), alle, true, mail).hinweis;
+    expect(t(false, false)).toBeNull();
+    expect(t(false, true)).toMatch(/^„Rückgängig“ stellt die Anfrage wieder her/);
+    expect(t(true, false)).not.toContain('Rückgängig');
+    expect(t(true, true)).toMatch(/Betrag ist noch nicht angepasst.*„Anfrage eingegangen“/);
   });
 });
 

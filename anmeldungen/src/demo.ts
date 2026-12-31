@@ -7,6 +7,7 @@
  *
  * Die Beschreibungen entstehen mit `einstellungenAlsText` – wie im Betrieb.
  */
+import { ALLE_ROUTINEN } from '@shared/anmeldung/ablaeufe';
 import { demoMails } from './demoMails';
 import { begrenzungDemo } from './demoBegrenzung';
 import { einteilungDemo } from './demoEinteilung';
@@ -918,7 +919,7 @@ export function demoStarten(fall: string): void {
       });
   }
   // Die Mails brauchen eine Leitung als Absender.
-  if (fall === 'mails')
+  if (fall === 'mails' || fall === 'anfragen')
     freizeitMitglieder.data.push({
       ...freizeitMitglieder.data[0],
       personId: 1,
@@ -1172,6 +1173,26 @@ export function demoStarten(fall: string): void {
       groupMemberStatus: 'active',
     });
     naechsteRoutine++;
+  }
+  // H3: Mit `?demo=anfragen` sind die Mails eingerichtet, samt „Anfrage eingegangen“ – den Text schreibt der Abgleich beim Öffnen.
+  if (fall === 'anfragen') {
+    gruppen.get(46)!.settings.sendDefaultSignUpMail = false;
+    for (const r of ALLE_ROUTINEN) {
+      routinen.set(naechsteRoutine, {
+        id: naechsteRoutine,
+        name: r.name,
+        isEnabled: true,
+        steps: schritteNummern([
+          r.art === 'absage'
+            ? { actionKey: 'remove-member', isEnabled: true, actionData: {} }
+            : { actionKey: 'send-member-email', isEnabled: true, actionData: { senderId: 1 } },
+        ]),
+        groupId: 46,
+        groupTypeRoleId: 15,
+        groupMemberStatus: r.status,
+      });
+      naechsteRoutine++;
+    }
   }
   // Die angemeldete Demo-Person (`/whoami`: Nummer 1) steht nicht in der Personensuche, soll aber als Leitung einen Namen haben.
   const personName = (id: number) =>
@@ -1769,7 +1790,7 @@ export function demoStarten(fall: string): void {
             '+edit group infos': leitung,
             '+see persons': leitung ? 3 : 0,
             '+edit group basic settings': leitung,
-            '+admin routines': fall === 'mails',
+            '+admin routines': fall === 'mails' || fall === 'anfragen',
             // L5 (E117): Die Leitung darf einladen – `?demo=vertrauen` ohne das Recht (kein Menüpunkt).
             '+invite person': leitung && fall !== 'vertrauen',
           },

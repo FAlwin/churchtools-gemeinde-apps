@@ -57,7 +57,7 @@ import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
 import { RechteHinweis } from './ReiterHinweise';
-import { useBestaetigung } from './useBestaetigung';
+import { anfrageMailAn, useBestaetigung } from './useBestaetigung';
 import { useLaden } from '@ui/ct/useLaden';
 import { EinteilenStart, EinteilungBereich } from './EinteilungBereich';
 import { einteilungsFeld } from './einteilungsFeld';
@@ -668,6 +668,7 @@ export function VeranstaltungSeite({
             // „Rückgängig“ steht im Fenster, nicht in der Leiste unten (Alwin, 19.10.2026).
             onGespeichert={laden}
             mitBestaetigung={mitBestaetigung}
+            anfrageMail={anfrageMailAn(ablauf, mitBestaetigung)}
             onEinteilen={
               darf && einteilung.stand.art === 'fertig' && !hatEinteilung
                 ? () => setFenster('einteilen')

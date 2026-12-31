@@ -166,11 +166,12 @@ export function DeineAnmeldung({
               Über diesen Link ist niemand mehr angemeldet – die Anmeldung wurde schon abgesagt.
             </p>
           )}
+          {/* Den Betreff der Mail nennen wir nicht: Er kann ein eigener sein, und diese Seite kennt ihn nicht. */}
           {anfrage && personen.some((p) => !leitung(p.id)) && (
             <p className={s.platzHinweis}>
               Die Leitung bestätigt jede Anmeldung.{' '}
-              <b>Fest ist dein Platz mit der Mail „Anmeldung bestätigt“.</b> Hast du sie noch nicht,
-              ist deine Anfrage noch offen.
+              <b>Fest ist dein Platz, sobald du die Bestätigung per Mail hast.</b> Hast du sie noch
+              nicht, ist deine Anfrage noch offen.
             </p>
           )}
         </section>

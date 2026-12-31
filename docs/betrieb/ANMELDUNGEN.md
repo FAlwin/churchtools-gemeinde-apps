@@ -166,9 +166,13 @@ Erweiterung gibt es den Schalter dafür noch nicht. Steht eine Veranstaltung in 
 - Wer über den Link in der Mail absagt, steht sofort unter „Abgesagt“, auch wenn ChurchTools die Person noch zum Löschen vorgemerkt führt.
 - **Formular und „Anmelden“** sagen dann, dass es erst eine Anfrage ist: „Anfrage abschicken“, danach „angefragt“, und überwiesen wird erst nach der
   Bestätigung. Hält eine Anfrage keinen Platz frei, steht statt der freien Plätze die Gesamtzahl da („40 Plätze. Die Leitung entscheidet, wer dabei ist.“).
-  Ist alles belegt, kommt man wie sonst auf die Warteliste. Eine Mail „Anfrage eingegangen“ gibt es noch nicht.
-- **„Deine Anmeldung“** erfährt von ChurchTools nicht, ob jemand schon bestätigt ist. Die Seite nennt darum für alle, woran man es erkennt: an der Mail
-  „Anmeldung bestätigt“.
+  Ist alles belegt, kommt man wie sonst auf die Warteliste.
+- **„Deine Anmeldung“** erfährt von ChurchTools nicht, ob jemand schon bestätigt ist. Die Seite nennt darum für alle, woran man es erkennt: an der Bestätigung
+  per Mail. Deren Betreff nennt sie nicht, denn den könnt ihr ändern.
+- **Mail „Anfrage eingegangen“** (im Bau): Sie geht sofort raus, mit Anmelde-Nr. und dem Link zum Zurückziehen, und sagt, dass noch nichts zu bezahlen ist. In ChurchTools
+  gehören dazu zwei weitere Abläufe: „Anmeldungen: Anfrage“ schickt die Mail und entfernt offene Anfragen am Löschdatum, „Anmeldungen: Absage“ entfernt, wer über den Link
+  absagt. **Angelegt werden beide erst mit dem Schalter,** bis dahin kommt die Mail nicht. Gibt es sie, hat das Fenster „Mails“ den Reiter **Anfrage** für euren Text.
+- Lehnt ihr eine Anfrage ab und drückt „Rückgängig“, bekommt die Person „Anfrage eingegangen“ noch einmal. Das Fenster sagt es vorher.
 - Kostet die Veranstaltung etwas, steht in der Aufschlüsselung eine Zeile „Anmeldung vom …“. Bitte stehen lassen: Nach diesem Tag richtet sich der
   Frühbucherpreis, wenn der Betrag später neu gerechnet wird und jemand den Verlauf in ChurchTools nicht lesen darf.
 - **Dafür müssen das öffentliche Formular und „Anmelden“ neu hochgeladen sein,** bevor eine Veranstaltung so eingestellt wird. Ein älterer Stand sagt weiter

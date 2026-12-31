@@ -244,7 +244,9 @@ describe('Leitung bestätigt jede Anmeldung (H3)', () => {
     render(<App />);
     const teil = await screen.findByRole('region', { name: 'Anfrage oder Anmeldung' });
     expect(teil.textContent).toMatch(/Gesendet über erna@beispiel\.test/);
-    expect(teil.textContent).toMatch(/Fest ist dein Platz mit der Mail „Anmeldung bestätigt“/);
+    expect(teil.textContent).toMatch(
+      /Fest ist dein Platz, sobald du die Bestätigung per Mail hast/,
+    );
     expect(seite()).not.toMatch(/✓ angemeldet|Angemeldet über/);
     const bank = screen.getByRole('region', { name: 'Bezahlung' }).textContent;
     expect(bank).toMatch(/^BezahlungBitte überweise erst, wenn die Bestätigung da ist/);

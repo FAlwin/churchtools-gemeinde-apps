@@ -227,6 +227,7 @@ export function AnmeldungAnsehen({
   onPersonDazu,
   onZurueckholen,
   mitBestaetigung = false,
+  anfrageMail = false,
   darfEinladen = false,
 }: {
   x: ListenAnmeldung;
@@ -251,6 +252,8 @@ export function AnmeldungAnsehen({
   onZurueckholen?: (b: Absage) => void;
   /** Schickt ChurchTools beim Eintragen die Bestätigung (A9-1)? Dann sagt „Rückgängig“ nach dem Absagen das vorher. */
   mitBestaetigung?: boolean;
+  /** H3: ChurchTools schickt die Mail „Anfrage eingegangen“. */
+  anfrageMail?: boolean;
   /** Darf die Person hier zu ChurchTools einladen (L5, E117)? Dann gibt es „Zu ChurchTools einladen“ im ⋯ der Person. */
   darfEinladen?: boolean;
 }) {
@@ -304,6 +307,7 @@ export function AnmeldungAnsehen({
     darf,
     veranstaltung,
     mitBestaetigung,
+    anfrageMail,
     modus:
       modus?.art === 'bestaetigen' || modus?.art === 'ablehnen' || modus?.art === 'richtig'
         ? modus

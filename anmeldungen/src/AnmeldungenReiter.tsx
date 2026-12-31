@@ -143,6 +143,7 @@ export function AnmeldungenReiter({
   onNeuLaden,
   onGespeichert,
   mitBestaetigung = false,
+  anfrageMail = false,
   startFilter = 'alle',
   startRundmail = false,
   startOffen = null,
@@ -181,6 +182,7 @@ export function AnmeldungenReiter({
   onGespeichert: () => void;
   /** Bestätigungsmails eingerichtet (A9-1). */
   mitBestaetigung?: boolean;
+  anfrageMail?: boolean;
   /** Womit die Liste beginnt – die Kennzahl-Kacheln oben auf der Seite springen so in die passende Ansicht (U1). */
   startFilter?: ListenFilter;
   /** „Rundmail schreiben“ aus dem Hinweis „im Kalender verschoben“ (K1, V6): öffnet sie, sobald die Liste da ist. */
@@ -1315,6 +1317,7 @@ export function AnmeldungenReiter({
             onGespeichert();
           }}
           mitBestaetigung={mitBestaetigung}
+          anfrageMail={anfrageMail}
           darfEinladen={darfEinladen}
           onZurueckholen={
             bearbeiten && ausgewaehlt

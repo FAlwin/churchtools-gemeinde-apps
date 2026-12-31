@@ -35,7 +35,7 @@ export interface ArtInfo {
 /**
  * **EINE Tabelle je Art** (Paket A3c): Reihenfolge, Symbol, Ton, Überschrift. Als `Record<StartArt, …>` bricht der Compiler
  * ab, sobald `Hinweis['art']` eine Art bekommt, die hier fehlt – vorher hätte `buendeln` sie wortlos weggelassen.
- * Dringlichkeit: erst was fehlt oder abgelaufen ist (Einstellungen, Freigabe, Löschdatum), dann zu viele Anmeldungen (G3), Warteliste, dann an der
+ * Dringlichkeit: erst was fehlt oder abgelaufen ist (Einstellungen, Freigabe, offene Anfragen, Löschdatum), dann zu viele Anmeldungen (G3), Warteliste, dann an der
  * Erweiterung vorbei Angemeldete (E120, ohne Preis), dann Geld.
  */
 export const ARTEN: Record<StartArt, ArtInfo> = {
@@ -53,22 +53,32 @@ export const ARTEN: Record<StartArt, ArtInfo> = {
     titel: 'Freigabe',
     hinweis: () => 'Warten auf deine Freigabe',
   },
-  endgueltig: {
+  anfragen: {
     rang: 2,
+    symbol: 'clock',
+    ton: 'blau',
+    titel: 'Offene Anfragen',
+    hinweis: (g) => {
+      const n = g.hinweise.reduce((s, h) => s + (h.art === 'anfragen' ? h.n : 0), 0);
+      return `${anzahlText(n, 'Anfrage wartet', 'Anfragen warten')} auf eine Antwort`;
+    },
+  },
+  endgueltig: {
+    rang: 3,
     symbol: 'trash',
     ton: 'grau',
     titel: 'Anmeldungen gelöscht',
     hinweis: () => 'Die Antworten stehen noch im Verlauf der Gruppe',
   },
   ueberbucht: {
-    rang: 3,
+    rang: 4,
     symbol: 'warnung',
     ton: 'orange',
     titel: 'Zu viele Anmeldungen',
     hinweis: () => 'Es kamen mehr an, als ihr erlaubt',
   },
   nachruecken: {
-    rang: 4,
+    rang: 5,
     symbol: 'people',
     ton: 'orange',
     titel: 'Warteliste',
@@ -81,21 +91,21 @@ export const ARTEN: Record<StartArt, ArtInfo> = {
     },
   },
   ohneFormular: {
-    rang: 5,
+    rang: 6,
     symbol: 'dokument',
     ton: 'orange',
     titel: 'Ohne Anmeldeformular',
     hinweis: () => 'Preis, Angaben und Mail ans Team fehlen',
   },
   zahlungen: {
-    rang: 6,
+    rang: 7,
     symbol: 'euro',
     ton: 'gruen',
     titel: 'Zahlungen offen',
     hinweis: () => 'Zahlung ist noch nicht eingegangen',
   },
   nachweise: {
-    rang: 7,
+    rang: 8,
     symbol: 'abzeichen',
     ton: 'rot',
     titel: 'Nachweise fehlen',

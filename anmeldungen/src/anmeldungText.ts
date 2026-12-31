@@ -22,12 +22,11 @@ export const absageText = (b: Absage) =>
 export const NUR_LEITUNG_HEBT_AN =
   'Die Grenze anheben kann nur die Leitung der Veranstaltung. Bitte sie darum.';
 
-/**
- * Solange aus einer Anmeldung jemand nur angefragt hat, gäbe es für Nachrücken, Absagen, „Person dazu“ und Zurückholen keinen
- * verlässlichen Betrag – darum erst die Anfrage entscheiden (H3).
- */
-export const ANFRAGE_OFFEN =
-  'In dieser Anmeldung ist noch eine Anfrage offen. Bestätigen oder ablehnen geht zurzeit nur in ChurchTools. Danach lassen sich hier wieder Personen nachrücken lassen, absagen, dazunehmen und zurückholen.';
+/** H3: Nachrücken und Bestätigen rechnen verschieden – in einer Anmeldung darum nacheinander. */
+export const NACHRUECKEN_ERST = 'Nachrücken lassen geht hier, sobald keine Anfrage mehr offen ist.';
+/** H3: Wer dazukommt, bekommt sofort einen Platz und eine eigene Zahlung (`darfDazu`). */
+export const DAZU_ERST =
+  'Weitere Personen dazunehmen oder zurückholen geht hier, sobald jemand bestätigt ist und der Betrag dafür stimmt.';
 
 /**
  * **Der Hinweis nach dem Anmelden** – im Fenster der Anmeldung, nicht in der Zeile mit „Rückgängig“ (der lange Satz

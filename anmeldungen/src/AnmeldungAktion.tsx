@@ -26,12 +26,15 @@ export function FrageKnoepfe({
   arbeitet,
   ja,
   gefahr,
+  gesperrt = false,
   onJa,
   onAbbrechen,
 }: {
   arbeitet: boolean;
   ja: string;
   gefahr?: boolean;
+  /** Es fehlt noch etwas (z. B. ist niemand angehakt). */
+  gesperrt?: boolean;
   onJa: () => void;
   onAbbrechen: () => void;
 }) {
@@ -40,7 +43,11 @@ export function FrageKnoepfe({
       <FensterKnopf art="zweit" disabled={arbeitet} onClick={onAbbrechen}>
         Abbrechen
       </FensterKnopf>
-      <FensterKnopf art={gefahr ? 'gefahr' : 'haupt'} disabled={arbeitet} onClick={onJa}>
+      <FensterKnopf
+        art={gefahr ? 'gefahr' : 'haupt'}
+        disabled={arbeitet || gesperrt}
+        onClick={onJa}
+      >
         {arbeitet ? 'Einen Moment …' : ja}
       </FensterKnopf>
     </>
@@ -215,6 +222,37 @@ export function NachrueckenFrage({
 /** Ein Betrag, der am Handy nicht zwischen Zahl und „€“ umbricht. */
 const amStueck = (cent: number) => euroText(cent).replace(' ', '\u00a0');
 
+/** Bleibt ein Betrag, den das Team von Hand gesenkt oder erhöht hat? – beim Absagen und beim Ablehnen (H3). */
+export function NachlassFrage({
+  h,
+  onNachlass,
+}: {
+  h: NonNullable<AbsagePlan['haupt']>;
+  onNachlass: (wahl: NachlassWahl) => void;
+}) {
+  const n = h.nachlass;
+  if (!n) return null;
+  return (
+    <div className={a.hinweisBlau}>
+      <p className={a.platzFrage}>
+        {n.cent > 0
+          ? `Ihr hattet ${euroText(n.cent)} Nachlass gegeben.`
+          : `Ihr hattet ${euroText(-n.cent)} mehr eingetragen, als die Preise ergeben.`}{' '}
+        <b>Soll das so bleiben?</b> Die Zahlung der Anmeldung ist danach:
+      </p>
+      <Segment
+        ariaLabel={`${nachlassWort(n.cent)} behalten?`}
+        value={n.bleibt ? 'behalten' : 'ohne'}
+        options={[
+          { value: 'behalten', label: `Behalten: ${amStueck(n.behaltenCent)}` },
+          { value: 'ohne', label: `Ohne ${nachlassWort(n.cent)}: ${amStueck(n.ohneCent)}` },
+        ]}
+        onChange={onNachlass}
+      />
+    </div>
+  );
+}
+
 export function AbsagenFrage({
   plan,
   vor,
@@ -235,32 +273,13 @@ export function AbsagenFrage({
   onNachlass: (wahl: NachlassWahl) => void;
 }) {
   const h = plan.haupt;
-  const n = h?.nachlass;
   return (
     <section className={a.teil}>
       <p className={a.hinweisRot}>
         {vor} wird aus der Gruppe entfernt. ChurchTools schickt dabei <b>keine Mail</b> – danach
         gibt es hier „Mail schreiben“. Die Antworten bleiben im Verlauf (Filter „Abgesagt“).
       </p>
-      {n && (
-        <div className={a.hinweisBlau}>
-          <p className={a.platzFrage}>
-            {n.cent > 0
-              ? `Ihr hattet ${euroText(n.cent)} Nachlass gegeben.`
-              : `Ihr hattet ${euroText(-n.cent)} mehr eingetragen, als die Preise ergeben.`}{' '}
-            <b>Soll das so bleiben?</b> Die Zahlung der Anmeldung ist danach:
-          </p>
-          <Segment
-            ariaLabel={`${nachlassWort(n.cent)} behalten?`}
-            value={n.bleibt ? 'behalten' : 'ohne'}
-            options={[
-              { value: 'behalten', label: `Behalten: ${amStueck(n.behaltenCent)}` },
-              { value: 'ohne', label: `Ohne ${nachlassWort(n.cent)}: ${amStueck(n.ohneCent)}` },
-            ]}
-            onChange={onNachlass}
-          />
-        </div>
-      )}
+      {h && <NachlassFrage h={h} onNachlass={onNachlass} />}
       {h && h.vorherCent !== h.betragCent && (
         <p className={a.summe}>
           <span>Zahlung der Anmeldung</span>

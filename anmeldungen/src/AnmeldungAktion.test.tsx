@@ -8,6 +8,7 @@ import { AbsagenFrage } from './AnmeldungAktion';
 const plan = (teilbezahltCent: number): AbsagePlan => ({
   personId: 10,
   name: 'Jonas Beispiel',
+  personen: [{ personId: 10, name: 'Jonas Beispiel' }],
   hatPlatz: true,
   uebergabeAn: 11,
   rueckzahlungOhneRestCent: 0,

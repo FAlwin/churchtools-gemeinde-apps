@@ -13,7 +13,7 @@ import {
   stand,
 } from '@shared/anmeldung/liste.testdaten';
 import { AnmeldungenReiter } from './AnmeldungenReiter';
-import { ANFRAGE_OFFEN } from './anmeldungText';
+import { DAZU_ERST } from './anmeldungText';
 import * as M from './mitglieder';
 import * as X from '@ui/teilen/excel';
 import * as R from './rundmail';
@@ -182,18 +182,22 @@ describe('Papier, Datei und Rundmail', () => {
 });
 
 describe('Fenster einer Anmeldung mit offener Anfrage', () => {
-  it('nichts bewegen, solange der Betrag nicht feststeht – mit Hinweis, warum', () => {
+  it('Jonas ist bestätigt, der Betrag gilt noch für beide: erst richtigstellen, dann absagen und dazunehmen', () => {
     zeigen();
     oeffne();
     const f = fenster();
-    expect(f.getByText(ANFRAGE_OFFEN)).toBeTruthy();
     expect(f.getByText('angefragt')).toBeTruthy();
-    expect(f.queryByRole('button', { name: /absagen/i })).toBeNull();
+    expect(f.getByRole('button', { name: 'Richtigstellen' })).toBeTruthy();
+    expect(f.getByRole('button', { name: 'Lena bestätigen' })).toBeTruthy();
+    expect(f.queryByRole('button', { name: /absagen|ablehnen/i })).toBeNull();
     expect(f.queryByRole('button', { name: /Person dazu/ })).toBeNull();
+    expect(f.getByText(DAZU_ERST)).toBeTruthy();
     cleanup();
     zeigen(mitglieder('AAAAAA', [true, true], 10));
     oeffne();
-    expect(fenster().queryByText(ANFRAGE_OFFEN)).toBeNull();
+    expect(
+      fenster().queryByRole('button', { name: /Richtigstellen|bestätigen|blehnen/ }),
+    ).toBeNull();
     expect(fenster().getAllByRole('button', { name: /absagen/i }).length).toBeGreaterThan(0);
     expect(fenster().getByRole('button', { name: /Person dazu/ })).toBeTruthy();
   });
@@ -220,7 +224,7 @@ describe('Fenster einer Anmeldung mit offener Anfrage', () => {
     ]);
     klick(/^Abgesagt/);
     fireEvent.click(screen.getByRole('button', { name: 'Lena Beispiel' }));
-    expect(await screen.findByText(ANFRAGE_OFFEN)).toBeTruthy();
+    expect(await screen.findByText(DAZU_ERST)).toBeTruthy();
     expect(fenster().getByRole<HTMLButtonElement>('button', { name: 'Zurückholen' }).disabled).toBe(
       true,
     );

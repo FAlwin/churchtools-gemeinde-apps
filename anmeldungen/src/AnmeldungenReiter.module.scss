@@ -338,6 +338,40 @@
   margin: 0 0 10px;
 }
 
+// H3: Wer wird bestätigt? Eine Zeile je Person, groß genug zum Antippen.
+.haken {
+  margin: 0 0 10px;
+  padding: 0;
+  border: 0;
+
+  legend {
+    margin-bottom: 4px;
+    padding: 0;
+    color: var(--text2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    border-top: 1px solid var(--hair);
+    color: var(--text);
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    accent-color: var(--blue);
+  }
+}
+
 .platzOhne {
   margin: 10px 0 0;
 }

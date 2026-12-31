@@ -38,15 +38,16 @@ interface MitgliedRoh {
   fields?: { id?: unknown; value?: unknown }[];
 }
 
-type Feldwerte = Record<number, CtFeldwert>;
+export type Feldwerte = Record<number, CtFeldwert>;
 
-const mitglied = (id: number, personId: number) => mitgliedLesen<MitgliedRoh>(id, personId);
+/** Eine Person frisch aus ChurchTools – vor jedem Schreiben und zum Nachlesen. */
+export const mitglied = (id: number, personId: number) => mitgliedLesen<MitgliedRoh>(id, personId);
 
 /**
  * Die Felder einer Person, wie ChurchTools sie hält (Auswahl als Options-ID, Mehrfachauswahl als Liste davon, F5c) –
  * zum Kopieren und Zurückschreiben. Gelesen wie überall (`rohWert`).
  */
-function rohWerte(m: MitgliedRoh): Map<number, string | string[] | null> {
+export function rohWerte(m: MitgliedRoh): Map<number, string | string[] | null> {
   const out = new Map<number, string | string[] | null>();
   for (const f of m.fields ?? []) out.set(Number(f.id), rohWert(f.value));
   return out;
@@ -113,7 +114,7 @@ async function nachruecken(
   const fertig: NachrueckSchritt[] = [];
   for (const s of schritte) {
     try {
-      await einePersonNachruecken(id, f, s);
+      await einePersonAufnehmen(id, f, s, 'das Nachrücken');
       fertig.push(s);
     } catch (fehler) {
       if (!fertig.length) {
@@ -139,10 +140,12 @@ async function nachruecken(
   return { fertig, abbruch: null };
 }
 
-async function einePersonNachruecken(
+/** Ihre Zahlung, dann der Platz – scheitert der Platz, steht die Zahlung wieder wie vorher (auch beim Bestätigen, H3). */
+export async function einePersonAufnehmen(
   id: number,
   f: OeffentlicheEinstellungen['ctFelder'],
   s: NachrueckSchritt,
+  was: string,
 ): Promise<void> {
   const felder = zahlungFelder(f, s.zahlung);
   const vorher = rohWerte(await mitglied(id, s.personId));
@@ -150,7 +153,7 @@ async function einePersonNachruecken(
     if (Object.keys(felder).length) await felderSchreiben(id, s.personId, felder, 'die Zahlung');
     await mitgliedAendern(id, s.personId, { groupMemberStatus: 'active' });
     if ((await mitglied(id, s.personId)).groupMemberStatus !== 'active')
-      throw new NichtUebernommen('das Nachrücken');
+      throw new NichtUebernommen(was);
   } catch (x) {
     // Kam nur die Antwort nicht an, hat sie den Platz vielleicht doch – dann ist nichts zurückzunehmen.
     const da = await mitglied(id, s.personId).catch(() => null);
@@ -162,7 +165,7 @@ async function einePersonNachruecken(
 }
 
 /** Was in den Feldern stand, bevor `felder` geschrieben wurden – „Bezahlt“ als `true`/`false`, wie gemessen. */
-function alteWerte(
+export function alteWerte(
   f: OeffentlicheEinstellungen['ctFelder'],
   felder: Feldwerte,
   vorher: Map<number, string | string[] | null>,
@@ -176,7 +179,7 @@ function alteWerte(
 }
 
 /** Felder zurückschreiben, so gut es geht – nach einem Fehler; der ursprüngliche Fehler wird danach gemeldet. */
-async function zuruecksetzen(id: number, alt: Map<number, Feldwerte>): Promise<void> {
+export async function zuruecksetzen(id: number, alt: Map<number, Feldwerte>): Promise<void> {
   for (const [personId, felder] of alt)
     await felderSchreiben(id, personId, felder, 'das Zurückschreiben').catch((x: unknown) =>
       console.warn('Zurückschreiben nach Fehler gescheitert', personId, x),
@@ -192,9 +195,37 @@ export async function absagenLassen(
   e: OeffentlicheEinstellungen,
   plan: AbsagePlan,
 ): Promise<() => Promise<void>> {
-  const zurueck = await mitNachziehen(id, e, () => absagen(id, e, plan));
-  return () => mitNachziehen(id, e, zurueck);
+  const r = await mitNachziehen(id, e, () => absagen(id, e, plan));
+  if (r.abbruch) throw r.abbruch.fehler;
+  return () => mitNachziehen(id, e, r.zurueck);
 }
+
+/** Was beim Ablehnen herauskam – ein Fehler, bevor jemand entfernt ist, wird geworfen. */
+export interface Abgelehnt {
+  fertig: AbsagePlan['personen'];
+  /** Mittendrin abgebrochen: Die Übrigen sind weiter angefragt, der Betrag steht wie vorher. */
+  abbruch: { fehler: unknown } | null;
+  zurueck: () => Promise<void>;
+}
+
+/** **Anfragen ablehnen** (H3) – wie Absagen, auch mehrere auf einmal; nur, wer wirklich noch angefragt ist. */
+export async function ablehnenLassen(
+  id: number,
+  e: OeffentlicheEinstellungen,
+  plan: AbsagePlan,
+): Promise<Abgelehnt> {
+  const r = await mitNachziehen(id, e, async () => {
+    for (const p of plan.personen)
+      if ((await mitglied(id, p.personId)).groupMemberStatus !== 'requested')
+        throw new ApiError(409, nichtMehrAngefragt(p.name));
+    return absagen(id, e, plan);
+  });
+  return { ...r, zurueck: () => mitNachziehen(id, e, r.zurueck) };
+}
+
+/** Jemand war schneller – z. B. in ChurchTools bestätigt oder über den Link zurückgezogen. */
+export const nichtMehrAngefragt = (name: string): string =>
+  `${name} ist inzwischen nicht mehr angefragt. Es ist nichts geändert – bitte die Seite neu laden.`;
 
 /** Der neue Stand von „bezahlt“ aus dem Plan – leer, wenn er bleibt, wie er ist. */
 function standFelder(f: OeffentlicheEinstellungen['ctFelder'], plan: AbsagePlan): Feldwerte {
@@ -211,10 +242,12 @@ async function absagen(
   id: number,
   e: OeffentlicheEinstellungen,
   plan: AbsagePlan,
-): Promise<() => Promise<void>> {
+): Promise<Abgelehnt> {
   const f = e.ctFelder;
-  const weg = await mitglied(id, plan.personId);
-  const wegWerte = rohWerte(weg);
+  const weg: MitgliedRoh[] = [];
+  for (const p of plan.personen) weg.push(await mitglied(id, p.personId));
+  // Trägt eine der Personen die Zahlung, steht sie im Plan zuletzt.
+  const wegWerte = rohWerte(weg[weg.length - 1]);
   const vorher = new Map<number, Feldwerte>();
 
   const schreiben = async (personId: number, felder: Feldwerte) => {
@@ -244,34 +277,59 @@ async function absagen(
     });
   }
 
-  try {
-    await mitgliedEntfernen(id, plan.personId);
-    await mitglied(id, plan.personId);
-    throw new NichtUebernommen('die Absage');
-  } catch (x) {
-    // 404 heißt: entfernt (gemessen). Sonst ist sie noch da – dann die Übergabe bzw. neue Zahlung zurücknehmen.
-    if (!(x instanceof ApiError && x.status === 404) || x instanceof NichtUebernommen) {
+  const fertig: AbsagePlan['personen'] = [];
+  let abbruch: Abgelehnt['abbruch'] = null;
+  for (const p of plan.personen) {
+    try {
+      await einePersonEntfernen(id, p.personId);
+      fertig.push(p);
+    } catch (fehler) {
+      // Sie ist noch da – dann die Übergabe bzw. neue Zahlung zurücknehmen.
       await zuruecksetzen(id, vorher);
-      throw x;
+      vorher.clear();
+      if (!fertig.length) throw fehler;
+      abbruch = { fehler };
+      break;
     }
   }
 
-  return async () => {
-    const felder: Feldwerte = {};
-    for (const [k, v] of wegWerte) if (v !== null && v !== '' && v !== '0') felder[k] = v;
-    // Neu anlegen, nie überschreiben – ist sie inzwischen wieder dabei, lehnt ChurchTools ab (403).
-    await mitgliedAnlegen(id, plan.personId, {
-      groupTypeRoleId: weg.groupTypeRoleId,
-      groupMemberStatus: weg.groupMemberStatus,
-      ...(weg.groupMemberStatus === 'waiting' && weg.waitinglistPosition
-        ? { waitinglistPosition: weg.waitinglistPosition }
-        : {}),
-      fields: felder,
-    });
-    const zurueck = await mitglied(id, plan.personId);
-    if (zurueck.groupMemberStatus !== weg.groupMemberStatus)
-      throw new NichtUebernommen('das Zurückholen');
-    for (const [personId, alt] of vorher)
-      await felderSchreiben(id, personId, alt, 'das Zurückschreiben');
+  return {
+    fertig,
+    abbruch,
+    zurueck: async () => {
+      // Wer die Zahlung trug, zuerst.
+      for (const i of fertig.map((_p, n) => n).reverse())
+        await einePersonZurueck(id, fertig[i].personId, weg[i]);
+      for (const [personId, alt] of vorher)
+        await felderSchreiben(id, personId, alt, 'das Zurückschreiben');
+    },
   };
+}
+
+/** Entfernen und nachlesen: 404 heißt entfernt (gemessen), sonst ist sie noch da. */
+async function einePersonEntfernen(id: number, personId: number): Promise<void> {
+  try {
+    await mitgliedEntfernen(id, personId);
+    await mitglied(id, personId);
+  } catch (x) {
+    if (x instanceof ApiError && x.status === 404) return;
+    throw x;
+  }
+  throw new NichtUebernommen('die Absage');
+}
+
+async function einePersonZurueck(id: number, personId: number, weg: MitgliedRoh): Promise<void> {
+  const felder: Feldwerte = {};
+  for (const [k, v] of rohWerte(weg)) if (v !== null && v !== '' && v !== '0') felder[k] = v;
+  // Neu anlegen, nie überschreiben – ist sie inzwischen wieder dabei, lehnt ChurchTools ab (403).
+  await mitgliedAnlegen(id, personId, {
+    groupTypeRoleId: weg.groupTypeRoleId,
+    groupMemberStatus: weg.groupMemberStatus,
+    ...(weg.groupMemberStatus === 'waiting' && weg.waitinglistPosition
+      ? { waitinglistPosition: weg.waitinglistPosition }
+      : {}),
+    fields: felder,
+  });
+  if ((await mitglied(id, personId)).groupMemberStatus !== weg.groupMemberStatus)
+    throw new NichtUebernommen('das Zurückholen');
 }

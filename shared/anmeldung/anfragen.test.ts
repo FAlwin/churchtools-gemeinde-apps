@@ -87,6 +87,22 @@ describe('Zählen', () => {
     expect([belegungZahlen(nein).belegt, alleAngemeldeten(nein)]).toEqual([3, 6]);
   });
 
+  it('Startseite: gezählt werden Anmeldungen, und der Tag der ältesten kommt aus „Anmeldung vom …“', () => {
+    expect(belegungAus(mitglieder('CCCCCC', [true], 30), e(), new Set())).not.toHaveProperty(
+      'anfragen',
+    );
+    const roh = [
+      ...mitStatus(
+        mitglieder('AAAAAA', [true, true], 10, { anfrage: true }),
+        'active',
+        'requested',
+      ),
+      ...mitStatus(mitglieder('BBBBBB', [true, true], 20), 'requested', 'requested'),
+    ].map((m) => ({ ...m, memberStartDate: null }) as MitgliedRoh);
+    // Wann B angefragt hat, steht ohne die Zeile nur im Verlauf.
+    expect(belegungAus(roh, e(), new Set()).anfragen).toEqual({ n: 2, seit: '2026-10-17' });
+  });
+
   it('Text neben der Zahl: „davon“, wenn sie schon drinsteckt, sonst „dazu“', () => {
     expect(angefragtText({ angefragt: 5, haelt: true })).toBe('davon 5 angefragt');
     expect(angefragtText({ angefragt: 5, haelt: false })).toBe('dazu 5 angefragt');

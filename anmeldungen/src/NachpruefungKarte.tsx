@@ -21,7 +21,13 @@ export type NachpruefungStand =
 
 const betrag = (cent: number | null) => (cent === null ? 'nichts' : euroText(cent));
 
-function BetragsZeile({ b }: { b: Betragsbefund }) {
+function BetragsZeile({
+  b,
+  onOeffnen,
+}: {
+  b: Betragsbefund;
+  onOeffnen?: (schluessel: string) => void;
+}) {
   const grund =
     b.grund === 'nachgerueckt' ? (
       <span className={v.pruefInfo}>
@@ -52,10 +58,17 @@ function BetragsZeile({ b }: { b: Betragsbefund }) {
         <span>
           <b>{b.name}</b> <span className={v.nr}>{b.nr}</span>
         </span>
-        <a className={s.link} href={personLink(b.personId)}>
-          In ChurchTools
-          <Icon name="external" size={13} />
-        </a>
+        {/* H3: „Richtigstellen“ steht im Fenster der Anmeldung. */}
+        {b.grund === 'teil' && onOeffnen ? (
+          <FensterKnopf art="link" onClick={() => onOeffnen(b.nr)}>
+            Anmeldung öffnen
+          </FensterKnopf>
+        ) : (
+          <a className={s.link} href={personLink(b.personId)}>
+            In ChurchTools
+            <Icon name="external" size={13} />
+          </a>
+        )}
       </div>
       <div className={v.befundGrund}>{grund}</div>
       <div className={v.befundBetrag}>
@@ -238,7 +251,7 @@ export function NachpruefungKarte({
               ) : (
                 <ul className={v.befunde}>
                   {n.betraege.map((b) => (
-                    <BetragsZeile key={b.nr} b={b} />
+                    <BetragsZeile key={b.nr} b={b} onOeffnen={onOeffnen} />
                   ))}
                 </ul>
               )}

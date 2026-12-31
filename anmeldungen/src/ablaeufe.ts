@@ -44,21 +44,17 @@ import {
   erinnerungsTextAus,
   anmeldeschlussVorLoeschen,
   routinenSchritte,
-  schrittFolge,
   durchlassSchritte,
   warteBeschreibung,
   warteFehler,
   wegfallendeWarten,
   zweiteMailAus,
   zweiteWannAus,
-  type AblaufMail,
   type EigenerText,
-  type Erinnerung,
   type MailArt,
   type RoutinenArt,
   type ZweiteMail,
   type ZweiteSchritte,
-  type ZweiteWann,
 } from '@shared/anmeldung/ablaeufe';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { vorlagenAus, type VorlagenHinweis } from '@shared/anmeldung/mailVorlage';
@@ -71,6 +67,18 @@ import {
   teilnehmerRolle,
   type MitgliedRoh,
 } from './einrichten';
+import { nachstarten } from './ablaufNachstarten';
+import {
+  erinnerungenIn,
+  istUnsere,
+  mailSchritt,
+  unsereAn,
+  unsereFuer,
+  wartetBis,
+  zweitePasst,
+  type RoutineRoh,
+  type ZuordnungRoh,
+} from './ablaufSchritte';
 import { ctFelderLesen } from './formularFelder';
 import { LoeschdatumVorbei } from './loeschdatumVorbei';
 import { vorlageFuerMails } from './mailVorlage';
@@ -79,22 +87,6 @@ import { platzhalterLaden } from './rundmail';
 export { LoeschdatumVorbei };
 
 const json = (body: unknown) => JSON.stringify(body);
-
-interface SchrittRoh {
-  id: number;
-  actionKey: string;
-  isEnabled?: boolean;
-  actionData?: {
-    subject?: string;
-    body?: string;
-    addSignOutUrl?: boolean;
-    senderId?: number;
-    sender?: { title?: string } | null;
-    untilDate?: string;
-    duration?: { numDays?: number } | null;
-    templateId?: number | null;
-  } | null;
-}
 
 /** Was die Erweiterung an den Einstellungen der Gruppe liest. */
 interface GruppeRoh {
@@ -113,26 +105,6 @@ const checkinAn = (g: GruppeRoh) => g.settings?.qrCodeCheckin === true;
 
 /** Schickt ChurchTools zum Check-in-Code eine eigene Mail? Nur `false` heißt nein (Vorgabe ist `true`). */
 const qrMailAn = (g: GruppeRoh) => g.settings?.qrCodeCheckinAutomaticEmail !== false;
-
-interface RoutineRoh {
-  id: number;
-  name?: string;
-  description?: string | null;
-  isEnabled?: boolean;
-  steps?: SchrittRoh[];
-}
-
-/** Ein Eintrag aus `GET /groups/{id}/members/routines` (gemessen: `id` = Nummer der Routine). */
-interface ZuordnungRoh {
-  id: number;
-  groupTypeRoleId: number;
-  groupMemberStatus: string;
-  routine?: RoutineRoh | null;
-}
-
-/** Ist das eine Routine dieser Erweiterung? Eigene Routinen aus ChurchTools fasst sie nicht an. */
-const istUnsere = (r: RoutineRoh | null | undefined) =>
-  !!r && ROUTINEN.some((x) => x.name === r.name);
 
 /** Was die Karte „Mails“ zeigt. */
 export interface AblaufStand {
@@ -167,77 +139,6 @@ export interface AblaufStand {
   vorlage: number | null;
   /** G3, nur vom Abgleich: warum die gewählte Vorlage gerade nicht an den Mails hängt. */
   vorlagenHinweis?: VorlagenHinweis;
-}
-
-/** Ein Schritt nach seiner Nummer. */
-const schritt = (r: RoutineRoh | null | undefined, id: number | undefined) =>
-  id === undefined ? undefined : r?.steps?.find((s) => s.id === id);
-
-/**
- * **Welcher Schritt welcher ist** – mit dem „Wann“ der zweiten Mail aus der Beschreibung derselben Routine (F7b: es wird
- * im selben Aufruf geschrieben wie die Schritte). Die EINE Stelle, an der die Erweiterung Schritte aus ChurchTools liest.
- */
-const folgeVon = (r: RoutineRoh | null | undefined) =>
-  schrittFolge(r?.steps ?? [], zweiteWannAus(r?.description));
-
-/** Die Bestätigung – der erste Schritt (`schrittFolge`; mit Erinnerungen gibt es mehrere Mails). */
-const mailSchritt = (r: RoutineRoh | null | undefined) => schritt(r, folgeVon(r).bestaetigung);
-
-/** Bis wann der Lösch-Schritt einer Routine wartet – `undefined`: Sie löscht nicht. Nicht der erste Warte-Schritt: Vor
- * ihm können Erinnerungen warten (A9-3b). */
-const wartetBis = (r: RoutineRoh | null | undefined) =>
-  schritt(r, folgeVon(r).loeschWarte)?.actionData?.untilDate;
-
-/** Die Erinnerungen einer Routine, wie sie in ChurchTools stehen (A9-3b). */
-function erinnerungenIn(r: RoutineRoh | null | undefined) {
-  return folgeVon(r).erinnerungen.map((x) => ({
-    datum: schritt(r, x.warte)?.actionData?.untilDate ?? '',
-    an: schritt(r, x.mail)?.isEnabled === true,
-    mail: schritt(r, x.mail)?.actionData,
-  }));
-}
-
-/**
- * **Die zweite Mail, wie sie in ChurchTools steht** (F7b) – Mail- und Warte-Schritt nach `folgeVon`. Für den Abgleich und
- * das Nachlesen: Passt sie zu `soll` (Betreff, Text, Absender, an, Zeitpunkt)? Ohne `soll` darf es keine geben.
- */
-function zweitePasst(
-  r: RoutineRoh | null | undefined,
-  soll: { mail: AblaufMail; wann: ZweiteWann } | null,
-  absenderId: number,
-): boolean {
-  const z = folgeVon(r).zweite;
-  if (!soll) return z === undefined;
-  if (!z) return false;
-  const m = schritt(r, z.mail);
-  const w = schritt(r, z.warte)?.actionData;
-  const wannPasst =
-    soll.wann.art === 'sofort'
-      ? z.warte === undefined
-      : soll.wann.art === 'tage'
-        ? w?.duration?.numDays === soll.wann.tage
-        : w?.untilDate === soll.wann.datum;
-  return (
-    wannPasst &&
-    m?.isEnabled === true &&
-    m.actionData?.subject === soll.mail.betreff &&
-    m.actionData?.body === soll.mail.html &&
-    m.actionData?.senderId === absenderId
-  );
-}
-
-/** Unsere Routine für einen Status – fremde (eigene Routinen aus ChurchTools) zählen nicht. */
-function unsereFuer(zuordnungen: ZuordnungRoh[], rolle: number, status: string): RoutineRoh | null {
-  const r = zuordnungen.find(
-    (z) => z.groupTypeRoleId === rolle && z.groupMemberStatus === status,
-  )?.routine;
-  return istUnsere(r) ? r! : null;
-}
-
-/** Unsere Routine für diesen Status, wenn sie an ist – sonst `null`. */
-function unsereAn(zuordnungen: ZuordnungRoh[], rolle: number, status: string): RoutineRoh | null {
-  const r = unsereFuer(zuordnungen, rolle, status);
-  return r?.isEnabled === true ? r : null;
 }
 
 /**
@@ -603,109 +504,6 @@ async function anmeldeschlussBegrenzen(
   const nachher = await ctDaten<GruppeRoh>(`/groups/${id}`);
   if (anmeldeschlussVorLoeschen(nachher.settings?.signUpClosingDate, datum, zeitzone) !== null)
     throw new NichtUebernommen('den Anmeldeschluss vor dem Löschdatum');
-}
-
-/**
- * **Schon Angemeldete an die richtige Stelle bringen** (A9-3a E6, A9-3b E7): Richtig wartet ein Lauf am ersten
- * Warte-Schritt, dessen Tag noch kommt – an der nächsten Erinnerung oder am Löschen. Wer sich vor dem Löschen angemeldet
- * hat, dessen Lauf ist abgeschlossen; wer wartet, als eine frühere Erinnerung dazukam, wartet zu weit hinten; wer schon
- * vor den Routinen angemeldet war (ältere Veranstaltung, A9-5), hat gar keinen (`not-started`) – neue Schritte erreichen
- * sie alle nicht. Gemessener Weg (28.10., 04.11. und 05.11.2026): Bestätigung aus → `restart` (`'finished'`,
- * `'not-started'` bzw. die Nummer des Warte-Schritts) → wieder an; die Läufe gehen ohne Mail bis zum richtigen Warten. Dabei sind auch die
- * Erinnerungen aus, deren Tag schon da ist – sonst bekämen alle sie beim Neustart. Nur, wenn es solche Läufe gibt –
- * solange die Bestätigung aus ist, bekäme eine neue Anmeldung keine. Sie wird darum auch nach einem Fehler wieder
- * eingeschaltet.
- */
-async function nachstarten(
-  routineId: number,
-  mail: AblaufMail,
-  absenderId: number,
-  routine: RoutineRoh,
-  datum: string,
-  erinnerung: { mail: AblaufMail; liste: readonly Erinnerung[] } | null,
-  zweite: ZweiteSchritte | null,
-  heute: string,
-  vorlage: number | null,
-): Promise<void> {
-  const schritte = routine.steps ?? [];
-  const wann = zweiteWannAus(routine.description);
-  // Ohne den Zusatz fehlen die noch nie Gestarteten (A9-5, gemessen 05.11.2026).
-  const laeufe = await ctAlleSeiten<{ status?: string; routineStepId?: number | null }>(
-    `/routines/${routineId}/runs?with_potential_domain_objects=true`,
-  );
-  // F7b: Das Warten der zweiten Mail ist kein Ziel – wer dort steht, wartet richtig; und wer am Löschen wartet, soll
-  // ihretwegen nicht neu starten (Alwin 18.11.2026: nur neue Anmeldungen bekommen sie).
-  const folge = folgeVon(routine);
-  const liste = erinnerung?.liste ?? [];
-  const warten = [
-    ...folge.erinnerungen.map((x, i) => ({ id: x.warte, bis: liste[i]?.datum ?? '' })),
-    { id: folge.loeschWarte, bis: datum },
-  ];
-  const ziel = warten.find((w) => w.bis > heute)?.id;
-  const fertig = laeufe.some((l) => l.status === 'finished');
-  // A9-5: vor den Routinen angemeldet (ältere Veranstaltung) – sonst nähmen sie weder Erinnerung noch Löschen mit.
-  const nieGestartet = laeufe.some((l) => l.status === 'not-started');
-  const falsch =
-    ziel === undefined
-      ? []
-      : [
-          ...new Set(
-            laeufe
-              .filter(
-                (l) =>
-                  l.status === 'waiting' &&
-                  l.routineStepId !== ziel &&
-                  warten.some((w) => w.id === l.routineStepId),
-              )
-              .map((l) => l.routineStepId!),
-          ),
-        ];
-  if (!fertig && !nieGestartet && !falsch.length) return;
-  const mitMail = (an: boolean) =>
-    ctAnfrage(`/routines/${routineId}`, {
-      method: 'PATCH',
-      body: json({
-        steps: routinenSchritte(
-          mail,
-          absenderId,
-          schritte,
-          datum,
-          an,
-          erinnerung && {
-            ...erinnerung,
-            liste: an ? liste : liste.map((x) => ({ ...x, an: x.an && x.datum > heute })),
-          },
-          // F7b: „sofort“ ist beim Neustart aus wie die Bestätigung. Mit Warten bleibt sie an – wer neu angemeldet dort
-          // wartet, soll sie bekommen; Neugestartete, die dort hängen bleiben, bekommen sie dann auch (Alwin: so lassen).
-          zweite && { ...zweite, an: an || zweite.wann.art !== 'sofort' },
-          wann,
-          vorlage,
-        ),
-      }),
-    });
-  await mitMail(false);
-  try {
-    if (fertig)
-      await ctAnfrage(`/routines/${routineId}`, {
-        method: 'PATCH',
-        body: json({ restart: ['finished'] }),
-      });
-    if (nieGestartet)
-      await ctAnfrage(`/routines/${routineId}`, {
-        method: 'PATCH',
-        body: json({ restart: ['not-started'] }),
-      });
-    if (falsch.length)
-      await ctAnfrage(`/routines/${routineId}`, {
-        method: 'PATCH',
-        body: json({ restart: falsch }),
-      });
-  } finally {
-    await mitMail(true);
-  }
-  const nachher = await ctDaten<RoutineRoh>(`/routines/${routineId}`);
-  if (!mailSchritt(nachher)?.isEnabled)
-    throw new NichtUebernommen('das Wiedereinschalten der Mail');
 }
 
 /** Absender der Bestätigungsmails: wer freigibt, wenn er zur gewählten Leitung gehört – sonst die erste gewählte. */

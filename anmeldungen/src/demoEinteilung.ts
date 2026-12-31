@@ -2,8 +2,12 @@
  * **Nur zum Entwickeln:** die Gruppeneinteilung (H4) mit erfundenen Personen – „Sommerlager“, 20 Teilnehmer und zwei in
  * der Leitung. `?demo=einteilung` (drei Gruppen, sieben eingeteilt), `einteilung-neu` (noch keine, dazu ein Textfeld
  * „Stamm“), `einteilung-stoss` (beim ersten Speichern einer Person hat jemand anderes sie inzwischen umgesetzt),
- * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt). Alles gilt bis zum Neuladen.
+ * `einteilung-blockstoss` (beim ersten Speichern eines Blocks hat jemand anderes ihn anders zusammengelegt),
+ * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt).
+ * In `einteilung`, `-blockstoss` und `-viele` gehören drei zusammen, drei warten, zwei sind angefragt, eine Person hat
+ * abgesagt. Alles gilt bis zum Neuladen.
  */
+import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
 import { einstellungenAlsText, setzeGeburtsdatum } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { einteilungArt, standAus, wertAus } from '@shared/anmeldung/einteilungAblage';
@@ -23,7 +27,7 @@ const TEILNEHMER_NAMEN = [
   ['Lina', 'Vogel'],
   ['Paul', 'Frank'],
   ['Ida', 'Sommer'],
-  ['Emil', 'Haas'],
+  ['Maximilian', 'Haas'],
   ['Lotte', 'Winter'],
   ['Jonas', 'Brandt'],
   ['Clara', 'Seidel'],
@@ -50,6 +54,16 @@ const VIELE_NAMEN = [
     ]),
   ),
 ];
+const WARTEND = [
+  ['Finn', 'Arnold'],
+  ['Enno', 'Busch'],
+  ['Wiebke', 'Dietrich'],
+];
+const ANGEFRAGT = [
+  ['Nele', 'Ott'],
+  ['Klara', 'Pohl'],
+];
+const ABGESAGT = { id: 7090, vor: 'Mara', nach: 'Keller' };
 const personId = (i: number) => 7001 + i;
 
 interface Feld {
@@ -64,7 +78,8 @@ export function einteilungDemo(
   tag: (abHeute: number, uhr?: string) => string,
   utc: (lokal: string) => string,
 ) {
-  if (!/^einteilung(-(neu|stoss|nur|viele))?$/.test(fall)) return null;
+  if (!/^einteilung(-(neu|stoss|blockstoss|nur|viele))?$/.test(fall)) return null;
+  const rand = /^einteilung(-(blockstoss|viele))?$/.test(fall);
   const viele = fall === 'einteilung-viele';
   const teilnehmer = viele ? VIELE_NAMEN : TEILNEHMER_NAMEN;
   const gruppenNamen = viele
@@ -97,16 +112,35 @@ export function einteilungDemo(
       fields: [wert],
     };
   });
+  if (rand)
+    [...WARTEND, ...ANGEFRAGT].forEach(([vor, nach], i) => {
+      const wartet = i < WARTEND.length;
+      mitglieder.push({
+        personId: personId(teilnehmer.length + LEITUNG_NAMEN.length + i),
+        person: { domainAttributes: { firstName: vor, lastName: nach } },
+        groupTypeRoleId: TEILNEHMER,
+        groupMemberStatus: wartet ? 'waiting' : 'requested',
+        memberStartDate: tag(-2).slice(0, 10),
+        fields: [{ id: FELD, value: null }],
+        ...(wartet ? { waitinglistPosition: i + 1 } : {}),
+      });
+    });
   let gestossen = false;
 
   const e = neueEinstellungen('freizeit');
+  /** Der Baustein „Anrede“ bei jeder Person – daraus „Mädchen“ und „Jungen“ beim Eingrenzen. */
+  function mitAnrede(f: typeof e.formular): typeof e.formular {
+    const anrede = EMPFOHLEN.find((x) => x.id === 'anrede')!.feld;
+    return { ...f, person: [f.person[0], anrede, ...f.person.slice(1)] };
+  }
+
   const gruppe = {
     name: 'Sommerlager',
     parent: 9,
     status: 1,
     note: einstellungenAlsText({
       ...e,
-      formular: setzeGeburtsdatum(e.formular, true),
+      formular: mitAnrede(setzeGeburtsdatum(e.formular, true)),
       termin: {
         beginn: tag(60, '15:00'),
         ende: tag(67, '12:00'),
@@ -149,9 +183,46 @@ export function einteilungDemo(
             birthday: `${Number(tag(0).slice(0, 4)) - (id < personId(teilnehmer.length) ? 8 + (id % 6) : 30)}-0${1 + (id % 9)}-15`,
             sexId: 1 + (id % 2),
             imageUrl: null,
+            ...(id === ABGESAGT.id ? { firstName: ABGESAGT.vor, lastName: ABGESAGT.nach } : {}),
           })),
         },
       };
+    if (rand && pfad === `/groups/${ID}/members/history`) {
+      const war = (status: string) => ({
+        membershipStatus: status,
+        fields: { Gruppe: gruppenNamen[0] },
+      });
+      return {
+        daten: {
+          data: [
+            {
+              id: 1,
+              memberId: ABGESAGT.id,
+              previous: war('active'),
+              current: null,
+              meta: { createdDate: utc(tag(-1)), createdPerson: { id: 1 } },
+            },
+          ],
+        },
+      };
+    }
+    // „Jemand anderes“ hat den Block eben anders zusammengelegt: Sein Wert steht da, unserer kommt nicht durch.
+    if (
+      fall === 'einteilung-blockstoss' &&
+      !gestossen &&
+      methode === 'PUT' &&
+      /\/customdatacategories\/55\/customdatavalues\/\d+$/.test(pfad)
+    ) {
+      gestossen = true;
+      const w = JSON.parse(String(body.value)) as {
+        von: unknown;
+        inhalt: { einteilungen: { zusammen: number[][] }[] };
+      };
+      w.von = typeof w.von === 'object' && w.von ? { ...w.von, personId: 2 } : 2;
+      w.inhalt.einteilungen[0].zusammen = [[...block, personId(teilnehmer.length - 4)]];
+      eintrag!.value = JSON.stringify(w);
+      return { daten: {}, status: 409 };
+    }
     if (pfad === `/permissions/internal/groups/${ID}`)
       return {
         daten: {
@@ -216,16 +287,27 @@ export function einteilungDemo(
     return { daten: { data: {} } };
   }
 
+  const block = (viele ? [24, 25, 26] : [8, 9, 19]).map(personId);
   /** Der gespeicherte Wert in der Ablage – daran erkennt die Erweiterung, dass es eine Einteilung gibt. */
-  const wert = neu
+  const eintrag = neu
     ? null
-    : JSON.stringify({
-        ...einteilungArt(ID),
-        version: 1,
-        zeit: utc(tag(-2)),
-        von: 1,
-        inhalt: { einteilungen: [wertAus(standAus(felder[0].options!, null, {}), null, FELD)] },
-      });
+    : {
+        value: JSON.stringify({
+          ...einteilungArt(ID),
+          version: 1,
+          zeit: utc(tag(-2)),
+          von: 1,
+          inhalt: {
+            einteilungen: [
+              wertAus(
+                { ...standAus(felder[0].options!, null, {}), zusammen: rand ? [block] : [] },
+                null,
+                FELD,
+              ),
+            ],
+          },
+        }),
+      };
 
-  return { id: ID, feld: neu ? null : FELD, gruppe, mitglieder, wert, antworten };
+  return { id: ID, feld: neu ? null : FELD, gruppe, mitglieder, eintrag, antworten };
 }

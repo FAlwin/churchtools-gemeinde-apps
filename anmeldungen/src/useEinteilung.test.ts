@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import * as V from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
-import { zuordnen } from '@shared/anmeldung/einteilungSicht';
+import { binden, zuordnen } from '@shared/anmeldung/einteilungSicht';
 import { offene } from '@shared/anmeldung/einteilung';
-import { VERANSTALTUNG, mitglied, nachbau } from './einteilungCt.testutil';
+import { KAT, VERANSTALTUNG, mitglied, nachbau } from './einteilungCt.testutil';
 import { NEU_LESEN_ABSTAND_MS, useEinteilung } from './useEinteilung';
 
 vi.mock('@ui/ct/verbindung', async (original) => ({
@@ -121,7 +121,7 @@ describe('useEinteilung', () => {
     expect(result.current.ergebnis?.stoesse).toMatchObject([{ personId: 1, ihre: '802' }]);
     expect(n.ct.value(1, FELD)).toBe('802');
     await act(async () => {
-      alles = await result.current.entscheiden(new Set([1]));
+      alles = await result.current.entscheiden({ personen: new Set([1]), bloecke: new Set() });
     });
     expect(alles).toBe(true);
     expect(n.ct.value(1, FELD)).toBe('800');
@@ -135,7 +135,7 @@ describe('useEinteilung', () => {
       await result.current.speichern();
     });
     await act(async () => {
-      await result.current.entscheiden(new Set());
+      await result.current.entscheiden({ personen: new Set(), bloecke: new Set() });
     });
     expect(n.ct.value(1, FELD)).toBe('802');
     expect(result.current.ergebnis).toMatchObject({ stoesse: [], alles: true });
@@ -214,5 +214,61 @@ describe('useEinteilung', () => {
     n.ct.vor = null;
     act(() => h.result.current.nochmal());
     await waitFor(() => expect(h.result.current.zustand.art).toBe('fertig'));
+  });
+
+  describe('Blöcke, die jemand anderes anders zusammengelegt hat', () => {
+    async function stoss() {
+      n.ct.werte = [
+        {
+          id: 500,
+          dataCategoryId: KAT,
+          value: JSON.stringify({
+            art: `anmeldungen-einteilung-${VERANSTALTUNG}`,
+            fassung: 1,
+            version: 1,
+            zeit: 'x',
+            von: { personId: 9, name: '' },
+            inhalt: { einteilungen: [{ feld: FELD, gruppen: {}, zusammen: [] }] },
+          }),
+        },
+      ];
+      const h = await start();
+      act(() => h.result.current.aendern(binden(fertig(h.result).arbeit.jetzt, [1, 2])));
+      const w = JSON.parse(n.ct.werte[0].value) as {
+        inhalt: { einteilungen: { zusammen: number[][] }[] };
+      };
+      w.inhalt.einteilungen[0].zusammen = [[1, 3]];
+      n.ct.werte[0].value = JSON.stringify(w);
+      let alles = true;
+      await act(async () => {
+        alles = await h.result.current.speichern();
+      });
+      return { ...h, alles };
+    }
+    const gespeichert = () => (n.ct.wert()[0] as unknown as { zusammen: number[][] }).zusammen;
+
+    it('nichts wird überschrieben, der Zusammenstoß steht da', async () => {
+      const { result, alles } = await stoss();
+      expect(alles).toBe(false);
+      expect(result.current.ergebnis!.blockStoesse).toHaveLength(1);
+      expect(gespeichert()).toEqual([[1, 3]]);
+    });
+
+    it('„Meine“ setzt sich durch', async () => {
+      const { result } = await stoss();
+      await act(async () => {
+        await result.current.entscheiden({ personen: new Set(), bloecke: new Set([0]) });
+      });
+      expect(gespeichert()).toContainEqual([1, 2]);
+    });
+
+    it('„So lassen“ lässt den fremden Stand', async () => {
+      const { result } = await stoss();
+      await act(async () => {
+        await result.current.entscheiden({ personen: new Set(), bloecke: new Set() });
+      });
+      expect(gespeichert()).toEqual([[1, 3]]);
+      expect(fertig(result).arbeit.jetzt.zusammen).toEqual([[1, 3]]);
+    });
   });
 });

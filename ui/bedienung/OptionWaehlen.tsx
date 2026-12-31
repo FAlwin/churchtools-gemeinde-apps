@@ -99,15 +99,19 @@ export function MenueListe({
  */
 export function AuswahlFenster({
   titel = 'Option wählen',
+  text,
   optionen,
   onClose,
 }: {
   titel?: string;
+  /** Ein Satz über den Möglichkeiten, wenn der Titel allein nicht sagt, worum es geht. */
+  text?: string;
   optionen: Option[];
   onClose: () => void;
 }) {
   return (
     <Sheet title={titel} onClose={onClose} knoepfe={null}>
+      {text && <p className={styles.text}>{text}</p>}
       <div className={styles.liste}>
         {optionen.map((o) => (
           <Fragment key={o.label}>

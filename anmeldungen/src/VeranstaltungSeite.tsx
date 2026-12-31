@@ -692,6 +692,7 @@ export function VeranstaltungSeite({
           veranstaltung={id}
           e={e}
           stichtag={stichtagVon(e)}
+          mitglieder={mitglieder?.art === 'fertig' ? mitglieder.stand : undefined}
           onGespeichert={() => mitgliederLaden(e, a.maxPlaetze, true)}
           verlassen={verlassen}
         />

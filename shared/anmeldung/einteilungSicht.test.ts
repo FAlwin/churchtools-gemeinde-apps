@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import type { EinteilungsGruppe, EinteilungsStand } from './einteilung';
 import {
+  ablegen,
+  aufzaehlung,
   auswahlUmschalten,
+  bindeGruppen,
+  binden,
+  eingrenzen,
+  herausnehmen,
+  istBlock,
+  loesen,
+  mitRahmen,
+  nichtBei,
+  sucheIn,
   eingeteilt,
   freieFarbe,
   gruppenUebernehmen,
@@ -124,5 +135,132 @@ describe('Kurznamen', () => {
       'Ben Koch',
       'Ben Kurz',
     ]);
+  });
+});
+
+describe('Gehören zusammen', () => {
+  const block = stand({ zusammen: [[1, 2, 3]] });
+
+  it('istBlock: genau ein Block, nicht weniger und nicht mehr', () => {
+    expect(istBlock(block, new Set([1, 2, 3]))).toBe(true);
+    expect(istBlock(block, new Set([1, 2]))).toBe(false);
+    expect(istBlock(block, new Set([1, 2, 3, 4]))).toBe(false);
+    expect(istBlock(block, new Set([4]))).toBe(false);
+    expect(istBlock(block, new Set())).toBe(false);
+  });
+
+  it('binden: samt bisherigen Blöcken EIN Block', () => {
+    const s = binden(stand({ zusammen: [[1, 2]] }), [2, 4]);
+    expect(s.zusammen).toEqual([[1, 2, 4]]);
+    expect(s.zu).toEqual({});
+  });
+
+  it('binden: die einzige Gruppe gilt für alle; eine verschwundene zählt als keine', () => {
+    const s = binden(stand({ zu: { 1: '2', 3: 'weg' } }), [1, 3, 4]);
+    expect(s.zu).toEqual({ 1: '2', 3: '2', 4: '2' });
+    expect(bindeGruppen(stand({ zu: { 1: 'weg' } }), [1, 2])).toEqual([]);
+  });
+
+  it('binden: verschiedene Gruppen – ohne Ziel passiert nichts, mit Ziel kommen alle dorthin', () => {
+    const vorher = stand({ zu: { 1: '1', 2: '2' } });
+    expect(bindeGruppen(vorher, [1, 2, 3])).toEqual(['1', '2']);
+    expect(binden(vorher, [1, 2, 3])).toBe(vorher);
+    const s = binden(vorher, [1, 2, 3], '2');
+    expect(s.zu).toEqual({ 1: '2', 2: '2', 3: '2' });
+    expect(s.zusammen).toEqual([[1, 2, 3]]);
+  });
+
+  it('loesen: Block weg, Gruppen bleiben', () => {
+    const s = loesen(
+      stand({
+        zusammen: [
+          [1, 2],
+          [3, 4],
+        ],
+        zu: { 1: '1', 2: '1' },
+      }),
+      1,
+    );
+    expect(s.zusammen).toEqual([[3, 4]]);
+    expect(s.zu).toEqual({ 1: '1', 2: '1' });
+  });
+
+  it('herausnehmen: nur diese Person; eine einzelne ist kein Block', () => {
+    expect(herausnehmen(block, 2).zusammen).toEqual([[1, 3]]);
+    expect(herausnehmen(stand({ zusammen: [[1, 2]] }), 2).zusammen).toEqual([]);
+  });
+
+  it('nichtBei: wer woanders steht, auch „ohne Gruppe“', () => {
+    const s = stand({ zusammen: [[1, 2, 3]], zu: { 1: '1', 2: '2' } });
+    expect(nichtBei(s, 1)).toEqual([2, 3]);
+    expect(nichtBei(stand({ zusammen: [[1, 2]], zu: { 1: 'weg' } }), 1)).toEqual([]);
+    expect(nichtBei(s, 4)).toEqual([]);
+  });
+
+  it('mitRahmen: ab zwei aus demselben Block, auch Leitung; sie stehen nicht noch einmal darunter', () => {
+    const liste = {
+      teilnehmer: [person(1), person(2), person(4)],
+      leitung: [person(3, 'L', 'X', true), person(5, 'M', 'X', true)],
+    };
+    const r = mitRahmen(
+      stand({
+        zusammen: [
+          [1, 3],
+          [4, 9],
+        ],
+      }),
+      liste,
+    );
+    expect(r.rahmen.map((b) => b.map((p) => p.id))).toEqual([[1, 3]]);
+    expect(r.teilnehmer.map((p) => p.id)).toEqual([2, 4]);
+    expect(r.leitung.map((p) => p.id)).toEqual([5]);
+  });
+
+  it('aufzaehlung', () => {
+    expect(aufzaehlung(['Mia'])).toBe('Mia');
+    expect(aufzaehlung(['Mia', 'Ben', 'Leon'])).toBe('Mia, Ben und Leon');
+  });
+});
+
+describe('Ziehen: loslassen', () => {
+  const s = stand({ zu: { 1: '1' } });
+
+  it('nichts darunter, die eigene Gruppe oder schon „ohne Gruppe“: nichts', () => {
+    expect(ablegen(s, [1], undefined)).toBeNull();
+    expect(ablegen(s, [1], '1')).toBeNull();
+    expect(ablegen(s, [2], null)).toBeNull();
+    expect(ablegen(s, [2], 'weg')).not.toBeNull();
+  });
+
+  it('sonst wie Antippen, samt Block', () => {
+    expect(ablegen(s, [1], '2')!.zu).toEqual({ 1: '2' });
+    expect(ablegen(s, [1], null)!.zu).toEqual({});
+    const block = stand({ zusammen: [[1, 2]], zu: { 1: '1' } });
+    expect(ablegen(block, [1], '1')!.zu).toEqual({ 1: '1', 2: '1' });
+  });
+});
+
+describe('Suchen und eingrenzen', () => {
+  const leute = [
+    person(1, 'Mia', 'Berg'),
+    person(2, 'Johanna-Sophie', 'Brinkmann-Oberländer'),
+    person(3, 'Leon', 'Weber', true),
+  ];
+  const ids = (b: string) => sucheIn(leute, b).map((p) => p.id);
+
+  it('Anfang eines Worts, auch nach Bindestrich, oder des ganzen Namens', () => {
+    expect(ids('mi')).toEqual([1]);
+    expect(ids('  BER ')).toEqual([1]);
+    expect(ids('soph')).toEqual([2]);
+    expect(ids('oberl')).toEqual([2]);
+    expect(ids('leon web')).toEqual([3]);
+    expect(ids('ia')).toEqual([]);
+    expect(ids(' ')).toEqual([]);
+  });
+
+  it('eingrenzen: nur Teilnehmer ohne Gruppe mit dieser Anrede', () => {
+    const p = [1, 2, 3, 4].map((id) => ({ ...person(id), sexId: id === 4 ? 1 : 2 }));
+    p[2].leitung = true;
+    expect(eingrenzen(stand({ zu: { 1: '1' } }), p, 2).map((x) => x.id)).toEqual([2]);
   });
 });

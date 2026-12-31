@@ -82,7 +82,7 @@ export interface ListenPerson {
 export interface Zahlung {
   /** Bei wem sie steht – `null`, wenn die Person abgesagt hat (dann aus dem Verlauf, nur zum Ansehen). */
   personId: number | null;
-  wofuer: 'anmeldung' | 'nachgerueckt' | 'dazu' | 'zurueck';
+  wofuer: 'anmeldung' | 'nachgerueckt' | 'dazu' | 'zurueck' | 'bestaetigt';
   /** Vorname der Person, bei der sie steht. */
   name: string;
   betragCent: number | null;

@@ -38,7 +38,15 @@ import {
 } from './aufmerksamkeitArten';
 import type { NachweisFilter } from './NachweisSeite';
 import { Etikett } from '@ui/bedienung/Etikett';
-import { STAND_TEXT, anzahlText, datumText, kachel, monatTitel, schlussText } from './anzeige';
+import {
+  STAND_TEXT,
+  anfragenText,
+  anzahlText,
+  datumText,
+  kachel,
+  monatTitel,
+  schlussText,
+} from './anzeige';
 import styles from './Startseite.module.scss';
 import f from './Formular.module.scss';
 
@@ -198,6 +206,7 @@ function ArtZeile({
 
 function HinweisZeile({
   h,
+  heute,
   gruppenName,
   onOeffnen,
   admin,
@@ -207,6 +216,7 @@ function HinweisZeile({
   onEinrichten,
 }: {
   h: Hinweis;
+  heute: string;
   gruppenName: (id: number) => string;
   onOeffnen: (id: number) => void;
   admin: boolean;
@@ -346,29 +356,36 @@ function HinweisZeile({
               ? `${gruppenName(v.gruppeId)} · Freigeben kannst du als Admin.`
               : `${gruppenName(v.gruppeId)} · Freigeben kann die Leitung der Gruppe.`,
         }
-      : h.art === 'nachruecken'
+      : h.art === 'anfragen'
         ? {
-            etikett: (
-              <Etikett ton="blau">
-                {nachrueckText({
-                  nach: v.einstellungen.begrenzung ? 'anmeldungen' : 'personen',
-                  frei: h.frei,
-                }) ?? 'Plätze frei'}
-              </Etikett>
-            ),
-            zeile: `${anzahlText(h.wartend, 'Person wartet', 'Personen warten')} auf der Warteliste. Wer rückt nach?`,
+            etikett: <Etikett ton="blau">{anzahlText(h.n, 'Anfrage', 'Anfragen')}</Etikett>,
+            zeile: anfragenText(h, heute),
           }
-        : h.art === 'ueberbucht'
+        : h.art === 'nachruecken'
           ? {
-              etikett: <Etikett ton="rot">{h.lage.zuViel} zu viel</Etikett>,
-              zeile: `${zuVielText(h.lage)}. Bitte klärt, wer kommen kann.`,
-            }
-          : {
               etikett: (
-                <Etikett ton="rot">{anzahlText(h.offen, 'Zahlung', 'Zahlungen')} offen</Etikett>
+                <Etikett ton="blau">
+                  {nachrueckText({
+                    nach: v.einstellungen.begrenzung ? 'anmeldungen' : 'personen',
+                    frei: h.frei,
+                  }) ?? 'Plätze frei'}
+                </Etikett>
               ),
-              zeile: 'In der Liste „bezahlt“ abhaken, sobald das Geld da ist.',
-            };
+              zeile: `${anzahlText(h.wartend, 'Person wartet', 'Personen warten')} auf der Warteliste. Wer rückt nach?`,
+            }
+          : h.art === 'ueberbucht'
+            ? {
+                etikett: <Etikett ton="rot">{h.lage.zuViel} zu viel</Etikett>,
+                zeile: `${zuVielText(h.lage)}. Bitte klärt, wer kommen kann.`,
+              }
+            : {
+                etikett: (
+                  <Etikett ton="rot">{anzahlText(h.offen, 'Zahlung', 'Zahlungen')} offen</Etikett>
+                ),
+                zeile: 'In der Liste „bezahlt“ abhaken, sobald das Geld da ist.',
+              };
+  // Entschieden wird hier in der Veranstaltung.
+  const hier = h.art === 'freigabe' || h.art === 'anfragen';
   const inhalt = (
     <>
       <Kachel tag={v.tag} />
@@ -376,13 +393,13 @@ function HinweisZeile({
         <b>{v.name}</b>
         <span className={styles.chips}>
           {text.etikett}
-          {h.art !== 'freigabe' && <NachCt />}
+          {!hier && <NachCt />}
         </span>
         <small>{text.zeile}</small>
       </div>
     </>
   );
-  return h.art === 'freigabe' ? (
+  return hier ? (
     <KlickZeile className={styles.zeile} onClick={() => onOeffnen(v.id)}>
       {inhalt}
     </KlickZeile>
@@ -521,6 +538,7 @@ export function Startseite({
     <HinweisZeile
       key={`${h.art}-${h.art === 'kaputt' ? h.id : h.v.id}`}
       h={h}
+      heute={heute}
       gruppenName={gruppenName}
       onOeffnen={onOeffnen}
       admin={admin}

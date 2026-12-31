@@ -268,6 +268,8 @@ describe('Tabelle der Arten (A3c): keine Art ohne Symbol, Ton und Rang', () => {
   it('Symbol und Ton je Art laut Entwurf (Fassung 1)', () => {
     expect(Object.fromEntries(arten.map((a) => [a, [ARTEN[a].symbol, ARTEN[a].ton]]))).toEqual({
       freigabe: ['schild-haken', 'blau'],
+      // H3: Entwurf `entwurf-h3`.
+      anfragen: ['clock', 'blau'],
       kaputt: ['warnung', 'rot'],
       // G3: später dazugekommen, nicht aus dem Entwurf.
       ueberbucht: ['warnung', 'orange'],

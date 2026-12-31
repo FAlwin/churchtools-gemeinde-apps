@@ -12,11 +12,11 @@
  * - Bescheid per fertiger Mail (`bescheidMail`) – ChurchTools schickt beim Nachrücken nur „war erfolgreich“, beim
  *   Entfernen nichts (gemessen 19.10.2026).
  */
-import { tagPunkt, plusTage } from '../ct/datum';
-import { bankZeilen } from './bezahlung';
+import { tagPunkt } from '../ct/datum';
+import { zaehltImBetrag } from './anfragen';
+import { zahlungsZeilen } from './mailZahlung';
 import { lageNach, noetigeAnhebung, type Anhebung, type Dazu, type GrenzLage } from './begrenzung';
 import { aufzaehlung } from './fuerWen';
-import { fristAn } from './zahlungsziel';
 import type { OeffentlicheEinstellungen } from './formular';
 import {
   einmalFelder,
@@ -38,13 +38,15 @@ import {
   eigenerBetragZeile,
   nachlassVonHand,
   nachrueckKopf,
+  ohneAngefragtZeilen,
   zurueckKopf,
 } from './zahlung';
 
-const ganz = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
+/** Vor- und Nachname, wie er in der Aufschlüsselung steht. */
+export const ganz = (p: { vor: string; nach: string }) => `${p.vor} ${p.nach}`.trim();
 
 /** Was die Anmeldung nach den Regeln kostet, wenn `mitPlatz` sagt, wer einen Platz hat. */
-function soll<P extends { geburtstag: string | null }>(
+export function soll<P extends { geburtstag: string | null }>(
   e: OeffentlicheEinstellungen,
   x: ListenAnmeldung,
   personen: P[],
@@ -249,10 +251,10 @@ function nachrueckPlanFuer(
 /**
  * **Eine eigene Zahlung** (Alwin, 19.10.2026: „als ob ein Kind neu angemeldet wurde“) – um so viel wird die Anmeldung
  * nach den Regeln durch diese Person teurer: Soll mit ihr minus Soll ohne sie (Geschwisterrabatt eingerechnet). Die EINE
- * Stelle für Nachrücken (A7-3), Person dazu (A7-4b) und Zurückholen (A7-4c); die Kopfzeile sagt Liste und Nachprüfung,
- * dass sie zusätzlich gilt (`istEigeneZahlung`).
+ * Stelle für Nachrücken (A7-3), Person dazu (A7-4b), Zurückholen (A7-4c) und späteres Bestätigen (H3); die Kopfzeile sagt
+ * Liste und Nachprüfung, dass sie zusätzlich gilt (`istEigeneZahlung`).
  */
-function eigeneZahlung<P extends { vor: string; geburtstag: string | null; status: string }>(
+export function eigeneZahlung<P extends { vor: string; geburtstag: string | null; status: string }>(
   e: OeffentlicheEinstellungen,
   x: ListenAnmeldung,
   /** Alle der Anmeldung, `neu` eingeschlossen. */
@@ -326,6 +328,40 @@ export interface ZurueckPlan {
 }
 
 /**
+ * **Antworten aus dem Verlauf, wie ChurchTools sie beim Schreiben braucht** – dort stehen sie als Text, eine Auswahl
+ * schreibt man als Options-Nummer. `verloren`: Antworten, die es in ChurchTools nicht mehr gibt.
+ */
+export function werteZumSchreiben(
+  werte: Readonly<Record<number, string>>,
+  gruppenfelder: ReadonlyMap<number, CtGruppenfeld>,
+): { felder: Record<number, string | string[]>; verloren: string[] } {
+  const felder: Record<number, string | string[]> = {};
+  const verloren: string[] = [];
+  for (const [id, wert] of Object.entries(werte)) {
+    const nummer = Number(id);
+    const feld = gruppenfelder.get(nummer);
+    if (!feld) continue;
+    // Im Verlauf steht eine Mehrfachauswahl als „Küche, Sonstiges“ (F5c, gemessen 17.11.2026) – zurück als Liste der
+    // Options-Nummern, nur wenn jede Antwort erkannt ist.
+    if (feld.fieldTypeCode === 'multiselect') {
+      const namen = (feld.options ?? []).map((o) => o.name);
+      const teile = ganzeStuecke(namen, wert);
+      if (teile.join(', ') === wert.trim())
+        felder[nummer] = teile.map((t) => String(feld.options!.find((o) => o.name === t)!.id));
+      else verloren.push(`${feld.name}: ${wert}`);
+      continue;
+    }
+    // Im Verlauf steht eine Auswahl als Text – zurück schreibt ChurchTools sie als Options-Nummer (gemessen 22.10.2026).
+    if (feld.options?.length) {
+      const o = feld.options.find((x) => x.name.trim() === wert.trim());
+      if (o) felder[nummer] = String(o.id);
+      else verloren.push(`${feld.name}: ${wert}`);
+    } else felder[nummer] = wert;
+  }
+  return { felder, verloren };
+}
+
+/**
  * **Eine Abgesagte zurückholen** (A7-4c, Entwurf `a7-4-von-hand-v1`): mit allen Antworten von damals (Verlauf), Platz
  * nach der Regel des Formulars. Besteht ihre Anmeldung noch, bekommt sie eine eigene Zahlung wie bei „Person dazu“;
  * war sie allein, wird die Zahlung der Anmeldung nach den heutigen Regeln neu gerechnet und ist offen (Alwin,
@@ -347,30 +383,10 @@ export function zurueckPlan(
     ...zahlungsfelder,
     ...(zuAnmeldung ? einmalFelder(e) : []),
   ]);
-  const felder: Record<number, string | string[]> = {};
-  const verloren: string[] = [];
-  for (const [id, wert] of Object.entries(b.werte)) {
-    const nummer = Number(id);
-    if (weg.has(nummer)) continue;
-    const feld = gruppenfelder.get(nummer);
-    if (!feld) continue;
-    // Im Verlauf steht eine Mehrfachauswahl als „Küche, Sonstiges“ (F5c, gemessen 17.11.2026) – zurück als Liste der
-    // Options-Nummern, nur wenn jede Antwort erkannt ist.
-    if (feld.fieldTypeCode === 'multiselect') {
-      const namen = (feld.options ?? []).map((o) => o.name);
-      const teile = ganzeStuecke(namen, wert);
-      if (teile.join(', ') === wert.trim())
-        felder[nummer] = teile.map((t) => String(feld.options!.find((o) => o.name === t)!.id));
-      else verloren.push(`${feld.name}: ${wert}`);
-      continue;
-    }
-    // Im Verlauf steht eine Auswahl als Text – zurück schreibt ChurchTools sie als Options-Nummer (gemessen 22.10.2026).
-    if (feld.options?.length) {
-      const o = feld.options.find((x) => x.name.trim() === wert.trim());
-      if (o) felder[nummer] = String(o.id);
-      else verloren.push(`${feld.name}: ${wert}`);
-    } else felder[nummer] = wert;
-  }
+  const { felder, verloren } = werteZumSchreiben(
+    Object.fromEntries(Object.entries(b.werte).filter(([id]) => !weg.has(Number(id)))),
+    gruppenfelder,
+  );
 
   const bezahlt = f.bezahlt !== undefined && b.werte[f.bezahlt] === '1';
   const am = f.bezahltAm === undefined ? undefined : b.werte[f.bezahltAm];
@@ -425,6 +441,8 @@ export function zurueckPlan(
 export interface AbsagePlan {
   personId: number;
   name: string;
+  /** Alle, die gehen (H3: „Alle ablehnen“) – wer die Zahlung trägt, zuletzt. Sonst nur diese eine Person. */
+  personen: { personId: number; name: string }[];
   hatPlatz: boolean;
   /** Sagt die erste Person ab: wer Kontakt, Unterschrift und die Zahlung der Anmeldung bekommt. */
   uebergabeAn: number | null;
@@ -472,38 +490,46 @@ const gezahltCent = (z: Zahlung | undefined) => (z?.bezahlt ? (z.betragCent ?? 0
 export function absagePlan(
   e: OeffentlicheEinstellungen,
   x: ListenAnmeldung,
-  personId: number,
+  /** Wer absagt – oder die Angefragten, die zusammen abgelehnt werden (H3). */
+  wer: number | readonly number[],
   heute: string,
   wahl: NachlassWahl = 'behalten',
 ): AbsagePlan {
-  const p = x.personen.find((y) => y.personId === personId);
-  if (!p) throw new Error('Diese Person gehört nicht zur Anmeldung.');
-  const rest = x.personen.filter((y) => y.personId !== personId);
+  const ids = typeof wer === 'number' ? [wer] : wer;
+  const weg = x.personen
+    .filter((y) => ids.includes(y.personId))
+    .sort((a, b) => Number(a.personId === x.zahlungBei) - Number(b.personId === x.zahlungBei));
+  if (!weg.length || weg.length !== ids.length)
+    throw new Error('Diese Person gehört nicht zur Anmeldung.');
+  const personId = weg[0].personId;
+  const name = aufzaehlung(weg.map(ganz));
+  const rest = x.personen.filter((y) => !weg.includes(y));
+  const zahltGeht = weg.some((y) => y.personId === x.zahlungBei);
+  // H3: Bezahlt wird für die Bestätigten; ist (danach) niemand bestätigt, gilt der Betrag für die Angefragten.
+  const zaehlt = zaehltImBetrag(x.personen);
+  const zaehltDanach = zaehltImBetrag(rest);
   const hauptZahlung = x.zahlungen.find(
     (z) => z.wofuer === 'anmeldung' && z.personId === x.zahlungBei,
   );
   const eigene = x.zahlungen.find((z) => z.personId === personId && z !== hauptZahlung);
   const bezahltWeg =
     (eigene?.bezahlt ? (eigene.betragCent ?? 0) : 0) +
-    (x.zahlungBei === personId && rest.length === 0 && hauptZahlung?.bezahlt
-      ? (hauptZahlung.betragCent ?? 0)
-      : 0);
+    (zahltGeht && rest.length === 0 && hauptZahlung?.bezahlt ? (hauptZahlung.betragCent ?? 0) : 0);
   const basis = {
     personId,
-    name: ganz(p),
-    hatPlatz: p.status === 'aktiv',
+    name,
+    personen: weg.map((y) => ({ personId: y.personId, name: ganz(y) })),
+    hatPlatz: weg.some((y) => y.status === 'aktiv'),
     letzte: rest.length === 0,
   };
   if (rest.length === 0)
     return { ...basis, uebergabeAn: null, haupt: null, rueckzahlungOhneRestCent: bezahltWeg };
 
-  // Übergabe an jemanden ohne eigene Zahlung (sonst würde sie überschrieben), am liebsten mit Platz.
+  // Übergabe an jemanden ohne eigene Zahlung (sonst würde sie überschrieben), am liebsten an jemanden, für den sie gilt.
   const ohneEigene = rest.filter((y) => !x.zahlungen.some((z) => z.personId === y.personId));
-  const uebergabeAn =
-    x.zahlungBei === personId
-      ? ([...ohneEigene, ...rest].find((y) => y.status === 'aktiv') ?? ohneEigene[0] ?? rest[0])
-          .personId
-      : null;
+  const uebergabeAn = zahltGeht
+    ? ([...ohneEigene, ...rest].find(zaehltDanach) ?? ohneEigene[0] ?? rest[0]).personId
+    : null;
   const halter = uebergabeAn ?? x.zahlungBei;
   // Haben alle Übrigen eine eigene Zahlung, kommt die der Anmeldung zu der eigenen dazu.
   const eigeneHalter =
@@ -522,9 +548,9 @@ export function absagePlan(
   let regelCent: number | null = null;
   // Um wie viel weniger das Team dort eingetragen hat (`nachlassVonHand`), 0 = nach den Regeln.
   let handCent = 0;
-  const gerechnet = p.status === 'aktiv' && kostet;
+  const gerechnet = kostet && weg.some(zaehlt);
   if (gerechnet) {
-    const s = soll(e, x, rest, (y) => y.status === 'aktiv', heute);
+    const s = soll(e, x, rest, zaehltDanach, heute);
     // Eigene Zahlungen zählen mit dem Betrag nach den Regeln: Ein Nachlass dort darf nicht bei der Zahlung der
     // Anmeldung wieder dazukommen (30.12.2026).
     const eigeneRest = x.zahlungen
@@ -558,8 +584,12 @@ export function absagePlan(
   if (!geaendert && rueck === 0 && uebergabeAn === null && vorherCent === null)
     return { ...basis, uebergabeAn, haupt: null, rueckzahlungOhneRestCent: 0 };
   // Die alte Zeile „von Hand“ gilt nach dem Rechnen nicht mehr; bleibt der Nachlass, kommt unten eine neue dazu.
-  const bisher = (z: Zahlung) =>
-    gerechnet ? aufschluesselungOhneHand(z.aufschluesselung) : z.aufschluesselung;
+  // Ebenso „angefragt – Betrag folgt“ für alle, die gehen oder jetzt im Betrag stecken.
+  const nichtMehrOffen = [...weg, ...rest.filter(zaehltDanach)].map(ganz);
+  const bisher = (z: Zahlung) => {
+    const text = ohneAngefragtZeilen(z.aufschluesselung, nichtMehrOffen);
+    return gerechnet ? aufschluesselungOhneHand(text) : text;
+  };
   const aufschluesselung = [
     // Nie mit „Nachgerückt am …“ beginnen: Das wäre wieder eine eigene Zahlung (`istEigeneZahlung`).
     ...(bisher(hauptZahlung)
@@ -568,7 +598,7 @@ export function absagePlan(
         ? ['Zahlung der Anmeldung']
         : []),
     ...(eigeneHalter && bisher(eigeneHalter) ? [bisher(eigeneHalter)] : []),
-    absageZeile(ganz(p), heute, {
+    absageZeile(name, heute, {
       neuCent: regelCent ?? (geaendert ? neu : null),
       nachlass: nachlass ?? (regelCent === null ? null : { cent: handCent, bleibt: true }),
       rueckzahlungCent: rueck,
@@ -643,23 +673,12 @@ export function bescheidMail(
   const alle = [a.person, ...(a.weitere ?? [])].map((p) => p.vor);
   const du = e.wer === 'einzeln' && alle.length === 1;
   const anrede = du ? a.person.vor : a.x.wer;
-  const zahlen =
-    a.betragCent <= 0
-      ? []
-      : b.iban
-        ? [
-            '',
-            `Bitte überweise ${euroText(a.betragCent)}${
-              b.fristTage > 0
-                ? ` bis zum ${tagPunkt(plusTage(a.heute, b.fristTage))}`
-                : fristAn(b, a.heute)
-            }:`,
-            ...bankZeilen(b, a.person.nach),
-          ]
-        : [
-            '',
-            `Der Betrag: ${euroText(a.betragCent)}. ${du ? 'Wie du bezahlst, sagen wir dir noch.' : 'Wie ihr bezahlt, sagen wir euch noch.'}`,
-          ];
+  const zahlen = zahlungsZeilen(b, {
+    betragCent: a.betragCent,
+    nachname: a.person.nach,
+    heute: a.heute,
+    du,
+  });
   if (a.art === 'angemeldet') {
     const wartet = a.warteplatz !== undefined && a.warteplatz !== null;
     return {

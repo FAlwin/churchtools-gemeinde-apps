@@ -21,6 +21,7 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { UnterschriftBild } from '@ui/anmeldeformular/Bausteine';
 import type { GrenzLage } from '@shared/anmeldung/begrenzung';
 import { hatAnfrage } from '@shared/anmeldung/anfragen';
+import { angefragteVon, darfDazu, type BestaetigtLage } from '@shared/anmeldung/bestaetigen';
 import { statusText } from '@shared/anmeldung/zellTexte';
 import { aufzaehlung } from '@shared/anmeldung/fuerWen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
@@ -67,12 +68,13 @@ import {
 } from './AnmeldungAktion';
 import { absagenLassen, nachrueckenLassen, type Nachgerueckt } from './bewegung';
 import { zugangEinladen, type Eingeladen } from './zugangEinladen';
+import { useAnfrage, type AnfrageModus } from './useAnfrage';
 import { useSpeichern } from './useSpeichern';
 import { RueckgaengigImFenster, type Aenderung } from './Rueckgaengig';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
-import { ANFRAGE_OFFEN, absageText, ganzerName } from './anmeldungText';
+import { DAZU_ERST, NACHRUECKEN_ERST, absageText, ganzerName } from './anmeldungText';
 
 export function Antworten({ zeilen }: { zeilen: AntwortZeile[] }) {
   if (zeilen.length === 0) return null;
@@ -175,6 +177,7 @@ export type FensterModus =
   | { art: 'ab'; personId: number; nachlass?: NachlassWahl }
   | { art: 'einladen'; personId: number }
   | { art: 'mail'; mail: Mail }
+  | AnfrageModus
   | null;
 
 /** Was zuletzt im Fenster geschah – mit „Rückgängig“ (falls möglich) und der Mail an die Familie. */
@@ -196,6 +199,10 @@ export interface PlatzLage {
   grenze?: GrenzLage;
   /** `false`: Mitarbeiter ohne das Recht, die Grenze zu ändern. Ohne Angabe: darf. */
   darfAnheben?: boolean;
+  /** H3: nur Bestätigte gezählt – danach richtet sich beim Bestätigen, ob die Grenze reicht. */
+  bestaetigt?: BestaetigtLage;
+  /** H3: Eine Anfrage hält ihren Platz frei. */
+  haelt?: boolean;
 }
 
 /**
@@ -247,10 +254,8 @@ export function AnmeldungAnsehen({
   /** Darf die Person hier zu ChurchTools einladen (L5, E117)? Dann gibt es „Zu ChurchTools einladen“ im ⋯ der Person. */
   darfEinladen?: boolean;
 }) {
-  // H3: Ist noch eine Anfrage offen, gäbe es für Nachrücken und Absagen keinen verlässlichen Betrag – dann nur ansehen.
   const anfrageOffen = hatAnfrage(x);
   const nurAngefragt = anfrageOffen && !x.personen.some((p) => p.status === 'aktiv');
-  const bewegen = darf && !anfrageOffen;
   const [modus, setModus] = useState<FensterModus>(start);
   const handy = useMedienAbfrage(HANDY_BREITE);
   /** F4b: Fragt das Formular nach der Adresse? Dieselbe Regel wie Tabelle und Druckliste (`fragen`). */
@@ -258,7 +263,8 @@ export function AnmeldungAnsehen({
   /** E77: dasselbe für die Anrede – aus dem Profil, nur die zwei Worte des Felds. */
   const anrede = fragen(e).find((f) => f.typ === 'anrede');
   const [kopiert, setKopiert] = useState<Kopiert>(null);
-  const { arbeitet, fehler, speichern } = useSpeichern(() => {});
+  const speicher = useSpeichern(() => {});
+  const { fehler, speichern } = speicher;
   const einmal = antwortZeilen(e.formular.anmeldung, x.einmal, e.ctFelder);
   const kontakt = e.ctFelder.kontakt === undefined ? undefined : x.einmal[e.ctFelder.kontakt];
   const fuerAlle =
@@ -284,6 +290,35 @@ export function AnmeldungAnsehen({
       heute,
     });
 
+  const zurAnmeldung = () => {
+    setKopiert(null);
+    setModus(null);
+  };
+  const anfrage = useAnfrage({
+    id,
+    e,
+    x,
+    lage,
+    heute,
+    kostet,
+    darf,
+    veranstaltung,
+    mitBestaetigung,
+    modus:
+      modus?.art === 'bestaetigen' || modus?.art === 'ablehnen' || modus?.art === 'richtig'
+        ? modus
+        : null,
+    setModus,
+    zurAnmeldung,
+    onGemeldet,
+  });
+  const arbeitet = speicher.arbeitet || anfrage.arbeitet;
+  // H3: Gilt der Betrag noch für Offene mit, ist er zuerst dran – sonst rechnete die Absage von der falschen Zahl aus.
+  const absagen = darf && !anfrage.richtig;
+  // Nachrücken und Bestätigen rechnen verschieden – in einer Anmeldung nacheinander.
+  const nachruecken = darf && !anfrageOffen;
+  const dazu = darfDazu(e, x);
+
   const nachPlan =
     modus?.art === 'nach' && person(modus.personId)?.status === 'wartet'
       ? nachrueckPlan(e, x, modus.personId, lage, heute)
@@ -304,19 +339,21 @@ export function AnmeldungAnsehen({
   const einladen = einladenPerson ? einladenZiel(e, x, einladenPerson.personId, heute) : null;
   const einladenFrage = einladen && einladen.art !== 'hatZugang' ? einladen : null;
 
-  const titel = nachPlan
-    ? nachPlan.weitere.length > 0
-      ? `Alle ${nachPlan.weitere.length + 1} nachrücken lassen?`
-      : `${nachPlan.name} nachrücken lassen?`
-    : einladenFrage
-      ? einladenFrage.art === 'kontaktFehlt'
-        ? 'Zu ChurchTools einladen'
-        : `${ganzerName(einladenFrage.ziel)} einladen?`
-      : abPlan
-        ? `${abPlan.name} absagen?`
-        : modus?.art === 'mail'
-          ? 'Mail schreiben'
-          : x.wer;
+  const titel = anfrage.frage
+    ? anfrage.frage.titel
+    : nachPlan
+      ? nachPlan.weitere.length > 0
+        ? `Alle ${nachPlan.weitere.length + 1} nachrücken lassen?`
+        : `${nachPlan.name} nachrücken lassen?`
+      : einladenFrage
+        ? einladenFrage.art === 'kontaktFehlt'
+          ? 'Zu ChurchTools einladen'
+          : `${ganzerName(einladenFrage.ziel)} einladen?`
+        : abPlan
+          ? `${abPlan.name} absagen?`
+          : modus?.art === 'mail'
+            ? 'Mail schreiben'
+            : x.wer;
 
   const nachJa = (plan: NachrueckPlan) => {
     let r: Nachgerueckt = { fertig: [], abbruch: null };
@@ -413,14 +450,11 @@ export function AnmeldungAnsehen({
       },
     ];
   };
-  const zurAnmeldung = () => {
-    setKopiert(null);
-    setModus(null);
-  };
-
   // Eine Rückfrage oder die Mail ersetzt den Inhalt – mit ihren Knöpfen unten (E6-O F4) und „‹“ oben zurück zur
   // Anmeldung (02.11.2026); sonst nur das X.
-  const inhalt = nachPlan ? (
+  const inhalt = anfrage.frage ? (
+    anfrage.frage.inhalt
+  ) : nachPlan ? (
     <NachrueckenFrage
       plan={nachPlan}
       vor={nachNamen}
@@ -443,7 +477,9 @@ export function AnmeldungAnsehen({
   ) : modus?.art === 'mail' ? (
     <MailAnsicht mail={modus.mail} kopiert={kopiert} />
   ) : null;
-  const knoepfe = nurLeitung ? null : nachPlan ? (
+  const knoepfe = anfrage.frage ? (
+    anfrage.frage.knoepfe
+  ) : nurLeitung ? null : nachPlan ? (
     <FrageKnoepfe
       arbeitet={arbeitet}
       ja={nachPlan.anheben ? 'Ja, anheben und nachrücken' : 'Nachrücken lassen'}
@@ -479,7 +515,8 @@ export function AnmeldungAnsehen({
       zurueck={inhalt ? zurAnmeldung : undefined}
       beschaeftigt={arbeitet}
       cancelLabel={null}
-      knoepfe={knoepfe}
+      knoepfe={inhalt ? knoepfe : (anfrage.grund?.knoepfe ?? null)}
+      links={inhalt ? undefined : anfrage.grund?.links}
     >
       {inhalt ?? (
         <>
@@ -538,8 +575,23 @@ export function AnmeldungAnsehen({
 
           <section className={a.teil}>
             <h3>{x.personen.length === 1 ? 'Person' : 'Personen'}</h3>
-            {darf && anfrageOffen && <p className={a.hinweisBlau}>{ANFRAGE_OFFEN}</p>}
-            {bewegen && wartendeVon(x).length > 1 && (
+            {anfrage.richtig && (
+              <div className={a.hinweisBlau}>
+                <p className={a.platzFrage}>
+                  Der Betrag gilt noch für eine offene Anfrage mit. Für{' '}
+                  {aufzaehlung(anfrage.richtig.hauptFuer.map((p) => p.vor))} allein sind es{' '}
+                  <b>{euroText(anfrage.richtig.haupt.betragCent)}</b>. Absagen und ablehnen geht,
+                  sobald er stimmt.
+                </p>
+                <FensterKnopf art="hell" onClick={() => setModus({ art: 'richtig' })}>
+                  Richtigstellen
+                </FensterKnopf>
+              </div>
+            )}
+            {darf && anfrageOffen && wartendeVon(x).length > 0 && (
+              <p className={a.hinweisBlau}>{NACHRUECKEN_ERST}</p>
+            )}
+            {nachruecken && wartendeVon(x).length > 1 && (
               <p className={`${a.warteHinweis} ${a.warteImFenster}`}>
                 <span>{wartendeVon(x).length} Personen aus dieser Anmeldung warten.</span>
                 <FensterKnopf art="hell" onClick={() => setModus({ art: 'familie' })}>
@@ -575,7 +627,7 @@ export function AnmeldungAnsehen({
                   ]}
                 />
                 <div className={a.personAktionen}>
-                  {bewegen && p.status === 'wartet' && (
+                  {nachruecken && p.status === 'wartet' && (
                     <FensterKnopf
                       art="hell"
                       onClick={() => setModus({ art: 'nach', personId: p.personId })}
@@ -587,13 +639,20 @@ export function AnmeldungAnsehen({
                     In ChurchTools
                     <Icon name="external" size={13} />
                   </a>
-                  {bewegen && (
+                  {/* Bei der einzigen offenen Anfrage steht „Ablehnen“ unten im Fenster. */}
+                  {absagen && (p.status !== 'angefragt' || angefragteVon(x).length > 1) && (
                     <button
                       type="button"
                       className={a.absagenLink}
-                      onClick={() => setModus({ art: 'ab', personId: p.personId })}
+                      onClick={() =>
+                        setModus(
+                          p.status === 'angefragt'
+                            ? { art: 'ablehnen', ids: [p.personId] }
+                            : { art: 'ab', personId: p.personId },
+                        )
+                      }
                     >
-                      Absagen
+                      {p.status === 'angefragt' ? 'Ablehnen' : 'Absagen'}
                     </button>
                   )}
                   <MehrMenue
@@ -604,11 +663,14 @@ export function AnmeldungAnsehen({
                 </div>
               </div>
             ))}
-            {onPersonDazu && !anfrageOffen && (
-              <button type="button" className={a.linkKnopf} onClick={onPersonDazu}>
-                ＋ Person dazu
-              </button>
-            )}
+            {onPersonDazu &&
+              (dazu ? (
+                <button type="button" className={a.linkKnopf} onClick={onPersonDazu}>
+                  ＋ Person dazu
+                </button>
+              ) : (
+                <p className={a.leise}>{DAZU_ERST}</p>
+              ))}
           </section>
 
           {kostet &&
@@ -622,7 +684,7 @@ export function AnmeldungAnsehen({
                     zahlung={z}
                     wer={x.wer}
                     titel={zahlungTitel(z)}
-                    nurAngefragt={nurAngefragt}
+                    nurAngefragt={person(z.personId ?? 0)?.status === 'angefragt'}
                     zahlarten={zahlarten}
                     heute={heute}
                     darf={darf}
@@ -640,7 +702,7 @@ export function AnmeldungAnsehen({
                   key={`${x.zahlungen[0].personId}-${x.zahlungen[0].betragCent}-${x.zahlungen[0].bezahlt}`}
                   id={id}
                   zahlung={x.zahlungen[0]}
-                  nurAngefragt={nurAngefragt}
+                  nurAngefragt={person(x.zahlungen[0].personId ?? 0)?.status === 'angefragt'}
                   wer={x.wer}
                   zahlarten={zahlarten}
                   heute={heute}
@@ -656,7 +718,7 @@ export function AnmeldungAnsehen({
               {x.abgesagt.map((b) => (
                 <p key={b.personId} className={a.leise}>
                   {b.name} – {absageText(b)}
-                  {onZurueckholen && !anfrageOffen && (
+                  {onZurueckholen && dazu && (
                     <>
                       {' '}
                       <button

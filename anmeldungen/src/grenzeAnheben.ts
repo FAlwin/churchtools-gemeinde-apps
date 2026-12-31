@@ -1,7 +1,7 @@
 /**
  * **Erst die Grenze anheben, dann zulassen** (Alwin, 30.12.2026: „Erst wenn die Grenze angehoben wurde, können weitere
- * zugelassen werden“) – die EINE Stelle vor jedem Platz, den das Team vergibt: Nachrücken, Von Hand, Person dazu und
- * Zurückholen. Gerechnet wird in `@shared/anmeldung/begrenzung` (`noetigeAnhebung`), hier frisch gelesen, geschrieben
+ * zugelassen werden“) – die EINE Stelle vor jedem Platz, den das Team vergibt: Nachrücken, Bestätigen, Von Hand,
+ * Person dazu und Zurückholen. Gerechnet wird in `@shared/anmeldung/begrenzung` (`noetigeAnhebung`), hier frisch gelesen, geschrieben
  * und nachgelesen. Wirft diese Stelle, darf niemand hineinkommen.
  */
 import {
@@ -46,10 +46,12 @@ export async function platzSchaffen(
   id: number,
   dazu: Dazu,
   erlaubt: Anhebung | null,
+  /** Beim Bestätigen (H3): Offene Anfragen zählen nicht mit – auch die nicht, die gerade bestätigt werden. */
+  nurBestaetigte = false,
 ): Promise<PlatzDa> {
   const [e, a] = await Promise.all([einstellungenVon(id), anmeldungVon(id)]);
   if (!e.begrenzung && a.maxPlaetze === null) return { belegt: null, zurueck: async () => {} };
-  const lage = grenzLage(e, await zaehlen(id, e), a.maxPlaetze);
+  const lage = grenzLage(e, await zaehlen(id, e, nurBestaetigte), a.maxPlaetze);
   const noetig = noetigeAnhebung(lage, dazu);
   if (!noetig) return { belegt: lage.belegt, zurueck: async () => {} };
   if (!anhebungErlaubt(noetig, erlaubt)) throw new ApiError(409, INZWISCHEN_VOLL);

@@ -26,9 +26,10 @@ import {
 import { letzterTagVon, loeschDatum } from './termin';
 import { hatMitgliedStatus, istAktiveMitgliedschaft } from '../ct/gruppen';
 import { grenzLage, type GrenzLage } from './begrenzung';
-import { SOFORT_DABEI, type AnfrageRegel } from './anfragen';
+import { SOFORT_DABEI, hatAnfrage, type AnfrageRegel } from './anfragen';
 import { preisKurz } from './preis';
 import { istEinladungGruppe } from './einladung';
+import { anmeldetagAus } from './zahlung';
 
 /** Was ChurchTools über die Untergruppe liefert (`GET /groups/{id}/children`, gemessen 12.10.2026). */
 export interface VeranstaltungRoh {
@@ -60,6 +61,8 @@ export interface Belegung {
   wartend: number;
   /** Personen, die erst angefragt haben (H3) – fehlt, wenn es keine gibt. */
   angefragt?: number;
+  /** Offene Anfragen (H3): Anmeldungen, aus denen jemand angefragt hat, und seit wann die älteste wartet. */
+  anfragen?: { n: number; seit: string | null };
   /** Eine Anfrage hält ihren Platz frei (`AnfrageRegel`) – fehlt, wenn nicht. */
   haelt?: true;
   /**
@@ -246,8 +249,22 @@ export function belegungAus(
   );
   const ohne = anmeldungen.filter((a) => ohneFormular(e, a)).length;
   const zahlen = listenZahlen(e, anmeldungen, haelt);
+  const offen = anmeldungen.filter(hatAnfrage);
   return {
     ...personen,
+    ...(offen.length
+      ? {
+          anfragen: {
+            n: offen.length,
+            // Angefragte haben kein Eintrittsdatum: Der Tag steht in „Anmeldung vom …“ – ohne die Zeile (kostenlos) nur im
+            // Verlauf, den die Startseite nicht liest.
+            seit:
+              offen
+                .flatMap((x) => anmeldetagAus(x.aufschluesselung) ?? x.angemeldetAm ?? [])
+                .sort()[0] ?? null,
+          },
+        }
+      : {}),
     unbezahlt: e.ctFelder.bezahlt === undefined ? null : zahlen.offen,
     ...(ohne > 0 ? { ohneFormular: ohne } : {}),
     ...(e.begrenzung ? { anmeldungen: zahlen.anmeldungen, nachzuegler: zahlen.nachzuegler } : {}),
@@ -317,6 +334,8 @@ export type Hinweis =
   | { art: 'freigabe'; v: Veranstaltung; darfFreigeben: boolean }
   /** `frei`: `null` ohne Platzgrenze. `wartend` zählt Personen, nicht Anmeldungen. */
   | { art: 'nachruecken'; v: Veranstaltung; frei: number | null; wartend: number }
+  /** H3: `n` Anmeldungen warten auf ein Ja oder Nein, die älteste seit `seit`. */
+  | { art: 'anfragen'; v: Veranstaltung; n: number; seit: string | null }
   /** G3: Begrenzt nach Anmeldungen, und bevor gesperrt war, kamen zu viele. */
   | { art: 'ueberbucht'; v: Veranstaltung; lage: GrenzLage }
   | { art: 'zahlungen'; v: Veranstaltung; offen: number }
@@ -333,6 +352,7 @@ export type Hinweis =
  * **„Braucht deine Aufmerksamkeit“**, wie im Entwurf:
  * - Einstellungen nicht lesbar (zuerst – sonst sieht niemand, dass eine Veranstaltung fehlt),
  * - Entwurf wartet auf Freigabe (freigeben darf die Leitung der Gruppe),
+ * - H3: offene Anfragen – für alle, die die Veranstaltung sehen (bestätigen dürfen auch Mitarbeiter),
  * - Plätze frei, aber jemand wartet → nachrücken (das macht ChurchTools bewusst nicht von selbst),
  * - G3: mehr Anmeldungen als erlaubt (nur bei „höchstens … Anmeldungen“) – für alle, die die Veranstaltung sehen.
  * - offene Zahlungen – **nur für die Leitung**, für alle anderen wäre es Lärm.
@@ -373,6 +393,7 @@ export function aufmerksamkeit(
     const { wartend, unbezahlt } = v.belegung;
     // Dieselbe Regel wie Kachel und Warteliste – ohne Platzgrenze ist immer Platz frei.
     const lage = lageVon(v)!;
+    if (v.belegung.anfragen) out.push({ art: 'anfragen', v, ...v.belegung.anfragen });
     if (lage.zuViel > 0) out.push({ art: 'ueberbucht', v, lage });
     if (lage.wartenTrotzPlatz) out.push({ art: 'nachruecken', v, frei: lage.frei, wartend });
     if (v.belegung.ohneFormular) out.push({ art: 'ohneFormular', v, n: v.belegung.ohneFormular });

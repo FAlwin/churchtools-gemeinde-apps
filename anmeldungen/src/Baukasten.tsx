@@ -100,6 +100,7 @@ import { KASTEN_ID, useZiehen } from './useZiehen';
 import { useDesignEntwurf, useFeldEntwurf } from './useEntwurf';
 import k from './Baukasten.module.scss';
 import { ctBasis } from '@ui/ct/basis';
+import type { AnfrageRegel } from '@shared/anmeldung/anfragen';
 
 /**
  * **Der Formular-Baukasten** (A5, umgebaut nach Alwins Wunsch vom 13.10.2026: „Ich will das richtige Formular
@@ -145,6 +146,7 @@ export function Baukasten({
   gemeinde,
   einstellungen: e,
   bildUrl,
+  anfragen,
   darf,
   anmeldungen,
   heute,
@@ -156,6 +158,8 @@ export function Baukasten({
   gemeinde: string | null;
   einstellungen: OeffentlicheEinstellungen;
   bildUrl: string | null;
+  /** Bestätigt die Leitung jede Anmeldung (H3)? Dann heißt der Knopf „Anfrage abschicken“. */
+  anfragen: AnfrageRegel;
   darf: boolean;
   /** Wie viele Anmeldungen es schon gibt (`null` = nicht bekannt) – dann lässt sich der Kasten nicht mehr tauschen. */
   anmeldungen: number | null;
@@ -775,6 +779,8 @@ export function Baukasten({
     gemeinde,
     einstellungen: { ...e, wer, formular: anzeigeFormular, gestaltung },
     bildUrl,
+    // Ohne Platzzahl: Freie Plätze zeigt die Vorschau auch sonst nicht.
+    ...(anfragen.an ? { anfrage: { haelt: anfragen.haelt, grenze: null } } : {}),
   };
 
   /**

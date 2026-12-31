@@ -49,6 +49,7 @@ const stand = (x: Partial<VorbereitenStand> = {}): VorbereitenStand => ({
   zeitzone: ZONE,
   entwurf: true,
   ablauf: null,
+  anfragen: false,
   hinweise: null,
   ...x,
 });
@@ -128,7 +129,10 @@ describe('Schritte von „Vorbereiten“ (A4): erledigt', () => {
     expect(frei({ e: kostenlos({ termin: null }), ablauf: ablauf({ loeschDatum: null }) })).toBe(
       true,
     );
-    expect(mailsUndDatenschutzFertig({ termin: TERMIN }, false, ablauf())).toBe(true);
+    expect(mailsUndDatenschutzFertig({ termin: TERMIN }, false, ablauf(), false)).toBe(true);
+    // H3: Bestätigt die Leitung jede Anmeldung, gehört „Anfrage“ dazu.
+    expect(frei({ ablauf: ablauf(), anfragen: true })).toBe(false);
+    expect(frei({ ablauf: ablauf({ anfrage: true }), anfragen: true })).toBe(true);
   });
 
   it('5 Prüfen & Freigeben: im Entwurf nie erledigt; danach, wenn die Nachprüfung nichts findet', () => {
@@ -149,10 +153,13 @@ describe('Schritte von „Vorbereiten“ (A4): erledigt', () => {
   });
 
   it('4 Mails: nennt „Anfrage“ nur, wenn die Leitung jede Anmeldung bestätigt (H3)', () => {
-    const zeile = (x: Partial<AblaufStand>) =>
-      vorbereitenSchritte(stand({ entwurf: false, ablauf: ablauf(x) }))[3].summe;
-    expect(zeile({})).toMatch(/^Bestätigung und Warteliste ·/);
-    expect(zeile({ anfrage: true })).toMatch(/^Anfrage, Bestätigung und Warteliste ·/);
+    const zeile = (x: Partial<AblaufStand>, anfragen: boolean) =>
+      vorbereitenSchritte(stand({ entwurf: false, ablauf: ablauf(x), anfragen }))[3].summe;
+    expect(zeile({}, false)).toMatch(/^Bestätigung und Warteliste ·/);
+    expect(zeile({ anfrage: true }, true)).toMatch(/^Anfrage, Bestätigung und Warteliste ·/);
+    // Ausgeschaltet bleibt der Ablauf für offene Anfragen da – neue Anmeldungen bekommen gleich die Bestätigung.
+    expect(zeile({ anfrage: true }, false)).toMatch(/^Bestätigung und Warteliste ·/);
+    expect(zeile({}, true)).toMatch(/^Mails noch nicht eingerichtet/);
   });
 
   it('ersterOffener: der erste nicht erledigte; sind alle erledigt, der letzte', () => {

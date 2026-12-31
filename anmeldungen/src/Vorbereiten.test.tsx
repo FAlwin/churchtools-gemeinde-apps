@@ -60,6 +60,7 @@ function zeigen(p: Partial<VorbereitenProps> = {}) {
       name="Herbstfest"
       e={kostet('DE02120300000000202051')}
       a={{ ab: AB, bis: null, maxPlaetze: 20, warteliste: true }}
+      anfragen={{ an: false, haelt: false }}
       zeitzone="Europe/Berlin"
       heute="2026-10-20"
       entwurf={true}

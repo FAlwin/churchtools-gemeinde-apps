@@ -6,7 +6,7 @@ import { datumText } from '@shared/ct/datum';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { LoeschdatumVorbei, ablaeufeNachholen } from './ablaeufe';
-import { anmeldungenIn, einstellungenVon } from './einrichten';
+import { anfrageRegelVon, anmeldungenIn, einstellungenVon } from './einrichten';
 import { Fehler } from './Bearbeiten';
 import { SofortLoeschenFrage } from './SofortLoeschenFrage';
 import { fehlerMeldung } from './zustand';
@@ -31,12 +31,15 @@ export function EinrichtenFenster({
 }) {
   const geladen = useLaden(
     () =>
-      Promise.all([einstellungenVon(id), anmeldungenIn(id)]).then(([e, anzahl]) => ({
-        anzahl,
-        kostet: kannEtwasKosten(e.preis),
-        datum: loeschDatum(e),
-        erinnerung: !!e.erinnerungTage?.length,
-      })),
+      Promise.all([einstellungenVon(id), anmeldungenIn(id), anfrageRegelVon(id)]).then(
+        ([e, anzahl, regel]) => ({
+          anzahl,
+          anfragen: regel.an,
+          kostet: kannEtwasKosten(e.preis),
+          datum: loeschDatum(e),
+          erinnerung: !!e.erinnerungTage?.length,
+        }),
+      ),
     [id],
   ).stand;
   const stand = geladen.art === 'fertig' ? geladen.daten : null;
@@ -94,6 +97,8 @@ export function EinrichtenFenster({
             Für „{name}“ schickt ChurchTools ab jetzt die Bestätigung
             {stand.kostet ? ' mit Betrag, Bankdaten und Link' : ' mit Link'} – seine Standard-Mail
             geht aus.
+            {stand.anfragen &&
+              ' Vorher kommt „Anfrage eingegangen“, denn die Leitung bestätigt jede Anmeldung.'}
           </p>
           <p>
             {stand.anzahl === 0

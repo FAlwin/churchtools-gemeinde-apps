@@ -12,7 +12,7 @@ import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { kannEtwasKosten } from '@shared/anmeldung/preis';
 import { terminWann } from '@shared/anmeldung/termin';
 import { tagAusIso } from '@shared/ct/zeit';
-import type { AblaufStand } from './ablaeufe';
+import { mailsFehlen, type AblaufStand } from './ablaeufe';
 import { anzahlText, datumText } from './anzeige';
 import type { AnmeldeEinstellungen } from './einrichten';
 import { schritteBisZurFreigabe } from './schritte';
@@ -35,6 +35,8 @@ export interface VorbereitenStand {
   entwurf: boolean;
   /** Mails und Löschdatum aus ChurchTools; `null` = lädt noch, `'fehler'` = ließ sich nicht lesen (im Entwurf nie gelesen). */
   ablauf: AblaufStand | 'fehler' | null;
+  /** Bestätigt die Leitung jede Anmeldung (H3)? */
+  anfragen: boolean;
   /** Hinweise der Nachprüfung; `null` = lädt noch oder ließ sich nicht prüfen. Wer die Liste nicht sehen darf: `0`. */
   hinweise: number | null;
 }
@@ -44,13 +46,14 @@ export function mailsUndDatenschutzFertig(
   e: Pick<OeffentlicheEinstellungen, 'termin'>,
   entwurf: boolean,
   ablauf: VorbereitenStand['ablauf'],
+  anfragen: boolean,
 ): boolean {
   // Vor der Freigabe gibt es hier nichts einzurichten: Mails und Löschdatum entstehen beim Freigeben. Nur ohne Termin
   // gäbe es kein Löschdatum – dann ist der Schritt offen.
   if (entwurf) return !!e.termin;
   if (ablauf === null || ablauf === 'fehler') return false;
   return (
-    ablauf.platz && ablauf.warte && (!e.termin || (!!ablauf.loeschDatum && !ablauf.loeschenOffen))
+    !mailsFehlen(ablauf, anfragen) && (!e.termin || (!!ablauf.loeschDatum && !ablauf.loeschenOffen))
   );
 }
 
@@ -58,10 +61,9 @@ function mailsSumme(s: VorbereitenStand): string {
   if (s.entwurf) return 'Mails und Löschdatum richtet das Freigeben ein';
   if (s.ablauf === null) return 'Wird geladen …';
   if (s.ablauf === 'fehler') return 'Ließ sich gerade nicht lesen';
-  const mails =
-    s.ablauf.platz && s.ablauf.warte
-      ? `${s.ablauf.anfrage ? 'Anfrage, ' : ''}Bestätigung und Warteliste`
-      : 'Mails noch nicht eingerichtet';
+  const mails = mailsFehlen(s.ablauf, s.anfragen)
+    ? 'Mails noch nicht eingerichtet'
+    : `${s.anfragen ? 'Anfrage, ' : ''}Bestätigung und Warteliste`;
   if (!s.e.termin) return `${mails} · kein Termin, nichts wird gelöscht`;
   return s.ablauf.loeschDatum
     ? `${mails} · Daten löschen am ${datumText(s.ablauf.loeschDatum)}`
@@ -117,7 +119,7 @@ export function vorbereitenSchritte(s: VorbereitenStand): VorbereitenSchritt[] {
       nr: 4,
       titel: 'Mails & Datenschutz',
       summe: mailsSumme(s),
-      fertig: mailsUndDatenschutzFertig(s.e, s.entwurf, s.ablauf),
+      fertig: mailsUndDatenschutzFertig(s.e, s.entwurf, s.ablauf, s.anfragen),
     },
     {
       id: 'pruefen',

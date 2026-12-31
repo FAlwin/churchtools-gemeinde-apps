@@ -29,7 +29,10 @@ const zeigen = (ab: string | null) =>
       zeitzone="Europe/Berlin"
       loeschDatum={null}
       bezahlung={neueEinstellungen('einfach').bezahlung}
+      anfragen={{ an: false, haelt: false }}
+      entwurf={false}
       onClose={() => {}}
+      onHalb={() => {}}
       onGespeichert={() => {}}
     />,
   );

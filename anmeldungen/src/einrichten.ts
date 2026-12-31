@@ -1323,6 +1323,8 @@ export interface Stand {
   anmeldung: AnmeldeEinstellungen;
   /** Für wen (L3) – ohne Angabe bleibt es beim Zurückschreiben, wie es ist. */
   fuerWen?: FuerWenWahl;
+  /** Wie Anfragen behandelt werden (H3) – zurück über `standZurueck`. */
+  anfragen?: AnfrageRegel;
 }
 
 /**

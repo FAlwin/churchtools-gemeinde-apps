@@ -17,6 +17,7 @@ import {
   veranstaltungenVon,
 } from './einrichten';
 import { felderAnlegen } from './formularFelder';
+import { anfrageRegelKopieren, setzeAnfrageRegel } from './anfrageRegel';
 import { eigeneVorlagen, entferneVorlage, entfernenRechte } from './vorlagenAblage';
 import { fehlerMeldung } from './zustand';
 import f from './Formular.module.scss';
@@ -128,9 +129,12 @@ export function NeueVeranstaltung({
             });
       // Die Spalten für Telefon, Bemerkungen, Allergien … (A5). Die Kopie bringt sie schon mit.
       if (gewaehlt !== 'kopie') await felderAnlegen(id);
+      else await anfrageRegelKopieren(quelleId!, id);
       // A5c: Plätze und Warteliste der Vorlage – nur aus einer eigenen, und nur, wenn sie etwas angibt. Scheitert es,
       // steht die Veranstaltung schon da (wie bei den Spalten): der Fehler kommt hoch, gelöscht wird nichts.
       if (eigeneVorlage?.plaetze) await plaetzeUebernehmen(id, eigeneVorlage.plaetze);
+      if (eigeneVorlage?.plaetze?.anfragen)
+        await setzeAnfrageRegel(id, eigeneVorlage.plaetze.anfragen);
       onFertig(id);
     } catch (e) {
       setFehler(fehlerMeldung(e).text);

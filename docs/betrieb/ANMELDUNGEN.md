@@ -146,12 +146,28 @@ könnt ihr eine Grenze für Personen setzen.
 - Meldet eine Familie später über das Formular noch jemanden an, zählt das als weitere Anmeldung. „Person dazu“ im Fenster
   der Anmeldung zählt nicht.
 
-**Erst angefragt** (H3, im Bau): ChurchTools kann neue Anmeldungen zuerst als „angefragt“ führen, bis die Leitung sie bestätigt. In der
-Erweiterung gibt es den Schalter dafür noch nicht. Steht eine Veranstaltung in ChurchTools schon so, gilt:
+**Leitung bestätigt jede Anmeldung:** Wer sich anmeldet, ist zuerst nur angefragt. Fest wird der Platz, wenn ihr bestätigt. Gedacht zum Beispiel für neue Mitarbeiter
+beim Sommerlager, mit denen ihr vorher sprechen wollt. Das gilt immer für die ganze Veranstaltung, darum bekommen Mitarbeiter am besten eine eigene.
+
+> **Vor dem ersten Einschalten:** Ladet das **öffentliche Formular** und die Seite **„Anmelden“** neu hoch, aus demselben Release wie die Erweiterung. Ein älterer Stand sagt
+> weiter „angemeldet“ und bittet gleich ums Überweisen. Die Erweiterung kann nicht prüfen, welcher Stand bei euch liegt, sie erinnert nur beim Einschalten daran.
+
+- **Einschalten:** „Vorbereiten“, Karte „Anmeldung“, **„Leitung bestätigt jede Anmeldung“**. Die Vorgabe ist aus, bestehende Veranstaltungen ändern sich nicht. In einer schon
+  freigegebenen Veranstaltung braucht ihr dafür das Recht „Routinen verwalten“, denn zuerst wird die Mail „Anfrage eingegangen“ eingerichtet und danach der Schalter
+  umgelegt. Im Entwurf richtet das Freigeben sie ein; ohne das Recht lässt sich so eine Veranstaltung nicht freigeben.
+- **Hält eine Anfrage schon einen Platz frei?** „Ja“ (Vorgabe): Anfragen zählen bei den Plätzen mit, eine Zusage passt immer noch hinein. „Nein“: Es dürfen sich beliebig viele
+  bewerben, und belegt ist ein Platz erst mit eurem Ja.
+- **Mittendrin umstellen** geht. Niemand ändert dabei seinen Stand, nur gezählt wird sofort anders. Das Fenster sagt vor dem Speichern, wie viele Plätze dann belegt sind. Wartet
+  schon jemand, lasst zuerst nachrücken: Solange jemand wartet, kommen auch alle Neuen auf die Warteliste.
+- **Ausschalten:** Neue Anmeldungen gelten sofort. Offene Anfragen bleiben offen, bis ihr entscheidet.
+- **„Wie eine frühere Veranstaltung“ und eigene Vorlagen** nehmen beide Einstellungen mit.
+- **In ChurchTools selbst umgestellt?** Dann fehlt die Mail „Anfrage eingegangen“. Die Karte „Mails“ und die Startseite zeigen das, „Jetzt einrichten“ holt es nach.
+
+Danach gilt:
 
 - Im Bereich „Anmeldungen“ heißt „Alle“ dann „Bestätigt“, daneben steht „Angefragt“. In den Drucklisten, in eigenen Ansichten und in der
   Rundmail an alle stehen nur Bestätigte und Wartende.
-- Ob eine Anfrage ihren Platz frei hält, bestimmt ChurchTools. Die Erweiterung zählt genauso und nennt die Angefragten extra.
+- Beide Einstellungen stehen nur in der Gruppe in ChurchTools. Die Erweiterung zählt genauso wie ChurchTools und nennt die Angefragten extra.
 - Die Startseite zeigt unter „Offene Anfragen“, wo jemand auf eine Antwort wartet.
 - **Bestätigen:** Anmeldung öffnen, unten „… bestätigen“. Bei mehreren Personen sind alle angehakt; wer keinen Haken hat, bleibt angefragt. Das Fenster zeigt den
   Betrag für die Angehakten. Wer später dazukommt, bekommt eine eigene Zahlung. Zurückholen lässt sich eine Bestätigung nicht, weil ChurchTools die Mail sofort schickt.
@@ -169,14 +185,12 @@ Erweiterung gibt es den Schalter dafür noch nicht. Steht eine Veranstaltung in 
   Ist alles belegt, kommt man wie sonst auf die Warteliste.
 - **„Deine Anmeldung“** erfährt von ChurchTools nicht, ob jemand schon bestätigt ist. Die Seite nennt darum für alle, woran man es erkennt: an der Bestätigung
   per Mail. Deren Betreff nennt sie nicht, denn den könnt ihr ändern.
-- **Mail „Anfrage eingegangen“** (im Bau): Sie geht sofort raus, mit Anmelde-Nr. und dem Link zum Zurückziehen, und sagt, dass noch nichts zu bezahlen ist. In ChurchTools
+- **Mail „Anfrage eingegangen“:** Sie geht sofort raus, mit Anmelde-Nr. und dem Link zum Zurückziehen, und sagt, dass noch nichts zu bezahlen ist. In ChurchTools
   gehören dazu zwei weitere Abläufe: „Anmeldungen: Anfrage“ schickt die Mail und entfernt offene Anfragen am Löschdatum, „Anmeldungen: Absage“ entfernt, wer über den Link
-  absagt. **Angelegt werden beide erst mit dem Schalter,** bis dahin kommt die Mail nicht. Gibt es sie, hat das Fenster „Mails“ den Reiter **Anfrage** für euren Text.
+  absagt. Beide entstehen mit dem Schalter und bleiben nach dem Ausschalten für offene Anfragen da. Euren Text schreibt ihr im Fenster „Mails“, Reiter **Anfrage**.
 - Lehnt ihr eine Anfrage ab und drückt „Rückgängig“, bekommt die Person „Anfrage eingegangen“ noch einmal. Das Fenster sagt es vorher.
 - Kostet die Veranstaltung etwas, steht in der Aufschlüsselung eine Zeile „Anmeldung vom …“. Bitte stehen lassen: Nach diesem Tag richtet sich der
   Frühbucherpreis, wenn der Betrag später neu gerechnet wird und jemand den Verlauf in ChurchTools nicht lesen darf.
-- **Dafür müssen das öffentliche Formular und „Anmelden“ neu hochgeladen sein,** bevor eine Veranstaltung so eingestellt wird. Ein älterer Stand sagt weiter
-  „angemeldet“ und bittet ums Überweisen.
 
 **Ohne Anmeldeformular** (E120): Jede Veranstaltung hat auch eine ChurchTools-eigene Anmeldeseite
 (`/publicgroup/<Nummer>`). Wer sich dort anmeldet – oder wer direkt in ChurchTools eingetragen wird –, umgeht Preise,
@@ -402,7 +416,7 @@ in einer Zeile an) und der Link zu „Deine Anmeldung“. **Warteliste** – mit
 die Kontakt-Adresse (zwei Kinder = zwei Mails). Absender ist, wer freigibt (wenn Leitung), sonst die erste gewählte
 Leitung; Antworten gehen an diese Person. Die Karte „Mails“ im Bereich „Vorbereiten“ zeigt den Stand. Einrichten darf,
 wer in ChurchTools das Recht „Routinen verwalten“ hat – fehlt es, wird trotzdem freigegeben, und ChurchTools schickt
-seine Standard-Mail (ohne Betrag). In ChurchTools heißen die Abläufe „Anmeldungen: Platz“ und „Anmeldungen: Warteliste“ – bitte dort
+seine Standard-Mail (ohne Betrag). Ausnahme: Bestätigt die Leitung jede Anmeldung, geht es nicht ohne das Recht. In ChurchTools heißen die Abläufe „Anmeldungen: Platz“ und „Anmeldungen: Warteliste“ – bitte dort
 nicht von Hand ändern; eine eigene Routine an derselben Stelle lässt die Erweiterung stehen.
 
 **Ältere Veranstaltungen** (A9-5): Wer vor A9 freigegeben hat, hat keine Abläufe – ChurchTools schickt seine

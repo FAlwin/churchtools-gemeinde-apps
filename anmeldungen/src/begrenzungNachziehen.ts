@@ -13,7 +13,7 @@ import {
   type Begrenzung,
   type GrenzZahlen,
 } from '@shared/anmeldung/begrenzung';
-import { SOFORT_DABEI } from '@shared/anmeldung/anfragen';
+import { SOFORT_DABEI, type AnfrageRegel } from '@shared/anmeldung/anfragen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import {
   belegungAus,
@@ -23,6 +23,7 @@ import {
 } from '@shared/anmeldung/uebersicht';
 import { ApiError } from '@ui/ct/fehler';
 import { ctAlleSeiten } from '@ui/ct/verbindung';
+import { setzeAnfrageRegel } from './anfrageRegel';
 import {
   aendereEinstellungen,
   anfrageRegelVon,
@@ -61,10 +62,18 @@ export async function zaehlen(
   e: OeffentlicheEinstellungen,
   nurBestaetigte = false,
 ): Promise<GrenzZahlen> {
-  const [mitglieder, leitung, anfragen] = await Promise.all([
+  const [zaehlung, anfragen] = await Promise.all([zaehlungLesen(id, e), anfrageRegelVon(id)]);
+  return zaehlung(nurBestaetigte ? SOFORT_DABEI : anfragen);
+}
+
+/** Je Zählweise, was belegt ist (H3) – einmal gelesen. */
+export type Zaehlung = (regel: Pick<AnfrageRegel, 'haelt'>) => GrenzZahlen;
+
+/** Wie `zaehlen`, für jede Zählweise – das Fenster „Anmeldung“ sagt damit vor dem Umstellen, was es auslöst. */
+export async function zaehlungLesen(id: number, e: OeffentlicheEinstellungen): Promise<Zaehlung> {
+  const [mitglieder, leitung] = await Promise.all([
     ctAlleSeiten<Parameters<typeof belegungAus>[0][number]>(`/groups/${id}/members`, 200),
     leitungsRollen(),
-    anfrageRegelVon(id),
   ]);
   // Ohne „Gruppenmitgliedsfelder sehen“ kommen alle ohne Felder, also ohne Anmelde-Nr.
   const dabei = mitglieder.filter((m) => !leitung.has(Number(m.groupTypeRoleId)));
@@ -74,11 +83,13 @@ export async function zaehlen(
       403,
       'Du siehst hier nicht alle Anmeldungen. Zum Zählen brauchst du in ChurchTools „Gruppenmitglieder sehen“ und „Gruppenmitgliedsfelder sehen“.',
     );
-  const b = belegungAus(mitglieder, e, leitung, '', nurBestaetigte ? SOFORT_DABEI : anfragen);
-  return {
-    ...belegungZahlen(b),
-    anmeldungen: b.anmeldungen ?? 0,
-    nachzuegler: b.nachzuegler ?? 0,
+  return (regel) => {
+    const b = belegungAus(mitglieder, e, leitung, '', regel);
+    return {
+      ...belegungZahlen(b),
+      anmeldungen: b.anmeldungen ?? 0,
+      nachzuegler: b.nachzuegler ?? 0,
+    };
   };
 }
 
@@ -167,10 +178,11 @@ export function speichereAnmeldungMitGrenze(
 /**
  * **„Rückgängig“** mit der Grenze von jetzt: War der alte Stand nach Anmeldungen begrenzt, steht in seinem `maxPlaetze`
  * die damalige Sperrzahl – gezählt wird darum neu. Ging es damals nach Personen, kommt die Grenze in ChurchTools zuerst
- * zurück (wie in `speichereAnmeldungMitGrenze`).
+ * zurück (wie in `speichereAnmeldungMitGrenze`). Wie Anfragen zählen (H3), kommt vorher zurück – danach richtet sich das Zählen.
  */
 export function standZurueck(id: number, alt: Stand): Promise<void> {
   return nacheinander(id, async () => {
+    if (alt.anfragen) await setzeAnfrageRegel(id, alt.anfragen);
     if (alt.einstellungen.begrenzung) {
       const maxPlaetze = sollGrenze(alt.einstellungen, await zaehlen(id, alt.einstellungen))!;
       await wiederherstellen(id, { ...alt, anmeldung: { ...alt.anmeldung, maxPlaetze } });

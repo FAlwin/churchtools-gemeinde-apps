@@ -61,6 +61,7 @@ import {
   type ZweiteMail,
   type ZweiteSchritte,
 } from '@shared/anmeldung/ablaeufe';
+import { anfrageRegelAus } from '@shared/anmeldung/anfragen';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { vorlagenAus, type VorlagenHinweis } from '@shared/anmeldung/mailVorlage';
 import {
@@ -103,6 +104,7 @@ interface GruppeRoh {
     qrCodeCheckin?: boolean;
     qrCodeCheckinAutomaticEmail?: boolean;
     signUpClosingDate?: string | null;
+    autoAccept?: boolean;
   };
 }
 
@@ -151,26 +153,50 @@ export interface AblaufStand {
 
 /**
  * **Fehlen die Abläufe?** (A9-5) – für den Hinweis auf der Startseite, ohne alles zu lesen. Dieselbe Regel wie die Karte
- * „Mails“ (`ablaeufeLesen`): eingerichtet heißt, „Platz“ und „Warteliste“ sind da und an.
+ * „Mails“ (`mailsFehlen`). `anfragen`: Die Leitung bestätigt jede Anmeldung (H3).
  */
-export async function ablaeufeFehlen(id: number): Promise<boolean> {
+export async function ablaeufeFehlen(id: number, anfragen: boolean): Promise<boolean> {
   const [zuordnungen, rolle] = await Promise.all([
     ctDaten<ZuordnungRoh[]>(`/groups/${id}/members/routines`),
     teilnehmerRolle(id),
   ]);
-  return !unsereAn(zuordnungen, rolle, 'active') || !unsereAn(zuordnungen, rolle, 'waiting');
+  const da = (status: string) => !!unsereAn(zuordnungen, rolle, status);
+  return mailsFehlen(
+    {
+      platz: da('active'),
+      warte: da('waiting'),
+      ...(da(ANFRAGE_ROUTINE.status) ? { anfrage: true as const } : {}),
+    },
+    anfragen,
+  );
 }
+
+/**
+ * **Fehlt eine unserer Mails?** Die eine Regel für Karte, Schritte und Startseite: „Platz“ und „Warteliste“ sind da und an,
+ * bestätigt die Leitung jede Anmeldung (H3), auch „Anfrage“.
+ */
+export const mailsFehlen = (
+  s: Pick<AblaufStand, 'platz' | 'warte' | 'anfrage'>,
+  anfragen: boolean,
+): boolean => !s.platz || !s.warte || (anfragen && !s.anfrage);
 
 /**
  * **Mails und Löschen nachträglich einrichten** (A9-5, F1/F2) – für Veranstaltungen, die vor A9-1 freigegeben wurden
  * (oder deren Abläufe aus sind). Wie beim Freigeben, nur ohne Leitung zu wählen: Absender ist, wer einrichtet, wenn er
- * zur Leitung gehört, sonst die erste. Schon Angemeldete bekommen keine Mail (`nachstarten`); liegt das Löschdatum
+ * zur Leitung gehört, sonst die erste; fehlt nur „Anfrage“ (H3), bleibt der bisherige. Schon Angemeldete bekommen keine Mail (`nachstarten`); liegt das Löschdatum
  * zurück und sind noch welche da, kommt erst `LoeschdatumVorbei`.
  */
 export async function ablaeufeNachholen(
   id: number,
-  { loeschenBestaetigt = false } = {},
+  { loeschenBestaetigt = false, anfrage }: { loeschenBestaetigt?: boolean; anfrage?: true } = {},
 ): Promise<void> {
+  const einrichten = (absenderId: number) =>
+    ablaeufeEinrichten(id, absenderId, undefined, undefined, { loeschenBestaetigt, anfrage });
+  const stand = await ablaeufeLesen(id);
+  if (stand.platz && stand.warte && stand.absenderId !== null) {
+    await einrichten(stand.absenderId);
+    return;
+  }
   const [kandidaten, ich] = await Promise.all([leitungsKandidaten(id), meineId()]);
   const leitung = new Set(kandidaten.filter((k) => k.leitung).map((k) => k.personId));
   if (leitung.size === 0)
@@ -178,9 +204,7 @@ export async function ablaeufeNachholen(
       422,
       'Diese Veranstaltung hat keine Leitung – die Mails brauchen sie als Absender. Bitte in ChurchTools jemanden als Leitung eintragen.',
     );
-  await ablaeufeEinrichten(id, absenderAus(leitung, ich), undefined, undefined, {
-    loeschenBestaetigt,
-  });
+  await einrichten(absenderAus(leitung, ich));
 }
 
 /** **Wie es steht** – für die Karte „Mails“. */
@@ -299,8 +323,9 @@ async function textVonVorlage(vorlageId: number | undefined): Promise<{
  * kommen ohne Mail ins Warten (`nachstarten`). Die Anmeldung schließt spätestens am Tag vor dem Löschdatum
  * (`anmeldeschlussBegrenzen`) – geschrieben vor den Routinen, damit nie ein Löschdatum bei offener Anmeldung steht.
  *
- * H3: `anfrage: true` legt auch die Abläufe „Anfrage“ und „Absage“ an (`ANFRAGE_ROUTINE`) – ohne Angabe werden sie nur
- * nachgezogen, wo es sie schon gibt, mit `false` bleiben sie, wie sie sind.
+ * H3: `anfrage: true` legt auch die Abläufe „Anfrage“ und „Absage“ an (`ANFRAGE_ROUTINE`) – vor dem Schalter, der in
+ * ChurchTools dann noch aus ist. Ohne Angabe gilt der Schalter der Gruppe (Freigeben, Nachholen), und wo es sie schon gibt,
+ * werden sie nachgezogen. Mit `false` (Abgleich) bleiben sie, wie sie sind.
  *
  * G3: Die E-Mail-Vorlage der Gemeinde geht bei jedem Schreiben mit. Zurück kommt, warum sie nicht dranhängt (sonst `null`).
  */
@@ -349,7 +374,9 @@ export async function ablaeufeEinrichten(
     const routine = unsereFuer(zuordnungen, rolle, status[art]);
     texte[art] = eigen?.[art] ?? (routine ? da[art] : vorlage.texte[art]) ?? OHNE_EIGENEN_TEXT;
   }
-  const mitAnfrage = anfrage ?? !!unsereFuer(zuordnungen, rolle, ANFRAGE_ROUTINE.status);
+  const mitAnfrage =
+    anfrage ??
+    (anfrageRegelAus(g.settings).an || !!unsereFuer(zuordnungen, rolle, ANFRAGE_ROUTINE.status));
   // F7b: erst „Warteliste“ (dort steht der Text der zweiten Mail), dann „Platz“ (ihr „Wann“ und ihre Schritte) –
   // scheitert das Zweite, steht höchstens ein Text ohne Mail da, nie eine Mail ohne Text (`zweiteMailAus`).
   const routinen = [ROUTINEN[1], ROUTINEN[0], ...(mitAnfrage ? [ANFRAGE_ROUTINE] : [])];

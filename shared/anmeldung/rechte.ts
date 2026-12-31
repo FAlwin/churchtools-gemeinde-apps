@@ -8,6 +8,8 @@
  * - in einer Veranstaltung: `+edit group infos` (Beschreibung = unsere Einstellungen) und
  *   `+edit group basic settings` (Plätze, Zeitraum **und** Status – in ChurchTools ein Schalter).
  */
+import { STUFE_ANTWORTEN } from './felder';
+
 type Rechte = Record<string, unknown> | null | undefined;
 
 /** `administer groups` aus `GET /permissions/global` → `churchdb`. */
@@ -36,6 +38,28 @@ export function darfVerschiebenUndLoeschen(global: Rechte): boolean {
 export function darfEinrichten(rechte: Rechte, global: Rechte): boolean {
   if (verwaltetGruppen(global)) return true;
   return rechte?.['+edit group infos'] === true && rechte?.['+edit group basic settings'] === true;
+}
+
+/**
+ * **Darf man die Anmeldungen bearbeiten?** (Alwin, 31.12.2026: „Ja, freischalten“) – das engere Recht: „bezahlt“, Betrag,
+ * nachrücken, absagen, zurückholen, „Person dazu“ und Von Hand. Einstellungen, Ansichten, Rundmail und die Grenze bleiben bei
+ * `darfEinrichten`; wer das darf, darf auch dies.
+ *
+ * Alles zusammen oder nichts: Eine Absage schreibt Felder **und** entfernt, „Rückgängig“ nimmt wieder auf. Gemessen als
+ * Mitarbeiter (A2, 12.10.2026; H3, 30.12.2026). Die Stufe der Felder muss die der Antworten sein – Kontakt und Unterschrift
+ * gehen beim Absagen an die Nächste. „Gruppenmitgliedschaften bearbeiten“ meldet ChurchTools unter mehreren Namen zugleich
+ * (gemessen: `+edit groupmemberstatus`, A2; `+edit basic group memberships`, S5-3); einer genügt.
+ */
+export function darfBearbeiten(rechte: Rechte, global: Rechte): boolean {
+  if (darfEinrichten(rechte, global)) return true;
+  return (
+    Number(rechte?.['+see persons'] ?? 0) >= 1 &&
+    Number(rechte?.['+edit group member fields'] ?? 0) >= STUFE_ANTWORTEN &&
+    (rechte?.['+edit groupmemberstatus'] === true ||
+      rechte?.['+edit basic group memberships'] === true) &&
+    rechte?.['+add person'] === true &&
+    rechte?.['+remove from group'] === true
+  );
 }
 
 /**

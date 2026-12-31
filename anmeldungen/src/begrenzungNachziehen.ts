@@ -88,7 +88,10 @@ async function jetztNachziehen(id: number): Promise<Nachgezogen | null> {
   if (!e.begrenzung) return null;
   const soll = sollGrenze(e, await zaehlen(id, e))!;
   const ist = (await anmeldungVon(id)).maxPlaetze;
-  if (ist === soll) return { maxPlaetze: ist, geaendert: false };
+  // Mitarbeiter bearbeiten Anmeldungen, dürfen die Gruppe aber nicht ändern: Dann zieht nach, wer von der Leitung als Nächstes
+  // öffnet.
+  if (ist === soll || !(await darfVeranstaltungEinrichten(id)))
+    return { maxPlaetze: ist, geaendert: false };
   await setzeMaxMembers(id, soll);
   return { maxPlaetze: soll, geaendert: true };
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   darfAblaeufe,
   darfAnlegen,
+  darfBearbeiten,
   darfEinladen,
   darfEinrichten,
   darfVerschiebenUndLoeschen,
@@ -33,6 +34,49 @@ describe('Rechte (A3, #486)', () => {
     expect(darfVerschiebenUndLoeschen(organisator)).toBe(false);
     expect(darfVerschiebenUndLoeschen(null)).toBe(false);
     expect(darfVerschiebenUndLoeschen({ 'administer groups': true })).toBe(true);
+  });
+});
+
+describe('darfBearbeiten (Mitarbeiter, 31.12.2026)', () => {
+  // Die Rechte eines Mitarbeiters, wie `/permissions/internal/groups/{id}` sie meldete (A2, 12.10.2026).
+  const mitarbeiter = {
+    '+see persons': 3,
+    '+edit group member fields': 3,
+    '+edit groupmemberstatus': true,
+    '+add person': true,
+    '+remove from group': true,
+    '+edit group infos': false,
+    '+edit group basic settings': false,
+  };
+  it('Mitarbeiter: bearbeiten ja, einrichten nein', () => {
+    expect([darfBearbeiten(mitarbeiter, {}), darfEinrichten(mitarbeiter, {})]).toEqual([
+      true,
+      false,
+    ]);
+  });
+  it('der andere Name für „Gruppenmitgliedschaften bearbeiten“ zählt genauso', () => {
+    const { '+edit groupmemberstatus': _weg, ...ohne } = mitarbeiter;
+    expect(darfBearbeiten(ohne, {})).toBe(false);
+    expect(darfBearbeiten({ ...ohne, '+edit basic group memberships': true }, {})).toBe(true);
+  });
+  it.each([
+    '+see persons',
+    '+edit group member fields',
+    '+edit groupmemberstatus',
+    '+add person',
+    '+remove from group',
+  ])('ohne %s nicht – halbe Rechte ließen eine Absage halb stehen', (recht) => {
+    expect(darfBearbeiten({ ...mitarbeiter, [recht]: 0 }, {})).toBe(false);
+  });
+  it('Felder nur bis Stufe 2: nein – Kontakt und Unterschrift liegen auf Stufe 3', () => {
+    expect(darfBearbeiten({ ...mitarbeiter, '+edit group member fields': 2 }, {})).toBe(false);
+  });
+  it('wer einrichten darf oder Gruppen verwaltet, darf immer; ohne Angaben niemand', () => {
+    expect(
+      darfBearbeiten({ '+edit group infos': true, '+edit group basic settings': true }, {}),
+    ).toBe(true);
+    expect(darfBearbeiten({}, { 'administer groups': true })).toBe(true);
+    expect(darfBearbeiten(null, null)).toBe(false);
   });
 });
 

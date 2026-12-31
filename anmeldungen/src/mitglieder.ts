@@ -28,6 +28,8 @@ export const VERLAUF_SEITEN = 20;
 export interface GeladenerStand extends Mitgliederstand {
   /** Der Verlauf war zu lang (die ältesten Einträge fehlen) – Absagen und Anmeldetage können unvollständig sein. */
   verlaufGekuerzt: boolean;
+  /** Den Verlauf darf man nicht lesen (403, z. B. Mitarbeiter) – wer ganz entfernt ist, fehlt dann bei den Absagen. */
+  ohneVerlauf?: true;
   /** Die Gruppenfelder je Nummer – daraus entstehen die Spalten der eigenen Felder (H2). Leer: nicht lesbar (403). */
   felder?: ReadonlyMap<number, CtGruppenfeld>;
 }
@@ -119,8 +121,8 @@ export async function ladeMitglieder(
     if (verboten(x)) return null;
     throw x;
   }
-  const [{ verlauf, gekuerzt }, felder, moechte] = await Promise.all([
-    ohne403(verlaufLaden(id), { verlauf: [], gekuerzt: false }),
+  const [gelesen, felder, moechte] = await Promise.all([
+    ohne403(verlaufLaden(id), null),
     ohne403(gruppenfelderLaden(id), new Map<number, CtGruppenfeld>()),
     einladungGruppe === undefined
       ? Promise.resolve(new Set<number>())
@@ -131,6 +133,7 @@ export async function ladeMitglieder(
           null,
         ),
   ]);
+  const { verlauf, gekuerzt } = gelesen ?? { verlauf: [], gekuerzt: false };
   const ids = [
     ...roh.filter((m) => !leitung.has(m.groupTypeRoleId ?? -1)).map((m) => m.personId!),
     ...abgesagteIds(verlauf, roh),
@@ -139,6 +142,7 @@ export async function ladeMitglieder(
   return {
     ...mitgliederstandAus(roh, verlauf, felder, leitung, personen, moechte),
     verlaufGekuerzt: gekuerzt,
+    ...(gelesen ? {} : { ohneVerlauf: true as const }),
     felder,
   };
 }

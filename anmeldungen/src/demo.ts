@@ -1,6 +1,6 @@
 /**
  * **Nur zum Entwickeln** (`npm run dev -w anmeldungen`, dann `…/ccm/anmeldungen/?demo`): spielt ChurchTools
- * nach (`?demo=begrenzung`: „höchstens … Anmeldungen“, siehe `demoBegrenzung.ts`; `?demo=anfragen` und `?demo=anfragen-nein`: die Leitung bestätigt jede Anmeldung, H3) – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
+ * nach (`?demo=begrenzung`: „höchstens … Anmeldungen“, siehe `demoBegrenzung.ts`; `?demo=mitarbeiter`: dieselben als Mitarbeiter, der Anmeldungen bearbeitet, aber nichts einrichtet; `?demo=anfragen` und `?demo=anfragen-nein`: die Leitung bestätigt jede Anmeldung, H3) – in der Form, die an der Test-Instanz gemessen wurde (12.10.2026) –, damit die Seite ohne Instanz
  * zu sehen und zu bedienen ist. Seit A3 merkt sich die Demo auch, was geschrieben wird (Anlegen,
  * Einrichten, Termine), bis die Seite neu geladen wird. `?demo=leer` zeigt „keine Gruppen",
  * `?demo=fehler` den Fehlerfall, `?demo=einrichten` die Erweiterung vor dem Einrichten (keine Formular-Adresse), `?demo=admin` einen Gruppen-Admin (verschieben, endgültig löschen), `?demo=vorlagen` eine Gemeinde mit drei gespeicherten Vorlagen für „Neue Veranstaltung“ (zwei von der Demo-Person – „Entfernen“ im ⋯ daneben, eine von jemand anderem ohne ⋯; ohne den Zusatz stehen dort die „Vorschläge zum Start“; „Als Vorlage speichern“ im ⋯-Menü einer Veranstaltung legt eine an, bis zum Neuladen; nur mit „Berechtigungen verwalten“, wie in ChurchTools; mit `?demo=vorlagen` ist im Design, Reiter „Farben“, auch schon eine Lieblingsfarbe des Teams gemerkt (B3, #e4003a) – der Stern merkt und entmerkt bis zum Neuladen), `?demo=vertrauen` eine Vertrauensperson der Nachweise ohne „Berechtigungen verwalten“ (sieht die Seite „Nachweise“, kann nichts anlegen). Seit N1b gibt es zwei Nachweis-Arten (Führungszeugnis, JuLeiCa), `#/nachweise/arten` zeigt sie (der Reiter „Nachweise“, `#/nachweise`, seit Paket A3 die Karte). Seit N3b zeigt die Lobpreisfreizeit (`#/v/46`, Vorbereiten) die Karte „Nachweise“ mit einer „Nur wenn“-Bedingung, der Worship-Workshop (`#/v/43`) eine kaputte. Seit N3c trägt die Demo beim Öffnen als Admin die Technik-Leute der Lobpreisfreizeit ins Führungszeugnis ein (stille Meldung), und die Art 99 heißt dank Ablage „Erste Hilfe“. Seit N3d zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“, je Person) die Spalte „Führungszeugnis“ mit allen Zuständen (Stand aus der Ablage), und die Startseite den Hinweis „3 Personen ohne gültigen Nachweis“ mit `?demo=vertrauen` (alle fünf Zustände: gültig, läuft vor Ende ab, fehlt, noch nicht angefordert, nicht nötig); wer als Admin öffnet (auch die Vorgabe der Demo), trägt die Technik-Leute beim Öffnen ein und schreibt den Stand neu – dann sieht die Ampel anders aus. Seit F6c fragt die Lobpreisfreizeit „Was bringst du mit?“ (Liste mit Summe, Kurzname „Technik“) – mit kaputten „(Daten)“ (Petra Albers), nur lesbarem Text (Jonas Brenner) und Daten von vor einer neuen Spalte (Ruth Dietrich). Seit N5b erscheinen mit `?demo=vertrauen` (und als Admin) im Führungszeugnis zwei Vorschläge „Angaben löschen“ (Ben Alt: zuletzt dabei vor gut 13 Monaten, Mia Muster: seit 13 Monaten eingetragen, keine Veranstaltung) – samt Startseiten-Zeile; Austragen und Behalten wirken bis zum Neuladen. Seit L3 zeigt „Vorbereiten“, Schritt 1, die Karte „Für wen?“ (Lobpreisabend: Frauen, 13–17; Bearbeiten ändert bis zum Neuladen); mit `?demo=vertrauen` ist die Liste der Zielgruppen nicht lesbar („nicht lesbar“, kein Bearbeiten). Seit R1 läuft „Von Hand“ in der Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) bis zum Ende durch – mit einer vorhandenen Person wie mit „Nicht dabei – neue Person anlegen“ (`POST /persons`, Eintragen, Nachlesen, Rückgängig); die Person steht bis zum Neuladen in der Liste. Seit L5 zeigt die Lobpreisfreizeit (`#/v/46`, Reiter „Anmeldungen“) die Spalte und das Etikett „Zugang zu ChurchTools“ in allen vier Zuständen (Maria Beispiel hat Zugang, Tom Muster ist eingeladen, Jonas Brenner möchte Zugang – er steht in der Einladungsgruppe 899 –, Ruth Dietrich hat keinen); im Fenster einer Anmeldung gibt es im ⋯ der Person „Zu ChurchTools einladen“ (Tom: „Noch einmal …“; bei Mila und Ben Engel: „Daniel Engel (Kontakt) einladen“; bei Emma und Finn Hartmann – der Kontakt ist selbst ein Kind – nur der Hinweis). Die Leitung hat dafür `+invite person`, mit `?demo=vertrauen` fehlt es (kein Menüpunkt). Einladen wirkt bis zum Neuladen. Seit ER-6d fehlen mit `?demo=nachweise` die Ablage „Nachweis-Stand“, das Recht zum Austragen und alles für „JuLeiCa“ (Hinweis auf `#/nachweise/arten`, Prüfliste, „Beheben …“). Mit `?demo=mails` lassen sich in der Lobpreisfreizeit (`#/v/46/vorbereiten`, Schritt 4) die Mails einrichten und unter „Mails“ eine E-Mail-Vorlage der Gemeinde wählen. Wird nie mitgebaut (siehe `main.tsx`).
@@ -824,6 +824,18 @@ const rechtZeilen = (body: Record<string, unknown>) =>
     ...(body.isInherited === true && { isInherited: true }),
   }));
 
+/** Was ein Mitarbeiter des Teams in dessen Veranstaltungen darf (`docs/betrieb/ANMELDUNGEN.md`, „Rechte je Team“). */
+const MITARBEITER_RECHTE = {
+  '+see group': 3,
+  '+see persons': 3,
+  '+see group member fields': 3,
+  '+edit group member fields': 3,
+  '+edit basic group memberships': true,
+  '+edit groupmemberstatus': true,
+  '+add person': true,
+  '+remove from group': true,
+};
+
 export function demoStarten(fall: string): void {
   // ChurchTools gibt der Erweiterung einen Behälter mit fester Höhe (gemessen 07.10.2026); auf der nackten
   // Entwicklerseite übernimmt das `body`, sonst hätte die App die Höhe 0.
@@ -903,10 +915,13 @@ export function demoStarten(fall: string): void {
       if (m.personId === 928) m.groupMemberStatus = 'to_delete';
     }
   }
-  if (fall === 'begrenzung')
+  // `?demo=mitarbeiter`: dieselben zwei Veranstaltungen, gesehen als Mitarbeiter im Team.
+  if (fall === 'begrenzung' || fall === 'mitarbeiter')
     for (const x of begrenzungDemo(tag, utc)) {
       gruppen.set(x.id, x.gruppe);
       MITGLIEDER[x.id] = x.mitglieder;
+      // Die Leitung hat die App schon geöffnet: In ChurchTools steht die Sperrzahl.
+      if (fall === 'mitarbeiter') x.gruppe.settings.maxMembers = 5;
     }
   gruppen.get(46)!.felder = DEMO_FELDER.map((f) => ({ ...f }));
   const antwort = (daten: unknown, status = 200) =>
@@ -1228,7 +1243,7 @@ export function demoStarten(fall: string): void {
           : { 'view groups of grouptype': [5] };
       // „Berechtigungen verwalten“ (Nachweise einrichten) – nur nicht für `?demo=vertrauen`.
       const churchcore =
-        fall === 'vertrauen' || fall === 'fehlt'
+        fall === 'vertrauen' || fall === 'fehlt' || fall === 'mitarbeiter'
           ? { 'view birthdays': true }
           : { 'administer persons': true, 'administer church html templates': true };
       return antwort({
@@ -1446,6 +1461,7 @@ export function demoStarten(fall: string): void {
         ],
       });
     r = /^\/groups\/(\d+)\/members\/routines$/.exec(pfad);
+    if (r && fall === 'mitarbeiter') return antwort({}, 403);
     if (r)
       return antwort({
         data: [...routinen.values()]
@@ -1681,6 +1697,13 @@ export function demoStarten(fall: string): void {
       const id = Number(r[1]);
       // Wie bei Alwin: Leitung im Lobpreisteam (darf anlegen und einrichten), Mitglied in Technik.
       const leitung = id === 9 || gruppen.get(id)?.parent === 9;
+      // Die sieben Rechte eines Mitarbeiters in den Veranstaltungen (gemessen A2, H3) – mehr nicht.
+      if (fall === 'mitarbeiter')
+        return antwort({
+          data: {
+            churchdb: leitung && id !== 9 ? MITARBEITER_RECHTE : {},
+          },
+        });
       return antwort({
         data: {
           churchdb: {
@@ -1920,7 +1943,8 @@ export function demoStarten(fall: string): void {
       });
     }
     // Verlauf (Anmeldetag, Absagen, A7): in der Demo leer – ohne ihn brach der Bereich „Anmeldungen“ mit 404 ab.
-    if (/^\/groups\/\d+\/members\/history$/.test(pfad)) return antwort({ data: [] });
+    if (/^\/groups\/\d+\/members\/history$/.test(pfad))
+      return fall === 'mitarbeiter' ? antwort({}, 403) : antwort({ data: [] });
     // L4: Mitglied eintragen (die Leitung der Einladungsgruppe) – bis zum Neuladen.
     r = /^\/groups\/(\d+)\/members\/(\d+)$/.exec(pfad);
     if (r && (m === 'PUT' || m === 'PATCH') && gruppen.has(Number(r[1]))) {
@@ -1972,6 +1996,7 @@ export function demoStarten(fall: string): void {
         gruppen.delete(id);
         return antwort({}, 204);
       }
+      if (m === 'PATCH' && fall === 'mitarbeiter') return antwort({ message: 'Forbidden' }, 403);
       if (m === 'PATCH') {
         for (const [k, v] of Object.entries(body)) {
           if (k === 'note') x.note = String(v);

@@ -671,6 +671,24 @@ regelt ChurchTools selbst, wer was darf:
 
 So an der Test-Instanz eingestellt und gemessen (12.10.2026). Admins dürfen ohnehin alles.
 
+**Was Mitarbeiter im Reiter „Anmeldungen“ können** (seit 31.12.2026): als bezahlt markieren, Betrag ändern, nachrücken lassen,
+absagen, zurückholen, „Person dazu“ und „Von Hand“. Die App liest dafür die Rechte aus ChurchTools, nicht den Namen der Rolle: Nötig sind
+„Gruppenmitglieder sehen“, „Gruppenmitgliedsfelder bearbeiten“ (Stufe 3), „Gruppenmitgliedschaften bearbeiten“, „hinzufügen“ und
+„entfernen“. Fehlt eines davon, sieht die Person die Anmeldungen nur an.
+
+Das bleibt bei der Leitung (Leiter, Co-Leiter, Organisator):
+
+- **Einstellungen, Baukasten, Ansichten und Spalten fürs Team, Rundmail.**
+- **Die Grenze anheben.** Ist es voll, lesen Mitarbeiter, dass das nur die Leitung kann. Bis dahin kommt niemand dazu.
+- **Bei „höchstens … Anmeldungen“ das Formular öffnen oder schließen.** Nach einer Änderung durch Mitarbeiter stellt es sich erst um, wenn
+  jemand aus der Leitung die Anmeldungen öffnet. Bis dahin kann das Formular zu lange zu sein oder noch jemanden zu viel annehmen. Steht
+  ChurchTools noch auf „voll“, kommt eine Person von Hand zuerst auf die Warteliste. Von dort lassen Mitarbeiter sie nachrücken.
+- **Ältere Absagen.** Sie stehen nur im Verlauf von ChurchTools, und den dürfen Mitarbeiter nicht lesen. Direkt nach dem Absagen geht
+  „Rückgängig“.
+
+Neue Personen anlegen und fehlende Geburtsdaten nachtragen hängt an eigenen Rechten in ChurchTools, die nicht vom Team kommen. Fehlen sie, sagt es
+die App.
+
 ### 1. Gruppenart „Anmeldung“ anlegen (einmal je Gemeinde)
 
 Das macht die geführte Einrichtung (oben). Von Hand geht es so:

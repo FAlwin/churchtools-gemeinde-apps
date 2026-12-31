@@ -128,6 +128,10 @@ describe('ladeMitglieder', () => {
       [],
       '2026-10-19',
     ]);
+    // Die Liste soll dann nicht behaupten, es habe niemand abgesagt.
+    expect(ohneVerlauf?.ohneVerlauf).toBe(true);
+    antworten();
+    expect((await ladeMitglieder(165))?.ohneVerlauf).toBeUndefined();
     antworten({ '/persons': new ApiError(403, 'nein') });
     expect((await ladeMitglieder(165))?.mitglieder[0].email).toBeNull();
     antworten({ '/groups/165/members/history': new ApiError(502, 'weg') });

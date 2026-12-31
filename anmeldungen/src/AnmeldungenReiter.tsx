@@ -34,8 +34,7 @@ import { mehrerePersonen } from '@shared/anmeldung/teilnehmende';
 import { aufGelesenen, mitEigenenFeldern } from '@shared/anmeldung/eigeneFelder';
 import { ampelDerAnmeldung, ampelDerPerson, nachweisArtVon } from '@shared/anmeldung/nachweisAmpel';
 import { nachweisLageBauen } from '@shared/anmeldung/nachweisAmpelLage';
-import { grenzLage, nachrueckText } from '@shared/anmeldung/begrenzung';
-import { wartendeVon } from '@shared/anmeldung/bewegung';
+import { grenzLage } from '@shared/anmeldung/begrenzung';
 import {
   anmeldungenAus,
   listenZahlen,
@@ -78,6 +77,7 @@ import {
 import { FilterChips } from '@ui/bedienung/SpaltenFilter';
 import { TextKnopf } from '@ui/bedienung/TextKnopf';
 import { AnmeldungenTabelle } from './AnmeldungenTabelle';
+import { AbsagenFehlenHinweis, FormularHinweis, WarteHinweis } from './ReiterHinweise';
 import { AmpelZelle, ZahlungPille, ZugangZelle } from './TabellenZellen';
 import { SpaltenFilterFenster } from './SpaltenFilterFenster';
 import { AnsichtFenster, type AnsichtFensterArt, type SpaltenAuswahl } from './AnsichtFenster';
@@ -99,12 +99,7 @@ import { datumUhrText } from '@shared/ct/zeit';
 import { downloadExcel } from '@ui/teilen/excel';
 import { tabelleExcel } from '@shared/anmeldung/excelListe';
 import { erstBeimNachruecken, personText, statusText } from '@shared/anmeldung/zellTexte';
-import {
-  SOFORT_DABEI,
-  hatAnfrage,
-  ohneAngefragte,
-  type AnfrageRegel,
-} from '@shared/anmeldung/anfragen';
+import { SOFORT_DABEI, ohneAngefragte, type AnfrageRegel } from '@shared/anmeldung/anfragen';
 import s from './Startseite.module.scss';
 import v from './VeranstaltungSeite.module.scss';
 import a from './AnmeldungenReiter.module.scss';
@@ -114,7 +109,7 @@ import { useFenster } from './useFenster';
 export type { ListenFilter };
 /** Ein Reiter der Liste: ein fester (`ListenFilter`) oder eine eigene Ansicht des Teams (U3). */
 type ReiterWahl = ListenFilter | `ansicht:${string}`;
-import { absageText, ganzerName, kurz } from './anmeldungText';
+import { absageText, ganzerName } from './anmeldungText';
 import { AnmeldungAnsehen, type PlatzLage } from './AnmeldungAnsehen';
 
 /** Stand der Mitglieder einer Veranstaltung – für Liste und Nachprüfung (A7-1). */
@@ -141,6 +136,7 @@ export function AnmeldungenReiter({
   stichtag,
   heute,
   darf,
+  bearbeiten = darf,
   darfEinladen = false,
   zahlarten,
   gemeinde = null,
@@ -166,8 +162,13 @@ export function AnmeldungenReiter({
   /** Erster Tag der Veranstaltung (Alter), sonst heute. */
   stichtag: string;
   heute: string;
-  /** Darf ändern (bezahlt, Betrag) – ChurchTools prüft es beim Schreiben ohnehin. */
+  /** Darf einrichten: Ansichten und Spalten fürs Team, Rundmail, die Grenze anheben. */
   darf: boolean;
+  /**
+   * Darf die Anmeldungen bearbeiten (bezahlt, nachrücken, absagen, Von Hand …) – auch Mitarbeiter (`darfBearbeiten`). Wer
+   * einrichten darf, darf das immer. ChurchTools prüft es beim Schreiben ohnehin.
+   */
+  bearbeiten?: boolean;
   /** Darf hier zu ChurchTools einladen (L5) – gibt „Zu ChurchTools einladen“ im ⋯ der Person im Fenster. */
   darfEinladen?: boolean;
   /** Die Zahlarten dieser Veranstaltung (A7-2). */
@@ -287,7 +288,7 @@ export function AnmeldungenReiter({
     label: 'Von Hand',
     onClick: () => setVonHand({ dazu: null }),
     sichtbar:
-      darf &&
+      bearbeiten &&
       !entwurf &&
       !!zustand &&
       (zustand.art === 'fertig' || (zustand.art === 'laedt' && !!stand)),
@@ -356,7 +357,14 @@ export function AnmeldungenReiter({
   // H3: Die Leitung bestätigt hier – oder hat es getan, und es sind noch Anfragen offen.
   const bestaetigen = anfragen.an || z.angefragt > 0;
   const grenze = grenzLage(e, z, maxPlaetze);
-  const handLage = { belegt: z.belegt, max: maxPlaetze, wartende: z.wartend, warteliste, grenze };
+  const handLage = {
+    belegt: z.belegt,
+    max: maxPlaetze,
+    wartende: z.wartend,
+    warteliste,
+    grenze,
+    darfAnheben: darf,
+  };
   const filterAktiv = basis !== 'abgesagt' ? spaltenFilter : [];
   const {
     wartende,
@@ -540,6 +548,7 @@ export function AnmeldungenReiter({
     belegt: z.belegt,
     max: maxPlaetze,
     grenze,
+    darfAnheben: darf,
     wartende: wartende.map(({ p }) => ({ personId: p.personId, name: ganzerName(p) })),
   };
   const nrFeld = e.ctFelder.nr;
@@ -816,7 +825,7 @@ export function AnmeldungenReiter({
     { schluessel: 'abgesagt', titel: 'Abgesagt', zahl: false },
     { schluessel: 'gehoert', titel: 'Gehörte zu', zahl: false },
     // Wer ändern darf, sieht wie bisher, was ein Klick tut.
-    ...(darf ? [{ schluessel: 'zurueck', titel: '', zahl: true }] : []),
+    ...(bearbeiten ? [{ schluessel: 'zurueck', titel: '', zahl: true }] : []),
   ];
   const absageWert = (k: string, b: Absage): string => {
     switch (k) {
@@ -905,44 +914,13 @@ export function AnmeldungenReiter({
 
         {/* „Platz frei – jemand wartet“ steht seit U2-1 nur noch hier und in der Kachel (Alwin, 29.10.2026). */}
         {basis === 'warte' && grenze.wartenTrotzPlatz && naechste && (
-          <p className={a.warteHinweis}>
-            <span>
-              <b>
-                {nachrueckText(grenze) ?? 'Es ist Platz frei'} –{' '}
-                {z.wartend === 1 ? '1 wartet' : `${z.wartend} warten`}.
-              </b>{' '}
-              ChurchTools lässt niemanden von selbst nachrücken.{' '}
-              {grenze.voll
-                ? `${ganzerName(naechste.p)} gehört zu einer Anmeldung, die schon einen Platz hat`
-                : `Als Nächste wartet ${ganzerName(naechste.p)}`}
-              {!grenze.voll &&
-                naechste.x.angemeldetAm &&
-                ` (seit ${kurz(naechste.x.angemeldetAm)})`}
-              .
-              {hatAnfrage(naechste.x) &&
-                ' Aus dieser Anmeldung ist noch eine Anfrage offen – erst danach geht das Nachrücken.'}
-            </span>
-            {darf && !hatAnfrage(naechste.x) && (
-              <span className={a.personAktionen}>
-                <FensterKnopf
-                  art="hell"
-                  onClick={() =>
-                    oeffnen(naechste.x.schluessel, { art: 'nach', personId: naechste.p.personId })
-                  }
-                >
-                  {naechste.p.vor} nachrücken lassen
-                </FensterKnopf>
-                {wartendeVon(naechste.x).length > 1 && (
-                  <FensterKnopf
-                    art="hell"
-                    onClick={() => oeffnen(naechste.x.schluessel, { art: 'familie' })}
-                  >
-                    Alle {wartendeVon(naechste.x).length} nachrücken lassen
-                  </FensterKnopf>
-                )}
-              </span>
-            )}
-          </p>
+          <WarteHinweis
+            grenze={grenze}
+            wartend={z.wartend}
+            naechste={naechste}
+            bearbeiten={bearbeiten}
+            onNachruecken={(modus) => oeffnen(naechste.x.schluessel, modus)}
+          />
         )}
 
         <div className={a.leiste}>
@@ -1045,6 +1023,9 @@ export function AnmeldungenReiter({
           </div>
         )}
 
+        {bearbeiten && !darf && e.begrenzung && <FormularHinweis />}
+        {basis === 'abgesagt' && stand?.ohneVerlauf && <AbsagenFehlenHinweis />}
+
         {spaltenFehler && (
           <p className={a.hinweisRot} role="alert">
             {spaltenFehler}
@@ -1053,7 +1034,7 @@ export function AnmeldungenReiter({
 
         {basis === 'abgesagt' ? (
           absageZeilen.length === 0 ? (
-            leer('Niemand hat abgesagt.')
+            leer(stand?.ohneVerlauf ? 'Keine Absage zu sehen.' : 'Niemand hat abgesagt.')
           ) : (
             <AnmeldungenTabelle
               name="Absagen"
@@ -1065,7 +1046,7 @@ export function AnmeldungenReiter({
                 k === 'name' ? { text: anzahlText(absageZeilen.length, 'Absage', 'Absagen') } : null
               }
               // Wer ändern darf, holt mit einem Klick zurück (A7-4c).
-              onZeile={darf ? (b) => setZurueck({ b, von: null }) : undefined}
+              onZeile={bearbeiten ? (b) => setZurueck({ b, von: null }) : undefined}
             />
           )
         ) : gezeigt === 0 ? (
@@ -1301,7 +1282,7 @@ export function AnmeldungenReiter({
           veranstaltung={veranstaltung}
           zahlarten={zahlarten}
           heute={heute}
-          darf={darf && !!ausgewaehlt}
+          darf={bearbeiten && !!ausgewaehlt}
           lage={lage}
           start={startModus}
           meldung={meldung}
@@ -1318,7 +1299,7 @@ export function AnmeldungenReiter({
           mitBestaetigung={mitBestaetigung}
           darfEinladen={darfEinladen}
           onZurueckholen={
-            darf && ausgewaehlt
+            bearbeiten && ausgewaehlt
               ? (b) => {
                   setZurueck({ b, von: ausgewaehlt.schluessel });
                   oeffnen(null);
@@ -1326,7 +1307,7 @@ export function AnmeldungenReiter({
               : undefined
           }
           onPersonDazu={
-            darf && ausgewaehlt?.nr
+            bearbeiten && ausgewaehlt?.nr
               ? () => {
                   setVonHand({ dazu: ausgewaehlt });
                   oeffnen(null);

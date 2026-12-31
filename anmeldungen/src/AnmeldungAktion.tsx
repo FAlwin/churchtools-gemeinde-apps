@@ -13,7 +13,7 @@ import {
   einladenAlterUnbekannt,
   type EinladenZiel,
 } from '@shared/anmeldung/zugang';
-import { ganzerName } from './anmeldungText';
+import { NUR_LEITUNG_HEBT_AN, ganzerName } from './anmeldungText';
 
 /**
  * **Rückfragen und Mail im Fenster einer Anmeldung** (A7-3, Entwurf `a7-3-nachruecken-v1`) – sie ersetzen den Inhalt
@@ -113,6 +113,7 @@ export function NachrueckenFrage({
   vor,
   fehler,
   mitBestaetigung = false,
+  darfAnheben = true,
 }: {
   plan: NachrueckPlan;
   /** Vorname – bei „Alle nachrücken lassen“ alle Vornamen („Miriam, Jonas und Lotte“). */
@@ -120,12 +121,23 @@ export function NachrueckenFrage({
   fehler: string | null;
   /** Bestätigungsmails eingerichtet (A9-1) – dann schickt ChurchTools die Bestätigung mit Betrag. */
   mitBestaetigung?: boolean;
+  /** Darf man die Grenze ändern? Sonst steht hier nur, wer es kann – ohne „Ja“ (`FrageKnoepfe` lässt der Aufrufer weg). */
+  darfAnheben?: boolean;
 }) {
   const { lage: l, anheben, dazu } = plan;
   const alle = [plan, ...plan.weitere];
   const mehrere = alle.length > 1;
   const nachAnmeldungen = l.nach === 'anmeldungen';
   const personenMax = nachAnmeldungen ? l.personen : l.grenze;
+  if (anheben && !darfAnheben)
+    return (
+      <section className={a.teil}>
+        <p className={a.hinweisBlau}>
+          {vollText(l, anheben)} {NUR_LEITUNG_HEBT_AN} Bis dahin {mehrere ? 'warten' : 'wartet'}{' '}
+          {vor} weiter.
+        </p>
+      </section>
+    );
   return (
     <section className={a.teil}>
       {anheben && (

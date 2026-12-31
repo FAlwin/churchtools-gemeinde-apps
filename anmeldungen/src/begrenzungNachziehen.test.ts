@@ -278,6 +278,17 @@ describe('mitNachziehen – Nachrücken, Von Hand, Absagen', () => {
     expect(ct.a.maxPlaetze).toBe(2);
   });
 
+  it('Mitarbeiter dürfen die Gruppe nicht ändern: Die Änderung gilt, an der Grenze wird nichts versucht', async () => {
+    stelle(e({ anmeldungen: 2, personen: null }), 8);
+    leute([4, 3]);
+    ct.darf = false;
+    await expect(
+      mitNachziehen(9, e({ anmeldungen: 2, personen: null }), async () => 'ok'),
+    ).resolves.toBe('ok');
+    expect(ct.log).toEqual([]);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
   it('scheitert nur das Nachziehen, gilt die Änderung', async () => {
     stelle(e({ anmeldungen: 2, personen: null }), 8);
     leute([4, 3]);

@@ -47,6 +47,7 @@ import {
   speichereAnmeldung,
   plaetzeUebernehmen,
   standardMailAn,
+  bestaetigungLautGruppe,
   STATUS,
   archivListe,
   loeschenEndgueltig,
@@ -822,6 +823,15 @@ describe('Standard-Mail von ChurchTools (Sicherheit 15.12.2026)', () => {
     schlucken.add('STANDARDMAIL');
     gruppen.get(id)!.settings.sendDefaultSignUpMail = false;
     await expect(standardMailAn(id)).rejects.toThrow(/Standard-Mail/);
+  });
+
+  it('bestaetigungLautGruppe: Standard-Mail aus heißt, unsere Abläufe schicken die Bestätigung', async () => {
+    const id = await legeVeranstaltungAn({ name: 'X', teamId: 7, artId: 5, vorlage: 'einfach' });
+    const mit = (wert: boolean | undefined) => {
+      gruppen.get(id)!.settings.sendDefaultSignUpMail = wert;
+      return bestaetigungLautGruppe(id);
+    };
+    expect([await mit(false), await mit(true), await mit(undefined)]).toEqual([true, false, false]);
   });
 });
 

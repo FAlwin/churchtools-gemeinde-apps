@@ -133,6 +133,8 @@ export interface HandLage {
   warteliste: boolean;
   /** G3: die Lage nach der Grenze des Teams – zählt bei „höchstens … Anmeldungen“. */
   grenze?: GrenzLage;
+  /** `false`: Mitarbeiter ohne das Recht, die Grenze zu ändern (`darfEinrichten`). Ohne Angabe: darf. */
+  darfAnheben?: boolean;
 }
 
 export interface HandPlatz {
@@ -149,7 +151,19 @@ export interface HandPlatz {
   wuerdeWarten: boolean;
   /** Voll und keine Warteliste: Ohne „Ja“ lässt sich die Person nicht anmelden. */
   gesperrt: boolean;
+  /**
+   * Einen Platz geben kann hier nur, wer einrichten darf: Die **Grenze** müsste steigen – oder es ist zwar Platz, aber in
+   * ChurchTools steht noch die **Sperrzahl** (nur „höchstens … Anmeldungen“). `null`: nichts davon, oder man darf es.
+   */
+  nurLeitung: 'grenze' | 'sperre' | null;
 }
+
+/**
+ * Für einen Eintrag mit Platz (`PUT`) muss die Personen-Grenze in ChurchTools über der Belegung liegen. Bei „höchstens …
+ * Anmeldungen“ steht dort oft die Sperrzahl – dann hebt sie `vonHandAnmelden` kurz an, und das darf nur, wer einrichten darf.
+ */
+export const sperrtEintrag = (maxMembers: number | null, belegt: number) =>
+  maxMembers !== null && maxMembers <= belegt;
 
 /**
  * **Platz oder Warteliste** – nach der Regel des Formulars (`platzStandAus`, `platzPlan`): Wartet jemand, kommen Neue
@@ -158,13 +172,18 @@ export interface HandPlatz {
  *
  * `neueAnmeldung: false`, wenn die Person zu einer Anmeldung kommt, die schon einen Platz hat.
  */
-export function handPlatz(lage: HandLage, ja: boolean, neueAnmeldung = true): HandPlatz {
+export function handPlatz(lage: HandLage, gesagt: boolean, neueAnmeldung = true): HandPlatz {
   const dazu: Dazu = { personen: 1, anmeldungen: neueAnmeldung ? 1 : 0 };
   const l = lageNach({ ...lage, wartend: lage.wartende });
   const anheben = noetigeAnhebung(l, dazu);
+  const sperre = l.nach === 'anmeldungen' && sperrtEintrag(lage.max, lage.belegt);
+  const nurLeitung =
+    lage.darfAnheben !== false ? null : anheben ? 'grenze' : sperre ? 'sperre' : null;
+  const zu = !!anheben || nurLeitung !== null;
+  const ja = gesagt && nurLeitung === null;
   const [platz] = platzPlan(
     platzStandAus({
-      maxMemberCount: lage.belegt + (anheben ? 0 : 1),
+      maxMemberCount: lage.belegt + (zu ? 0 : 1),
       currentMemberCount: lage.belegt,
       // Ohne Grenze lässt ChurchTools auch dann sofort herein, wenn noch jemand wartet.
       requestedWaitinglistSeatsCount: l.grenze === null ? 0 : lage.wartende,
@@ -181,7 +200,8 @@ export function handPlatz(lage: HandLage, ja: boolean, neueAnmeldung = true): Ha
     anheben,
     ja,
     wuerdeWarten: platz === 'warteliste',
-    gesperrt: platz === 'kein' && !!anheben && !ja,
+    gesperrt: platz === 'kein' && zu && !ja,
+    nurLeitung,
   };
 }
 

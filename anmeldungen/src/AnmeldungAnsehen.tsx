@@ -194,6 +194,8 @@ export interface PlatzLage {
   wartende: { personId: number; name: string }[];
   /** G3: die Lage nach der Grenze des Teams. */
   grenze?: GrenzLage;
+  /** `false`: Mitarbeiter ohne das Recht, die Grenze zu ändern. Ohne Angabe: darf. */
+  darfAnheben?: boolean;
 }
 
 /**
@@ -228,6 +230,7 @@ export function AnmeldungAnsehen({
   veranstaltung: string;
   zahlarten: string[];
   heute: string;
+  /** Darf die Anmeldungen bearbeiten (`darfBearbeiten`) – auch Mitarbeiter. */
   darf: boolean;
   lage: PlatzLage;
   /** Gleich mit einer Rückfrage öffnen (Knopf im Hinweis oben). */
@@ -287,6 +290,7 @@ export function AnmeldungAnsehen({
       : modus?.art === 'familie' && wartendeVon(x).length > 0
         ? familiePlan(e, x, lage, heute)
         : null;
+  const nurLeitung = !!nachPlan?.anheben && lage.darfAnheben === false;
   const nachNamen = nachPlan
     ? aufzaehlung([nachPlan, ...nachPlan.weitere].map((n) => person(n.personId)!.vor))
     : '';
@@ -421,6 +425,7 @@ export function AnmeldungAnsehen({
       plan={nachPlan}
       vor={nachNamen}
       mitBestaetigung={mitBestaetigung}
+      darfAnheben={!nurLeitung}
       fehler={fehler}
     />
   ) : abPlan ? (
@@ -438,7 +443,7 @@ export function AnmeldungAnsehen({
   ) : modus?.art === 'mail' ? (
     <MailAnsicht mail={modus.mail} kopiert={kopiert} />
   ) : null;
-  const knoepfe = nachPlan ? (
+  const knoepfe = nurLeitung ? null : nachPlan ? (
     <FrageKnoepfe
       arbeitet={arbeitet}
       ja={nachPlan.anheben ? 'Ja, anheben und nachrücken' : 'Nachrücken lassen'}

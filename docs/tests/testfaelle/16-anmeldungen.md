@@ -1413,3 +1413,37 @@ und Warteliste. Nur erfundene Personen, Mails nur an eine eigene Adresse.
 - **Historie:** neu am 30.12.2026 (H3, PR 2)
 
 </details>
+
+### TF-ANM-48 · Mitarbeiter bearbeiten Anmeldungen, richten aber nichts ein
+
+**Das brauchst du:** Test-Instanz (**nie live**), ein Team mit den Rechten aus der Anleitung („Rechte je Team“) und drei Konten: Leitung, Mitarbeiter im Team und
+eine Person, die die Veranstaltung nur sehen darf. Eine Veranstaltung mit Preis, zwei Plätzen und Warteliste, eine mit „höchstens 2 Anmeldungen“. Nur erfundene
+Personen, Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Mitarbeiter erledigen alles an den Anmeldungen. Alles, was die Veranstaltung selbst ändert, bleibt bei der Leitung.
+
+1. Als **Mitarbeiter** öffnen: Oben steht „Du kannst die Anmeldungen bearbeiten …“. Unter „Vorbereiten“ gibt es kein „Bearbeiten“, im Reiter „Anmeldungen“ kein „＋ Ansicht“ und
+   unter „⋯“ keine „Rundmail“.
+2. Eine Zahlung als bezahlt markieren, zurücksetzen, den Betrag ändern, jeweils „Rückgängig“. In ChurchTools nachsehen.
+3. Die erste Person einer Familie absagen: Kontakt und Zahlung gehen an die nächste. „Rückgängig“ holt sie zurück.
+4. Bei freiem Platz jemanden von der Warteliste nachrücken lassen. Dann „Von Hand“ mit einer Person, die es schon gibt, und „＋ Person dazu“.
+5. Alles voll, „Nachrücken lassen“: „Die Grenze anheben kann nur die Leitung der Veranstaltung“, ohne „Ja“. „Von Hand“: Die Person kommt auf die Warteliste, ohne
+   Warteliste ist „Anmelden“ gesperrt. In ChurchTools ist die Platzzahl unverändert.
+6. „Von Hand“ mit einer **neuen** Person und mit einer Person **ohne Geburtsdatum**: Es klappt, oder die App sagt, welches Recht fehlt. Dann ist niemand halb angemeldet. Das
+   Ergebnis notieren, es ist noch nicht gemessen.
+7. „Abgesagt“: Dort steht „Hier fehlen Absagen“, nicht „Niemand hat abgesagt“.
+8. Die Veranstaltung mit „höchstens 2 Anmeldungen“, voll: Als Mitarbeiter eine Familie absagen, dann „Von Hand“. Die Person kommt zuerst auf die Warteliste und lässt sich von dort nachrücken.
+   Danach als **Leitung** öffnen: In ChurchTools stimmt die Platzzahl wieder.
+9. Sind die Mails eingerichtet: Beim Nachrücken steht „ChurchTools schickt … die Bestätigung“, und „Mail schreiben“ wird danach nicht angeboten.
+10. Als **Leitung**: alles wie bisher, auch „Ja, anheben und nachrücken“.
+11. Als Person, die **nur sehen** darf: „Du kannst alles ansehen“, keine Knöpfe an den Anmeldungen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/rechte.ts`, `shared/anmeldung/vonHand.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/PlatzWahl.tsx`, `anmeldungen/src/grenzeAnheben.ts`, `anmeldungen/src/VeranstaltungSeite.tsx`, `anmeldungen/src/ReiterHinweise.tsx`, `anmeldungen/src/useBestaetigung.ts`
+- **Automatisiert:** ja – `anmeldungen/src/AnmeldungenReiter.mitarbeiter.test.tsx` (einrichten, nur bearbeiten, nur ansehen), `shared/anmeldung/rechte.test.ts`, `anmeldungen/src/Begrenzung.test.tsx`, `anmeldungen/src/grenzeAnheben.test.ts`. Von Hand bleibt, was ChurchTools einem Mitarbeiter wirklich erlaubt
+- **Demo:** `?demo=mitarbeiter`
+- **Historie:** neu am 31.12.2026
+
+</details>

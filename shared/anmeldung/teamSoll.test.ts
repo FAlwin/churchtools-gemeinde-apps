@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { istFremd, type FremdesRecht, type Punkt } from '../ct/einrichtung';
+import { darfBearbeiten, darfEinrichten } from './rechte';
 import {
   RECHTE_BEARBEITEN,
   RECHTE_EINRICHTEN,
@@ -54,6 +55,16 @@ describe('Soll gegen die Tabelle „Rechte je Team“ der Anleitung', () => {
     rechteVon(punkte, `team:${was}:91`),
   );
   const bearbeiten = rechteVon(punkte, 'team:bearbeiten:92');
+
+  it('was „Bearbeitet“ bekommt, reicht in der App zum Bearbeiten – und nicht zum Einrichten', () => {
+    const rechte = (l: readonly FremdesRecht[]) =>
+      Object.fromEntries(l.map((r) => [r.schluessel, r.dataId ?? true]));
+    expect([
+      darfBearbeiten(rechte(RECHTE_BEARBEITEN), {}),
+      darfEinrichten(rechte(RECHTE_BEARBEITEN), {}),
+      darfEinrichten(rechte(RECHTE_EINRICHTEN), {}),
+    ]).toEqual([true, false, true]);
+  });
 
   it('jedes Recht steht dort genau einmal, bei den richtigen Rollen und mit dem richtigen Ort', () => {
     expect(tabelle.map((z) => z.schluessel).sort()).toEqual(

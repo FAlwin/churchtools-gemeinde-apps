@@ -9,6 +9,7 @@ import { VERLAUF_BLEIBT } from './anzeige';
 import * as E from './einrichten';
 import * as G from './gemeinde';
 import * as FF from './formularFelder';
+import * as EF from './einteilungsFeld';
 import * as NP from './nachpruefung';
 import * as MG from './mitglieder';
 import * as ZA from './zahlung';
@@ -126,6 +127,17 @@ const ff = vi.mocked(FF);
 // A6-5c/A7-1: Mitglieder laden und nachprüfen – hier nachgestellt (gerechnet wird in `shared`, dort getestet).
 vi.mock('./mitglieder', () => ({ ladeMitglieder: vi.fn().mockResolvedValue(null) }));
 const mg = vi.mocked(MG);
+// H4: Hat die Veranstaltung eine Einteilung? Hier nachgestellt; Bereich und Fenster: `EinteilungBereich.test.tsx`.
+vi.mock('./einteilungsFeld', () => ({ einteilungsFeld: vi.fn() }));
+vi.mock('./EinteilungBereich', () => ({
+  EinteilungBereich: ({ lage }: { lage: { daten?: { feld: number | null } } }) => (
+    <p>Einteilung, Feld {String(lage.daten?.feld)}</p>
+  ),
+  EinteilenStart: ({ onFertig }: { onFertig: (feld: number) => void }) => (
+    <button onClick={() => onFertig(77)}>Einteilung angelegt</button>
+  ),
+}));
+const ef = vi.mocked(EF);
 vi.mock('./nachpruefung', () => ({ nachpruefungAus: vi.fn() }));
 const np = vi.mocked(NP);
 const STAND = { mitglieder: [], absagen: [], verlaufGekuerzt: false };
@@ -312,6 +324,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', netz);
   vi.stubGlobal('window', Object.assign(window, { settings: { base_url: 'https://ct.test/' } }));
   // Freigeben (A6-2): Leitung, Vorgaben für neue Personen, Prüfung danach.
+  ef.einteilungsFeld.mockResolvedValue({ feld: null });
   m.leitungsKandidaten.mockResolvedValue([
     { personId: 1, name: 'Alwin Friesen', leitung: false },
     { personId: 2, name: 'Bea Team', leitung: false },
@@ -2725,5 +2738,86 @@ describe('„Höchstens … Anmeldungen“ (G3): zählen und nachziehen', () => 
       warteliste: true,
       anfragen: { an: false, haelt: false },
     });
+  });
+});
+
+describe('Einteilung in Gruppen (H4)', () => {
+  const reiter = () => screen.queryByRole('button', { name: 'Einteilung' });
+  const menue = () => fireEvent.click(screen.getByRole('button', { name: 'Mehr zur Liste' }));
+  /** Eine Anmeldung, damit es die Liste samt Menü gibt; der Reiter folgt wie über die Adresse. */
+  function mitListe(darf = true) {
+    stelle(darf, 1, eListe());
+    m.anmeldungenZahl.mockResolvedValue(1);
+    mg.ladeMitglieder.mockResolvedValue({
+      ...standListe(mitgliederListe('AAAAAA', [true, false], 10)),
+      verlaufGekuerzt: false,
+    });
+    np.nachpruefungAus.mockReturnValue(PRUEF_OK);
+  }
+
+  it('keine Einteilung: kein Reiter; „Einteilen …“ im Menü, danach steht man in der Einteilung', async () => {
+    mitListe();
+    const onReiter = vi.fn();
+    zeigen(undefined, 'anmeldungen', onReiter);
+    await screen.findByRole('button', { name: 'Mehr zur Liste' });
+    expect(reiter()).toBeNull();
+    menue();
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Einteilen …' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Einteilung angelegt' }));
+    expect(onReiter).toHaveBeenCalledWith('einteilung');
+    expect(reiter()).toBeTruthy();
+  });
+
+  it('es gibt eine: Reiter da, kein zweites „Einteilen …“', async () => {
+    ef.einteilungsFeld.mockResolvedValue({ feld: 50 });
+    mitListe();
+    zeigen(undefined, 'anmeldungen');
+    await screen.findByRole('button', { name: 'Mehr zur Liste' });
+    await waitFor(() => expect(reiter()).toBeTruthy());
+    menue();
+    expect(screen.queryByRole('menuitem', { name: 'Einteilen …' })).toBeNull();
+  });
+
+  it('lässt sie sich nicht lesen: Reiter da (dort steht die Meldung), aber kein „Einteilen …“', async () => {
+    ef.einteilungsFeld.mockRejectedValue(new ApiError(503, 'x'));
+    mitListe();
+    zeigen(undefined, 'anmeldungen');
+    await screen.findByRole('button', { name: 'Mehr zur Liste' });
+    await waitFor(() => expect(reiter()).toBeTruthy());
+    menue();
+    expect(screen.queryByRole('menuitem', { name: 'Einteilen …' })).toBeNull();
+  });
+
+  it('ohne das Recht einzurichten: kein „Einteilen …“', async () => {
+    mitListe(false);
+    zeigen(undefined, 'anmeldungen');
+    await screen.findByRole('button', { name: 'Mehr zur Liste' });
+    menue();
+    expect(screen.queryByRole('menuitem', { name: 'Einteilen …' })).toBeNull();
+  });
+
+  it('Bereich „Einteilung“: ohne Kennzahlen und ohne Schrittleiste', async () => {
+    ef.einteilungsFeld.mockResolvedValue({ feld: 50 });
+    mitListe();
+    zeigen(undefined, 'einteilung');
+    expect(await screen.findByText('Einteilung, Feld 50')).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Kennzahlen' })).toBeNull();
+    cleanup();
+    // Entwurf, in dem nur noch das Freigeben fehlt.
+    stelle(true, 2, {
+      termin: { beginn: '2027-07-01T08:00:00Z', ende: '2027-07-08T10:00:00Z' } as never,
+    });
+    m.anmeldungVon.mockResolvedValue({
+      maxPlaetze: null,
+      warteliste: false,
+      ab: '2027-01-01T08:00:00Z',
+      bis: null,
+    });
+    zeigen(undefined, 'einteilung');
+    expect(await screen.findByText('Einteilung, Feld 50')).toBeTruthy();
+    // Das Band mit „Freigeben“ fehlt hier, also steht es im Menü.
+    expect(screen.queryByRole('button', { name: /Freigeben/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
+    expect(screen.getByRole('menuitem', { name: 'Freigeben' })).toBeTruthy();
   });
 });

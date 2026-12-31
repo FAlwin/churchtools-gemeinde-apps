@@ -16,38 +16,46 @@ export function RueckgaengigLeiste({
   aenderung,
   onRueckgaengig,
   onSchliessen,
+  oben = false,
 }: {
   aenderung: Aenderung;
   /** Nach erfolgreichem Rückgängig – die offene Seite lädt neu. */
   onRueckgaengig: () => void;
   onSchliessen: () => void;
+  /**
+   * Oben rechts über der Seite statt unten – in der Einteilung läge sie sonst über „Speichern“ (H4). Sie nimmt keinen Platz:
+   * Kommt sie erst nach ein paar Sekunden, darf unter dem Finger nichts wegrutschen.
+   */
+  oben?: boolean;
 }) {
   const { stand, fehler, zurueck } = useAenderungZurueck(aenderung, onRueckgaengig);
 
   return (
-    <div className={v.leiste} role="status">
-      <span>
-        {stand === 'erledigt' ? 'Rückgängig gemacht.' : aenderung.text}
-        {fehler && <span className={rueckgaengigStile.fehler}> {fehler}</span>}
-      </span>
-      {aenderung.rueckgaengig && stand !== 'erledigt' && (
+    <div className={oben ? v.obenAnker : v.ohneAnker}>
+      <div className={oben ? `${v.leiste} ${v.leisteOben}` : v.leiste} role="status">
+        <span>
+          {stand === 'erledigt' ? 'Rückgängig gemacht.' : aenderung.text}
+          {fehler && <span className={rueckgaengigStile.fehler}> {fehler}</span>}
+        </span>
+        {aenderung.rueckgaengig && stand !== 'erledigt' && (
+          <button
+            type="button"
+            className={rueckgaengigStile.knopf}
+            disabled={stand === 'arbeitet'}
+            onClick={zurueck}
+          >
+            {stand === 'arbeitet' ? 'Wird rückgängig gemacht …' : 'Rückgängig'}
+          </button>
+        )}
         <button
           type="button"
-          className={rueckgaengigStile.knopf}
-          disabled={stand === 'arbeitet'}
-          onClick={zurueck}
+          className={v.leisteZu}
+          aria-label="Hinweis schließen"
+          onClick={onSchliessen}
         >
-          {stand === 'arbeitet' ? 'Wird rückgängig gemacht …' : 'Rückgängig'}
+          <Icon name="x" size={16} />
         </button>
-      )}
-      <button
-        type="button"
-        className={v.leisteZu}
-        aria-label="Hinweis schließen"
-        onClick={onSchliessen}
-      >
-        <Icon name="x" size={16} />
-      </button>
+      </div>
     </div>
   );
 }

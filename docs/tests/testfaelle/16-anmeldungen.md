@@ -1500,3 +1500,36 @@ Konto der Leitung und eines als Mitarbeiter im Team. Mehrere Anfragen mit erfund
 - **Historie:** neu am 31.12.2026 (H3, PR 3) · Schritte 13–18 dazu (H3, PR 4)
 
 </details>
+
+### TF-ANM-50 · Angemeldete in Gruppen einteilen
+
+**Das brauchst du:** Test-Instanz (**nie live**), eine freigegebene Veranstaltung mit mindestens acht erfundenen Personen und zwei Konten: Leitung und
+Mitarbeiter im Team. Ein iPad und ein Handy.
+
+**Das muss passieren:** Was gespeichert ist, steht genauso in ChurchTools. Nichts geht still verloren, wenn zwei gleichzeitig einteilen.
+
+1. Als **Leitung**: Anmeldungen → ⋯ → „Einteilen …“ → Neu anfangen, „Kleingruppe“. Mit „+ Gruppe“ zwei Gruppen anlegen, dann „Übernehmen“ und „Speichern“. In
+   ChurchTools gibt es bei der Veranstaltung ein neues Auswahlfeld „Kleingruppe“ mit beiden Gruppen.
+2. Drei Personen antippen, dann eine Gruppe: Sie sind drin, unten steht „3 Änderungen nicht gespeichert“. „Speichern“, dann in ChurchTools bei einer der Personen
+   nachsehen.
+3. Eine Gruppe antippen (ohne Auswahl), darin eine Person wählen: „Aus der Gruppe nehmen“. „Rückgängig“ holt sie zurück, „Verwerfen“ fragt vorher.
+4. Mit offenen Änderungen auf „Anmeldungen“, auf „Übersicht“ und auf „Zurück“ im Browser tippen: Jedes Mal kommt die Frage „Änderungen speichern?“. „Hier bleiben“ ändert nichts.
+5. Mit offenen Änderungen die Seite neu laden: Danach sind sie noch da, weiter ungespeichert.
+6. Eine Gruppe umbenennen, eine löschen, in der jemand ist: Das Fenster sagt, wie viele danach keine Gruppe haben. Nach dem Speichern sind alle anderen Zuordnungen noch da.
+7. Zwei Geräte: Auf dem ersten eine Person einteilen, noch nicht speichern. Auf dem zweiten dieselbe Person anders einteilen und speichern. Dann auf dem ersten speichern: „Inzwischen
+   anders eingeteilt“. Einmal „So lassen“, einmal „Meine“ ausprobieren und in ChurchTools nachsehen.
+8. Als **Mitarbeiter**: Personen einteilen und speichern geht. „+ Gruppe“ gibt es nicht, und „Gruppen bearbeiten …“ sagt, wer das darf.
+9. Zweite Veranstaltung mit einem Textfeld „Zimmer“ in ChurchTools, bei einigen ausgefüllt: „Einteilen …“ → „Feld übernehmen“. Die Gruppen und Zuordnungen stimmen, das Textfeld ist unverändert.
+10. Am **Handy** und am **iPad**, auch dunkel: Beim Scrollen bleiben Gruppen und Leiste sichtbar, nichts verdeckt „Speichern“.
+11. Am **Handy** mit offenen Änderungen jemanden wählen: Unten steht nur „1 gewählt …“. Auswahl aufheben oder zuordnen: Die Leiste mit „Speichern“ ist wieder da, mit allen Änderungen. Die
+    letzte Person der Liste lässt sich über die Leiste scrollen. Am iPad stehen beide Leisten übereinander.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/EinteilungReiter.tsx`, `anmeldungen/src/EinteilungBereich.tsx`, `anmeldungen/src/useEinteilung.ts`, `anmeldungen/src/GruppenFenster.tsx`, `anmeldungen/src/EinteilenFenster.tsx`, `anmeldungen/src/ZusammenstossFenster.tsx`, `anmeldungen/src/useAdressWaechter.ts`, `shared/anmeldung/einteilungSicht.ts`, `shared/anmeldung/einteilungSpeichern.ts`
+- **Automatisiert:** ja – `anmeldungen/src/EinteilungReiter.test.tsx`, `anmeldungen/src/useEinteilung.test.ts`, `anmeldungen/src/GruppenFenster.test.tsx`, `anmeldungen/src/EinteilungBereich.test.tsx`, `anmeldungen/src/useAdressWaechter.test.ts`, `shared/anmeldung/einteilungSicht.test.ts`; in der Demo durchgeklickt. Von Hand bleibt der Weg gegen echtes ChurchTools und auf echten Geräten
+- **Demo:** `?demo=einteilung#/v/7700/einteilung`
+- **Historie:** neu am 31.12.2026 (H4, PR 3b)
+
+</details>

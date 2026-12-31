@@ -10,6 +10,7 @@
 import { ALLE_ROUTINEN } from '@shared/anmeldung/ablaeufe';
 import { demoMails } from './demoMails';
 import { begrenzungDemo } from './demoBegrenzung';
+import { einteilungDemo } from './demoEinteilung';
 import { DEMO_FEHLENDE_ABLAGEN, demoNachweisRechte } from './demoNachweise';
 import { DEMO_GRUPPENRECHTE, DEMO_KALENDERRECHTE, DEMO_RUHEND, demoEbenen } from './demoTeams';
 import {
@@ -902,6 +903,21 @@ export function demoStarten(fall: string): void {
     });
   }
   const gruppen = demoGruppen();
+  // H4: `?demo=einteilung`, `einteilung-neu`, `einteilung-stoss`, `einteilung-nur`.
+  const einteilung = einteilungDemo(fall, tag, utc);
+  if (einteilung) {
+    gruppen.set(einteilung.id, einteilung.gruppe);
+    MITGLIEDER[einteilung.id] = {
+      data: einteilung.mitglieder,
+      meta: { pagination: { lastPage: 1 } },
+    };
+    if (einteilung.wert)
+      DATEN.werte.push({
+        id: 300 + DATEN.werte.length,
+        dataCategoryId: 55,
+        value: einteilung.wert,
+      });
+  }
   // Die Mails brauchen eine Leitung als Absender.
   if (fall === 'mails' || fall === 'anfragen')
     freizeitMitglieder.data.push({
@@ -1193,6 +1209,8 @@ export function demoStarten(fall: string): void {
     // Die Verbindung schickt JSON immer als Text (`ui/ct/verbindung.ts`).
     const body =
       typeof init?.body === 'string' ? (JSON.parse(init.body) as Record<string, unknown>) : {};
+    const teil = einteilung?.antworten(pfad, m, body, url);
+    if (teil) return antwort(teil.daten, teil.status);
     if (fall === 'fehler' && pfad.endsWith('/children')) return antwort({}, 502);
     if (pfad === '/csrftoken') return antwort({ data: 'demo' });
     if (pfad === '/whoami') return antwort({ data: { id: 1, firstName: 'Alwin' } });

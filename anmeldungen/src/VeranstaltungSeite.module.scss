@@ -311,6 +311,34 @@
   }
 }
 
+// Oben auf der Seite, scrollt mit, nimmt aber keinen Platz (Einteilung, H4): Höhe 0, und der Abstand (`gap`) des
+// Rahmens (`ErweiterungsSeite.module.scss`, 16px) wird zurückgenommen.
+.obenAnker {
+  position: relative;
+  z-index: 6;
+  height: 0;
+  margin-bottom: -16px;
+}
+
+// Immer dieselbe Hülle, damit ein laufendes „Rückgängig“ den Wechsel des Bereichs übersteht.
+.ohneAnker {
+  display: contents;
+}
+
+// Rechts, damit „‹ Übersicht“ links frei bleibt.
+.leisteOben {
+  position: absolute;
+  top: -12px;
+  right: 0;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  width: max-content;
+  max-width: min(560px, calc(100% - 112px));
+  padding: 6px 6px 6px 14px;
+  font-size: 14px;
+}
+
 .leisteZu {
   flex: none;
   width: 30px;

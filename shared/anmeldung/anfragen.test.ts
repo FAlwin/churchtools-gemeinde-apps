@@ -98,7 +98,7 @@ describe('Zählen', () => {
         'requested',
       ),
       ...mitStatus(mitglieder('BBBBBB', [true, true], 20), 'requested', 'requested'),
-    ].map((m) => ({ ...m, memberStartDate: null }) as MitgliedRoh);
+    ].map((m) => ({ ...m, memberStartDate: null }));
     // Wann B angefragt hat, steht ohne die Zeile nur im Verlauf.
     expect(belegungAus(roh, e(), new Set()).anfragen).toEqual({ n: 2, seit: '2026-10-17' });
   });

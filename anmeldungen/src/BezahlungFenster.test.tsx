@@ -97,6 +97,7 @@ describe('Fenster „Anmeldung“: Anmeldeschluss mit festem Zahlungsziel', () =
         anfragen={{ an: false, haelt: false }}
         entwurf={false}
         onClose={() => {}}
+        onHalb={() => {}}
         onGespeichert={() => {}}
       />,
     );

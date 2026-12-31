@@ -35,6 +35,7 @@ import { anmeldeschlussAm, letzterAnmeldetag } from '@shared/anmeldung/ablaeufe'
 import type { AnfrageRegel } from '@shared/anmeldung/anfragen';
 import { loeschDatum } from '@shared/anmeldung/termin';
 import { AnfrageWahl } from './AnfrageWahl';
+import { gleicheRegel } from './anfrageRegel';
 import { anfrageRegelSpeichern } from './anfrageSchalter';
 import { useSpeichern } from './useSpeichern';
 import f from './Formular.module.scss';
@@ -372,6 +373,7 @@ export function AnmeldungFenster({
   anfragen,
   entwurf,
   onClose,
+  onHalb,
   onGespeichert,
 }: {
   id: number;
@@ -395,6 +397,8 @@ export function AnmeldungFenster({
   anfragen: AnfrageRegel;
   entwurf: boolean;
   onClose: () => void;
+  /** Geschlossen, obwohl „Leitung bestätigt jede Anmeldung“ schon umgestellt ist (oder sein kann): Die Seite liest neu. */
+  onHalb: () => void;
   onGespeichert: () => void;
 }) {
   const tagVon = (iso: string | null) => (iso ? ortszeitAus(iso, zeitzone).slice(0, 10) : '');
@@ -426,6 +430,9 @@ export function AnmeldungFenster({
   const [knapp, setKnapp] = useState(String(zeigenStart.knappUnter));
   const [mail, setMail] = useState(kontakt);
   const [regel, setRegel] = useState(anfragen);
+  // Der Schalter wird vor den Plätzen gespeichert. Scheitern die, bleibt das Fenster offen, und `anfragen` ist überholt.
+  const [inCt, setInCt] = useState({ regel: anfragen, sicher: true });
+  const halb = !inCt.sicher || !gleicheRegel(inCt.regel, anfragen);
   const { arbeitet, fehler, speichern } = useSpeichern(onGespeichert);
   const mailOk = !mail.trim() || mailGueltig(mail);
 
@@ -443,7 +450,7 @@ export function AnmeldungFenster({
   return (
     <Sheet
       title="Anmeldung"
-      onClose={onClose}
+      onClose={halb ? onHalb : onClose}
       beschaeftigt={arbeitet}
       knoepfe={
         <FensterKnopf
@@ -452,7 +459,13 @@ export function AnmeldungFenster({
             speichern(async () => {
               await schlussPruefen(id, bis ? anmeldeschlussAm(bis, zeitzone) : null);
               // Vor den Plätzen: „höchstens … Anmeldungen“ zählt danach, ob eine Anfrage ihren Platz hält.
-              await anfrageRegelSpeichern(id, anfragen, regel, entwurf);
+              await anfrageRegelSpeichern(
+                id,
+                inCt.sicher ? inCt.regel : null,
+                regel,
+                entwurf,
+                (r) => setInCt((x) => ({ regel: r ?? x.regel, sicher: r !== null })),
+              );
               await speichereAnmeldungMitGrenze(
                 id,
                 {
@@ -573,7 +586,8 @@ export function AnmeldungFenster({
       <AnfrageWahl
         id={id}
         entwurf={entwurf}
-        alt={anfragen}
+        geladen={anfragen}
+        alt={inCt.regel}
         neu={regel}
         onAendern={setRegel}
         nach={nach}

@@ -1366,13 +1366,14 @@ mit zwei Personen, von denen nur eine bestätigt ist, eine ganz angefragt. Mails
 15. Eine Kopie („wie eine frühere“) und eine eigene Vorlage anlegen: Beide haben Schalter und Zählweise. Nach dem Freigeben der Kopie gibt es alle vier Abläufe.
 16. Ohne das Recht „Routinen verwalten“: Einschalten und Freigeben sagen, welches Recht fehlt, und ändern nichts.
 17. In ChurchTools den Ablauf „Anmeldungen: Anfrage“ löschen: Karte „Mails“ und Startseite melden es, „Jetzt einrichten“ legt ihn wieder an.
+18. Umlegen und beim Speichern der Plätze die Verbindung trennen: Das Fenster sagt, dass das Bestätigen schon umgestellt ist. Zurückstellen und speichern: In ChurchTools steht wieder der alte Stand.
 
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/anfragen.ts`, `shared/anmeldung/mitgliederstand.ts`, `shared/anmeldung/listenZahlen.ts`, `shared/anmeldung/uebersicht.ts`, `shared/anmeldung/nachpruefung.ts`, `anmeldungen/src/listenAnsicht.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/Einstieg.tsx`, `anmeldungen/src/AnfrageWahl.tsx`, `anmeldungen/src/anfrageSchalter.ts`, `anmeldungen/src/anfrageRegel.ts`, `shared/anmeldung/vorlagenAblage.ts`
-- **Automatisiert:** ja – `shared/anmeldung/anfragen.test.ts` (Regel, Zählen mit beiden Einstellungen, Betrag, Listen), `AnmeldungenReiter.angefragt.test.tsx` (Reiter, Druckliste, Excel, Rundmail, gesperrte Knöpfe), `listenAnsicht.test.ts`, `Einstieg.test.tsx`, `begrenzungNachziehen.test.ts`, `einrichten.test.ts`; der Schalter in `AnfrageWahl.test.tsx`, `anfrageSchalter.test.ts`, `anfrageRegel.test.ts`. Von Hand bleibt der Vergleich mit den Zahlen in ChurchTools
-- **Historie:** neu am 30.12.2026 (H3, PR 1) · 31.12.2026: Schritte 9–17 zum Schalter (H3, PR 5)
+- **Automatisiert:** ja – `shared/anmeldung/anfragen.test.ts` (Regel, Zählen mit beiden Einstellungen, Betrag, Listen), `AnmeldungenReiter.angefragt.test.tsx` (Reiter, Druckliste, Excel, Rundmail, gesperrte Knöpfe), `listenAnsicht.test.ts`, `Einstieg.test.tsx`, `begrenzungNachziehen.test.ts`, `einrichten.test.ts`; der Schalter in `AnfrageWahl.test.tsx`, `AnfrageWahl.halb.test.tsx` (Schritt 18), `anfrageSchalter.test.ts`, `anfrageRegel.test.ts`. Von Hand bleibt der Vergleich mit den Zahlen in ChurchTools
+- **Historie:** neu am 30.12.2026 (H3, PR 1) · 31.12.2026: Schritte 9–18 zum Schalter (H3, PR 5)
 
 </details>
 

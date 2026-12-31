@@ -7,7 +7,7 @@ import { ApiError } from '@ui/ct/fehler';
 import { LoeschdatumVorbei, ablaeufeNachholen } from './ablaeufe';
 import { gleicheRegel, setzeAnfrageRegel } from './anfrageRegel';
 import { nacheinander, zaehlungLesen, type Zaehlung } from './begrenzungNachziehen';
-import { darfAblaeufeEinrichten, einstellungenVon } from './einrichten';
+import { anfrageRegelVon, darfAblaeufeEinrichten, einstellungenVon } from './einrichten';
 
 export const OHNE_ROUTINEN_RECHT =
   'Damit niemand ohne Nachricht bleibt, gehört zum Bestätigen die Mail „Anfrage eingegangen“. Einrichten kann sie nur, wer in ChurchTools das Recht „Routinen verwalten“ hat.';
@@ -20,16 +20,22 @@ export const FREIGEBEN_OHNE_ROUTINEN =
  * **Speichern: erst die Mails, dann der Schalter.** Andersherum bekäme, wer sich dazwischen anmeldet, keine Nachricht und
  * bliebe über das Löschdatum hinaus stehen. Scheitert das Einrichten, bleibt der Schalter aus. Im Entwurf gibt es noch keine
  * Abläufe, dort legt sie das Freigeben an. Beim Ausschalten bleiben sie: Offene Anfragen brauchen sie noch.
+ *
+ * `alt` ist der Stand in ChurchTools, soweit das Fenster ihn kennt. Ist er gleich `neu`, wird nichts geschrieben – hat jemand
+ * anderes inzwischen umgestellt, bleibt das. `merken` meldet, was jetzt dort steht: Scheitert danach das übrige Speichern,
+ * bleibt das Fenster offen, und Zurückstellen muss ankommen. `null` heißt „versucht, Ausgang unklar“ – dann wird gelesen.
  */
 export async function anfrageRegelSpeichern(
   id: number,
-  alt: AnfrageRegel,
+  alt: AnfrageRegel | null,
   neu: AnfrageRegel,
   entwurf: boolean,
+  merken: (stand: AnfrageRegel | null) => void,
 ): Promise<void> {
-  if (gleicheRegel(alt, neu)) return;
+  if (alt && gleicheRegel(alt, neu)) return;
   await nacheinander(id, async () => {
-    if (neu.an && !alt.an && !entwurf) {
+    const jetzt = alt ?? (await anfrageRegelVon(id));
+    if (neu.an && !jetzt.an && !entwurf) {
       if (!(await darfAblaeufeEinrichten(id))) throw new ApiError(403, OHNE_ROUTINEN_RECHT);
       try {
         await ablaeufeNachholen(id, { anfrage: true });
@@ -38,7 +44,9 @@ export async function anfrageRegelSpeichern(
         throw x instanceof LoeschdatumVorbei ? new ApiError(422, x.message) : x;
       }
     }
+    merken(null);
     await setzeAnfrageRegel(id, neu);
+    merken(neu);
   });
 }
 

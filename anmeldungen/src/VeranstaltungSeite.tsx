@@ -690,6 +690,11 @@ export function VeranstaltungSeite({
           anfragen={daten.anfragen}
           entwurf={entwurf}
           onClose={() => setFenster(null)}
+          onHalb={() => {
+            setFenster(null);
+            setDaten(null);
+            laden();
+          }}
           onGespeichert={gespeichert('Anmeldung gespeichert.')}
         />
       )}

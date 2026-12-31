@@ -24,6 +24,7 @@ vi.mock('./anfrageRegel', async (original) => ({
 }));
 vi.mock('./einrichten', async (original) => ({
   ...(await original<typeof import('./einrichten')>()),
+  anfrageRegelVon: vi.fn(),
   darfAblaeufeEinrichten: vi.fn(),
   einstellungenVon: vi.fn(),
 }));
@@ -39,8 +40,10 @@ const AUS: AnfrageRegel = { an: false, haelt: false };
 const JA: AnfrageRegel = { an: true, haelt: true };
 const NEIN: AnfrageRegel = { an: true, haelt: false };
 let log: string[];
+const merken = vi.fn<(r: AnfrageRegel | null) => void>();
 beforeEach(() => {
   log = [];
+  merken.mockReset();
   darf.mockReset().mockResolvedValue(true);
   nachholen.mockReset().mockImplementation(async (_id, o) => {
     log.push(`mails:${o?.anfrage}`);
@@ -52,25 +55,29 @@ beforeEach(() => {
 
 describe('anfrageRegelSpeichern', () => {
   it('erst die Mails, dann der Schalter', async () => {
-    await anfrageRegelSpeichern(9, AUS, JA, false);
+    await anfrageRegelSpeichern(9, AUS, JA, false, merken);
     expect(log).toEqual(['mails:true', 'schalter:true/true']);
   });
 
   it('scheitern die Mails, bleibt der Schalter aus', async () => {
     nachholen.mockRejectedValue(new ApiError(502, 'weg'));
-    await expect(anfrageRegelSpeichern(9, AUS, JA, false)).rejects.toMatchObject({ status: 502 });
+    await expect(anfrageRegelSpeichern(9, AUS, JA, false, merken)).rejects.toMatchObject({
+      status: 502,
+    });
     expect(setze).not.toHaveBeenCalled();
   });
 
   it('ohne „Routinen verwalten“: nichts geschrieben, die Meldung nennt das Recht', async () => {
     darf.mockResolvedValue(false);
-    await expect(anfrageRegelSpeichern(9, AUS, JA, false)).rejects.toThrow(/Routinen verwalten/);
+    await expect(anfrageRegelSpeichern(9, AUS, JA, false, merken)).rejects.toThrow(
+      /Routinen verwalten/,
+    );
     expect(log).toEqual([]);
   });
 
   it('Löschdatum erreicht: die Meldung nennt den Weg statt „antwortet gerade nicht“', async () => {
     nachholen.mockRejectedValue(new LoeschdatumVorbei('2026-10-15', 2));
-    await expect(anfrageRegelSpeichern(9, AUS, JA, false)).rejects.toMatchObject({
+    await expect(anfrageRegelSpeichern(9, AUS, JA, false, merken)).rejects.toMatchObject({
       status: 422,
       message: expect.stringContaining('„Datenschutz“') as unknown,
     });
@@ -79,11 +86,36 @@ describe('anfrageRegelSpeichern', () => {
 
   it('Entwurf, Ausschalten und andere Zählweise brauchen keine Mails; ohne Änderung passiert nichts', async () => {
     darf.mockResolvedValue(false);
-    await anfrageRegelSpeichern(9, AUS, JA, true);
-    await anfrageRegelSpeichern(9, JA, AUS, false);
-    await anfrageRegelSpeichern(9, JA, NEIN, false);
-    await anfrageRegelSpeichern(9, JA, JA, false);
+    await anfrageRegelSpeichern(9, AUS, JA, true, merken);
+    await anfrageRegelSpeichern(9, JA, AUS, false, merken);
+    await anfrageRegelSpeichern(9, JA, NEIN, false, merken);
+    await anfrageRegelSpeichern(9, JA, JA, false, merken);
     expect(log).toEqual(['schalter:true/true', 'schalter:false/false', 'schalter:true/false']);
+  });
+});
+
+describe('was danach in ChurchTools steht', () => {
+  it('gemeldet wird erst „unklar“, nach dem Nachlesen der neue Stand', async () => {
+    await anfrageRegelSpeichern(9, AUS, JA, false, merken);
+    expect(merken.mock.calls).toEqual([[null], [JA]]);
+  });
+
+  it('scheitert das Umlegen, bleibt es „unklar“ – scheitert schon davor etwas, ist nichts geschehen', async () => {
+    setze.mockRejectedValue(new ApiError(502, 'weg'));
+    await expect(anfrageRegelSpeichern(9, AUS, JA, false, merken)).rejects.toThrow();
+    expect(merken.mock.calls).toEqual([[null]]);
+    merken.mockReset();
+    nachholen.mockRejectedValue(new ApiError(502, 'weg'));
+    await expect(anfrageRegelSpeichern(9, AUS, JA, false, merken)).rejects.toThrow();
+    expect(merken).not.toHaveBeenCalled();
+  });
+
+  it('unklar: gelesen wird, was dort steht – die Mails kommen nur dazu, wenn es noch aus ist', async () => {
+    vi.mocked(E.anfrageRegelVon).mockResolvedValue(AUS);
+    await anfrageRegelSpeichern(9, null, JA, false, merken);
+    vi.mocked(E.anfrageRegelVon).mockResolvedValue(JA);
+    await anfrageRegelSpeichern(9, null, JA, false, merken);
+    expect(log).toEqual(['mails:true', 'schalter:true/true', 'schalter:true/true']);
   });
 });
 

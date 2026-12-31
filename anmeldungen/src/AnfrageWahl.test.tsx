@@ -49,6 +49,7 @@ const zeigen = (anfragen: AnfrageRegel, entwurf = false) =>
       anfragen={anfragen}
       entwurf={entwurf}
       onClose={() => {}}
+      onHalb={() => {}}
       onGespeichert={() => {}}
     />,
   );
@@ -67,7 +68,7 @@ describe('Schalter', () => {
     expect(screen.queryByText(/Hält eine Anfrage/)).toBeNull();
     await sichern();
     expect(zaehlen).not.toHaveBeenCalled();
-    expect(regelSpeichern).toHaveBeenCalledWith(91, AUS, AUS, false);
+    expect(regelSpeichern).toHaveBeenCalledWith(91, AUS, AUS, false, expect.any(Function));
   });
 
   it('einschalten: „Ja“ ist gewählt, und es steht da, was vorher neu hochgeladen sein muss', async () => {
@@ -81,7 +82,13 @@ describe('Schalter', () => {
     fireEvent.click(wahl('Nein'));
     expect(screen.getByText(/ihr wählt aus/)).toBeTruthy();
     await sichern();
-    expect(regelSpeichern).toHaveBeenCalledWith(91, AUS, { an: true, haelt: false }, false);
+    expect(regelSpeichern).toHaveBeenCalledWith(
+      91,
+      AUS,
+      { an: true, haelt: false },
+      false,
+      expect.any(Function),
+    );
     // Vor den Plätzen – „höchstens … Anmeldungen“ zählt danach.
     expect(regelSpeichern.mock.invocationCallOrder[0]).toBeLessThan(
       speichere.mock.invocationCallOrder[0],
@@ -125,7 +132,13 @@ describe('Schalter', () => {
     expect(await screen.findByText(/6 Anfragen sind noch offen/)).toBeTruthy();
     expect(screen.queryByText(/nur noch/)).toBeNull();
     await sichern();
-    expect(regelSpeichern).toHaveBeenCalledWith(91, JA, { an: false, haelt: true }, false);
+    expect(regelSpeichern).toHaveBeenCalledWith(
+      91,
+      JA,
+      { an: false, haelt: true },
+      false,
+      expect.any(Function),
+    );
   });
 
   it('lässt sich nicht zählen: Es steht da, speichern geht trotzdem', async () => {

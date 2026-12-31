@@ -74,6 +74,7 @@ describe('Fenster „Anmeldung“', () => {
         anfragen={{ an: false, haelt: false }}
         entwurf={false}
         onClose={() => {}}
+        onHalb={() => {}}
         onGespeichert={() => {}}
       />,
     );

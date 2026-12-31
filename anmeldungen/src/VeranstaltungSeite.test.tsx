@@ -27,6 +27,7 @@ import {
   mitglieder as mitgliederListe,
   stand as standListe,
 } from '@shared/anmeldung/liste.testdaten';
+import { anfrageRegelSpeichern } from './anfrageSchalter';
 import { VeranstaltungSeite, type Reiter } from './VeranstaltungSeite';
 import type { Aenderung } from './Rueckgaengig';
 import { VORLAGEN_NICHT_EINGERICHTET } from '@shared/anmeldung/vorlagenAblage';
@@ -74,6 +75,11 @@ vi.mock('./einrichten', async (original) => {
   };
 });
 const m = vi.mocked(E);
+vi.mock('./anfrageSchalter', async (original) => ({
+  ...(await original<typeof import('./anfrageSchalter')>()),
+  anfrageRegelSpeichern: vi.fn(),
+  zaehlungZumUmstellen: vi.fn().mockRejectedValue(new TypeError('Failed to fetch')),
+}));
 vi.mock('./bezahlungSpeichern', () => ({ speichereBezahlung: vi.fn(), schlussPruefen: vi.fn() }));
 const bz = vi.mocked(BZ);
 vi.mock('./gemeinde', () => ({ gemeindeVorgaben: vi.fn() }));
@@ -589,6 +595,28 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     expect(await text({ an: false, haelt: false })).toMatch(/Anmeldungen gelten sofort/);
     expect(await text({ an: true, haelt: true })).toMatch(/hält den Platz frei/);
     expect(await text({ an: true, haelt: false })).toMatch(/hält keinen Platz frei/);
+  });
+
+  it('H3: Schalter schon umgelegt, Plätze gescheitert, Fenster zu → die Seite liest neu', async () => {
+    stelle(true);
+    const kopf = await m.kopfVon(91);
+    const regel = (an: boolean) => ({ ...kopf, anfragen: { an, haelt: an } });
+    m.kopfVon.mockResolvedValue(regel(true));
+    vi.mocked(anfrageRegelSpeichern).mockImplementationOnce(async (_id, _alt, neu, _e, merken) => {
+      merken(neu);
+      throw new TypeError('Failed to fetch');
+    });
+    zeigen();
+    const karte = () => screen.findByRole('region', { name: 'Anmeldung' });
+    fireEvent.click(within(await karte()).getByRole('button', { name: 'Bearbeiten' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leitung bestätigt jede Anmeldung' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    await screen.findByRole('alert');
+    m.kopfVon.mockResolvedValue(regel(false));
+    fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await waitFor(async () =>
+      expect((await karte()).textContent).toMatch(/Anmeldungen gelten sofort/),
+    );
   });
 
   it('A9-1: Karte „Mails“ – Entwurf, eingerichtet, noch nicht eingerichtet', async () => {

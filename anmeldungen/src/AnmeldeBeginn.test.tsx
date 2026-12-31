@@ -32,6 +32,7 @@ const zeigen = (ab: string | null) =>
       anfragen={{ an: false, haelt: false }}
       entwurf={false}
       onClose={() => {}}
+      onHalb={() => {}}
       onGespeichert={() => {}}
     />,
   );

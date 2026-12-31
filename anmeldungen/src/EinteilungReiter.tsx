@@ -208,7 +208,10 @@ function Meldung({ ergebnis }: { ergebnis: Ergebnis }) {
   );
 }
 
-/** Kopf, Liste links, Gruppen daneben; unten kleben „n gewählt“ und darunter `children` (die Speichern-Leiste). */
+/**
+ * Kopf, Liste links, Gruppen daneben; unten kleben „n gewählt“ und darunter `children` (die Speichern-Leiste). Am Handy
+ * immer nur eine von beiden (Alwin, 31.12.2026): Solange jemand gewählt ist, ruht die Speichern-Leiste.
+ */
 function Flaechen({
   daten,
   arbeit,
@@ -231,6 +234,8 @@ function Flaechen({
   const handy = useMedienAbfrage(HANDY_BREITE);
   const [gewaehlt, setGewaehlt] = useState<ReadonlySet<number>>(new Set());
   const [geoeffnet, setGeoeffnet] = useState<string | null>(null);
+  // Speichern aus der Rückfrage beim Weggehen: Fortschritt und Fehler stehen in der Leiste, sie muss zu sehen sein.
+  if (handy && gesperrt && gewaehlt.size) setGewaehlt(new Set());
   const stand = arbeit.jetzt;
   const { personen, rechte } = daten;
   // Wer nicht mehr da ist, ist auch nicht mehr gewählt.
@@ -378,7 +383,7 @@ function Flaechen({
             </ZeilenKnopf>
           </div>
         )}
-        {children}
+        {(!handy || !auswahl.size) && children}
       </div>
     </>
   );

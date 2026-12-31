@@ -954,6 +954,7 @@ darin ist; von dort nehmt ihr jemanden heraus oder setzt ihn um. „3 von 7“ h
 höchstens 7. Mehr geht auch, die Zahl fällt dann auf. Die Leitung zählt nicht mit und steht unter der eigenen Überschrift.
 
 **Gespeichert wird erst mit „Speichern“.** Bis dahin geht alles mit „Rückgängig“ oder „Verwerfen“ zurück. Wer die Seite verlässt, wird gefragt.
+Am Handy steht die Leiste mit „Speichern“ erst wieder da, wenn niemand mehr ausgewählt ist.
 Hat inzwischen jemand anderes dieselbe Person woanders eingeteilt, fragt die App, was gelten soll.
 
 **Wer darf was?**

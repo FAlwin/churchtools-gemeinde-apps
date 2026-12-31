@@ -1521,6 +1521,8 @@ Mitarbeiter im Team. Ein iPad und ein Handy.
 8. Als **Mitarbeiter**: Personen einteilen und speichern geht. „+ Gruppe“ gibt es nicht, und „Gruppen bearbeiten …“ sagt, wer das darf.
 9. Zweite Veranstaltung mit einem Textfeld „Zimmer“ in ChurchTools, bei einigen ausgefüllt: „Einteilen …“ → „Feld übernehmen“. Die Gruppen und Zuordnungen stimmen, das Textfeld ist unverändert.
 10. Am **Handy** und am **iPad**, auch dunkel: Beim Scrollen bleiben Gruppen und Leiste sichtbar, nichts verdeckt „Speichern“.
+11. Am **Handy** mit offenen Änderungen jemanden wählen: Unten steht nur „1 gewählt …“. Auswahl aufheben oder zuordnen: Die Leiste mit „Speichern“ ist wieder da, mit allen Änderungen. Die
+    letzte Person der Liste lässt sich über die Leiste scrollen. Am iPad stehen beide Leisten übereinander.
 
 <details><summary>Technisches</summary>
 

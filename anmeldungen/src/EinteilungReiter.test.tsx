@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import * as V from '@ui/ct/verbindung';
 import { ApiError } from '@ui/ct/fehler';
@@ -199,6 +199,65 @@ describe('Ansicht „Einteilung“', () => {
     tippe(screen.getByRole('button', { name: 'Übernehmen' }));
     expect(kachel('Gelb')).toBeTruthy();
     expect(leiste()!.textContent).toContain('1 Änderung nicht gespeichert');
+  });
+
+  describe('unten: am Handy nur eine Leiste', () => {
+    const breite = (handy: boolean) =>
+      vi.stubGlobal('matchMedia', (q: string) => ({
+        matches: handy && q === '(max-width: 759px)',
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }));
+    afterEach(() => vi.unstubAllGlobals());
+
+    const einteilenUndWaehlen = () => {
+      tippe(person(/Mia Berg/));
+      tippe(kachel('Rot'));
+      expect(leiste()!.textContent).toContain('1 Änderung nicht gespeichert');
+      tippe(person(/Leon Ernst/));
+      expect(screen.getByText(/^1 gewählt/)).toBeTruthy();
+    };
+    const warnt = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+
+    it('gewählt: nur „n gewählt“, die Warnung gilt weiter; Auswahl weg: Speichern-Leiste mit allem wieder da', async () => {
+      breite(true);
+      await zeigen();
+      einteilenUndWaehlen();
+      expect(leiste()).toBeNull();
+      expect(warnt()).toBe(true);
+      tippe(screen.getByRole('button', { name: 'Auswahl aufheben' }));
+      expect(leiste()!.textContent).toContain('1 Änderung nicht gespeichert');
+      tippe(person(/Leon Ernst/));
+      expect(leiste()).toBeNull();
+      tippe(kachel('Blau'));
+      expect(leiste()!.textContent).toContain('2 Änderungen nicht gespeichert');
+      tippe(screen.getByRole('button', { name: 'Speichern' }));
+      await screen.findByText('Gespeichert.');
+      expect(n.ct.geschrieben).toHaveLength(2);
+    });
+
+    it('Speichern aus der Rückfrage: Auswahl weg, ein Fehler ist zu sehen', async () => {
+      breite(true);
+      const v = { frage: false, onGeaendert: vi.fn(), onWeiter: vi.fn(), onBleiben: vi.fn() };
+      const { neu } = await zeigen(v);
+      einteilenUndWaehlen();
+      n.ct.vor = (x) => {
+        if (x.startsWith('PATCH /groups/165/members/')) throw new ApiError(403, 'Nein.');
+      };
+      neu({ ...v, frage: true });
+      const frage = screen.getByRole('alertdialog');
+      tippe(within(frage).getByRole('button', { name: 'Speichern' }));
+      await waitFor(() => expect(v.onBleiben).toHaveBeenCalled());
+      expect(screen.queryByText(/^1 gewählt/)).toBeNull();
+      expect(within(leiste()!).getByRole('alert')).toBeTruthy();
+    });
+
+    it('Rechner und iPad: beide', async () => {
+      breite(false);
+      await zeigen();
+      einteilenUndWaehlen();
+      expect(leiste()).toBeTruthy();
+    });
   });
 
   describe('verlassen', () => {

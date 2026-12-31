@@ -22,6 +22,14 @@ describe('Demo der Einteilung', () => {
     expect(d.antworten('/groups/46/members', 'GET', {}, url)).toBeNull();
   });
 
+  it('viele: 60 Teilnehmer mit lauter verschiedenen Namen, 24 eingeteilt', () => {
+    const d = demo('einteilung-viele');
+    const namen = d.mitglieder.map((m) => Object.values(m.person.domainAttributes).join(' '));
+    expect(namen).toHaveLength(62);
+    expect(new Set(namen).size).toBe(62);
+    expect(d.mitglieder.filter((m) => m.fields[0].value !== null)).toHaveLength(24);
+  });
+
   it('neu: nur das Textfeld „Stamm“', () => {
     expect(felder(demo('einteilung-neu')).map((f) => f.name)).toEqual(['Stamm']);
   });

@@ -1167,7 +1167,7 @@ Friesen.
   dieselben wie beim Dienstplaner.
 - Ansehen ohne ChurchTools: `npm run dev -w anmeldungen`, dann
   `http://localhost:5176/ccm/anmeldungen/?demo` (`?demo=leer`, `?demo=fehler` für die Sonderfälle).
-  Einteilung: `?demo=einteilung#/v/7700/einteilung` (`einteilung-neu`, `einteilung-stoss`, `einteilung-nur`).
+  Einteilung: `?demo=einteilung#/v/7700/einteilung` (`einteilung-neu`, `einteilung-stoss`, `einteilung-nur`, `einteilung-viele`).
   Die Seite „Anmelden“: `npm run dev -w anmelden`, dann `http://localhost:5195/ccm/anmelden/?demo` – mit erfundenen Fragen und
   Preisen, abgeschickt wird ohne Netz.
 - Release: Tag `anmeldung-vX.Y.Z` (Workflow `anmeldungen-release.yml`, **nie „latest"** – sonst sähen

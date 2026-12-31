@@ -2,7 +2,7 @@
  * **Nur zum Entwickeln:** die Gruppeneinteilung (H4) mit erfundenen Personen – „Sommerlager“, 20 Teilnehmer und zwei in
  * der Leitung. `?demo=einteilung` (drei Gruppen, sieben eingeteilt), `einteilung-neu` (noch keine, dazu ein Textfeld
  * „Stamm“), `einteilung-stoss` (beim ersten Speichern einer Person hat jemand anderes sie inzwischen umgesetzt),
- * `einteilung-nur` (darf nur einteilen). Alles gilt bis zum Neuladen.
+ * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt). Alles gilt bis zum Neuladen.
  */
 import { einstellungenAlsText, setzeGeburtsdatum } from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
@@ -40,7 +40,16 @@ const LEITUNG_NAMEN = [
   ['David', 'Lang'],
   ['Anna', 'Fuchs'],
 ];
-const NAMEN = [...TEILNEHMER_NAMEN, ...LEITUNG_NAMEN];
+/** Die zwanzig und dazu vierzig neue: dieselben Vornamen mit anderen Nachnamen. */
+const VIELE_NAMEN = [
+  ...TEILNEHMER_NAMEN,
+  ...[7, 12].flatMap((v) =>
+    TEILNEHMER_NAMEN.map(([vor], i) => [
+      vor,
+      TEILNEHMER_NAMEN[(i + v) % TEILNEHMER_NAMEN.length][1],
+    ]),
+  ),
+];
 const personId = (i: number) => 7001 + i;
 
 interface Feld {
@@ -55,8 +64,13 @@ export function einteilungDemo(
   tag: (abHeute: number, uhr?: string) => string,
   utc: (lokal: string) => string,
 ) {
-  if (!['einteilung', 'einteilung-neu', 'einteilung-stoss', 'einteilung-nur'].includes(fall))
-    return null;
+  if (!/^einteilung(-(neu|stoss|nur|viele))?$/.test(fall)) return null;
+  const viele = fall === 'einteilung-viele';
+  const teilnehmer = viele ? VIELE_NAMEN : TEILNEHMER_NAMEN;
+  const gruppenNamen = viele
+    ? ['Adler', 'Biber', 'Füchse', 'Dachse', 'Eulen', 'Hirsche', 'Luchse', 'Otter']
+    : ['Adler', 'Biber', 'Füchse'];
+  const eingeteilt = viele ? 24 : 7;
   const neu = fall === 'einteilung-neu';
   let nummer = 9200;
   const optionen = (namen: string[]) => namen.map((name) => ({ id: String(nummer++), name }));
@@ -67,17 +81,17 @@ export function einteilungDemo(
           id: FELD,
           name: 'Gruppe',
           fieldTypeCode: 'select',
-          options: optionen(['Adler', 'Biber', 'Füchse']),
+          options: optionen(gruppenNamen),
         },
   ];
-  const mitglieder = NAMEN.map(([vor, nach], i) => {
+  const mitglieder = [...teilnehmer, ...LEITUNG_NAMEN].map(([vor, nach], i) => {
     const wert = neu
       ? { id: TEXTFELD, value: ['Adler', 'Biber', 'Füchse'][i % 3] }
-      : { id: FELD, value: i < 7 ? felder[0].options![i % 3].id : null };
+      : { id: FELD, value: i < eingeteilt ? felder[0].options![i % gruppenNamen.length].id : null };
     return {
       personId: personId(i),
       person: { domainAttributes: { firstName: vor, lastName: nach } },
-      groupTypeRoleId: i < TEILNEHMER_NAMEN.length ? TEILNEHMER : LEITUNG,
+      groupTypeRoleId: i < teilnehmer.length ? TEILNEHMER : LEITUNG,
       groupMemberStatus: 'active',
       memberStartDate: tag(-3).slice(0, 10),
       fields: [wert],
@@ -132,7 +146,7 @@ export function einteilungDemo(
           data: ids.map((id) => ({
             id,
             // Kinder von 8 bis 13 Jahren, die Leitung erwachsen.
-            birthday: `${Number(tag(0).slice(0, 4)) - (id < personId(TEILNEHMER_NAMEN.length) ? 8 + (id % 6) : 30)}-0${1 + (id % 9)}-15`,
+            birthday: `${Number(tag(0).slice(0, 4)) - (id < personId(teilnehmer.length) ? 8 + (id % 6) : 30)}-0${1 + (id % 9)}-15`,
             sexId: 1 + (id % 2),
             imageUrl: null,
           })),

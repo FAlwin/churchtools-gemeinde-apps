@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { fehlerMeldung, type Fehlermeldung } from '@ui/ct/fehlerMeldung';
@@ -435,15 +436,7 @@ export function ProtokollSchreiben({
   }, [ort, schreiber]);
 
   // Fenster schließen mit Ungespeichertem: der Browser fragt nach.
-  useEffect(() => {
-    if (!z?.offen && !z?.speichert) return;
-    const warnen = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnen);
-    return () => window.removeEventListener('beforeunload', warnen);
-  }, [z?.offen, z?.speichert]);
+  useVerlassenWarnung(Boolean(z?.offen || z?.speichert));
 
   // Mitlesen (W16): alle `MITLESEN_MS`, solange jemand anderes schreibt – und auch, solange niemand schreibt und man selbst
   // nichts geändert hat (sonst sähe man erst beim ersten Tippen, dass inzwischen jemand anderes angefangen hat). Wer selbst

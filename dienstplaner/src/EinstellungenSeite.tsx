@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { TitelWahl } from '@ui/bedienung/TitelWahl';
+import { SpeicherLeiste } from '@ui/bedienung/SpeicherLeiste';
+import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
 import { Etikett } from '@ui/bedienung/Etikett';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
-import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import {
   einstellungenAus,
@@ -16,12 +17,7 @@ import { ladeEinstellungen, speichereEinstellungen } from './ladeEinstellungen';
 import { useMeineAnzeigeAendern } from './meineAnzeige';
 import { MeineAnzeigeAbschnitt } from './MeineAnzeigeAbschnitt';
 import { LiveAbschnitt } from './LiveAbschnitt';
-import {
-  aenderungenText,
-  anzahlAenderungen,
-  BEREICH_TITEL_ID,
-  einstellungenFehlerText,
-} from './einstellungenTexte';
+import { anzahlAenderungen, BEREICH_TITEL_ID, einstellungenFehlerText } from './einstellungenTexte';
 import { ErinnerungsplanAbschnitt, VerfuegbarkeitAbschnitt } from './ErinnerungsplanAbschnitt';
 import { EinrichtenFenster } from './EinrichtenFenster';
 import { ZauberstabAbschnitt } from './ZauberstabAbschnitt';
@@ -249,15 +245,7 @@ export function EinstellungenSeite({
   }, [zeigeLeiste, onGeaendert]);
 
   // Neu laden oder Tab schließen mit Ungespeichertem: der Hinweis des Browsers – nur solange es Änderungen gibt.
-  useEffect(() => {
-    if (!zeigeLeiste) return;
-    const warnen = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warnen);
-    return () => window.removeEventListener('beforeunload', warnen);
-  }, [zeigeLeiste]);
+  useVerlassenWarnung(zeigeLeiste);
 
   /**
    * Speichert die Einstellungen der Live-Ansicht – immer **beide** Felder (Betriebsart und „Leitungen steuern“), sonst ginge das
@@ -542,31 +530,20 @@ export function EinstellungenSeite({
         />
       )}
       {zeigeLeiste ? (
-        // Die Leiste klebt unten und bleibt beim Scrollen sichtbar – gestaltet nach `.sendeLeiste` in `Planen.module.scss`,
-        // Markup nach `useEinteilen.tsx` („N Entwürfe noch nicht gesendet“). Bewusst lokal gebaut, kein geteilter Baustein.
-        <div className={styles.leiste} role="group" aria-label="Noch nicht gespeichert">
-          {meldung}
-          <span role="status">
-            {aenderungenText(anzahl)}
-            {zauber.fehlerAnzahl > 0 && aktiv !== 'zauberstab' && (
-              <small className={styles.leistenHinweis}>
-                Zauberstab: bitte die markierten Felder prüfen
-              </small>
-            )}
-          </span>
-          <span className={styles.leisteKnoepfe}>
-            <FensterKnopf art="loeschen" disabled={arbeitet} onClick={verwerfen}>
-              Verwerfen
-            </FensterKnopf>
-            <FensterKnopf
-              // Ungültige Felder im Zauberstab sperren das Speichern (der Bereich nennt die Felder).
-              disabled={arbeitet || zauber.fehlerAnzahl > 0}
-              onClick={() => void speichernKlick()}
-            >
-              {arbeitet ? 'Wird gespeichert …' : 'Speichern'}
-            </FensterKnopf>
-          </span>
-        </div>
+        <SpeicherLeiste
+          anzahl={anzahl}
+          speichert={arbeitet}
+          // Ungültige Felder im Zauberstab sperren das Speichern (der Bereich nennt die Felder).
+          speichernGesperrt={zauber.fehlerAnzahl > 0}
+          onVerwerfen={verwerfen}
+          onSpeichern={() => void speichernKlick()}
+          meldung={meldung}
+          hinweis={
+            zauber.fehlerAnzahl > 0 && aktiv !== 'zauberstab'
+              ? 'Zauberstab: bitte die markierten Felder prüfen'
+              : null
+          }
+        />
       ) : (
         meldung
       )}

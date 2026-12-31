@@ -1,0 +1,45 @@
+// Klebt unten: Verwerfen und Speichern bleiben beim Scrollen sichtbar. `--plus-boden` = Home-Strich, mit Reiterleiste
+// darunter 0 (aus `--unten-strich` abgeleitet).
+.leiste {
+  position: sticky;
+  bottom: calc(12px + var(--plus-boden));
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  max-width: 560px;
+  margin: 24px auto 0;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-card);
+  background: var(--surface2);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+
+  // Meldungen über die ganze Breite der Leiste.
+  > [role='alert'],
+  > .pause {
+    flex-basis: 100%;
+    margin: 0;
+  }
+}
+
+.knoepfe {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+}
+
+.hinweis {
+  display: block;
+  margin-top: 2px;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 500;
+}

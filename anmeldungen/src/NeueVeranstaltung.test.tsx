@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import {
   vorlageAusWert,
@@ -11,6 +11,8 @@ import * as E from './einrichten';
 import * as VA from './vorlagenAblage';
 import { NeueVeranstaltung } from './NeueVeranstaltung';
 import { felderAnlegen } from './formularFelder';
+import { anfrageRegelKopieren, setzeAnfrageRegel } from './anfrageRegel';
+import type { VorlagenPlaetze } from '@shared/anmeldung/vorlagenAblage';
 
 /**
  * Das Fenster „Neue Veranstaltung“ (A5, Entwurf v4 ④): Leer beginnen → eure Vorlagen ODER Vorschläge zum Start → Oder
@@ -22,6 +24,10 @@ vi.mock('./einrichten', async (original) => ({
   kopiereVeranstaltung: vi.fn(),
   veranstaltungenVon: vi.fn(),
   plaetzeUebernehmen: vi.fn(),
+}));
+vi.mock('./anfrageRegel', () => ({
+  anfrageRegelKopieren: vi.fn().mockResolvedValue(undefined),
+  setzeAnfrageRegel: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('./formularFelder', () => ({ felderAnlegen: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./vorlagenAblage', () => ({
@@ -41,7 +47,7 @@ function vorlage(
   gruppe: string,
   wer: 'einfach' | 'freizeit' | 'leer',
   von?: number,
-  plaetze?: { max: number | null; warteliste: boolean },
+  plaetze?: VorlagenPlaetze,
 ) {
   const v = vorlageAusWert({
     id: wertId,
@@ -213,6 +219,28 @@ describe('Womit beginnen? – mit eigenen Vorlagen', () => {
     );
   });
 
+  it('H3: Die Leitung bestätigt jede Anmeldung – kommt aus der Vorlage mit, sonst wird nichts gesetzt', async () => {
+    const anlegen = async (plaetze: VorlagenPlaetze) => {
+      va.eigeneVorlagen.mockResolvedValue([
+        vorlage(11, 'Lobpreisfreizeit', 'Team', 'freizeit', 2, plaetze),
+      ]);
+      e.legeVeranstaltungAn.mockResolvedValue(93);
+      const fertig = vi.fn();
+      render(<NeueVeranstaltung teams={TEAMS} artId={5} onFertig={fertig} onClose={() => {}} />);
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'X' } });
+      fireEvent.click(await screen.findByRole('button', { name: /Lobpreisfreizeit/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
+      await waitFor(() => expect(fertig).toHaveBeenCalledWith(93));
+      cleanup();
+    };
+    vi.mocked(setzeAnfrageRegel).mockClear();
+    await anlegen({ max: 12, warteliste: true });
+    expect(setzeAnfrageRegel).not.toHaveBeenCalled();
+    const regel = { an: true, haelt: false };
+    await anlegen({ max: 12, warteliste: true, anfragen: regel });
+    expect(vi.mocked(setzeAnfrageRegel).mock.calls).toEqual([[93, regel]]);
+  });
+
   it('eine alte Vorlage ohne Plätze: nichts wird gesetzt', async () => {
     e.legeVeranstaltungAn.mockResolvedValue(93);
     const fertig = vi.fn();
@@ -285,6 +313,8 @@ describe('Womit beginnen? – mit eigenen Vorlagen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Anlegen' }));
     await waitFor(() => expect(fertig).toHaveBeenCalledWith(95));
     expect(e.kopiereVeranstaltung).toHaveBeenCalledWith(40, 'Kindertag 2027');
+    // H3: Die Kopie fragt an wie ihre Vorlage.
+    expect(anfrageRegelKopieren).toHaveBeenCalledWith(40, 95);
   });
 });
 

@@ -71,6 +71,8 @@ describe('Fenster „Anmeldung“', () => {
         zeitzone="Europe/Berlin"
         loeschDatum={null}
         bezahlung={e.bezahlung}
+        anfragen={{ an: false, haelt: false }}
+        entwurf={false}
         onClose={() => {}}
         onGespeichert={() => {}}
       />,

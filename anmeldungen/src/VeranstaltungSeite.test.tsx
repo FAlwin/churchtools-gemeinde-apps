@@ -42,6 +42,7 @@ vi.mock('./einrichten', async (original) => {
     belegungNachziehen: vi.fn().mockResolvedValue(false),
     einstellungenVon: vi.fn(),
     anmeldungVon: vi.fn(),
+    anfrageRegelVon: vi.fn(async () => ({ an: false, haelt: false })),
     darfVeranstaltungEinrichten: vi.fn(),
     darfAnmeldungenBearbeiten: vi.fn(),
     bestaetigungLautGruppe: vi.fn().mockResolvedValue(false),
@@ -557,6 +558,39 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
     );
   });
 
+  it('H3: Bestätigt die Leitung jede Anmeldung, geht Freigeben nicht ohne das Recht für die Mails', async () => {
+    stelle(true);
+    const kopf = await m.kopfVon(91);
+    m.kopfVon.mockResolvedValue({ ...kopf, anfragen: { an: true, haelt: true } });
+    m.darfAblaeufeEinrichten.mockResolvedValue(false);
+    m.freigeben.mockClear();
+    m.standardMailAn.mockClear();
+    zeigen();
+    schritteAufklappen();
+    await freigebenKlicken();
+    expect(await screen.findByText(/jeder Person „Anfrage eingegangen“/)).toBeTruthy();
+    await screen.findByRole('button', { name: 'Alwin Friesen' });
+    fireEvent.click(screen.getByRole('button', { name: 'Jetzt freigeben' }));
+    expect(await screen.findByText(/Bitte lass so jemanden freigeben/)).toBeTruthy();
+    expect(m.freigeben).not.toHaveBeenCalled();
+    expect(m.standardMailAn).not.toHaveBeenCalled();
+  });
+
+  it('H3: Karte „Anmeldung“ sagt, ob die Leitung bestätigt und ob eine Anfrage den Platz hält', async () => {
+    stelle(true);
+    const kopf = await m.kopfVon(91);
+    const text = async (anfragen: { an: boolean; haelt: boolean }) => {
+      m.kopfVon.mockResolvedValue({ ...kopf, anfragen });
+      zeigen();
+      const t = (await screen.findByRole('region', { name: 'Anmeldung' })).textContent;
+      cleanup();
+      return t;
+    };
+    expect(await text({ an: false, haelt: false })).toMatch(/Anmeldungen gelten sofort/);
+    expect(await text({ an: true, haelt: true })).toMatch(/hält den Platz frei/);
+    expect(await text({ an: true, haelt: false })).toMatch(/hält keinen Platz frei/);
+  });
+
   it('A9-1: Karte „Mails“ – Entwurf, eingerichtet, noch nicht eingerichtet', async () => {
     stelle(true, 2);
     zeigen();
@@ -625,6 +659,20 @@ describe('Veranstaltung einrichten (A3, #486)', () => {
         vorlage: null,
         ...x,
       });
+
+    it('H3: Schalter an, nur „Anfrage eingegangen“ fehlt: „Jetzt einrichten“, das Fenster nennt sie', async () => {
+      const regel = { an: true, haelt: true };
+      ohne({ platz: true, warte: true, absenderId: 1 });
+      stelle(true, 1);
+      const kopf = await m.kopfVon(91);
+      m.kopfVon.mockResolvedValue({ ...kopf, anfragen: regel });
+      m.anfrageRegelVon.mockResolvedValueOnce(regel);
+      m.anmeldungenIn.mockResolvedValue(0);
+      zeigen();
+      const karte = await karteIn('Mails');
+      fireEvent.click(await within(karte).findByRole('button', { name: 'Jetzt einrichten' }));
+      expect(await screen.findByText(/Vorher kommt „Anfrage eingegangen“/)).toBeTruthy();
+    });
 
     it('lassen sich die Anmeldungen nicht zählen: Fehler im Fenster, Einrichten gesperrt', async () => {
       ohne();
@@ -1289,6 +1337,7 @@ describe('Rückgängig nach dem Speichern (A4-Nachtrag)', () => {
       einstellungen: neueEinstellungen('einfach'),
       anmeldung: { maxPlaetze: null, warteliste: false, ab: null, bis: null },
       fuerWen: { zielgruppeId: null, altersgruppeIds: [] },
+      anfragen: { an: false, haelt: false },
     });
   });
 
@@ -2455,7 +2504,7 @@ describe('„Als Vorlage speichern“ im ⋯-Menü (A5)', () => {
       name: 'Gemeindeessen',
       gruppe: 'Lobpreisteam',
       einstellungen: neueEinstellungen('einfach'),
-      plaetze: { max: null, warteliste: false },
+      plaetze: { max: null, warteliste: false, anfragen: { an: false, haelt: false } },
     });
     expect(geaendert).toHaveBeenCalledWith(
       {
@@ -2483,7 +2532,12 @@ describe('„Als Vorlage speichern“ im ⋯-Menü (A5)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Als Vorlage speichern' }));
     await waitFor(() => expect(va.alsVorlageSpeichern).toHaveBeenCalled());
-    expect(va.alsVorlageSpeichern.mock.calls[0][0].plaetze).toEqual({ max: 12, warteliste: true });
+    expect(va.alsVorlageSpeichern.mock.calls[0][0].plaetze).toEqual({
+      max: 12,
+      warteliste: true,
+      // H3: wie die Gruppe in ChurchTools – gespeichert wird es nur, wenn es an ist (`plaetzeAus`).
+      anfragen: { an: false, haelt: false },
+    });
   });
 
   it('gleicher Name: die Meldung sagt, dass die Vorlage ersetzt wurde', async () => {
@@ -2641,6 +2695,7 @@ describe('„Höchstens … Anmeldungen“ (G3): zählen und nachziehen', () => 
     expect(va.alsVorlageSpeichern.mock.lastCall![0].plaetze).toEqual({
       max: null,
       warteliste: true,
+      anfragen: { an: false, haelt: false },
     });
   });
 });

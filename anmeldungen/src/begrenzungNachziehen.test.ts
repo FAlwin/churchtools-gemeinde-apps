@@ -39,6 +39,12 @@ vi.mock('@ui/ct/verbindung', async (original) => ({
   ...(await original<typeof import('@ui/ct/verbindung')>()),
   ctAlleSeiten: vi.fn(),
 }));
+vi.mock('./anfrageRegel', () => ({
+  setzeAnfrageRegel: vi.fn(async (_id: number, r: { haelt: boolean }) => {
+    ct.haelt = r.haelt;
+    ct.log.push(`regel:${r.haelt}`);
+  }),
+}));
 vi.mock('./einrichten', () => {
   const schreiben = (was: string) => {
     if (ct.kaputt.has(was)) throw new Error(`${was} gescheitert`);
@@ -375,6 +381,17 @@ describe('Rückgängig', () => {
     leute([4]);
     await standZurueck(9, stand(e(b), 2));
     expect(ct.a.maxPlaetze).toBe(50);
+  });
+
+  it('H3: Erst kommt zurück, wie Anfragen zählen – danach wird gezählt', async () => {
+    const b = { anmeldungen: 2, personen: 50 };
+    stelle(e(b), 50);
+    leute([2, 2]);
+    const m = await V.ctAlleSeiten<object>('', 200);
+    alleSeiten.mockResolvedValue(m.map((x) => ({ ...x, groupMemberStatus: 'requested' })));
+    await standZurueck(9, { ...stand(e(b), 50), anfragen: { an: true, haelt: true } });
+    expect(ct.log[0]).toBe('regel:true');
+    expect(ct.a.maxPlaetze).toBe(2);
   });
 
   it('zurück zu Personen: Die Grenze steht, bevor die Begrenzung wegfällt', async () => {

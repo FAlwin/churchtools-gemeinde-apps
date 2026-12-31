@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { OHNE_EIGENEN_TEXT } from '@shared/anmeldung/ablaeufe';
 import type { AblaufStand } from './ablaeufe';
 import { anfrageMailAn } from './useBestaetigung';
@@ -26,8 +26,9 @@ const MIT: AblaufStand = {
   anfrage: true,
   eigen: { ...STAND.eigen, anfrage: { ...OHNE_EIGENEN_TEXT, absatz: 'Wir rufen an.' } },
 };
-const karte = (stand: AblaufStand) =>
-  render(<MailsKarte stand={stand} kostet heute="2026-11-04" />).container.textContent ?? '';
+const karte = (stand: AblaufStand, anfragen = stand.anfrage === true) =>
+  render(<MailsKarte stand={stand} anfragen={anfragen} kostet heute="2026-11-04" />).container
+    .textContent ?? '';
 
 describe('MailsKarte', () => {
   it('erst die Anfrage, die Bestätigung nach dem Bestätigen', () => {
@@ -40,6 +41,22 @@ describe('MailsKarte', () => {
   it('ohne wie bisher', () => {
     expect(karte(STAND)).toMatch(/Nach dem Anmelden✓ Bestätigung mit Betrag/);
     expect(karte(STAND)).not.toMatch(/Anfrage|Nach dem Bestätigen/);
+  });
+
+  it('Schalter an, aber die Mail fehlt (in ChurchTools umgelegt oder gelöscht): „Jetzt einrichten“', () => {
+    expect(karte(STAND, true)).toMatch(/Nach dem Anmeldennicht eingerichtet/);
+    cleanup();
+    const einrichten = vi.fn();
+    render(
+      <MailsKarte stand={STAND} anfragen kostet heute="2026-11-04" onEinrichten={einrichten} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Jetzt einrichten/ }));
+    expect(einrichten).toHaveBeenCalled();
+  });
+
+  it('Schalter wieder aus: Neue bekommen gleich die Bestätigung, auch wenn es den Ablauf noch gibt', () => {
+    expect(karte(MIT, false)).toMatch(/Nach dem Anmelden✓ Bestätigung mit Betrag/);
+    expect(karte(MIT, false)).not.toMatch(/„Anfrage eingegangen“/);
   });
 });
 

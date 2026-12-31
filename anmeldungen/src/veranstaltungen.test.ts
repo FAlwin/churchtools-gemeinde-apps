@@ -318,6 +318,20 @@ describe('ladeUebersicht', () => {
       expect(gefragt).not.toContain('/groups/43/members/routines');
     });
 
+    it('H3: Schalter an, aber „Anfrage eingegangen“ fehlt → auch dann der Hinweis', async () => {
+      const a = ohneAblaeufe(standard(), 46);
+      a['/groups/46/members/routines'] = ROUTINEN_AN;
+      const hinweis = async () => {
+        ct(a);
+        const u = await ladeUebersicht([LOBPREIS, TECHNIK], JETZT);
+        return u.hinweise.some((x) => x.art === 'einrichten');
+      };
+      expect(await hinweis()).toBe(false);
+      a['/groups?ids[]=40&ids[]=43&ids[]=46&ids[]=52'] = () =>
+        seite([{ id: 40 }, { id: 43 }, { id: 46, settings: { autoAccept: false } }, { id: 52 }]);
+      expect(await hinweis()).toBe(true);
+    });
+
     it('ohne das Recht für Routinen → Hinweis ohne Knopf', async () => {
       const a = ohneAblaeufe(standard(), 46);
       a['/permissions/internal/groups/46'] = () => json(200, { data: { churchdb: {} } });

@@ -1335,8 +1335,8 @@ und eine Anmeldung mit zwei erfundenen Kindern, beide mit Platz (12 €). Mails 
 
 ### TF-ANM-45 · Angefragte sehen und richtig zählen
 
-**Das brauchst du:** Das aktuelle Paket in der Test-Instanz (**nie live**) und eine Wegwerf-Veranstaltung mit 10 Plätzen und einem festen Preis, die in
-ChurchTools selbst auf „angefragt“ gestellt ist (Gruppe, Einstellungen, neue Anmeldungen bestätigen). Drei erfundene Anmeldungen: eine ganz bestätigt, eine
+**Das brauchst du:** Das aktuelle Paket, das neue Formular und das neue „Anmelden“ in der Test-Instanz (**nie live**) und eine Wegwerf-Veranstaltung mit 10 Plätzen und einem festen
+Preis, bei der „Leitung bestätigt jede Anmeldung“ an ist. Drei erfundene Anmeldungen: eine ganz bestätigt, eine
 mit zwei Personen, von denen nur eine bestätigt ist, eine ganz angefragt. Mails nur an eine eigene Adresse.
 
 **Das muss passieren:** Angefragte sind überall zu erkennen und stehen nirgends unter denen, die kommen.
@@ -1345,7 +1345,7 @@ mit zwei Personen, von denen nur eine bestätigt ist, eine ganz angefragt. Mails
    „Angefragt am“. Unter der Liste steht, ob Anfragen ihren Platz frei halten.
 2. **Je Person**: In „Bestätigt“ stehen nur Personen mit Platz, in „Angefragt“ nur Angefragte.
 3. Auf der Startseite und in der Kachel „Plätze“ nachzählen: Halten Anfragen ihren Platz, sind sie in der Zahl enthalten („fest · angefragt“). Sonst steht „dazu … angefragt“.
-   Die Zahl stimmt mit der in ChurchTools überein. Danach in ChurchTools die andere Zählweise einstellen und noch einmal vergleichen.
+   Die Zahl stimmt mit der in ChurchTools überein. Danach „Hält eine Anfrage schon einen Platz frei?“ umstellen und noch einmal vergleichen.
 4. **Druckliste** und eine eigene Ansicht: keine Angefragten. **Rundmail**: „Alle Anmeldungen“ lässt die reine Anfrage aus, „Angefragt“ gibt es als eigene Wahl
    (nur ansehen, nicht senden).
 5. Die halb bestätigte Anmeldung öffnen: „Richtigstellen“, bis dahin kein „Absagen“ und kein „Person dazu“. Die **Nachprüfung** sagt, dass der Betrag noch für die
@@ -1354,12 +1354,25 @@ mit zwei Personen, von denen nur eine bestätigt ist, eine ganz angefragt. Mails
 7. In ChurchTools die offene Person bestätigen, neu laden: Der Hinweis ist weg, alle Knöpfe sind da.
 8. Eine Veranstaltung **ohne** Bestätigen öffnen: Alles sieht aus wie vorher („Alle“, kein „Angefragt“).
 
+**Der Schalter** (Vorbereiten, Karte „Anmeldung“):
+
+9. In einer freigegebenen Veranstaltung mit zwei Angemeldeten einschalten: „Ja“ ist vorgewählt, es steht da, was vorher neu hochgeladen sein muss. Speichern. In ChurchTools gibt es die
+   Abläufe „Anmeldungen: Anfrage“ und „Anmeldungen: Absage“, die zwei sind weiter dabei und haben keine Mail bekommen. Die Karte „Anmeldung“ zeigt die neue Zeile „Bestätigen“.
+10. Mehr Anfragen annehmen, als Plätze frei sind („Nein“ gewählt), dann auf „Ja“: Das Fenster nennt vorher „… von … Plätzen“ und die Warteliste. Nach dem Speichern stimmt die Zahl mit ChurchTools überein.
+11. Zurück auf „Nein“, während jemand wartet: Das Fenster sagt, dass zuerst nachgerückt werden soll.
+12. Dasselbe mit „höchstens … Anmeldungen“: Nach dem Speichern passt die Sperre in ChurchTools zur neuen Zählweise.
+13. Ausschalten, solange Anfragen offen sind: Sie bleiben offen und lassen sich noch bestätigen. Eine neue Anmeldung ist sofort fest.
+14. Nach dem Ein- und nach dem Ausschalten je einmal **Rückgängig**: In ChurchTools steht wieder der alte Stand.
+15. Eine Kopie („wie eine frühere“) und eine eigene Vorlage anlegen: Beide haben Schalter und Zählweise. Nach dem Freigeben der Kopie gibt es alle vier Abläufe.
+16. Ohne das Recht „Routinen verwalten“: Einschalten und Freigeben sagen, welches Recht fehlt, und ändern nichts.
+17. In ChurchTools den Ablauf „Anmeldungen: Anfrage“ löschen: Karte „Mails“ und Startseite melden es, „Jetzt einrichten“ legt ihn wieder an.
+
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `shared/anmeldung/anfragen.ts`, `shared/anmeldung/mitgliederstand.ts`, `shared/anmeldung/listenZahlen.ts`, `shared/anmeldung/uebersicht.ts`, `shared/anmeldung/nachpruefung.ts`, `anmeldungen/src/listenAnsicht.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/Einstieg.tsx`
-- **Automatisiert:** ja – `shared/anmeldung/anfragen.test.ts` (Regel, Zählen mit beiden Einstellungen, Betrag, Listen), `AnmeldungenReiter.angefragt.test.tsx` (Reiter, Druckliste, Excel, Rundmail, gesperrte Knöpfe), `listenAnsicht.test.ts`, `Einstieg.test.tsx`, `begrenzungNachziehen.test.ts`, `einrichten.test.ts`. Von Hand bleibt der Vergleich mit den Zahlen in ChurchTools
-- **Historie:** neu am 30.12.2026 (H3, PR 1)
+- **Betrifft:** `shared/anmeldung/anfragen.ts`, `shared/anmeldung/mitgliederstand.ts`, `shared/anmeldung/listenZahlen.ts`, `shared/anmeldung/uebersicht.ts`, `shared/anmeldung/nachpruefung.ts`, `anmeldungen/src/listenAnsicht.ts`, `anmeldungen/src/AnmeldungenReiter.tsx`, `anmeldungen/src/AnmeldungAnsehen.tsx`, `anmeldungen/src/Einstieg.tsx`, `anmeldungen/src/AnfrageWahl.tsx`, `anmeldungen/src/anfrageSchalter.ts`, `anmeldungen/src/anfrageRegel.ts`, `shared/anmeldung/vorlagenAblage.ts`
+- **Automatisiert:** ja – `shared/anmeldung/anfragen.test.ts` (Regel, Zählen mit beiden Einstellungen, Betrag, Listen), `AnmeldungenReiter.angefragt.test.tsx` (Reiter, Druckliste, Excel, Rundmail, gesperrte Knöpfe), `listenAnsicht.test.ts`, `Einstieg.test.tsx`, `begrenzungNachziehen.test.ts`, `einrichten.test.ts`; der Schalter in `AnfrageWahl.test.tsx`, `anfrageSchalter.test.ts`, `anfrageRegel.test.ts`. Von Hand bleibt der Vergleich mit den Zahlen in ChurchTools
+- **Historie:** neu am 30.12.2026 (H3, PR 1) · 31.12.2026: Schritte 9–17 zum Schalter (H3, PR 5)
 
 </details>
 
@@ -1394,9 +1407,9 @@ und Warteliste. Nur erfundene Personen, Mails nur an eine eigene Adresse.
 
 1. Formular öffnen und mit zwei Personen ausfüllen: Über dem Knopf steht „So geht es weiter“, beim Betrag „Bitte noch nicht überweisen“, der Knopf heißt
    „Anfrage abschicken“.
-2. Abschicken: „Deine Anfrage ist angekommen“, beide Personen „angefragt“. In ChurchTools sind beide angefragt, und in der Aufschlüsselung der ersten Person
+2. Abschicken: „Deine Anfrage ist angekommen“, beide Personen „angefragt“, und die Seite kündigt die Mail zur Anfrage an. In ChurchTools sind beide angefragt, und in der Aufschlüsselung der ersten Person
    steht „Anmeldung vom“ mit dem heutigen Tag. In der Mail ans Team steht „(angefragt)“.
-3. In ChurchTools einstellen, dass Anfragen keinen Platz belegen, Formular neu laden: Statt freier Plätze steht dort die Gesamtzahl und „Die Leitung entscheidet, wer
+3. „Hält eine Anfrage schon einen Platz frei?“ auf „Nein“, Formular neu laden: Statt freier Plätze steht dort die Gesamtzahl und „Die Leitung entscheidet, wer
    dabei ist.“
 4. Alle Plätze belegen, noch einmal anmelden: „Auf die Warteliste“ wie sonst.
 5. Mit einer Person anfragen, die es in ChurchTools schon gibt: „Fast geschafft!“. Erst nach dem Link in der Mail ist sie angefragt.
@@ -1410,7 +1423,7 @@ und Warteliste. Nur erfundene Personen, Mails nur an eine eigene Adresse.
 - **Priorität:** hoch
 - **Betrifft:** `shared/anmeldung/oeffentlich.ts`, `shared/anmeldung/sendeSchleife.ts`, `shared/anmeldung/senden.ts`, `shared/anmeldung/zahlung.ts`, `shared/anmeldung/mitgliederstand.ts`, `ui/anmeldeformular/Anfrage.tsx`, `ui/anmeldeformular/FormularErgebnis.tsx`, `ui/anmeldeformular/DeineAnmeldung.tsx`
 - **Automatisiert:** ja – `formular/src/anfrage.test.tsx` (vor und nach dem Absenden), `formular/src/abmelden.test.tsx`, `shared/anmeldung/sendeSchleife.test.ts`, `shared/anmeldung/oeffentlich.test.ts`, `shared/anmeldung/anmeldetag.test.ts` (Zeile „Anmeldung vom“ und alle anderen Leser der Aufschlüsselung). Von Hand bleibt der Weg gegen das echte ChurchTools
-- **Historie:** neu am 30.12.2026 (H3, PR 2) · 31.12.2026: „Deine Anmeldung“ nennt den Betreff der Bestätigung nicht mehr (H3, PR 4)
+- **Historie:** neu am 30.12.2026 (H3, PR 2) · 31.12.2026: „Deine Anmeldung“ nennt den Betreff der Bestätigung nicht mehr (H3, PR 4), die Ergebnis-Seite kündigt die Mail an (H3, PR 5)
 
 </details>
 
@@ -1450,7 +1463,7 @@ Personen, Mails nur an eine eigene Adresse.
 
 ### TF-ANM-49 · Anfragen bestätigen und ablehnen
 
-**Das brauchst du:** Die Veranstaltung aus TF-ANM-45 in der Test-Instanz (**nie live**), auf „angefragt“ gestellt, mit Preis, einem Rabatt für Geschwister und eingerichteten Mails. Dazu ein
+**Das brauchst du:** Die Veranstaltung aus TF-ANM-45 in der Test-Instanz (**nie live**), mit Preis, einem Rabatt für Geschwister und eingerichteten Mails. Dazu ein
 Konto der Leitung und eines als Mitarbeiter im Team. Mehrere Anfragen mit erfundenen Personen, darunter zwei Familien mit je drei Personen. Mails nur an eine eigene Adresse.
 
 **Das muss passieren:** Es zahlt nur, wer dabei ist. Niemand bekommt einen Platz, bevor die Grenze reicht.
@@ -1468,7 +1481,7 @@ Konto der Leitung und eines als Mitarbeiter im Team. Mehrere Anfragen mit erfund
 11. Eine Person direkt **in ChurchTools** bestätigen, neu laden: „Richtigstellen“ zeigt den alten und den neuen Betrag. Danach sind „Absagen“ und „Person dazu“ da.
 12. Eine schon **bezahlte** Anfrage nur zum Teil bestätigen: Das Fenster nennt die Rückzahlung, und die fertige Mail bittet nicht noch einmal ums Überweisen.
 
-**Mail „Anfrage eingegangen“** – erst prüfbar, wenn es den Schalter gibt (H3, PR 5):
+**Mail „Anfrage eingegangen“:**
 
 13. Mit zwei Personen anfragen: Jede bekommt sofort „Anfrage eingegangen“ mit Anmelde-Nr. und Link. Betrag und Bankverbindung stehen nicht darin. „Anmeldung bestätigt“ kommt erst beim Bestätigen.
 14. Fenster „Mails“, Reiter **Anfrage**: eigenen Betreff und Absatz speichern, neu anfragen. Beides kommt so an, Bestätigung und Warteliste sind unverändert.

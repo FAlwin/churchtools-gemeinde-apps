@@ -10,6 +10,8 @@
  * - **Ablage** (gemessen M8, `nachweisStandAblage.ts`): Kategorie `VORLAGEN_KATEGORIE`, je Vorlage EIN Wert mit JSON
  *   `{art, fassung, name, beschreibung, gruppe, gespeichert, von?, plaetze?, einstellungen}` (`einstellungen` = der
  *   gepackte Code wie in der Gruppen-Beschreibung). Passt es nicht in einen Wert (`MAX_ZEICHEN`), wirft `VorlageZuGross` – nie still gekürzt.
+ * - **„Leitung bestätigt jede Anmeldung“ (H3)** steht ebenfalls an der Gruppe und liegt darum in `plaetze` (`anfragen`) – nur,
+ *   wenn es an ist.
  * - **Plätze (A5c):** Die Zahl der Plätze und die Warteliste stehen nicht in den Einstellungen, sondern an der
  *   ChurchTools-Gruppe – darum ein eigenes, freiwilliges Feld `plaetze` (`VorlagenPlaetze`) NEBEN den Einstellungen. Nicht
  *   dabei: der Anmeldezeitraum (hängt am Datum). Werte ohne das Feld und ungültige Angaben gelten als „keine Angabe“ (die
@@ -42,6 +44,7 @@ import {
 } from '../ct/modulDaten';
 import { WEG_ZUR_EINRICHTUNG } from './einstellungenKategorie';
 import { NACHWEIS_MODULRECHT } from './nachweise';
+import type { AnfrageRegel } from './anfragen';
 import { STANDARD_BEZAHLUNG } from './bezahlung';
 import {
   einstellungenEntpacken,
@@ -187,6 +190,8 @@ export function vorlagenBeschreibung(e: OeffentlicheEinstellungen, gruppe: strin
 export interface VorlagenPlaetze {
   max: number | null;
   warteliste: boolean;
+  /** Die Leitung bestätigt jede Anmeldung (H3) – fehlt, wenn nicht (auch in Vorlagen von vor H3). */
+  anfragen?: AnfrageRegel;
 }
 
 /** Eine gespeicherte Vorlage, gelesen. */
@@ -252,11 +257,18 @@ export class VorlageZuGross extends Error {
  */
 export function plaetzeAus(x: unknown): VorlagenPlaetze | null {
   if (typeof x !== 'object' || x === null) return null;
-  const { max, warteliste } = x as Record<string, unknown>;
+  const { max, warteliste, anfragen } = x as Record<string, unknown>;
   if (typeof warteliste !== 'boolean') return null;
-  if (max === null) return { max: null, warteliste };
-  if (typeof max === 'number' && Number.isInteger(max) && max >= 1) return { max, warteliste };
-  return null;
+  if (max !== null && !(typeof max === 'number' && Number.isInteger(max) && max >= 1)) return null;
+  const regel = anfragenAus(anfragen);
+  return { max, warteliste, ...(regel ? { anfragen: regel } : {}) };
+}
+
+/** Nur „an“ mit einer klaren Antwort auf „Hält eine Anfrage einen Platz frei?“ – sonst wie bisher ohne Bestätigen. */
+function anfragenAus(x: unknown): AnfrageRegel | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const { an, haelt } = x as Record<string, unknown>;
+  return an === true && typeof haelt === 'boolean' ? { an, haelt } : null;
 }
 
 /** **Der Wert für eine Vorlage** (JSON-Text). Wirft `VorlageZuGross`. */

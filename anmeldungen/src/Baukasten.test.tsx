@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import {
+  cleanup,
   act,
   createEvent,
   fireEvent,
@@ -88,6 +89,7 @@ function zeigen(e = einstellungen(), darf = true, anmeldungen: number | null = 0
       gemeinde="ECG Donrath"
       einstellungen={e}
       bildUrl={null}
+      anfragen={{ an: false, haelt: false }}
       darf={darf}
       anmeldungen={anmeldungen}
       heute="2026-10-13"
@@ -1216,6 +1218,7 @@ describe('Baukasten (A5): Design', () => {
         gemeinde="ECG Donrath"
         einstellungen={einstellungen()}
         bildUrl={null}
+        anfragen={{ an: false, haelt: false }}
         darf
         anmeldungen={0}
         heute="2026-10-13"
@@ -2986,5 +2989,34 @@ describe('Baukasten: Anrede / Geschlecht', () => {
         expect.objectContaining({ worte: 'geschlecht', frage: 'Junge oder Mädchen?' }),
       ]),
     );
+  });
+});
+
+describe('Leitung bestätigt jede Anmeldung (H3)', () => {
+  const baukasten = (an: boolean) =>
+    render(
+      <Baukasten
+        id={91}
+        name="Kindertag"
+        gemeinde="ECG Donrath"
+        einstellungen={einstellungen()}
+        bildUrl={null}
+        anfragen={{ an, haelt: true }}
+        darf
+        anmeldungen={0}
+        heute="2026-10-13"
+        onZurueck={() => {}}
+        onGespeichert={() => {}}
+      />,
+    );
+  it('die Vorschau zeigt „Anfrage abschicken“ – ohne bleibt der Knopf, wie er ist', () => {
+    baukasten(true);
+    fireEvent.click(screen.getByRole('button', { name: /Vorschau/ }));
+    expect(screen.getByRole('button', { name: 'Anfrage abschicken' })).toBeTruthy();
+    expect(screen.getByText('So geht es weiter')).toBeTruthy();
+    cleanup();
+    baukasten(false);
+    fireEvent.click(screen.getByRole('button', { name: /Vorschau/ }));
+    expect(screen.queryByRole('button', { name: 'Anfrage abschicken' })).toBeNull();
   });
 });

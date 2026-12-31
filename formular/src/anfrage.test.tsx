@@ -182,7 +182,7 @@ describe('Nach dem Absenden', () => {
     expect(await screen.findByText('Deine Anfrage ist angekommen')).toBeTruthy();
     expect(screen.getByText('angefragt')).toBeTruthy();
     expect(seite()).toMatch(
-      /Sobald sie bestätigt, kommt eine E-Mail an maria@beispiel\.test mit Betrag und Bankverbindung\. Erst dann ist dein Platz fest, und erst dann überweist du\./,
+      /Du bekommst jetzt eine E-Mail an maria@beispiel\.test, dass deine Anfrage da ist\. Die Leitung sieht sie sich an\. Sobald sie bestätigt, kommt eine zweite mit Betrag und Bankverbindung\. Erst dann ist dein Platz fest, und erst dann überweist du\./,
     );
     expect(seite()).not.toMatch(/angemeldet|Danke für die Anmeldung|Die Bestätigung kommt/);
     const geschickt = aufrufe.find((a) => a.pfad.endsWith('/signup'))!.body;
@@ -214,6 +214,8 @@ describe('Nach dem Absenden', () => {
     abschicken();
     expect(await screen.findByText('Fast geschafft!')).toBeTruthy();
     expect(seite()).toMatch(/erst dann geht deine Anfrage an die Leitung/);
+    // „Anfrage eingegangen“ kommt erst nach dem Link – jetzt wäre es die falsche Mail.
+    expect(seite()).not.toMatch(/Du bekommst jetzt/);
     expect(seite()).toMatch(/Erst dann ist dein Platz fest/);
     expect(seite()).not.toMatch(/gültig/);
   });

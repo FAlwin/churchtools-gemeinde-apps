@@ -94,6 +94,8 @@ describe('Fenster „Anmeldung“: Anmeldeschluss mit festem Zahlungsziel', () =
         zeitzone="Europe/Berlin"
         loeschDatum={null}
         bezahlung={bezahlung}
+        anfragen={{ an: false, haelt: false }}
+        entwurf={false}
         onClose={() => {}}
         onGespeichert={() => {}}
       />,

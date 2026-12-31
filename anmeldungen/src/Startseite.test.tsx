@@ -36,6 +36,7 @@ vi.mock('./einrichten', async (original) => ({
   loeschenEndgueltig: vi.fn(),
   einstellungenVon: vi.fn(),
   anmeldungenIn: vi.fn(),
+  anfrageRegelVon: vi.fn(async () => ({ an: false, haelt: false })),
 }));
 vi.mock('./archiv', () => ({ insArchiv: vi.fn() }));
 vi.mock('./ablaeufe', async (original) => ({

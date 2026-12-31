@@ -14,7 +14,7 @@ const ERGEBNIS_TEXT: Record<PersonErgebnis, string> = {
 /**
  * **Die Seite nach dem Abschicken** (#602): je Person, was herauskam. Alle angemeldet → „Danke“ wie bisher; sonst die
  * Liste. Bestätigt die Leitung jede Anmeldung (H3), steht hier nirgends „angemeldet“ oder „überweise“, sondern wie es
- * weitergeht. Dass jetzt schon eine Mail kommt, sagt die Seite nicht: Sie weiß nicht, ob es dafür einen Ablauf gibt.
+ * weitergeht. „Anfrage eingegangen“ kündigt die Seite an, weil der Schalter in der Erweiterung diese Mail immer zuerst anlegt.
  * Offen gebliebene schickt „Noch einmal“ erneut – nur sie, keine Doppelanmeldung.
  */
 export function Ergebnis({
@@ -84,8 +84,10 @@ export function Ergebnis({
       )}
       {(hat('angefragt') || (fertig.anfrage && hat('bestaetigen'))) && (
         <p>
-          <b>So geht es weiter:</b> Die Leitung sieht sich deine Anfrage an. Sobald sie bestätigt,
-          kommt eine E-Mail{fertig.mail ? ` an ${fertig.mail}` : ''}
+          <b>So geht es weiter:</b>{' '}
+          {hat('angefragt')
+            ? `Du bekommst jetzt eine E-Mail${fertig.mail ? ` an ${fertig.mail}` : ''}, dass deine Anfrage da ist. Die Leitung sieht sie sich an. Sobald sie bestätigt, kommt eine zweite`
+            : `Die Leitung sieht sich deine Anfrage an. Sobald sie bestätigt, kommt eine E-Mail${fertig.mail ? ` an ${fertig.mail}` : ''}`}
           {kostet ? ' mit Betrag und Bankverbindung' : ''}
           {p.length > 1 ? ' – für jede Person eine eigene' : ''}.{' '}
           <b>Erst dann ist {p.length > 1 ? 'der' : 'dein'} Platz fest</b>

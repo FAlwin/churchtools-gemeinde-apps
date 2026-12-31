@@ -543,6 +543,15 @@ describe('plaetze: Plätze und Warteliste der Quelle (A5c)', () => {
       });
   });
 
+  it('H3: „Leitung bestätigt jede Anmeldung“ kommt mit, wenn es an ist – aus oder unklar steht nichts da', () => {
+    const p = { max: 30, warteliste: true };
+    const mit = (anfragen: unknown) => lesen(wert({ ...p, anfragen })).plaetze;
+    expect(mit({ an: true, haelt: false })).toEqual({ ...p, anfragen: { an: true, haelt: false } });
+    expect(mit({ an: true, haelt: true })).toEqual({ ...p, anfragen: { an: true, haelt: true } });
+    for (const x of [{ an: false, haelt: true }, { an: true }, { haelt: true }, 'ja', null])
+      expect(mit(x), JSON.stringify(x)).toEqual(p);
+  });
+
   it('beim Speichern wird Ungültiges nicht geschrieben', () => {
     expect(JSON.parse(wert({ max: -1, warteliste: true }))).not.toHaveProperty('plaetze');
   });

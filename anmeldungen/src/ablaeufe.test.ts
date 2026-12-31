@@ -124,6 +124,8 @@ let offenBeimLoeschen: string[];
 let vorherAngemeldet: { person: string; status: 'active' | 'waiting' | 'requested' }[];
 /** Status der Gruppe: 1 freigegeben, 2 Entwurf (dort laufen Routinen nicht – echte Prüfung #866, 05.11.2026). */
 let gruppenStatus: number;
+/** H3: der Schalter in ChurchTools – `false`: Die Leitung bestätigt jede Anmeldung. */
+let autoAccept: boolean;
 /**
  * G3: E-Mail-Vorlagen der Gemeinde, wie am 30.12.2026 gemessen – Quelltext, `403` ohne das Recht, `502` als Aussetzer; was
  * hier fehlt, gibt es nicht (404, auch beim Schreiben einer Mail). Ohne `templateId` geschrieben, ist die Vorlage weg.
@@ -190,6 +192,7 @@ beforeEach(() => {
   offenBeimLoeschen = [];
   vorherAngemeldet = [];
   gruppenStatus = 1;
+  autoAccept = true;
   spalten = [];
   vorlagen = new Map();
   vorlageSchlucken = false;
@@ -220,6 +223,7 @@ beforeEach(() => {
           qrCodeCheckin: checkin,
           qrCodeCheckinAutomaticEmail: codeMail,
           signUpClosingDate: anmeldeschluss,
+          autoAccept,
         },
       };
     const g = /^\/groups\/(\d+)\/members\/routines$/.exec(pfad);
@@ -1399,13 +1403,13 @@ describe('Ältere Veranstaltungen (A9-5)', () => {
   });
 
   it('ablaeufeFehlen: ohne Routinen ja, eingerichtet nein, abgeschaltet (Archiv) wieder ja – wie die Karte „Mails“', async () => {
-    expect(await ablaeufeFehlen(165)).toBe(true);
+    expect(await ablaeufeFehlen(165, false)).toBe(true);
     await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
-    expect(await ablaeufeFehlen(165)).toBe(false);
+    expect(await ablaeufeFehlen(165, false)).toBe(false);
     const lesen = await ablaeufeLesen(165);
     expect(lesen.platz && lesen.warte).toBe(true);
     routine('waiting').isEnabled = false;
-    expect(await ablaeufeFehlen(165)).toBe(true);
+    expect(await ablaeufeFehlen(165, false)).toBe(true);
     expect((await ablaeufeLesen(165)).warte).toBe(false);
   });
 
@@ -1419,6 +1423,7 @@ describe('Ältere Veranstaltungen (A9-5)', () => {
     await ablaeufeNachholen(165);
     expect(routine('active').steps[0].actionData.senderId).toBe(9);
     ei.meineId.mockResolvedValue(3);
+    routinen.clear();
     await ablaeufeNachholen(165);
     expect(routine('active').steps[0].actionData.senderId).toBe(7);
   });
@@ -2004,6 +2009,34 @@ describe('Leitung bestätigt jede Anmeldung (H3)', () => {
     expect(routine('to_delete')).toMatchObject({ name: 'Anmeldungen: Absage', isEnabled: true });
     expect(schritte('to_delete')).toEqual([['remove-member']]);
     expect((await ablaeufeLesen(165)).anfrage).toBe(true);
+  });
+
+  it('der Schalter in ChurchTools ist an: Freigeben und „Jetzt einrichten“ legen beide an, der Abgleich nie', async () => {
+    autoAccept = false;
+    einst();
+    await ablaeufeEinrichten(165, 7, undefined, undefined, { ...optionen, anfrage: false });
+    einst({ kontakt: 'neu@x.de' });
+    await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+    expect(routine('requested')).toBeUndefined();
+    expect([await ablaeufeFehlen(165, true), await ablaeufeFehlen(165, false)]).toEqual([
+      true,
+      false,
+    ]);
+    await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
+    expect([!!routine('requested'), !!routine('to_delete')]).toEqual([true, true]);
+    expect(await ablaeufeFehlen(165, true)).toBe(false);
+    routine('requested')!.isEnabled = false;
+    expect(await ablaeufeFehlen(165, true)).toBe(true);
+  });
+
+  it('nachgeholt vor dem Einschalten: Der bisherige Absender bleibt', async () => {
+    ei.leitungsKandidaten.mockResolvedValue([{ personId: 9, name: 'Carl', leitung: true }]);
+    ei.meineId.mockResolvedValue(9);
+    await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
+    await ablaeufeNachholen(165, { anfrage: true });
+    expect(
+      ['active', 'waiting', 'requested'].map((x) => routine(x)?.steps[0].actionData.senderId),
+    ).toEqual([7, 7, 7]);
   });
 
   it('ohne Termin nur die Mail – ein Löschdatum gibt es dann nicht', async () => {

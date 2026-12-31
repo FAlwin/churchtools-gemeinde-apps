@@ -3,7 +3,7 @@
  * (H3, PR 4); geschrieben wird dort.
  */
 import {
-  ROUTINEN,
+  ALLE_ROUTINEN,
   schrittFolge,
   zweiteWannAus,
   type AblaufMail,
@@ -44,7 +44,7 @@ export interface ZuordnungRoh {
 
 /** Ist das eine Routine dieser Erweiterung? Eigene Routinen aus ChurchTools fasst sie nicht an. */
 export const istUnsere = (r: RoutineRoh | null | undefined) =>
-  !!r && ROUTINEN.some((x) => x.name === r.name);
+  !!r && ALLE_ROUTINEN.some((x) => x.name === r.name);
 
 /** Ein Schritt nach seiner Nummer. */
 export const schritt = (r: RoutineRoh | null | undefined, id: number | undefined) =>
@@ -125,3 +125,10 @@ export function unsereAn(
   const r = unsereFuer(zuordnungen, rolle, status);
   return r?.isEnabled === true ? r : null;
 }
+
+/** H3: Räumt der Ablauf „Absage“ auf? An, und sein einziger Schritt entfernt die Person. */
+export const absagePasst = (r: RoutineRoh | null): boolean =>
+  r?.isEnabled === true &&
+  r.steps?.length === 1 &&
+  r.steps[0].actionKey === 'remove-member' &&
+  r.steps[0].isEnabled !== false;

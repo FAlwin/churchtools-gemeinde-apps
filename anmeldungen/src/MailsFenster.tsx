@@ -6,6 +6,7 @@ import { Schalter } from '@ui/bedienung/Schalter';
 import { Segment } from '@ui/bedienung/Segment';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import {
+  OHNE_EIGENEN_TEXT,
   ablaufMails,
   eigenerTextAlsBeschreibung,
   eigenerTextFehler,
@@ -16,6 +17,7 @@ import {
   warteFehler,
   BESCHREIBUNG_MAX,
   type EigenerText,
+  type EigeneTexte,
   type MailArt,
 } from '@shared/anmeldung/ablaeufe';
 import { mailBausteinNamen } from '@shared/anmeldung/mailAntworten';
@@ -51,7 +53,7 @@ import bk from './Baukasten.module.scss';
  * Routinen von ChurchTools (der eigene Text in deren Beschreibung), danach nachgelesen. Die Vorschau rechnet ChurchTools
  * – mit dem Text, der gerade im Fenster steht, auch vor dem Speichern. Reiter „Erinnerung“ (A9-3b): die Tage stehen in
  * den Einstellungen der Veranstaltung (R1), ihr Text in der Beschreibung der Routine „Platz“ – mit der Bestätigung
- * zusammen höchstens 1.000 Zeichen (E4). F7a (Entwurf `f7-mails-v1`): In der Bestätigung setzen „Antwort einfügen“ die
+ * zusammen höchstens 1.000 Zeichen (E4). Reiter „Anfrage“ (H3): nur, wo die Leitung jede Anmeldung bestätigt. F7a (Entwurf `f7-mails-v1`): In der Bestätigung setzen „Antwort einfügen“ die
  * Antworten der Person ein, „Alle Angaben mitschicken“ hängt sie alle an (`mailAntworten.ts`).
  */
 export function MailsFenster({
@@ -73,7 +75,7 @@ export function MailsFenster({
   onGespeichert: (text: string) => void;
 }) {
   const [art, setArt] = useState<MailArt | 'zweite' | 'team'>('platz');
-  const [texte, setTexte] = useState<Record<MailArt, EigenerText>>(stand.eigen);
+  const [texte, setTexte] = useState<EigeneTexte>(stand.eigen);
   const [tage, setTage] = useState<(number | null)[]>(e.erinnerungTage ?? []);
   const [absender, setAbsender] = useState<number | null>(stand.absenderId);
   const [qr, setQr] = useState(stand.qr);
@@ -106,7 +108,7 @@ export function MailsFenster({
   const fehler = eigenerFehler ?? (leitungStand.art === 'fehler' ? leitungStand.fehler.text : null);
 
   // In den Reitern „Zweite Mail“ und „Team-Mail“ gibt es keinen eigenen Absatz – `t` ist dort nur ein Platzhalter.
-  const t = art === 'zweite' || art === 'team' ? texte.platz : texte[art];
+  const t = art === 'zweite' || art === 'team' ? texte.platz : (texte[art] ?? OHNE_EIGENEN_TEXT);
   const aendern = (teil: Partial<EigenerText>) => {
     if (art === 'zweite' || art === 'team') return;
     setTexte((alt) => ({ ...alt, [art]: { ...alt[art], ...teil } }));
@@ -126,6 +128,7 @@ export function MailsFenster({
     () =>
       eigenerTextFehler(texte.platz, texte.erinnerung, zweite) ??
       warteFehler(texte.warte, zweite, loeschDatum(e)) ??
+      (texte.anfrage ? eigenerTextFehler(texte.anfrage) : null) ??
       erinnerungTageFehler(tage),
     [texte, tage, zweite, e],
   );
@@ -135,7 +138,9 @@ export function MailsFenster({
   const belegt =
     (mitWarte
       ? warteBeschreibung(texte.warte, zweite)
-      : eigenerTextAlsBeschreibung(texte.platz, texte.erinnerung, zweite)
+      : art === 'anfrage'
+        ? eigenerTextAlsBeschreibung(t)
+        : eigenerTextAlsBeschreibung(texte.platz, texte.erinnerung, zweite)
     )?.length ?? 0;
   const tageGeaendert =
     JSON.stringify([...tage].sort()) !== JSON.stringify([...(e.erinnerungTage ?? [])].sort());
@@ -173,7 +178,7 @@ export function MailsFenster({
     try {
       const [{ platzhalter, spalten, ort }, person] = await Promise.all([
         mailPlatzhalterLaden(id),
-        vorschauPerson(id, art === 'warte' ? 'warte' : 'platz', absender),
+        vorschauPerson(id, art === 'warte' || art === 'anfrage' ? art : 'platz', absender),
       ]);
       const mails = ablaufMails(
         e,
@@ -260,6 +265,7 @@ export function MailsFenster({
         className={a.mailReiter}
         ariaLabel="Welche Mail"
         options={[
+          ...(stand.anfrage ? [{ value: 'anfrage' as const, label: 'Anfrage' }] : []),
           { value: 'platz', label: 'Bestätigung' },
           { value: 'warte', label: 'Warteliste' },
           { value: 'erinnerung', label: 'Erinnerung' },
@@ -273,14 +279,16 @@ export function MailsFenster({
       />
       <p className={a.leise}>
         {art === 'platz'
-          ? 'Kommt nach dem Anmelden und beim Nachrücken – an jede Person mit Platz.'
-          : art === 'warte'
-            ? `Kommt, wenn jemand auf die Warteliste kommt${e.begrenzung ? '' : ' – mit dem Platz auf der Warteliste'}.`
-            : art === 'zweite'
-              ? 'Eine weitere Mail mit eigenem Betreff und Text – gleich nach der Bestätigung, ein paar Tage später oder an einem bestimmten Tag.'
-              : art === 'team'
-                ? 'Sagt dem Team Bescheid, sobald sich jemand anmeldet – mit den Antworten. Das Formular schickt sie selbst.'
-                : 'Kommt vor dem Termin an jede Person mit Platz – nicht an Wartende. Mit Datum, Ort und Link.'}
+          ? `Kommt ${stand.anfrage ? 'beim Bestätigen' : 'nach dem Anmelden'} und beim Nachrücken – an jede Person mit Platz.`
+          : art === 'anfrage'
+            ? 'Kommt gleich nach dem Anmelden – an jede Person, die ihr noch bestätigen müsst.'
+            : art === 'warte'
+              ? `Kommt, wenn jemand auf die Warteliste kommt${e.begrenzung ? '' : ' – mit dem Platz auf der Warteliste'}.`
+              : art === 'zweite'
+                ? 'Eine weitere Mail mit eigenem Betreff und Text – gleich nach der Bestätigung, ein paar Tage später oder an einem bestimmten Tag.'
+                : art === 'team'
+                  ? 'Sagt dem Team Bescheid, sobald sich jemand anmeldet – mit den Antworten. Das Formular schickt sie selbst.'
+                  : 'Kommt vor dem Termin an jede Person mit Platz – nicht an Wartende. Mit Datum, Ort und Link.'}
       </p>
       {art === 'team' && (
         <TeamMailWahl
@@ -340,7 +348,9 @@ export function MailsFenster({
                   ? 'z. B. Bitte mitbringen: Schlafsack, Bibel, Taschenlampe.'
                   : art === 'warte'
                     ? 'z. B. Wir melden uns spätestens eine Woche vorher.'
-                    : 'z. B. Abfahrt 16 Uhr am Gemeindehaus.'
+                    : art === 'anfrage'
+                      ? 'z. B. Wir rufen euch in den nächsten Tagen an.'
+                      : 'z. B. Abfahrt 16 Uhr am Gemeindehaus.'
               }
               onChange={(ev) => aendern({ absatz: ev.target.value })}
             />
@@ -382,11 +392,11 @@ export function MailsFenster({
           </label>
           <p className={pruefung ? f.fehler : a.leise}>
             {pruefung ??
-              (art === 'warte'
-                ? zweite
-                  ? `${belegt} von ${BESCHREIBUNG_MAX} Zeichen belegt – Warteliste und zweite Mail zusammen.`
-                  : `${belegt} von ${BESCHREIBUNG_MAX} Zeichen für diese Mail belegt.`
-                : `${belegt} von ${BESCHREIBUNG_MAX} Zeichen belegt – Bestätigung und Erinnerung zusammen.`)}
+              (art === 'warte' && zweite
+                ? `${belegt} von ${BESCHREIBUNG_MAX} Zeichen belegt – Warteliste und zweite Mail zusammen.`
+                : art === 'warte' || art === 'anfrage'
+                  ? `${belegt} von ${BESCHREIBUNG_MAX} Zeichen für diese Mail belegt.`
+                  : `${belegt} von ${BESCHREIBUNG_MAX} Zeichen belegt – Bestätigung und Erinnerung zusammen.`)}
           </p>
         </>
       )}

@@ -54,8 +54,38 @@ export const ROUTINEN = [
 
 export type RoutinenArt = (typeof ROUTINEN)[number]['art'];
 
-/** Jede Mail mit eigenem Text: die beiden Routinen und die Erinnerung (A9-3b – sie steckt in der Routine „Platz“). */
-export type MailArt = RoutinenArt | 'erinnerung';
+/**
+ * **Zwei Abläufe mehr, wenn die Leitung jede Anmeldung bestätigt** (H3, gemessen 30.12.2026):
+ *
+ * - **Anfrage** (`requested`): sofort die Mail „Anfrage eingegangen“, dann warten bis zum Löschdatum und entfernen. Wird
+ *   jemand vorher bestätigt, wechselt ChurchTools zum Ablauf „Platz“ – das Entfernen hier ist damit weg.
+ * - **Absage** (`to_delete`): Wer dann über den Link absagt, bleibt in ChurchTools als „zum Löschen vorgemerkt“ stehen. Der
+ *   Ablauf entfernt die Person gleich, wie es ohne Bestätigen von selbst geschieht. Er schickt keine Mail.
+ */
+export const ANFRAGE_ROUTINE = {
+  art: 'anfrage',
+  status: 'requested',
+  name: 'Anmeldungen: Anfrage',
+} as const;
+export const ABSAGE_ROUTINE = {
+  art: 'absage',
+  status: 'to_delete',
+  name: 'Anmeldungen: Absage',
+} as const;
+
+/** Alles, was diese Erweiterung in ChurchTools an Abläufen anlegt. */
+export const ALLE_ROUTINEN = [...ROUTINEN, ANFRAGE_ROUTINE, ABSAGE_ROUTINE] as const;
+
+/**
+ * Jede Mail mit eigenem Text: die Routinen und die Erinnerung (A9-3b – sie steckt in der Routine „Platz“). Die Anfrage gibt
+ * es nur, wenn die Leitung bestätigt (H3).
+ */
+export type MailArt = RoutinenArt | 'erinnerung' | 'anfrage';
+
+/** Der eigene Text je Mail – die Anfrage nur, wo es ihren Ablauf gibt. */
+export type EigeneTexte = Record<RoutinenArt | 'erinnerung', EigenerText> & {
+  anfrage?: EigenerText;
+};
 
 export interface AblaufMail {
   betreff: string;
@@ -75,7 +105,11 @@ export function standardBetreff(art: MailArt | 'zweite', veranstaltung: string):
       ? `${veranstaltung}: Weitere Infos`
       : art === 'erinnerung'
         ? `Bald ist es so weit: ${veranstaltung}`
-        : `${veranstaltung}: ${art === 'platz' ? 'Anmeldung bestätigt' : 'Warteliste'}`;
+        : `${veranstaltung}: ${
+            { platz: 'Anmeldung bestätigt', warte: 'Warteliste', anfrage: 'Anfrage eingegangen' }[
+              art
+            ]
+          }`;
   return text.slice(0, BETREFF_MAX);
 }
 
@@ -141,7 +175,8 @@ export function fehltInChurchTools(unbekannt: readonly string[]): string {
 const wert = mailText;
 
 /**
- * **Die Mails einer Veranstaltung** – Bestätigung (Platz) und Warteliste, als HTML mit den Platzhaltern von ChurchTools.
+ * **Die Mails einer Veranstaltung** – Bestätigung (Platz), Warteliste und Anfrage (H3), als HTML mit den Platzhaltern von
+ * ChurchTools.
  * `ctPlatzhalter`: Bezeichnung → Platzhalter aus `/placeholders/group/{id}`. Fehlt dort ein Feld, steht es in
  * `unbekannt` – dann darf nichts geschrieben werden (die Mail zeigte sonst „[Betrag]“). `qr` (A9-2b): Check-in-Code in
  * der Bestätigung – maßgeblich ist `qrCodeCheckin` der Gruppe. `spalten` (F7a): Nummer → Name der Spalten der Gruppe –
@@ -156,6 +191,7 @@ export function ablaufMails(
   ctPlatzhalter: ReadonlyMap<string, string>,
   eigen: Readonly<Record<RoutinenArt, EigenerText>> & {
     readonly erinnerung?: EigenerText;
+    readonly anfrage?: EigenerText;
     readonly zweite?: ZweiteMail | null;
   } = {
     platz: OHNE_EIGENEN_TEXT,
@@ -167,6 +203,7 @@ export function ablaufMails(
 ): {
   platz: AblaufMail;
   warte: AblaufMail;
+  anfrage: AblaufMail;
   erinnerung: AblaufMail;
   zweite: AblaufMail | null;
   unbekannt: string[];
@@ -199,14 +236,14 @@ export function ablaufMails(
   // Das Ziel des Links kommt aus unseren Einstellungen, aus dem Feld (vom Gast geschrieben) nur der Schlüssel dahinter.
   const praefix =
     e.formularAdresse && ort ? abmeldePraefix(e.formularAdresse, ort.instanz, ort.gruppeId) : null;
-  const link = (was: string) =>
+  const link = (was: string, wovon = 'Anmeldung') =>
     praefix
       ? // Nur das Feld „Anmelde-Schlüssel“: Alte Anmeldungen (ganzer Link in „Link zur Anmeldung“) haben es leer – der
         // Absatz fällt dort weg, statt einen doppelten Link zu zeigen.
         wenn(
           feld('schluessel'),
           html(
-            `<p>Deine Anmeldung ansehen oder ${was}:<br><a href="§p§[${feld('schluessel')}]">§p§[${feld('schluessel')}]</a></p>`,
+            `<p>Deine ${wovon} ansehen oder ${was}:<br><a href="§p§[${feld('schluessel')}]">§p§[${feld('schluessel')}]</a></p>`,
             { p: praefix },
           ),
         )
@@ -319,6 +356,33 @@ export function ablaufMails(
       gruss(eigen.warte),
     ].join(''),
   };
+  // H3: Kein Betrag und keine Bankdaten – bezahlt wird erst nach der Bestätigung. Deren Betreff nennt sie nicht: Er kann ein
+  // eigener sein.
+  const an = eigen.anfrage ?? OHNE_EIGENEN_TEXT;
+  const anfrage: AblaufMail = {
+    betreff: betreff('anfrage'),
+    html: [
+      hallo,
+      html(
+        du
+          ? '<p>deine Anfrage zu „§v§“ (§termin§) ist angekommen. Die Leitung sieht sie sich an und meldet sich bei dir.'
+          : '<p>die Anfrage für [Vorname] zu „§v§“ (§termin§) ist angekommen. Die Leitung sieht sie sich an und meldet sich bei dir.',
+        v,
+      ) +
+        nr +
+        '</p>',
+      html(
+        `<p><b>Fest ist der Platz erst, wenn die Leitung zusagt.</b> Dann bekommst du noch eine Mail${
+          kannEtwasKosten(e.preis)
+            ? ` mit ${bank.length ? 'Betrag und Bankdaten' : 'dem Betrag'}. Bitte bezahle vorher nichts.`
+            : '.'
+        }</p>`,
+      ),
+      absatz(an),
+      link('zurückziehen', 'Anfrage'),
+      gruss(an),
+    ].join(''),
+  };
   // A9-3b: der Termin mit Datum, nicht „in 3 Tagen“ – wer sich spät anmeldet, bekommt sie sofort (R7, Alwin 04.11.2026).
   const er = eigen.erinnerung ?? OHNE_EIGENEN_TEXT;
   const erinnerung: AblaufMail = {
@@ -351,7 +415,7 @@ export function ablaufMails(
         })(),
       }
     : null;
-  return { platz, warte, erinnerung, zweite, unbekannt: [...unbekannt] };
+  return { platz, warte, anfrage, erinnerung, zweite, unbekannt: [...unbekannt] };
 }
 
 /**

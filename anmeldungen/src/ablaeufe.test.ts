@@ -121,7 +121,7 @@ let schlussSchlucken: boolean;
  */
 let offenBeimLoeschen: string[];
 /** A9-5: Wer schon vor den Routinen angemeldet war (ältere Veranstaltung) – je Person ihr Status in der Gruppe. */
-let vorherAngemeldet: { person: string; status: 'active' | 'waiting' }[];
+let vorherAngemeldet: { person: string; status: 'active' | 'waiting' | 'requested' }[];
 /** Status der Gruppe: 1 freigegeben, 2 Entwurf (dort laufen Routinen nicht – echte Prüfung #866, 05.11.2026). */
 let gruppenStatus: number;
 /**
@@ -1959,5 +1959,211 @@ describe('E-Mail-Vorlage der Gemeinde (G3)', () => {
     for (const s of eigene()) s.actionData.templateId = null;
     await einrichten();
     expect(new Set(eigene().map((s) => s.actionData.templateId))).toEqual(new Set([null]));
+  });
+});
+
+describe('Leitung bestätigt jede Anmeldung (H3)', () => {
+  const optionen = { heute: HEUTE, zeitzone: 'Europe/Berlin' };
+  const mitAnfrage = { ...optionen, anfrage: true };
+  const einst = (x: Partial<OeffentlicheEinstellungen> = {}) =>
+    ei.systemfelderNachziehen.mockResolvedValue({
+      ...neueEinstellungen('kinder'),
+      termin: { beginn: '2026-11-15T10:00', ende: '2026-11-15T18:00', ort: '', terminId: 1 },
+      loeschfristMonate: 3,
+      ...x,
+    });
+  const routine = (status: string) => [...routinen.values()].find((x) => x.status === status);
+  const schritte = (status: string) =>
+    routine(status)?.steps.map((s) => [s.actionKey, s.actionData.untilDate].filter(Boolean));
+  const WARTEN_UND_WEG = [['send-member-email'], ['special:wait', '2027-02-15'], ['remove-member']];
+  afterEach(() => expect(offenBeimLoeschen).toEqual([]));
+
+  it('legt nichts davon an, solange es niemand verlangt – auch nicht beim Öffnen', async () => {
+    einst();
+    await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
+    einst({ kontakt: 'neu@x.de' });
+    const stand = await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+    expect([...routinen.values()].map((r) => r.status)).toEqual(['waiting', 'active']);
+    expect('anfrage' in stand).toBe(false);
+    expect('anfrage' in stand.eigen).toBe(false);
+  });
+
+  it('Anfrage: Mail, warten bis zum Löschdatum, entfernen. Absage: gleich entfernen, ohne Mail', async () => {
+    einst();
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    expect(routine('requested')).toMatchObject({
+      name: 'Anmeldungen: Anfrage',
+      isEnabled: true,
+      rolle: 32,
+    });
+    expect(schritte('requested')).toEqual(WARTEN_UND_WEG);
+    expect(routine('requested')!.steps[0].actionData).toMatchObject({
+      subject: 'Kinderfreizeit: Anfrage eingegangen',
+      senderId: 7,
+    });
+    expect(routine('to_delete')).toMatchObject({ name: 'Anmeldungen: Absage', isEnabled: true });
+    expect(schritte('to_delete')).toEqual([['remove-member']]);
+    expect((await ablaeufeLesen(165)).anfrage).toBe(true);
+  });
+
+  it('ohne Termin nur die Mail – ein Löschdatum gibt es dann nicht', async () => {
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    expect(schritte('requested')).toEqual([['send-member-email']]);
+  });
+
+  it('Platz und Warteliste bleiben dabei, wie sie sind', async () => {
+    einst();
+    await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
+    const vorher = structuredClone([routine('active'), routine('waiting')]);
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    expect([routine('active'), routine('waiting')]).toEqual(vorher);
+  });
+
+  it('wer schon angefragt hat, kommt ohne Mail ins Warten – sonst bliebe die Anfrage nach dem Löschdatum stehen', async () => {
+    vorherAngemeldet = [{ person: 'Ada', status: 'requested' }];
+    einst();
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    expect(laeufe.map((l) => [l.person, l.status])).toEqual([['Ada', 'waiting']]);
+    expect(mailsAnLaeufe).toEqual([]);
+    expect(routine('requested')!.steps[0].isEnabled).toBe(true);
+  });
+
+  it('Löschdatum heute oder früher: erst fragen – ChurchTools entfernte sonst alle Anfragen sofort', async () => {
+    einst();
+    await ablaeufeEinrichten(165, 7, undefined, undefined, optionen);
+    // Platz und Warteliste stehen schon auf dem erreichten Datum, nur „Anfrage“ käme neu dazu.
+    for (const r of routinen.values()) r.steps[1].actionData.untilDate = '2026-10-15';
+    einst({
+      termin: { beginn: '2026-07-15T10:00', ende: '2026-07-15T18:00', ort: '', terminId: 1 },
+    });
+    ei.anmeldungenIn.mockResolvedValue(2);
+    await expect(
+      ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage),
+    ).rejects.toMatchObject({ datum: '2026-10-15', anzahl: 2 });
+    expect(routine('requested')).toBeUndefined();
+  });
+
+  it('eigener Text: gespeichert, in der Mail, und bleibt beim nächsten Schreiben ohne Text', async () => {
+    const anfrage = { betreff: 'Eure Anfrage', absatz: 'Wir rufen euch an.', gruss: '' };
+    await ablaeufeEinrichten(165, 7, { anfrage }, undefined, mitAnfrage);
+    expect((await ablaeufeLesen(165)).eigen.anfrage).toEqual(anfrage);
+    aufrufe = [];
+    await ablaeufeEinrichten(165, 9, undefined, undefined, optionen);
+    // „Absage“ steht schon richtig da – sie wird nicht noch einmal geschrieben.
+    expect(aufrufe).not.toContain(`PATCH /routines/${routine('to_delete')!.id}`);
+    const mail = routine('requested')!.steps[0].actionData;
+    expect([mail.subject, mail.senderId]).toEqual(['Eure Anfrage', 9]);
+    expect(String(mail.body)).toContain('Wir rufen euch an.');
+    expect((await ablaeufeLesen(165)).eigen.anfrage).toEqual(anfrage);
+    aufrufe = [];
+    const lang = { betreff: '', absatz: 'x'.repeat(1001), gruss: '' };
+    await expect(ablaeufeEinrichten(165, 7, { anfrage: lang })).rejects.toMatchObject({
+      status: 422,
+    });
+    expect(aufrufe).toEqual([]);
+  });
+
+  it('Kopie: auch der Text der Anfrage-Mail kommt mit', async () => {
+    const anfrage = { betreff: '', absatz: 'Wir rufen euch an.', gruss: '' };
+    await ablaeufeEinrichten(165, 7, { anfrage }, undefined, mitAnfrage);
+    // Die Abläufe gehören ab jetzt zur früheren Veranstaltung 99.
+    for (const r of routinen.values()) r.gruppe = 99;
+    einst({ kopieVon: 99 });
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    expect((await ablaeufeLesen(165)).eigen.anfrage).toEqual(anfrage);
+  });
+
+  describe('Beim Öffnen', () => {
+    beforeEach(async () => {
+      einst();
+      await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+      aufrufe = [];
+    });
+
+    it('passt alles: nichts geschrieben', async () => {
+      expect((await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone)).anfrage).toBe(true);
+      expect(aufrufe).toEqual([]);
+    });
+
+    it('nur der Text der Anfrage weicht ab: neu geschrieben', async () => {
+      routine('requested')!.steps[0].actionData.body = '<p>alt</p>';
+      await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+      expect(String(routine('requested')!.steps[0].actionData.body)).toContain('ist angekommen');
+    });
+
+    it('nur ihr Löschdatum weicht ab: zieht nach', async () => {
+      routine('requested')!.steps[1].actionData.untilDate = '2027-01-01';
+      await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+      expect(schritte('requested')).toEqual(WARTEN_UND_WEG);
+    });
+
+    it('der Ablauf „Absage“ fehlt oder ist aus: kommt wieder', async () => {
+      routinen.delete(routine('to_delete')!.id);
+      await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+      expect(schritte('to_delete')).toEqual([['remove-member']]);
+      routine('to_delete')!.isEnabled = false;
+      await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+      expect(routine('to_delete')!.isEnabled).toBe(true);
+      expect(routinen.size).toBe(4);
+    });
+
+    it('„Anfrage“ in ChurchTools ausgeschaltet: bleibt aus, auch wenn sonst neu geschrieben wird', async () => {
+      routine('requested')!.isEnabled = false;
+      einst({ kontakt: 'neu@x.de' });
+      expect('anfrage' in (await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone))).toBe(false);
+      expect(String(routine('active')!.steps[0].actionData.body)).toContain('neu@x.de');
+      expect(routine('requested')!.isEnabled).toBe(false);
+    });
+
+    it('aus dem Archiv zurück: alle vier gehen wieder an', async () => {
+      for (const r of routinen.values()) r.isEnabled = false;
+      await ablaeufeWiederAn(165);
+      expect([...routinen.values()].map((r) => r.isEnabled)).toEqual([true, true, true, true]);
+    });
+  });
+
+  it('ein eigener Ablauf der Gemeinde für „zum Löschen vorgemerkt“ bleibt stehen, mit Meldung', async () => {
+    routinen.set(5, {
+      id: 5,
+      name: 'Von Hand',
+      isEnabled: true,
+      steps: [],
+      rolle: 32,
+      status: 'to_delete',
+    });
+    await expect(
+      ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage),
+    ).rejects.toMatchObject({ status: 409 });
+    expect(aufrufe).not.toContain('PATCH /routines/5');
+  });
+
+  it('ChurchTools übernimmt den Ablauf „Absage“ nicht → Fehler statt „gespeichert“', async () => {
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    routine('to_delete')!.steps = [];
+    const echt = ct.ctAnfrage.getMockImplementation()!;
+    ct.ctAnfrage.mockImplementation(async (pfad, init) =>
+      pfad === `/routines/${routine('to_delete')!.id}` ? null : echt(pfad, init),
+    );
+    await expect(
+      ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage),
+    ).rejects.toBeInstanceOf(NichtUebernommen);
+  });
+
+  it('die E-Mail-Vorlage hängt auch an dieser Mail', async () => {
+    vorlagen.set(9029, '<p>{{body}}</p>');
+    einst({ mailVorlage: 9029 });
+    await ablaeufeEinrichten(165, 7, undefined, undefined, mitAnfrage);
+    expect(routine('requested')!.steps[0].actionData.templateId).toBe(9029);
+    routine('requested')!.steps[0].actionData.templateId = null;
+    await ablaeufeAbgleichen(165, HEUTE, optionen.zeitzone);
+    expect(routine('requested')!.steps[0].actionData.templateId).toBe(9029);
+  });
+
+  it('Vorschau mit einer Person, die angefragt hat', async () => {
+    ct.ctAlleSeiten.mockResolvedValue([
+      { personId: 41, groupTypeRoleId: 32, groupMemberStatus: 'active' },
+      { personId: 42, groupTypeRoleId: 32, groupMemberStatus: 'requested' },
+    ]);
+    expect(await vorschauPerson(165, 'anfrage', 7)).toEqual({ personId: 42, echt: true });
   });
 });

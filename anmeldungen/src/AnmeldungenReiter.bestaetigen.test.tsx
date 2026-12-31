@@ -40,6 +40,7 @@ type Fall = Partial<{
   darf: boolean;
   bearbeiten: boolean;
   mails: boolean;
+  anfrageMail: boolean;
 }>;
 function oeffne(roh: MitgliedRoh[], fall: Fall = {}) {
   cleanup();
@@ -60,6 +61,7 @@ function oeffne(roh: MitgliedRoh[], fall: Fall = {}) {
       bearbeiten={fall.bearbeiten ?? true}
       zahlarten={['Bar']}
       mitBestaetigung={fall.mails ?? true}
+      anfrageMail={fall.anfrageMail}
       onNeuLaden={vi.fn()}
       onGespeichert={vi.fn()}
       startOffen="AAAAAA"
@@ -268,6 +270,22 @@ describe('Ablehnen', () => {
     expect(da('Rückgängig')).toBe(1);
     klick('Mail schreiben');
     expect(text()).toMatch(/Leider können wir Lotte diesmal keinen Platz geben/);
+  });
+
+  it('„Rückgängig“ schickt die Mail „Anfrage eingegangen“ noch einmal – der Hinweis steht davor und geht danach', async () => {
+    oeffne(angefragt(), { anfrageMail: true });
+    klick('Alle ablehnen');
+    klick('Ja, ablehnen');
+    await waitFor(() =>
+      expect(text()).toMatch(/stellt die Anfragen wieder her.*„Anfrage eingegangen“ noch einmal/),
+    );
+    klick('Rückgängig');
+    await waitFor(() => expect(text()).not.toContain('noch einmal'));
+    oeffne(angefragt());
+    klick('Alle ablehnen');
+    klick('Ja, ablehnen');
+    await waitFor(() => expect(text()).toContain('sind abgelehnt.'));
+    expect(text()).not.toContain('Anfrage eingegangen');
   });
 
   it('schon bezahlt: nennt, was zurückgeht – bei einer nur ihren Teil, bei allen alles', () => {

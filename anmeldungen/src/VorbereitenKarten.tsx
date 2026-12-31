@@ -142,10 +142,16 @@ export function MailsKarte({
       </Karte>
     );
   const fehlt = <span className={v.fehlt}>nicht eingerichtet</span>;
-  const eigen = (['platz', 'warte', 'erinnerung'] as const).filter(
-    (x) => stand.eigen[x].betreff || stand.eigen[x].absatz || stand.eigen[x].gruss,
-  );
-  const EIGEN_NAME = { platz: 'Bestätigung', warte: 'Warteliste', erinnerung: 'Erinnerung' };
+  const eigen = (['anfrage', 'platz', 'warte', 'erinnerung'] as const).filter((x) => {
+    const t = stand.eigen[x];
+    return t && (t.betreff || t.absatz || t.gruss);
+  });
+  const EIGEN_NAME = {
+    anfrage: 'Anfrage',
+    platz: 'Bestätigung',
+    warte: 'Warteliste',
+    erinnerung: 'Erinnerung',
+  };
   // F7a: „Alle Angaben mitschicken“ steht mit in der Zeile der Bestätigung.
   const mitWas = [kostet && 'Betrag, Bankdaten', stand.eigen.platz.alle && 'allen Angaben']
     .filter(Boolean)
@@ -156,7 +162,9 @@ export function MailsKarte({
       onBearbeiten={einrichten ? onEinrichten : onBearbeiten}
       knopf={einrichten ? 'Jetzt einrichten' : 'Bearbeiten'}
     >
-      <Zeile titel="Nach dem Anmelden">
+      {/* H3: Bestätigt die Leitung jede Anmeldung, kommt die Bestätigung erst danach. */}
+      {stand.anfrage && <Zeile titel="Nach dem Anmelden">✓ „Anfrage eingegangen“ mit Link</Zeile>}
+      <Zeile titel={stand.anfrage ? 'Nach dem Bestätigen' : 'Nach dem Anmelden'}>
         {stand.platz ? `✓ Bestätigung${mitWas ? ` mit ${mitWas}` : ''} und Link` : fehlt}
         {ohneRecht}
       </Zeile>

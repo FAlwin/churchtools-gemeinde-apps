@@ -48,6 +48,7 @@ export function useAnfrage({
   darf,
   veranstaltung,
   mitBestaetigung,
+  anfrageMail,
   modus,
   setModus,
   zurAnmeldung,
@@ -62,6 +63,8 @@ export function useAnfrage({
   darf: boolean;
   veranstaltung: string;
   mitBestaetigung: boolean;
+  /** ChurchTools schickt „Anfrage eingegangen“ – nach „Rückgängig“ noch einmal. */
+  anfrageMail: boolean;
   modus: AnfrageModus | null;
   setModus: (m: AnfrageModus | null) => void;
   zurAnmeldung: () => void;
@@ -145,10 +148,11 @@ export function useAnfrage({
       () => {
         setModus(null);
         const fertig = r!;
-        const { text, hinweis } = abgelehntText(fertig, plan.personen, kostet);
+        const { text, hinweis } = abgelehntText(fertig, plan.personen, kostet, anfrageMail);
         onGemeldet({
           aenderung: { text, rueckgaengig: () => fertig.zurueck() },
-          ...(hinweis ? { hinweis } : {}),
+          // Nach „Rückgängig“ ist alles wie vorher – dann stimmt auch der Hinweis nicht mehr.
+          ...(hinweis ? { hinweis, hinweisBisRueckgaengig: true } : {}),
           mail: abgelehntMail(e, {
             veranstaltung,
             x,

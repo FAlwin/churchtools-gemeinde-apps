@@ -60,7 +60,7 @@ function mailsSumme(s: VorbereitenStand): string {
   if (s.ablauf === 'fehler') return 'Ließ sich gerade nicht lesen';
   const mails =
     s.ablauf.platz && s.ablauf.warte
-      ? 'Bestätigung und Warteliste'
+      ? `${s.ablauf.anfrage ? 'Anfrage, ' : ''}Bestätigung und Warteliste`
       : 'Mails noch nicht eingerichtet';
   if (!s.e.termin) return `${mails} · kein Termin, nichts wird gelöscht`;
   return s.ablauf.loeschDatum

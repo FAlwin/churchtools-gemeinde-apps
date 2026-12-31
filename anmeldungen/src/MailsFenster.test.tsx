@@ -637,3 +637,46 @@ describe('Gestaltung (G3)', () => {
     expect(screen.queryByRole('combobox', { name: 'Gestaltung' })).toBeNull();
   });
 });
+
+describe('Anfrage (H3)', () => {
+  const MIT: AB.AblaufStand = {
+    ...STAND,
+    anfrage: true,
+    eigen: { ...STAND.eigen, anfrage: { betreff: '', absatz: 'Wir rufen an.', gruss: '' } },
+  };
+  const knopf = (name: string) => screen.getByRole('button', { name });
+
+  it('den Reiter gibt es nur mit dem Ablauf', () => {
+    zeigen();
+    expect(screen.queryByRole('button', { name: 'Anfrage' })).toBeNull();
+    expect(screen.getByText(/Kommt nach dem Anmelden und beim Nachrücken/)).toBeTruthy();
+  });
+
+  it('zeigt ihren Text, zählt ihre Zeichen allein und speichert ihn mit', async () => {
+    zeigen(MIT);
+    expect(screen.getByText(/Kommt beim Bestätigen und beim Nachrücken/)).toBeTruthy();
+    fireEvent.click(knopf('Anfrage'));
+    expect(feld('Betreff').getAttribute('placeholder')).toBe('Kinderfreizeit: Anfrage eingegangen');
+    expect(feld('Eigener Absatz (freiwillig)').value).toBe('Wir rufen an.');
+    expect(screen.getByText(/^\d+ von 1000 Zeichen für diese Mail belegt/)).toBeTruthy();
+    const text = (x: string) =>
+      fireEvent.change(feld('Eigener Absatz (freiwillig)'), { target: { value: x } });
+    text('x'.repeat(1001));
+    expect(screen.getByText(/zu lang/)).toBeTruthy();
+    expect((knopf('Speichern') as HTMLButtonElement).disabled).toBe(true);
+    text('Bis bald.');
+    await waitFor(() => expect((knopf('Speichern') as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(knopf('Speichern'));
+    await waitFor(() => expect(gespeichert).toHaveBeenCalled());
+    expect(ab.ablaeufeEinrichten.mock.calls[0][2]?.anfrage?.absatz).toBe('Bis bald.');
+  });
+
+  it('Vorschau: ihr Text, mit einer Person, die angefragt hat', async () => {
+    zeigen(MIT);
+    fireEvent.click(knopf('Anfrage'));
+    fireEvent.click(knopf('Vorschau'));
+    await waitFor(() => expect(ru.vorschauLaden).toHaveBeenCalled());
+    expect(ab.vorschauPerson).toHaveBeenCalledWith(165, 'anfrage', 7);
+    expect(ru.vorschauLaden.mock.calls[0][2]).toBe('Kinderfreizeit: Anfrage eingegangen');
+  });
+});

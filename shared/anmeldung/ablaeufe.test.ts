@@ -569,3 +569,46 @@ describe('archivStand (A9-4, D1/D2)', () => {
     expect(archivStand(null, '2027-02-20', '2026-11-04').art).toBe('gesperrt');
   });
 });
+
+describe('ablaufMails – Anfrage eingegangen (H3)', () => {
+  const kostenlos = () => ({ ...neueEinstellungen('kinder'), formularAdresse: ADRESSE });
+  const anfrage = (e = mitKonto(), absatz = '') =>
+    ablaufMails(e, 'Kinderfreizeit', CT, {
+      platz: OHNE_EIGENEN_TEXT,
+      warte: OHNE_EIGENEN_TEXT,
+      anfrage: { betreff: '', absatz, gruss: '' },
+    }).anfrage;
+
+  it('Anmelde-Nr. und Link zum Zurückziehen, noch keine Zusage', () => {
+    const m = anfrage();
+    expect(m.betreff).toBe('Kinderfreizeit: Anfrage eingegangen');
+    expect(m.html).toContain(`Anmelde-Nr.: ${platz('Anmelde-Nr.')}`);
+    expect(m.html).toMatch(/Deine Anfrage ansehen oder zurückziehen:.*\/165\/abmelden\//);
+    expect(m.html).toContain('Fest ist der Platz erst, wenn die Leitung zusagt.');
+    expect(m.html).not.toMatch(/bestätigt|ist dabei|absagen|\[[^\]]+\]/);
+  });
+
+  it('kein Aufruf zum Bezahlen: weder Betrag noch IBAN, nur dass beides später kommt', () => {
+    const m = anfrage();
+    expect(m.html).toContain('eine Mail mit Betrag und Bankdaten. Bitte bezahle vorher nichts.');
+    expect(m.html).not.toContain(bedingung('Betrag'));
+    expect(m.html).not.toContain('DE89');
+    const ohneKonto = mitKonto();
+    ohneKonto.bezahlung = { ...ohneKonto.bezahlung, iban: '', kontoinhaber: '', zweck: '' };
+    expect(bankZeilen(ohneKonto.bezahlung, 'x')).toEqual([]);
+    expect(anfrage(ohneKonto).html).toContain('eine Mail mit dem Betrag. Bitte bezahle');
+    expect(anfrage(kostenlos()).html).toContain('Dann bekommst du noch eine Mail.</p>');
+  });
+
+  it('Familie nennt die Person, Einzelpersonen werden angesprochen', () => {
+    expect(anfrage().html).toMatch(/die Anfrage für \{\{+[^}]+\}+ zu „Kinderfreizeit“/);
+    expect(anfrage({ ...kostenlos(), wer: 'einzeln' }).html).toContain(
+      'deine Anfrage zu „Kinderfreizeit“',
+    );
+  });
+
+  it('eigener Absatz; ohne Angabe wie bisher', () => {
+    expect(anfrage(mitKonto(), 'Wir rufen an.').html).toContain('<p>Wir rufen an.</p>');
+    expect(ablaufMails(mitKonto(), 'Kinderfreizeit', CT).anfrage).toEqual(anfrage());
+  });
+});

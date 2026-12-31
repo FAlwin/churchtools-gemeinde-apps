@@ -148,6 +148,13 @@ describe('Schritte von „Vorbereiten“ (A4): erledigt', () => {
     expect(zeile(null)).toBe('Wird geprüft …');
   });
 
+  it('4 Mails: nennt „Anfrage“ nur, wenn die Leitung jede Anmeldung bestätigt (H3)', () => {
+    const zeile = (x: Partial<AblaufStand>) =>
+      vorbereitenSchritte(stand({ entwurf: false, ablauf: ablauf(x) }))[3].summe;
+    expect(zeile({})).toMatch(/^Bestätigung und Warteliste ·/);
+    expect(zeile({ anfrage: true })).toMatch(/^Anfrage, Bestätigung und Warteliste ·/);
+  });
+
   it('ersterOffener: der erste nicht erledigte; sind alle erledigt, der letzte', () => {
     expect(ersterOffener(vorbereitenSchritte(stand({ e: kostenlos({ termin: null }) })))).toBe(
       'wann',

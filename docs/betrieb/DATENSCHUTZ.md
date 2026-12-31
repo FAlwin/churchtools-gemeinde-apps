@@ -138,7 +138,8 @@ Aufteilung in `client/src/services/churchtoolsApi.ts:96-122`).
 
 - Frist je Veranstaltung: Standard 3 Monate nach dem Ende, wählbar 1–36 Monate (`shared/anmeldung/termin.ts:145-155`).
   Eine ChurchTools-Routine wartet bis zu diesem Tag und entfernt dann die Mitgliedschaften (`remove-member`,
-  `shared/anmeldung/ablaeufe.ts:736-745`).
+  `routinenSchritte` in `shared/anmeldung/ablaeufe.ts`). Bestätigt die Leitung jede Anmeldung (H3, im Bau), gilt das auch für
+  offene Anfragen; wer über den Link absagt, wird gleich entfernt.
 - Gelöscht werden damit die Mitgliedschaften samt Gruppenfeldern. **Die Person bleibt in ChurchTools.** Ohne Termin
   wird nicht gelöscht.
 - Archivieren geht erst nach dem Löschen. Endgültig löschen entfernt die Gruppe samt dem Verlauf der Gruppe.

@@ -57,7 +57,7 @@ import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
 import { RechteHinweis } from './ReiterHinweise';
-import { useBestaetigung } from './useBestaetigung';
+import { anfrageMailAn, useBestaetigung } from './useBestaetigung';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
 import { alsVorlageSpeichern } from './vorlagenAblage';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -655,6 +655,7 @@ export function VeranstaltungSeite({
             // „Rückgängig“ steht im Fenster, nicht in der Leiste unten (Alwin, 19.10.2026).
             onGespeichert={laden}
             mitBestaetigung={mitBestaetigung}
+            anfrageMail={anfrageMailAn(ablauf, mitBestaetigung)}
           />
           {!pruefOben && pruefKarte}
         </>

@@ -79,15 +79,20 @@ export function abgelehntText(
   r: Abgelehnt,
   alle: readonly { name: string }[],
   kostet: boolean,
+  anfrageMail = false,
 ): { text: string; hinweis: string | null } {
   const fertig = r.fertig.map((p) => p.name);
   const text = `${aufzaehlung(fertig)} ${verb(fertig.length, 'ist', 'sind')} abgelehnt.`;
-  if (!r.abbruch) return { text, hinweis: null };
+  // H3, gemessen 30.12.2026: „Rückgängig“ stellt die Anfrage wieder her – für ChurchTools ist sie neu, die Mail geht noch einmal.
+  const nochmal = anfrageMail
+    ? `„Rückgängig“ stellt die ${verb(fertig.length, 'Anfrage', 'Anfragen')} wieder her – ChurchTools schickt dabei die Mail „Anfrage eingegangen“ noch einmal.`
+    : null;
+  if (!r.abbruch) return { text, hinweis: nochmal };
   const offen = alle.slice(fertig.length).map((p) => p.name);
   return {
     text: `${text} ${aufzaehlung(offen)} ${verb(offen.length, 'ist', 'sind')} noch angefragt.`,
     hinweis: `Danach ging es nicht weiter: ${fehlerMeldung(r.abbruch.fehler).text}${
       kostet ? ' Der Betrag ist noch nicht angepasst – bitte prüfen.' : ''
-    }`,
+    }${nochmal ? ` ${nochmal}` : ''}`,
   };
 }

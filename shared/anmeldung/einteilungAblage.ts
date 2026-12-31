@@ -177,7 +177,7 @@ export function wertAus(
 }
 
 export const EINTEILUNG_NICHT_EINGERICHTET = `Die Einteilung speichern geht für dich noch nicht: In ChurchTools fehlt die Ablage dafür oder dein Recht daran. ${WEG_ZUR_EINRICHTUNG}`;
-const UNLESBAR =
+export const UNLESBAR =
   'Die gespeicherte Einteilung lässt sich nicht lesen und wurde nicht überschrieben. Bitte neu laden.';
 
 export function einteilungArt(gruppe: number): Dokumentart {

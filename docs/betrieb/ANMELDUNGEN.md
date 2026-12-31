@@ -911,6 +911,37 @@ gleich die Rechte an den drei Ablagen (Tabelle oben).
   schadet nicht: Die Erweiterung stellt die Einstellungen aus ihrer Sicherung wieder her (in den
   Beschreibungen der Felder „Betrag“, „Bezahlt“ …) und behält den neuen Text.
 
+## Einteilung in Gruppen
+
+Für Freizeiten, Lager und Schulungen: Ihr teilt die Angemeldeten in Gruppen ein, zum Beispiel in Kleingruppen, Zimmer oder Teams.
+
+**Anfangen** (Leitung): **Anmeldungen → ⋯ → „Einteilen …“**.
+
+- **Neu anfangen:** der Einteilung einen Namen geben („Kleingruppe“), danach mit **„+ Gruppe“** die Gruppen anlegen, je mit Name und Farbe.
+- **Feld übernehmen:** Habt ihr in ChurchTools schon ein Feld dafür, übernehmt ihr es samt Gruppen und Zuordnungen. Aus einem
+  Textfeld entsteht dabei eine neue Auswahl. Das alte Feld bleibt, wie es ist.
+
+Danach gibt es neben „Anmeldungen“ den Bereich **„Einteilung“**.
+
+**Einteilen:** links eine oder mehrere Personen antippen, dann die Gruppe. Ohne Auswahl öffnet ein Tipp auf die Gruppe, wer
+darin ist; von dort nehmt ihr jemanden heraus oder setzt ihn um. „3 von 7“ heißt: 3 sind darin, bei gleich großen Gruppen wären es
+höchstens 7. Mehr geht auch, die Zahl fällt dann auf. Die Leitung zählt nicht mit und steht unter der eigenen Überschrift.
+
+**Gespeichert wird erst mit „Speichern“.** Bis dahin geht alles mit „Rückgängig“ oder „Verwerfen“ zurück. Wer die Seite verlässt, wird gefragt.
+Hat inzwischen jemand anderes dieselbe Person woanders eingeteilt, fragt die App, was gelten soll.
+
+**Wer darf was?**
+
+| Aufgabe                                         | Wer                                                                                    |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Personen einteilen                              | Team mit „Gruppenmitgliedsfelder bearbeiten“, wie bei den Anmeldungen                  |
+| Einteilung anfangen, Gruppen anlegen und ändern | Leitung – dafür braucht es „Gruppenmitgliedsfelder verwalten“ (Schritt 3, Organisator) |
+
+**Keine heiklen Gruppennamen:** Bei einer öffentlichen Veranstaltung lassen sich die Namen der Gruppen von außen abrufen, auch ohne
+Zugang zu ChurchTools. Wer in welcher Gruppe ist, sieht man dort nicht. Also lieber „Adler“ als „Schwierige Kinder“.
+
+Die Einteilung steht in ChurchTools als Feld bei jeder Person der Veranstaltung. Löscht ihr dort das Feld, ist auch die Einteilung weg.
+
 ## Umbenennen, verschieben, löschen
 
 - **„Verwalten“** im **⋯**-Menü oben rechts auf der Seite einer Veranstaltung: umbenennen, Freigabe zurücknehmen, in ein
@@ -1128,6 +1159,7 @@ Friesen.
   dieselben wie beim Dienstplaner.
 - Ansehen ohne ChurchTools: `npm run dev -w anmeldungen`, dann
   `http://localhost:5176/ccm/anmeldungen/?demo` (`?demo=leer`, `?demo=fehler` für die Sonderfälle).
+  Einteilung: `?demo=einteilung#/v/7700/einteilung` (`einteilung-neu`, `einteilung-stoss`, `einteilung-nur`).
   Die Seite „Anmelden“: `npm run dev -w anmelden`, dann `http://localhost:5195/ccm/anmelden/?demo` – mit erfundenen Fragen und
   Preisen, abgeschickt wird ohne Netz.
 - Release: Tag `anmeldung-vX.Y.Z` (Workflow `anmeldungen-release.yml`, **nie „latest"** – sonst sähen

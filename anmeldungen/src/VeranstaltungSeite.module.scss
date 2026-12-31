@@ -311,6 +311,15 @@
   }
 }
 
+// Im Fluss oben auf der Seite (Einteilung, H4).
+.leisteOben {
+  position: static;
+  transform: none;
+  width: auto;
+  margin-bottom: 14px;
+  box-shadow: none;
+}
+
 .leisteZu {
   flex: none;
   width: 30px;

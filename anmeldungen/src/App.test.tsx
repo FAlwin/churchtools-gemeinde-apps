@@ -14,22 +14,36 @@ import { anlegenMoeglich, istGruppenAdmin } from './einrichten';
 import { gemeindeEinstellungen } from './gemeinde';
 import { nachweisEinstieg } from './nachweisArten';
 import { ladeLage } from './einrichtungDaten';
+import type { Verlassen } from './EinteilungReiter';
 
 vi.mock('./start', () => ({ ladeStart: vi.fn() }));
 // Die Veranstaltungsseite als Attrappe: Ein Knopf meldet „archiviert“ – wie „Verwalten → Löschen“.
 const zurueckholen = vi.fn().mockResolvedValue(undefined);
 vi.mock('./VeranstaltungSeite', () => ({
   VeranstaltungSeite: ({
+    reiter,
     onGeaendert,
+    verlassen,
   }: {
+    reiter?: string;
     onGeaendert: (a: { text: string; rueckgaengig: () => Promise<void> }, weg: boolean) => void;
+    verlassen: Verlassen;
   }) => (
-    <button
-      type="button"
-      onClick={() => onGeaendert({ text: '„X“ ist im Archiv.', rueckgaengig: zurueckholen }, true)}
-    >
-      archivieren
-    </button>
+    <>
+      <p>Reiter: {reiter ?? 'je nach Stand'}</p>
+      <button
+        type="button"
+        onClick={() =>
+          onGeaendert({ text: '„X“ ist im Archiv.', rueckgaengig: zurueckholen }, true)
+        }
+      >
+        archivieren
+      </button>
+      <button type="button" onClick={() => verlassen.onGeaendert(true)}>
+        etwas ändern
+      </button>
+      {verlassen.frage && <button onClick={verlassen.onWeiter}>trotzdem weiter</button>}
+    </>
   ),
 }));
 vi.mock('./veranstaltungen', () => ({ ladeUebersicht: vi.fn() }));
@@ -157,6 +171,20 @@ describe('App der Anmeldungen (#474, #480)', () => {
       expect.any(Date),
       5,
     );
+  });
+
+  it('Einteilung (H4): eigene Adresse; mit offenen Änderungen fragt sie vor dem Weggehen', async () => {
+    laden.mockResolvedValue({ vorname: 'Alwin', gemeinde: null, gruppen: [] });
+    ladenUebersicht.mockResolvedValue(LEER);
+    window.location.hash = '#/v/91/einteilung';
+    render(<App />);
+    expect(await screen.findByText('Reiter: einteilung')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'etwas ändern' }));
+    window.location.hash = '#/v/91/anmeldungen';
+    const weiter = await screen.findByRole('button', { name: 'trotzdem weiter' });
+    expect(window.location.hash).toBe('#/v/91/einteilung');
+    fireEvent.click(weiter);
+    expect(await screen.findByText('Reiter: anmeldungen')).toBeTruthy();
   });
 
   it('Nachweise (N1b, A3): der Reiter „Nachweise“ gibt es nur, wenn der Einstieg etwas liefert – die Zeile dort öffnet #/nachweise/arten', async () => {

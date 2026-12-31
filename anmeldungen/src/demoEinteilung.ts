@@ -1,0 +1,217 @@
+/**
+ * **Nur zum Entwickeln:** die Gruppeneinteilung (H4) mit erfundenen Personen – „Sommerlager“, 20 Teilnehmer und zwei in
+ * der Leitung. `?demo=einteilung` (drei Gruppen, sieben eingeteilt), `einteilung-neu` (noch keine, dazu ein Textfeld
+ * „Stamm“), `einteilung-stoss` (beim ersten Speichern einer Person hat jemand anderes sie inzwischen umgesetzt),
+ * `einteilung-nur` (darf nur einteilen). Alles gilt bis zum Neuladen.
+ */
+import { einstellungenAlsText, setzeGeburtsdatum } from '@shared/anmeldung/formular';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
+import { einteilungArt, standAus, wertAus } from '@shared/anmeldung/einteilungAblage';
+
+const ID = 7700;
+const FELD = 9100;
+const TEXTFELD = 9101;
+const LEITUNG = 16;
+const TEILNEHMER = 15;
+
+const TEILNEHMER_NAMEN = [
+  ['Mia', 'Berg'],
+  ['Leon', 'Ernst'],
+  ['Leon', 'Weber'],
+  ['Emma', 'Koch'],
+  ['Ben', 'Krause'],
+  ['Lina', 'Vogel'],
+  ['Paul', 'Frank'],
+  ['Ida', 'Sommer'],
+  ['Emil', 'Haas'],
+  ['Lotte', 'Winter'],
+  ['Jonas', 'Brandt'],
+  ['Clara', 'Seidel'],
+  ['Anton', 'Lorenz'],
+  ['Frieda', 'Schulte'],
+  ['Theo', 'Albrecht'],
+  ['Greta', 'Peters'],
+  ['Karl', 'Jung'],
+  ['Marie', 'Hartmann'],
+  ['Oskar', 'Simon'],
+  ['Johanna-Sophie', 'Brinkmann-Oberländer'],
+];
+const LEITUNG_NAMEN = [
+  ['David', 'Lang'],
+  ['Anna', 'Fuchs'],
+];
+const NAMEN = [...TEILNEHMER_NAMEN, ...LEITUNG_NAMEN];
+const personId = (i: number) => 7001 + i;
+
+interface Feld {
+  id: number;
+  name: string;
+  fieldTypeCode: string;
+  options?: { id: string; name: string }[];
+}
+
+export function einteilungDemo(
+  fall: string,
+  tag: (abHeute: number, uhr?: string) => string,
+  utc: (lokal: string) => string,
+) {
+  if (!['einteilung', 'einteilung-neu', 'einteilung-stoss', 'einteilung-nur'].includes(fall))
+    return null;
+  const neu = fall === 'einteilung-neu';
+  let nummer = 9200;
+  const optionen = (namen: string[]) => namen.map((name) => ({ id: String(nummer++), name }));
+  const felder: Feld[] = [
+    neu
+      ? { id: TEXTFELD, name: 'Stamm', fieldTypeCode: 'text' }
+      : {
+          id: FELD,
+          name: 'Gruppe',
+          fieldTypeCode: 'select',
+          options: optionen(['Adler', 'Biber', 'Füchse']),
+        },
+  ];
+  const mitglieder = NAMEN.map(([vor, nach], i) => {
+    const wert = neu
+      ? { id: TEXTFELD, value: ['Adler', 'Biber', 'Füchse'][i % 3] }
+      : { id: FELD, value: i < 7 ? felder[0].options![i % 3].id : null };
+    return {
+      personId: personId(i),
+      person: { domainAttributes: { firstName: vor, lastName: nach } },
+      groupTypeRoleId: i < TEILNEHMER_NAMEN.length ? TEILNEHMER : LEITUNG,
+      groupMemberStatus: 'active',
+      memberStartDate: tag(-3).slice(0, 10),
+      fields: [wert],
+    };
+  });
+  let gestossen = false;
+
+  const e = neueEinstellungen('freizeit');
+  const gruppe = {
+    name: 'Sommerlager',
+    parent: 9,
+    status: 1,
+    note: einstellungenAlsText({
+      ...e,
+      formular: setzeGeburtsdatum(e.formular, true),
+      termin: {
+        beginn: tag(60, '15:00'),
+        ende: tag(67, '12:00'),
+        ort: 'Zeltplatz',
+        terminId: null,
+      },
+    }),
+    settings: {
+      maxMembers: null,
+      allowWaitinglist: false,
+      signUpOpeningDate: utc(tag(-20)),
+      signUpClosingDate: utc(tag(30)),
+      newMember: { statusId: 2, campusId: 0, departmentId: 1 },
+    },
+    felder: [],
+  };
+
+  const feldAus = (rumpf: Record<string, unknown>) => ({
+    ...(rumpf as unknown as Feld),
+    options: (rumpf.options as { id?: string; name: string }[]).map((o) => ({
+      id: o.id ?? String(nummer++),
+      name: o.name,
+    })),
+  });
+
+  /** `null`: nicht unsere Anfrage – dann antwortet `demo.ts`. */
+  function antworten(
+    pfad: string,
+    methode: string,
+    body: Record<string, unknown>,
+    url: URL,
+  ): { daten: unknown; status?: number } | null {
+    const ids = url.searchParams.getAll('ids[]').map(Number);
+    if (pfad === '/persons' && ids.length && ids.every((i) => i >= 7001 && i < 7100))
+      return {
+        daten: {
+          data: ids.map((id) => ({
+            id,
+            // Kinder von 8 bis 13 Jahren, die Leitung erwachsen.
+            birthday: `${Number(tag(0).slice(0, 4)) - (id < personId(TEILNEHMER_NAMEN.length) ? 8 + (id % 6) : 30)}-0${1 + (id % 9)}-15`,
+            sexId: 1 + (id % 2),
+            imageUrl: null,
+          })),
+        },
+      };
+    if (pfad === `/permissions/internal/groups/${ID}`)
+      return {
+        daten: {
+          data: {
+            churchdb: {
+              '+see persons': 3,
+              '+see group member fields': 3,
+              '+edit group member fields': 3,
+              '+edit basic group memberships': true,
+              '+add person': true,
+              '+remove from group': true,
+              '+admin group member fields': fall !== 'einteilung-nur',
+              '+edit group infos': fall !== 'einteilung-nur',
+              '+edit group basic settings': fall !== 'einteilung-nur',
+            },
+          },
+        },
+      };
+    if (pfad === `/groups/${ID}/memberfields`)
+      return { daten: { data: felder.map((field) => ({ type: 'group', field })) } };
+    const feld = new RegExp(`^/groups/${ID}/memberfields/group(?:/(\\d+))?$`).exec(pfad);
+    if (feld && methode === 'POST') {
+      const id = FELD + felder.length + 1;
+      felder.push({ ...feldAus(body), id });
+      return { daten: { data: { id } }, status: 201 };
+    }
+    if (feld && methode === 'PATCH') {
+      const f = felder.find((x) => x.id === Number(feld[1]));
+      if (!f) return { daten: {}, status: 404 };
+      f.options = feldAus(body).options;
+      // Wie ChurchTools: Was wegfällt, nimmt seine Zuordnungen mit.
+      for (const m of mitglieder)
+        for (const x of m.fields)
+          if (x.id === f.id && !f.options.some((o) => o.id === x.value)) x.value = null;
+      return { daten: { data: {} } };
+    }
+    if (pfad === `/groups/${ID}/members`)
+      return {
+        daten: {
+          data: structuredClone(mitglieder),
+          meta: { pagination: { lastPage: 1 } },
+        },
+      };
+    const einer = new RegExp(`^/groups/${ID}/members/(\\d+)$`).exec(pfad);
+    if (!einer) return null;
+    const m = mitglieder.find((x) => x.personId === Number(einer[1]));
+    if (!m) return { daten: {}, status: 404 };
+    if (methode === 'GET') return { daten: { data: m } };
+    if (methode !== 'PATCH') return null;
+    for (const [id, value] of Object.entries((body.fields ?? {}) as Record<string, unknown>)) {
+      let neuerWert = value as string | null;
+      const f = felder.find((x) => x.id === Number(id));
+      const da = m.fields.find((x) => x.id === Number(id));
+      if (fall === 'einteilung-stoss' && !gestossen) {
+        gestossen = true;
+        // „Jemand anderes“ war gleichzeitig dran: Es steht eine dritte Gruppe da.
+        neuerWert = f?.options?.find((o) => o.id !== value && o.id !== da?.value)?.id ?? neuerWert;
+      }
+      if (da) da.value = neuerWert;
+      else m.fields.push({ id: Number(id), value: neuerWert });
+    }
+    return { daten: { data: {} } };
+  }
+
+  /** Der gespeicherte Wert in der Ablage – daran erkennt die Erweiterung, dass es eine Einteilung gibt. */
+  const wert = neu
+    ? null
+    : JSON.stringify({
+        ...einteilungArt(ID),
+        version: 1,
+        zeit: utc(tag(-2)),
+        von: 1,
+        inhalt: { einteilungen: [wertAus(standAus(felder[0].options!, null, {}), null, FELD)] },
+      });
+
+  return { id: ID, feld: neu ? null : FELD, gruppe, mitglieder, wert, antworten };
+}

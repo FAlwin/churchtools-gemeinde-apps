@@ -13,6 +13,7 @@ import { datumText } from './anzeige';
 import { Startseite } from './Startseite';
 import { adresseFuer, reiterAusAdresse, sichtbareReiter, type ReiterId } from './reiter';
 import { nachweiseAbzeichen } from './aufmerksamkeitArten';
+import { useAdressWaechter } from './useAdressWaechter';
 import { VeranstaltungSeite, type Reiter } from './VeranstaltungSeite';
 import { NeueVeranstaltung } from './NeueVeranstaltung';
 import { ArchivSeite } from './ArchivSeite';
@@ -53,9 +54,9 @@ type Ansicht =
 
 function ansichtAusAdresse(): Ansicht {
   // `#/v/91` = je nach Stand (U1: Entwurf → Vorbereiten, freigegeben → Anmeldungen), `#/v/91/vorbereiten`,
-  // `#/v/91/formular` (A5), `#/v/91/anmeldungen` (A7). `…/gestaltung` war bis zum Umbau am 13.10.2026 ein eigener
+  // `#/v/91/formular` (A5), `#/v/91/anmeldungen` (A7), `#/v/91/einteilung` (H4). `…/gestaltung` war bis zum Umbau am 13.10.2026 ein eigener
   // Reiter – alte Lesezeichen landen im Baukasten, der die Gestaltung enthält.
-  const m = /^#\/v\/(\d+)(?:\/(vorbereiten|formular|gestaltung|anmeldungen))?$/.exec(
+  const m = /^#\/v\/(\d+)(?:\/(vorbereiten|formular|gestaltung|anmeldungen|einteilung))?$/.exec(
     window.location.hash,
   );
   if (m)
@@ -162,11 +163,7 @@ export function App() {
     });
   }, [geladen, setAenderung]);
 
-  useEffect(() => {
-    const folgen = () => setAnsicht(ansichtAusAdresse());
-    window.addEventListener('hashchange', folgen);
-    return () => window.removeEventListener('hashchange', folgen);
-  }, []);
+  const verlassen = useAdressWaechter(() => setAnsicht(ansichtAusAdresse()));
 
   const oeffnen = (id: number) => {
     window.location.hash = `#/v/${id}`;
@@ -204,6 +201,7 @@ export function App() {
     <RueckgaengigLeiste
       key={aenderung.nr}
       aenderung={aenderung}
+      oben={ansicht.art === 'veranstaltung' && ansicht.reiter === 'einteilung'}
       onSchliessen={() => setAenderung(null)}
       onRueckgaengig={() => {
         // Die App merkt sich, dass zurückgenommen ist: Die Übersicht lädt gleich neu und baut die Leiste
@@ -231,6 +229,7 @@ export function App() {
           zahlarten={fertig?.zahlarten}
           zeitzone={zeitzone}
           teams={fertig?.start.gruppen ?? []}
+          verlassen={verlassen}
           onZurueck={zurUebersicht}
           onGeaendert={(a, weg) => {
             setAenderung(a);

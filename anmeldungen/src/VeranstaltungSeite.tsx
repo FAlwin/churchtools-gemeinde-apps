@@ -58,6 +58,10 @@ import type { Option } from '@ui/bedienung/OptionWaehlen';
 import type { Aenderung } from './Rueckgaengig';
 import { RechteHinweis } from './ReiterHinweise';
 import { useBestaetigung } from './useBestaetigung';
+import { useLaden } from '@ui/ct/useLaden';
+import { EinteilenStart, EinteilungBereich } from './EinteilungBereich';
+import { einteilungsFeld } from './einteilungsFeld';
+import type { Verlassen } from './EinteilungReiter';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
 import { alsVorlageSpeichern } from './vorlagenAblage';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
@@ -78,9 +82,9 @@ import f from './Formular.module.scss';
  * der Baukasten darin (eigene Ansicht, weil er die ganze Breite braucht); „Anmeldungen“ = was danach reinkommt. Ohne
  * Angabe öffnet die Seite je nach Stand: Entwurf → Vorbereiten, freigegeben → Anmeldungen.
  */
-export type Reiter = 'vorbereiten' | 'formular' | 'anmeldungen';
-/** Die zwei Bereiche oben (U1) – Text mit blauer Unterstreichung wie die Reiter in ChurchTools. */
-type Bereich = 'vorbereiten' | 'anmeldungen';
+export type Reiter = 'vorbereiten' | 'formular' | 'anmeldungen' | 'einteilung';
+/** Die Bereiche oben (U1; „Einteilung“ nur, wenn es eine gibt, H4) – Text mit blauer Unterstreichung wie die Reiter in ChurchTools. */
+type Bereich = 'vorbereiten' | 'anmeldungen' | 'einteilung';
 
 interface Daten {
   name: string;
@@ -106,7 +110,7 @@ interface Daten {
   admin: boolean;
 }
 
-type Fenster = VorbereitenFenster | 'verwalten' | null;
+type Fenster = VorbereitenFenster | 'verwalten' | 'einteilen' | null;
 
 /** Erster Tag der Veranstaltung (fürs Alter in Liste und Nachprüfung), ohne Termin heute – die eine Stelle dafür. */
 const stichtagVon = (e: OeffentlicheEinstellungen) =>
@@ -123,6 +127,7 @@ export function VeranstaltungSeite({
   teams = [],
   onZurueck,
   onGeaendert = () => {},
+  verlassen,
 }: {
   id: number;
   /** Ohne Angabe je nach Stand (U1): Entwurf → Vorbereiten, freigegeben → Anmeldungen. */
@@ -143,6 +148,8 @@ export function VeranstaltungSeite({
    * `zurUebersicht`: Die Veranstaltung ist archiviert und hier nicht mehr zu sehen.
    */
   onGeaendert?: (a: Aenderung, zurUebersicht: boolean) => void;
+  /** Fragt nach, bevor man eine Einteilung mit offenen Änderungen verlässt (H4). */
+  verlassen?: Verlassen;
 }) {
   const [daten, setDaten] = useState<Daten | null>(null);
   const [fehler, setFehler] = useState<Fehlermeldung | null>(null);
@@ -161,6 +168,7 @@ export function VeranstaltungSeite({
   // A9-1: Stand der Bestätigungsmails – nebenher geladen, die Seite wartet nicht darauf. `null` = lädt noch.
   const [ablauf, setAblauf] = useState<AblaufStand | 'fehler' | null>(null);
   const mitBestaetigung = useBestaetigung(id, ablauf);
+  const einteilung = useLaden(() => einteilungsFeld(id), [id]);
   // A9-5 (F3): Darf man fehlende Abläufe einrichten? Nur gefragt, wenn welche fehlen – sonst braucht es niemand.
   const [darfMails, setDarfMails] = useState(false);
   // U1: Eine Kennzahl-Kachel springt in eine Ansicht der Liste – `n` zählt hoch, damit derselbe Sprung neu beginnt.
@@ -422,7 +430,8 @@ export function VeranstaltungSeite({
 
   // Welcher Bereich offen ist: aus der Adresse, sonst je nach Stand (U1).
   const offen: Reiter = reiter ?? (entwurf ? 'vorbereiten' : 'anmeldungen');
-  const bereich: Bereich = offen === 'anmeldungen' ? 'anmeldungen' : 'vorbereiten';
+  const bereich: Bereich = offen === 'formular' ? 'vorbereiten' : offen;
+  const hatEinteilung = einteilung.stand.art === 'fertig' && einteilung.stand.daten.feld !== null;
 
   // Im Formular-Baukasten steht NUR der Baukasten (A1, E85): ohne Kennzahlen, Nachprüfung und die Reiter der
   // Veranstaltung – seine Kopfzeile bringt den Weg zurück und den Namen mit.
@@ -450,7 +459,7 @@ export function VeranstaltungSeite({
   }
   const schritte = schritteBisZurFreigabe(e, a, zeitzone);
   // A4: Unter „Vorbereiten“ führt die Schrittleiste (erledigt/offen) – das Band „Nächster Schritt“ steht nur noch daneben.
-  const bandDa = entwurf && offen !== 'vorbereiten';
+  const bandDa = entwurf && offen === 'anmeldungen';
   const kopfMenue: Option[] = [
     // Das Band trägt „Freigeben“ nur, wo es steht – unter „Vorbereiten“ ersetzt die Schrittleiste es (Schritt 5 hat den Knopf).
     ...(freigebenPlatz(schritte, entwurf, darf) === 'menue' || (bandDa === false && entwurf && darf)
@@ -563,7 +572,7 @@ export function VeranstaltungSeite({
       />
 
       {/* Einstieg (U1, Variante D): vor der Freigabe die Schritte, danach die Kennzahlen. */}
-      {entwurf ? (
+      {offen === 'einteilung' ? null : entwurf ? (
         bandDa && <SchrittLeiste schritte={schritte} darf={darf} onSchritt={schritt} />
       ) : (
         <Kennzahlen
@@ -580,7 +589,7 @@ export function VeranstaltungSeite({
         />
       )}
       {/* Mit Hinweisen oben, sonst klein unten bei den Anmeldungen (Entwurf a6-5c). */}
-      {pruefOben && pruefKarte}
+      {pruefOben && offen !== 'einteilung' && pruefKarte}
 
       <ReiterLeiste<Bereich>
         oben
@@ -589,6 +598,9 @@ export function VeranstaltungSeite({
         reiter={[
           { id: 'vorbereiten', label: 'Vorbereiten', icon: 'cog' },
           { id: 'anmeldungen', label: 'Anmeldungen', icon: 'people' },
+          ...(hatEinteilung || offen === 'einteilung'
+            ? [{ id: 'einteilung' as const, label: 'Einteilung', icon: 'columns' as const }]
+            : []),
         ]}
       />
 
@@ -655,11 +667,43 @@ export function VeranstaltungSeite({
             // „Rückgängig“ steht im Fenster, nicht in der Leiste unten (Alwin, 19.10.2026).
             onGespeichert={laden}
             mitBestaetigung={mitBestaetigung}
+            onEinteilen={
+              darf && einteilung.stand.art === 'fertig' && !hatEinteilung
+                ? () => setFenster('einteilen')
+                : undefined
+            }
           />
           {!pruefOben && pruefKarte}
         </>
       )}
 
+      {offen === 'einteilung' && (
+        <EinteilungBereich
+          lage={einteilung.stand}
+          darf={darf}
+          onEinteilen={() => setFenster('einteilen')}
+          onNochmal={einteilung.neu}
+          veranstaltung={id}
+          e={e}
+          stichtag={stichtagVon(e)}
+          onGespeichert={() => mitgliederLaden(e, a.maxPlaetze, true)}
+          verlassen={verlassen}
+        />
+      )}
+
+      {fenster === 'einteilen' && (
+        <EinteilenStart
+          id={id}
+          e={e}
+          onClose={() => setFenster(null)}
+          onFertig={(feld) => {
+            setFenster(null);
+            einteilung.setze({ feld });
+            mitgliederLaden(e, a.maxPlaetze, true);
+            onReiter('einteilung');
+          }}
+        />
+      )}
       {fenster === 'termin' && (
         <TerminFenster
           id={id}

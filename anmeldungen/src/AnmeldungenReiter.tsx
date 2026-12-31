@@ -147,6 +147,7 @@ export function AnmeldungenReiter({
   startRundmail = false,
   startOffen = null,
   anfragen = SOFORT_DABEI,
+  onEinteilen,
 }: {
   id: number;
   /** Name der Veranstaltung – für die Mail an die Familie (A7-3). */
@@ -188,6 +189,8 @@ export function AnmeldungenReiter({
   startOffen?: string | null;
   /** Wie die Veranstaltung mit Anfragen umgeht (H3). */
   anfragen?: AnfrageRegel;
+  /** „Einteilen …“ (H4) – nur, solange es keine Einteilung gibt und man einrichten darf. */
+  onEinteilen?: () => void;
 }) {
   // Der gewählte Reiter: ein fester oder eine eigene Ansicht des Teams (U3, `ansicht:<id>`).
   const [filter, setFilter] = useState<ReiterWahl>(startFilter);
@@ -530,6 +533,12 @@ export function AnmeldungenReiter({
         ]
       : []),
   ];
+  if (onEinteilen)
+    mehr.push({
+      label: 'Einteilen …',
+      symbol: <Icon name="people" size={16} />,
+      onClick: onEinteilen,
+    });
   /** Eine Zeile an- oder abheften – was es nicht mehr gibt, fällt dabei aus dem Gerätespeicher. */
   const anheftenUm = (k: string) =>
     setOben(

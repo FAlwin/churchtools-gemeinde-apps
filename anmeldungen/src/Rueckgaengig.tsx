@@ -16,16 +16,19 @@ export function RueckgaengigLeiste({
   aenderung,
   onRueckgaengig,
   onSchliessen,
+  oben = false,
 }: {
   aenderung: Aenderung;
   /** Nach erfolgreichem Rückgängig – die offene Seite lädt neu. */
   onRueckgaengig: () => void;
   onSchliessen: () => void;
+  /** Oben auf der Seite statt unten schwebend – in der Einteilung läge sie sonst über „Speichern“ (H4). */
+  oben?: boolean;
 }) {
   const { stand, fehler, zurueck } = useAenderungZurueck(aenderung, onRueckgaengig);
 
   return (
-    <div className={v.leiste} role="status">
+    <div className={oben ? `${v.leiste} ${v.leisteOben}` : v.leiste} role="status">
       <span>
         {stand === 'erledigt' ? 'Rückgängig gemacht.' : aenderung.text}
         {fehler && <span className={rueckgaengigStile.fehler}> {fehler}</span>}

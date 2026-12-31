@@ -43,6 +43,7 @@ import {
   ansichtenMerken,
   ansichtenUmziehenFuer,
   ansichtenWeg,
+  einteilungenWeg,
   gespeicherteAnsichten,
 } from './ansichtenAblage';
 import { pruefeRegeln, type PreisRegeln } from '@shared/anmeldung/preis';
@@ -79,6 +80,7 @@ import {
   darfVerschiebenUndLoeschen,
   siehtAnmeldungenDerGruppe,
 } from '@shared/anmeldung/rechte';
+import { einteilungsRechteAus, type EinteilungsRechte } from '@shared/anmeldung/einteilungRechte';
 import {
   fehlendeBedingungen,
   type NeuePersonVorgaben,
@@ -210,6 +212,12 @@ export async function darfAnmeldungenBearbeiten(id: number): Promise<boolean> {
 export async function siehtAlleAnmeldungen(id: number, felderDa: boolean): Promise<boolean> {
   const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
   return siehtAnmeldungenDerGruppe(rechte, global.churchdb, felderDa);
+}
+
+/** Darf man hier einteilen und Gruppen anlegen? (H4) */
+export async function einteilungsRechte(id: number): Promise<EinteilungsRechte> {
+  const [rechte, global] = await Promise.all([gruppenRechte(id), globaleRechte()]);
+  return einteilungsRechteAus(rechte, global.churchdb);
 }
 
 // ── Anlegen ─────────────────────────────────────────────────────────────────────────────────────
@@ -1298,6 +1306,7 @@ export async function loeschenEndgueltig(id: number): Promise<void> {
   if (noch) throw new NichtUebernommen('das Löschen');
   // E129: Mit der Beschreibung verschwanden früher auch die Ansichten – jetzt stehen sie in der Ablage. Wirft nie.
   await ansichtenWeg(id);
+  await einteilungenWeg(id);
 }
 
 // ── Rückgängig ──────────────────────────────────────────────────────────────────────────────────

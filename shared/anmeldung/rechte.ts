@@ -68,8 +68,8 @@ export function darfBearbeiten(rechte: Rechte, global: Rechte): boolean {
  * würde eine volle Veranstaltung wieder öffnen. Das Recht steht als Stufe da (0 = keine, bei den Teams 3, gemessen A2).
  *
  * Ohne „Gruppenmitgliedsfelder sehen“ sind die Felder aller leer (M11) – dann fehlt die Anmelde-Nr. Das entscheidet
- * `felderDa` an den Daten: Ob ChurchTools dieses Recht hier nennt, ist nicht gemessen, und ein fehlender Schlüssel hieße,
- * dass still nie gesperrt wird. Im Zweifel nein.
+ * `felderDa` an den Daten. ChurchTools nennt das Recht zwar auch hier (`+see group member fields`: Mitarbeiter 3, ohne Rechte
+ * 0, gemessen 30.12.2026, H4), aber die Daten zeigen direkt, ob die Anmelde-Nr. da ist. Im Zweifel nein.
  */
 export function siehtAnmeldungenDerGruppe(
   rechte: Rechte,

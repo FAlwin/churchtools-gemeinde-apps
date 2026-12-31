@@ -1348,7 +1348,7 @@ mit zwei Personen, von denen nur eine bestätigt ist, eine ganz angefragt. Mails
    Die Zahl stimmt mit der in ChurchTools überein. Danach in ChurchTools die andere Zählweise einstellen und noch einmal vergleichen.
 4. **Druckliste** und eine eigene Ansicht: keine Angefragten. **Rundmail**: „Alle Anmeldungen“ lässt die reine Anfrage aus, „Angefragt“ gibt es als eigene Wahl
    (nur ansehen, nicht senden).
-5. Die halb bestätigte Anmeldung öffnen: ein Hinweis auf die offene Anfrage, kein „Absagen“, kein „Person dazu“. Die **Nachprüfung** sagt, dass der Betrag noch für die
+5. Die halb bestätigte Anmeldung öffnen: „Richtigstellen“, bis dahin kein „Absagen“ und kein „Person dazu“. Die **Nachprüfung** sagt, dass der Betrag noch für die
    ganze Anmeldung gilt.
 6. Die ganz angefragte Anmeldung öffnen: „angefragt am …“, kein „Als bezahlt markieren“.
 7. In ChurchTools die offene Person bestätigen, neu laden: Der Hinweis ist weg, alle Knöpfe sind da.
@@ -1445,6 +1445,36 @@ Personen, Mails nur an eine eigene Adresse.
 - **Automatisiert:** ja – `anmeldungen/src/AnmeldungenReiter.mitarbeiter.test.tsx` (einrichten, nur bearbeiten, nur ansehen), `shared/anmeldung/rechte.test.ts`, `anmeldungen/src/Begrenzung.test.tsx`, `anmeldungen/src/grenzeAnheben.test.ts`. Von Hand bleibt, was ChurchTools einem Mitarbeiter wirklich erlaubt
 - **Demo:** `?demo=mitarbeiter`
 - **Historie:** neu am 31.12.2026
+
+</details>
+
+### TF-ANM-49 · Anfragen bestätigen und ablehnen
+
+**Das brauchst du:** Die Veranstaltung aus TF-ANM-45 in der Test-Instanz (**nie live**), auf „angefragt“ gestellt, mit Preis, einem Rabatt für Geschwister und eingerichteten Mails. Dazu ein
+Konto der Leitung und eines als Mitarbeiter im Team. Mehrere Anfragen mit erfundenen Personen, darunter zwei Familien mit je drei Personen. Mails nur an eine eigene Adresse.
+
+**Das muss passieren:** Es zahlt nur, wer dabei ist. Niemand bekommt einen Platz, bevor die Grenze reicht.
+
+1. **Startseite:** Unter „Offene Anfragen“ steht die Veranstaltung mit der Zahl der Anmeldungen. Ein Tipp öffnet sie.
+2. Eine Einzelperson bestätigen. In ChurchTools ist sie aktiv, und die Bestätigung mit Betrag kommt **einmal** an.
+3. Familie A, alle drei: Der Betrag ist der vom Absenden. Jede Person bekommt eine Bestätigung, der Betrag steht nur in einer.
+4. Familie B: ein Kind abwählen. Der Betrag ändert sich sofort. Nach dem Bestätigen sagt „Mail schreiben“, wer dabei ist, wer noch wartet und für wen der Betrag gilt.
+5. Das Kind später bestätigen: „Kommt dazu …“. Es hat eine eigene Zahlung, zusammen ergibt es den Betrag für alle drei. Die **Nachprüfung** meldet nichts.
+6. Eine Familie, bei der die **erste** Person offen bleibt: Kontakt, Unterschrift und Betrag stehen danach bei der nächsten und in ChurchTools **nicht mehr** bei der ersten.
+7. Alles belegt, dann bestätigen: Das Fenster fragt nach dem Anheben. „Abbrechen“ ändert nichts. Mit „Ja“ steigt zuerst die Platzzahl. Dasselbe mit „höchstens … Anmeldungen“.
+8. Als **Mitarbeiter**: Bestätigen und Ablehnen gehen. Reicht der Platz nicht, steht dort, dass die Leitung anheben muss, und die Platzzahl bleibt.
+9. Eine Person **ablehnen**: Der Betrag der Übrigen sinkt, es geht keine Mail von selbst raus. „Rückgängig“ macht sie wieder „angefragt“, nicht „bestätigt“.
+10. „Alle ablehnen“: Die Anmeldung steht unter „Abgesagt“. Die fertige Absage klingt freundlich und nennt keinen Grund.
+11. Eine Person direkt **in ChurchTools** bestätigen, neu laden: „Richtigstellen“ zeigt den alten und den neuen Betrag. Danach sind „Absagen“ und „Person dazu“ da.
+12. Eine schon **bezahlte** Anfrage nur zum Teil bestätigen: Das Fenster nennt die Rückzahlung, und die fertige Mail bittet nicht noch einmal ums Überweisen.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `shared/anmeldung/bestaetigen.ts`, `shared/anmeldung/anfrageMail.ts`, `shared/anmeldung/bewegung.ts`, `anmeldungen/src/bestaetigen.ts`, `anmeldungen/src/bewegung.ts`, `anmeldungen/src/useAnfrage.tsx`, `anmeldungen/src/AnfrageFragen.tsx`, `anmeldungen/src/grenzeAnheben.ts`, `anmeldungen/src/aufmerksamkeitArten.ts`
+- **Automatisiert:** ja – `shared/anmeldung/bestaetigen.test.ts` (jede Zeile der Beispieltabelle), `anmeldungen/src/bestaetigen.test.ts` (Reihenfolge, Abbruch mittendrin, beide Begrenzungen, Ablehnen), `anmeldungen/src/AnmeldungenReiter.bestaetigen.test.tsx`, `shared/anmeldung/anfrageMail.test.ts`. Von Hand bleibt, was ChurchTools wirklich verschickt, und ob die geleerten Felder dort leer sind (Schritt 6)
+- **Demo:** `?demo=anfragen` (Anfragen halten ihren Platz), `?demo=anfragen-nein`
+- **Historie:** neu am 31.12.2026 (H3, PR 3)
 
 </details>
 

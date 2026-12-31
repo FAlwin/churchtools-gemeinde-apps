@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
-import { hatAnfrage } from '@shared/anmeldung/anfragen';
+import { darfDazu } from '@shared/anmeldung/bestaetigen';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import { bescheidMail, zurueckPlan } from '@shared/anmeldung/bewegung';
 import type { Absage, CtGruppenfeld, ListenAnmeldung } from '@shared/anmeldung/liste';
@@ -17,7 +17,7 @@ import { fehlerMeldung } from './zustand';
 import f from './Formular.module.scss';
 import a from './AnmeldungenReiter.module.scss';
 import { mailHinweis } from './anzeige';
-import { ANFRAGE_OFFEN } from './anmeldungText';
+import { DAZU_ERST } from './anmeldungText';
 
 /**
  * **Eine Abgesagte zurückholen** (A7-4c, Entwurf `a7-4-von-hand-v1`) – mit allen Antworten von damals, Platz nach der
@@ -74,7 +74,7 @@ export function ZurueckFenster({
   const plan = felder ? zurueckPlan(e, b, liste, felder, mitPlatz, heute) : null;
   const vor = b.name.split(' ')[0];
   const x = plan?.zuAnmeldung ?? null;
-  const anfrageOffen = !!x && hatAnfrage(x);
+  const gesperrt = !!x && !darfDazu(e, x);
 
   async function zurueckholen() {
     if (!plan) return;
@@ -136,7 +136,7 @@ export function ZurueckFenster({
       beschaeftigt={arbeitet}
       knoepfe={
         <FensterKnopf
-          disabled={arbeitet || !plan || platz.gesperrt || anfrageOffen}
+          disabled={arbeitet || !plan || platz.gesperrt || gesperrt}
           onClick={() => void zurueckholen()}
         >
           {arbeitet ? 'Einen Moment …' : 'Zurückholen'}
@@ -159,7 +159,7 @@ export function ZurueckFenster({
       ) : (
         !fehler && <p className={a.leise}>Einen Moment …</p>
       )}
-      {anfrageOffen && <p className={a.hinweisBlau}>{ANFRAGE_OFFEN}</p>}
+      {gesperrt && <p className={a.hinweisBlau}>{DAZU_ERST}</p>}
       {plan?.warBezahlt && (
         <p className={a.hinweisBlau}>
           <b>Hatte vor der Absage schon bezahlt</b> ({plan.warBezahlt}). Die Zahlung ist jetzt neu

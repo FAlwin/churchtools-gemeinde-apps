@@ -152,9 +152,17 @@ Erweiterung gibt es den Schalter dafür noch nicht. Steht eine Veranstaltung in 
 - Im Bereich „Anmeldungen“ heißt „Alle“ dann „Bestätigt“, daneben steht „Angefragt“. In den Drucklisten, in eigenen Ansichten und in der
   Rundmail an alle stehen nur Bestätigte und Wartende.
 - Ob eine Anfrage ihren Platz frei hält, bestimmt ChurchTools. Die Erweiterung zählt genauso und nennt die Angefragten extra.
-- Bestätigen und ablehnen geht zurzeit nur in ChurchTools. Solange in einer Anmeldung eine Anfrage offen ist, lässt sich dort niemand
-  nachrücken, absagen, dazunehmen oder zurückholen, weil der Betrag noch nicht feststeht. Wird nur ein Teil bestätigt, meldet die
-  Nachprüfung, dass der Betrag noch für alle gilt.
+- Die Startseite zeigt unter „Offene Anfragen“, wo jemand auf eine Antwort wartet.
+- **Bestätigen:** Anmeldung öffnen, unten „… bestätigen“. Bei mehreren Personen sind alle angehakt; wer keinen Haken hat, bleibt angefragt. Das Fenster zeigt den
+  Betrag für die Angehakten. Wer später dazukommt, bekommt eine eigene Zahlung. Zurückholen lässt sich eine Bestätigung nicht, weil ChurchTools die Mail sofort schickt.
+- **Reicht der Platz nicht,** fragt das Fenster, ob die Grenze steigen soll. Gezählt werden dabei nur Bestätigte. Anheben kann nur, wer die Veranstaltung einrichten
+  darf; Mitarbeiter bestätigen, solange Platz ist.
+- **Mails:** Sind die Mails der Veranstaltung eingerichtet, schickt ChurchTools je Person die Bestätigung. Der Betrag steht nur in einer davon. Ist nur ein Teil bestätigt, gibt es
+  danach „Mail schreiben“, denn für wen der Betrag gilt, kann die Mail aus ChurchTools nicht sagen.
+- **Ablehnen:** eine Person oder „Alle ablehnen“. Von selbst geht keine Mail raus, eine fertige Absage steht danach bereit. „Rückgängig“ macht daraus wieder eine Anfrage.
+- **Direkt in ChurchTools bestätigt?** Dann gilt der Betrag womöglich noch für jemanden mit, der erst angefragt hat. Die Nachprüfung meldet das, „Richtigstellen“ in der
+  Anmeldung rechnet neu. Bis dahin sind Absagen, Ablehnen und Dazunehmen dort gesperrt.
+- Nachrücken geht erst, wenn in der Anmeldung keine Anfrage mehr offen ist. Dazunehmen und Zurückholen gehen, sobald jemand bestätigt ist.
 - Wer über den Link in der Mail absagt, steht sofort unter „Abgesagt“, auch wenn ChurchTools die Person noch zum Löschen vorgemerkt führt.
 - **Formular und „Anmelden“** sagen dann, dass es erst eine Anfrage ist: „Anfrage abschicken“, danach „angefragt“, und überwiesen wird erst nach der
   Bestätigung. Hält eine Anfrage keinen Platz frei, steht statt der freien Plätze die Gesamtzahl da („40 Plätze. Die Leitung entscheidet, wer dabei ist.“).

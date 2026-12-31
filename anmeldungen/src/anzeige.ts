@@ -207,3 +207,13 @@ export const VERLAUF_BLEIBT =
 export function schlussVorLoeschenText(loeschDatum: string): string {
   return `Anmeldeschluss ist darum spätestens ${datumText(letzterAnmeldetag(loeschDatum))}.`;
 }
+
+/** „3 Anfragen warten auf eine Antwort, die älteste seit 2 Tagen“ – auf der Startseite (H3). */
+export function anfragenText(a: { n: number; seit: string | null }, heute: string): string {
+  const tage = a.seit ? tageBis(a.seit, heute) : 0;
+  const seit =
+    tage < 1
+      ? ''
+      : `${a.n === 1 ? ' – seit' : ', die älteste seit'} ${tage === 1 ? 'gestern' : `${tage} Tagen`}`;
+  return `${anzahlText(a.n, 'Anfrage wartet', 'Anfragen warten')} auf eine Antwort${seit}`;
+}

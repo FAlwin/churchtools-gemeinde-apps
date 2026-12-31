@@ -12,7 +12,15 @@ import { begrenzungDemo } from './demoBegrenzung';
 import { einteilungDemo } from './demoEinteilung';
 import { DEMO_FEHLENDE_ABLAGEN, demoNachweisRechte } from './demoNachweise';
 import { DEMO_GRUPPENRECHTE, DEMO_KALENDERRECHTE, DEMO_RUHEND, demoEbenen } from './demoTeams';
-import { einstellungenAlsText, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import {
+  einstellungenAlsText,
+  einstellungenLesen,
+  type OeffentlicheEinstellungen,
+} from '@shared/anmeldung/formular';
+import { euroText } from '@shared/anmeldung/preis';
+import { aufschluesselungText } from '@shared/anmeldung/senden';
+import { sollBetrag } from '@shared/anmeldung/sollbetrag';
+import { anmeldetagZeile } from '@shared/anmeldung/zahlung';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { ANSICHTEN_KATEGORIE } from '@shared/anmeldung/ansichtenAblage';
 import { VORLAGEN_KATEGORIE, vorlageWert } from '@shared/anmeldung/vorlagenAblage';
@@ -930,6 +938,31 @@ export function demoStarten(fall: string): void {
       // Über den Link abgesagt, in ChurchTools erst zum Löschen vorgemerkt.
       if (m.personId === 928) m.groupMemberStatus = 'to_delete';
     }
+    // Der Betrag jeder angefragten Anmeldung für alle zusammen, wie das Formular ihn schreibt (DEMO09: Emma ist schon
+    // bestätigt, Finn nicht – „Richtigstellen“).
+    const e = einstellungenLesen(gruppen.get(46)!.note)!;
+    const wert = (m: (typeof freizeitMitglieder.data)[number], f: number) =>
+      m.fields.find((y) => y.id === f)?.value as string | undefined;
+    const seit = tag(-5).slice(0, 10);
+    for (const nr of ['DEMO04', 'DEMO05', 'DEMO06', 'DEMO09']) {
+      const familie = freizeitMitglieder.data.filter((m) => wert(m, DEMO_SPALTEN.nr) === nr);
+      const { cent, preis } = sollBetrag(e, {
+        personen: familie.map((m) => ({
+          geburtstag: FREIZEIT_PERSONEN.find((p) => p.id === m.personId)?.birthday ?? null,
+          mitPlatz: true,
+        })),
+        auswahl: wert(familie[0], DEMO_SPALTEN.auswahl),
+        extras: null,
+        angemeldetAm: seit,
+      });
+      familie[0].fields.push(
+        { id: DEMO_SPALTEN.betrag, value: euroText(cent) },
+        {
+          id: DEMO_SPALTEN.aufschluesselung,
+          value: `${aufschluesselungText(preis)}\n${anmeldetagZeile(seit)}`,
+        },
+      );
+    }
   }
   // `?demo=mitarbeiter`: dieselben zwei Veranstaltungen, gesehen als Mitarbeiter im Team.
   if (fall === 'begrenzung' || fall === 'mitarbeiter')
@@ -1610,10 +1643,17 @@ export function demoStarten(fall: string): void {
       }
       if (!da) return antwort({}, 404);
       if (m === 'GET') return antwort({ data: da });
-      if (m === 'PATCH' && Number(r[1]) !== 46) {
+      if (m === 'PATCH') {
         if (typeof body.groupMemberStatus === 'string') {
           da.groupMemberStatus = body.groupMemberStatus;
           if (body.groupMemberStatus === 'active') da.waitinglistPosition = null;
+        }
+        // Felder: Betrag, bezahlt, die Übergabe an eine andere Person (H3) – wie ChurchTools als Text, Haken als 1/0.
+        for (const [f, value] of Object.entries((body.fields ?? {}) as Record<string, unknown>)) {
+          const w = (typeof value === 'boolean' ? (value ? '1' : '0') : value) as string;
+          const feld = da.fields.find((y) => y.id === Number(f));
+          if (feld) feld.value = w;
+          else da.fields.push({ id: Number(f), value: w });
         }
         return antwort({ data: {} });
       }

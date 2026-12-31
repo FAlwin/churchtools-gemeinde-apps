@@ -295,6 +295,17 @@ describe('aufmerksamkeit', () => {
       { art: 'freigabe', v: f, darfFreigeben: false },
     ]);
   });
+  it('H3: offene Anfragen für alle, die die Veranstaltung sehen – mit dem Tag der ältesten', () => {
+    const anfragen = { n: 3, seit: '2026-10-10' };
+    const a = v(roh(1, 'A', termin('2026-11-01T10:00')), {
+      aktiv: 5,
+      wartend: 0,
+      angefragt: 4,
+      anfragen,
+      unbezahlt: null,
+    });
+    expect(aufmerksamkeit([a], [], new Set())).toEqual([{ art: 'anfragen', v: a, ...anfragen }]);
+  });
   it('Platz frei, aber jemand wartet → nachrücken; voll mit Warteliste → nichts', () => {
     const frei = v(roh(1, 'A', termin('2026-11-01T10:00')), {
       aktiv: 28,

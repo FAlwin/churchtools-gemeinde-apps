@@ -360,6 +360,8 @@ export function AnmeldungenReiter({
   // H3: Die Leitung bestätigt hier – oder hat es getan, und es sind noch Anfragen offen.
   const bestaetigen = anfragen.an || z.angefragt > 0;
   const grenze = grenzLage(e, z, maxPlaetze);
+  // H3: Beim Bestätigen zählt, wer fest dabei ist – auch wenn Anfragen ihren Platz frei halten.
+  const fest = listenZahlen(e, liste);
   const handLage = {
     belegt: z.belegt,
     max: maxPlaetze,
@@ -558,6 +560,13 @@ export function AnmeldungenReiter({
     max: maxPlaetze,
     grenze,
     darfAnheben: darf,
+    haelt: anfragen.haelt,
+    bestaetigt: {
+      belegt: fest.belegt,
+      max: maxPlaetze,
+      wartend: fest.wartend,
+      grenze: grenzLage(e, fest, maxPlaetze),
+    },
     wartende: wartende.map(({ p }) => ({ personId: p.personId, name: ganzerName(p) })),
   };
   const nrFeld = e.ctFelder.nr;

@@ -103,6 +103,33 @@ export function anmeldetagBehalten(bisher: string | null | undefined): string[] 
   return tag ? [anmeldetagZeile(tag)] : [];
 }
 
+const ANGEFRAGT = /^(.+): angefragt – Betrag folgt mit der Bestätigung$/;
+
+/** **Wer noch nicht im Betrag steckt** (H3): bei einer Teil-Bestätigung je offener Person eine Zeile. */
+export const angefragtZeile = (name: string): string =>
+  `${name}: angefragt – Betrag folgt mit der Bestätigung`;
+
+/** Für wen in der Aufschlüsselung so eine Zeile steht (`angefragtZeile`). */
+export function angefragtAus(aufschluesselung: string | null | undefined): string[] {
+  return (aufschluesselung ?? '')
+    .split('\n')
+    .flatMap((zeile) => ANGEFRAGT.exec(zeile.trim())?.[1] ?? []);
+}
+
+/** Die Aufschlüsselung ohne diese Zeilen für `namen` – abgelehnt, oder jetzt im Betrag. */
+export function ohneAngefragtZeilen(
+  aufschluesselung: string | null,
+  namen: readonly string[],
+): string {
+  return (aufschluesselung ?? '')
+    .split('\n')
+    .filter((zeile) => {
+      const name = ANGEFRAGT.exec(zeile.trim())?.[1];
+      return name === undefined || !namen.includes(name);
+    })
+    .join('\n');
+}
+
 /** Die Zeile mit dem Betrag einer eigenen Zahlung (`eigeneZahlung`) – `nachlassVonHand` liest sie wieder. */
 export function eigenerBetragZeile(vor: string, cent: number): string {
   return `Für ${vor}: ${euroText(cent)}`;
@@ -168,11 +195,17 @@ export function zurueckKopf(tag: string): string {
   return `Zurückgeholt am ${tagPunkt(tag)}`;
 }
 
-const EIGENE = /^(Nachgerückt|Dazu angemeldet|Zurückgeholt) am \d{2}\.\d{2}\.\d{4}$/;
+/** **Kopf der eigenen Zahlung, wenn jemand später bestätigt wird als die erste Person** (H3) – wie beim Nachrücken. */
+export function bestaetigtKopf(tag: string): string {
+  return `Bestätigt am ${tagPunkt(tag)}`;
+}
+
+const EIGENE = /^(Nachgerückt|Dazu angemeldet|Zurückgeholt|Bestätigt) am \d{2}\.\d{2}\.\d{4}$/;
 const ART = {
   Nachgerückt: 'nachgerueckt',
   'Dazu angemeldet': 'dazu',
   Zurückgeholt: 'zurueck',
+  Bestätigt: 'bestaetigt',
 } as const;
 
 /**
@@ -181,7 +214,7 @@ const ART = {
  */
 export function eigeneZahlungArt(
   aufschluesselung: string | null | undefined,
-): 'nachgerueckt' | 'dazu' | 'zurueck' | null {
+): (typeof ART)[keyof typeof ART] | null {
   const m = EIGENE.exec((aufschluesselung ?? '').split('\n')[0].trim());
   return m ? ART[m[1] as keyof typeof ART] : null;
 }
@@ -237,6 +270,7 @@ const EIGENE_ZAHLUNG: Record<Exclude<Zahlung['wofuer'], 'anmeldung'>, string> = 
   nachgerueckt: 'nachgerückt',
   dazu: 'dazu angemeldet',
   zurueck: 'zurückgeholt',
+  bestaetigt: 'später bestätigt',
 };
 
 /** **Wofür eine Zahlung ist** – „Anmeldung (Maria)“ oder „Lena – nachgerückt“; im Fenster und auf der Druckliste (A8-3). */

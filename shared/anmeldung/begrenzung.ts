@@ -220,11 +220,16 @@ export function zuVielText(l: Pick<GrenzLage, 'anmeldungen' | 'grenze' | 'zuViel
 }
 
 /** Warum gefragt wird: „Kein Platz frei (20 von 20 belegt).“ bzw. „Es ist voll (20 von 20 Anmeldungen).“ */
-export function vollText(l: GrenzLage, a: Anhebung): string {
+export function vollText(
+  l: GrenzLage,
+  a: Anhebung,
+  /** Beim Bestätigen (H3) zählen nur Bestätigte. */
+  gezaehlt: 'belegt' | 'bestätigt' = 'belegt',
+): string {
   if (a.anmeldungen) return `Es ist voll (${l.anmeldungen} von ${l.grenze} Anmeldungen).`;
   const max = l.nach === 'personen' ? l.grenze : l.personen;
   const rest = (max ?? 0) - l.belegt;
-  const wort = l.nach === 'personen' ? 'belegt' : 'Personen';
+  const wort = l.nach === 'personen' ? gezaehlt : 'Personen';
   return rest <= 0
     ? `Kein Platz frei (${l.belegt} von ${max} ${wort}).`
     : `Nur noch ${rest} ${rest === 1 ? 'Platz' : 'Plätze'} frei (${l.belegt} von ${max} ${wort}).`;

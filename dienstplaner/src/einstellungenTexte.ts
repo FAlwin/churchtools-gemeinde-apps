@@ -86,10 +86,7 @@ export function anzahlAenderungen(g: {
   return [g.live, g.art, g.plan, g.pp === true, g.zauber === true].filter(Boolean).length;
 }
 
-/** „1 Änderung nicht gespeichert“ / „2 Änderungen nicht gespeichert“. */
-export function aenderungenText(n: number): string {
-  return `${n} ${n === 1 ? 'Änderung' : 'Änderungen'} nicht gespeichert`;
-}
+export { aenderungenText } from '@ui/bedienung/aenderungenText';
 
 /** Die Überschrift der Unterseite – auf ihr hängt der Name der Radiogruppen (`aria-labelledby`). */
 export const BEREICH_TITEL_ID = 'einstellungen-bereich-titel';

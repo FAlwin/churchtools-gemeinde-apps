@@ -238,6 +238,7 @@ export function AblehnenFrage({
   const fest = x.personen.filter((p) => p.status === 'aktiv');
   const rest = x.personen.filter((p) => p.status === 'angefragt' && !weg.has(p.personId));
   const h = plan.haupt;
+  const zurueckCent = h?.rueckzahlungCent ?? plan.rueckzahlungOhneRestCent;
   return (
     <section className={a.teil}>
       <p>
@@ -267,6 +268,11 @@ export function AblehnenFrage({
             </p>
           )}
         </>
+      )}
+      {zurueckCent > 0 && (
+        <p>
+          Schon bezahlt – <b>{euroText(zurueckCent)}</b> zahlt ihr zurück (von Hand).
+        </p>
       )}
       <p className={a.leise}>
         Es geht <b>keine</b> Mail von selbst raus. Danach bieten wir dir eine fertige Mail an, die

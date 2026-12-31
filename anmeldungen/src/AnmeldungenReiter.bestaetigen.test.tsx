@@ -13,7 +13,7 @@ import {
 } from '@shared/anmeldung/familie.testdaten';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import type { MitgliedRoh } from '@shared/anmeldung/liste';
-import { STICHTAG, mitglieder } from '@shared/anmeldung/liste.testdaten';
+import { BEZAHLT, STICHTAG, mitglieder } from '@shared/anmeldung/liste.testdaten';
 import { aufschluesselungMitHand } from '@shared/anmeldung/zahlung';
 import { AnmeldungenReiter } from './AnmeldungenReiter';
 import { NACHRUECKEN_ERST, NUR_LEITUNG_HEBT_AN } from './anmeldungText';
@@ -184,6 +184,30 @@ describe('Bestätigen', () => {
     expect(text()).not.toMatch(/€|Betrag/);
   });
 
+  it('schon bezahlt: Die Mail bittet nicht noch einmal ums Geld', async () => {
+    const x = preise();
+    const roh = angefragt(x);
+    setze(roh, MIRIAM, { [BEZAHLT]: '1' });
+    oeffne(roh);
+    klick('3 Personen bestätigen');
+    haken(/Lotte/);
+    klick('2 Personen bestätigen');
+    await waitFor(() => expect(da('Mail schreiben')).toBe(1));
+    klick('Mail schreiben');
+    expect(text()).toMatch(/Bezahlt sind schon 310,00.€\. 70,00.€ davon überweisen wir zurück/);
+    expect(text()).not.toContain('Bitte überweise');
+  });
+
+  it('Miriam ist in ChurchTools schon bestätigt, jetzt die Übrigen: Die angekündigte Mail kommt', async () => {
+    oeffne(familie(preise(), 31000, 'active', 'requested', 'requested'));
+    klick('2 Personen bestätigen');
+    expect(text()).toMatch(/Der Betrag steht nicht darin.*fertige Mail/);
+    klick('2 Personen bestätigen');
+    await waitFor(() => expect(da('Mail schreiben')).toBe(1));
+    klick('Mail schreiben');
+    expect(text()).toMatch(/Miriam, Jonas und Lotte sind.*310,00/);
+  });
+
   it('ohne eingerichtete Mails gibt es danach immer „Mail schreiben“', async () => {
     oeffne(angefragt(), { mails: false });
     klick('3 Personen bestätigen');
@@ -244,6 +268,17 @@ describe('Ablehnen', () => {
     expect(da('Rückgängig')).toBe(1);
     klick('Mail schreiben');
     expect(text()).toMatch(/Leider können wir Lotte diesmal keinen Platz geben/);
+  });
+
+  it('schon bezahlt: nennt, was zurückgeht – bei einer nur ihren Teil, bei allen alles', () => {
+    const roh = angefragt();
+    setze(roh, MIRIAM, { [BEZAHLT]: '1' });
+    oeffne(roh);
+    fireEvent.click(f().getAllByRole('button', { name: 'Ablehnen' })[2]);
+    expect(text()).toMatch(/Schon bezahlt – 70,00.€ zahlt ihr zurück/);
+    oeffne(roh);
+    klick('Alle ablehnen');
+    expect(text()).toMatch(/Schon bezahlt – 310,00.€ zahlt ihr zurück/);
   });
 
   it('alle ablehnen; hält eine Anfrage keinen Platz, wird auch keiner frei', () => {

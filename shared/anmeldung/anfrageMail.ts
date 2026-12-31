@@ -25,11 +25,14 @@ export function bestaetigtMail(
     /** Wer noch angefragt ist (Vornamen). */
     offen: readonly string[];
     betragCent: number;
+    /** Was schon bezahlt ist: Darum bittet die Mail nicht noch einmal. */
+    gezahltCent: number;
     heute: string;
   },
 ): Mail {
   const du = e.wer === 'einzeln' && a.bestaetigt.length === 1 && !a.offen.length;
   const namen = aufzaehlung(a.bestaetigt.map((p) => p.vor));
+  const zuViel = a.gezahltCent - a.betragCent;
   return {
     an: a.x.email,
     betreff: `${a.veranstaltung}: ${du ? 'Du bist dabei' : `${namen} ${ist(a.bestaetigt)} dabei`}`,
@@ -47,8 +50,16 @@ export function bestaetigtMail(
             }`,
           ]
         : []),
+      ...(a.gezahltCent > 0
+        ? [
+            '',
+            `Bezahlt sind schon ${euroText(a.gezahltCent)}.${
+              zuViel > 0 ? ` ${euroText(zuViel)} davon überweisen wir zurück.` : ''
+            }`,
+          ]
+        : []),
       ...zahlungsZeilen(e.bezahlung, {
-        betragCent: a.betragCent,
+        betragCent: a.betragCent - a.gezahltCent,
         nachname: a.bestaetigt[0].nach,
         heute: a.heute,
         du,

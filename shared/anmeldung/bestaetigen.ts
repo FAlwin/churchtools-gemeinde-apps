@@ -88,6 +88,8 @@ export interface BestaetigenPlan {
   offen: { personId: number; vor: string; name: string }[];
   /** Was die Angehakten zusammen kosten: ihr Betrag in der Mail und im Fenster. */
   betragCent: number | null;
+  /** Was davon schon bezahlt ist – auch mehr, wenn der Betrag sinkt. */
+  gezahltCent: number;
   /** Der Betrag nach den Regeln, wenn er neu gerechnet wurde – sonst `null`. */
   gerechnetCent: number | null;
   /**
@@ -142,6 +144,7 @@ export function bestaetigenPlan(
     haupt: null,
     hauptFuer: [],
     betragCent: null,
+    gezahltCent: 0,
     gerechnetCent: null,
     abweichungCent: null,
     vonHandCent: null,
@@ -210,8 +213,10 @@ export function bestaetigenPlan(
     alte?.betragCent != null && vonHandBetrag(alte.aufschluesselung) === alte.betragCent
       ? alte.betragCent
       : null;
+  const gezahltCent = alte?.bezahlt ? (alte.betragCent ?? 0) : 0;
   const fertig = {
     ...basis,
+    gezahltCent,
     ...(unveraendert &&
     vonHand === null &&
     !preiseGeaendert &&
@@ -227,7 +232,6 @@ export function bestaetigenPlan(
     x.zahlungBei === null ? 'verlauf' : x.zahlungBei === traeger?.personId ? null : x.zahlungBei;
   if (!traeger || (unveraendert && von === null))
     return { ...fertig, betragCent: alte?.betragCent ?? null };
-  const gezahltCent = alte?.bezahlt ? (alte.betragCent ?? 0) : 0;
   const stand = {
     personId: traeger.personId,
     vorherCent: alte?.betragCent ?? null,

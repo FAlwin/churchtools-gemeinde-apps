@@ -25,6 +25,7 @@ describe('Nach dem Bestätigen', () => {
       bestaetigt: [MIRIAM, JONAS],
       offen: ['Lotte'],
       betragCent: 24000,
+      gezahltCent: 0,
     });
     expect(m.an).toBe('miriam@beispiel.test');
     expect(m.betreff).toBe('Lager: Miriam und Jonas sind dabei');
@@ -42,10 +43,33 @@ describe('Nach dem Bestätigen', () => {
       bestaetigt: [MIRIAM],
       offen: [],
       betragCent: 0,
+      gezahltCent: 0,
     });
     expect(m.betreff).toBe('Lager: Du bist dabei');
     expect(m.text).toMatch(/^Hallo Miriam,/);
     expect(m.text).not.toMatch(/€|IBAN|Betrag/);
+  });
+});
+
+describe('Schon bezahlt', () => {
+  const mail = (gezahltCent: number) =>
+    bestaetigtMail(e(), {
+      ...basis,
+      bestaetigt: [MIRIAM, JONAS],
+      offen: ['Lotte'],
+      betragCent: 24000,
+      gezahltCent,
+    }).text;
+  it('alles: kein „Bitte überweise“; zu viel kommt zurück', () => {
+    expect(mail(24000)).toContain('Bezahlt sind schon 240,00 €.');
+    expect(mail(24000)).not.toMatch(/überweise|IBAN/);
+    expect(mail(31000)).toContain(
+      'Bezahlt sind schon 310,00 €. 70,00 € davon überweisen wir zurück.',
+    );
+    expect(mail(31000)).not.toMatch(/Bitte überweise|IBAN/);
+  });
+  it('ein Teil: nur der Rest', () => {
+    expect(mail(10000)).toMatch(/schon 100,00 €\.[^]*Bitte überweise 140,00 €/);
   });
 });
 

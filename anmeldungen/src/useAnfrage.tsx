@@ -89,8 +89,11 @@ export function useAnfrage({
 
   /** Die fertige Mail, wenn die aus ChurchTools nicht alles sagt: Teil bestätigt, Betrag bei einer schon Bestätigten. */
   const mailNach = (plan: BestaetigenPlan): Mail | null => {
-    const h = plan.haupt;
-    const betragFehlt = !!h && !plan.schritte.some((s) => s.personId === h.personId);
+    const traeger = plan.haupt?.personId ?? x.zahlungBei;
+    const betragFehlt =
+      !!plan.betragCent &&
+      plan.hauptFuer.length > 0 &&
+      !plan.schritte.some((s) => s.personId === traeger);
     if (mitBestaetigung && !plan.offen.length && !betragFehlt) return null;
     const ids = new Set([...plan.hauptFuer, ...plan.schritte].map((p) => p.personId));
     const [erste, ...weitere] = x.personen.filter((p) => ids.has(p.personId));
@@ -100,6 +103,7 @@ export function useAnfrage({
       bestaetigt: [erste, ...weitere],
       offen: plan.offen.map((p) => p.vor),
       betragCent: plan.betragCent ?? 0,
+      gezahltCent: plan.gezahltCent,
       heute,
     });
   };

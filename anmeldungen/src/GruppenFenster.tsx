@@ -65,7 +65,7 @@ export function GruppenFenster({
 
   if (!darf)
     return (
-      <Sheet title="Gruppen bearbeiten" onClose={onClose} mittel knoepfe={null} cancelLabel={null}>
+      <Sheet title="Gruppen bearbeiten" onClose={onClose} mittel knoepfe={null}>
         <p>{KEINE_GRUPPEN}</p>
         <ul className={styles.ansehen}>
           {vorher.map((g) => (

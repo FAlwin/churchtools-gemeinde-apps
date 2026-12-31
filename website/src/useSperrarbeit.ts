@@ -14,6 +14,7 @@
  * - **Übernehmen** („Hier weiterbearbeiten“/„Bearbeitung übernehmen“) und **Neu laden** setzen mit dem gespeicherten Stand fort.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
 import { fehlerMeldung } from '@ui/ct/fehlerMeldung';
 import { sperreLage, type Schreiber, type Sperre } from '@shared/ct/sperre';
 import { Speicherschlange, type SchlangenStand } from '@shared/website/schlange';
@@ -120,12 +121,7 @@ export function useSperrarbeit<W>(cfg: SperrArbeit<W>) {
     c.current.onOffen(offen);
   }, [offen]);
   // Etwas Ungespeichertes verlässt man nicht aus Versehen.
-  useEffect(() => {
-    if (!offen) return;
-    const warnen = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', warnen);
-    return () => window.removeEventListener('beforeunload', warnen);
-  }, [offen]);
+  useVerlassenWarnung(offen);
 
   /** Den gespeicherten Stand bewusst als Arbeitskopie übernehmen. */
   const uebernimmFrisch = useCallback((wert: W) => {

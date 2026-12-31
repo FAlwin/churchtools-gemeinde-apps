@@ -58,7 +58,7 @@ describe('abgelehntText', () => {
 
   it('der Hinweis zur Mail nur, wenn ChurchTools sie schickt – auch nach einem Abbruch', () => {
     const t = (abbruch: boolean, mail: boolean) =>
-      abgelehntText(r(abbruch) as never, alle, true, mail).hinweis;
+      abgelehntText(r(abbruch), alle, true, mail).hinweis;
     expect(t(false, false)).toBeNull();
     expect(t(false, true)).toMatch(/^„Rückgängig“ stellt die Anfrage wieder her/);
     expect(t(true, false)).not.toContain('Rückgängig');

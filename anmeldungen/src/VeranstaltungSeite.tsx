@@ -38,7 +38,7 @@ import { FreigebenFenster } from './FreigebenFenster';
 import { NachpruefungKarte, type NachpruefungStand } from './NachpruefungKarte';
 import { Vorbereiten, type VorbereitenFenster } from './Vorbereiten';
 import { VerschobenHinweis } from './VerschobenHinweis';
-import { ablaeufeAbgleichen, ablaeufeLesen, type AblaufStand } from './ablaeufe';
+import { ablaeufeAbgleichen, ablaeufeLesen, mailsFehlen, type AblaufStand } from './ablaeufe';
 import { SOFORT_DABEI, type AnfrageRegel } from '@shared/anmeldung/anfragen';
 import { begrenzungNachziehen, nacheinander, standZurueck } from './begrenzungNachziehen';
 import { useZaehlTakt } from './useZaehlTakt';
@@ -311,7 +311,7 @@ export function VeranstaltungSeite({
               ).then(
                 (stand) => {
                   setAblauf(stand);
-                  if (darf && (!stand.platz || !stand.warte))
+                  if (darf && mailsFehlen(stand, anfragen.an))
                     darfAblaeufeEinrichten(id).then(setDarfMails, (x: unknown) =>
                       console.warn('Recht für Routinen nicht gelesen', x),
                     );
@@ -355,6 +355,7 @@ export function VeranstaltungSeite({
         einstellungen: daten.einstellungen,
         anmeldung: daten.anmeldung,
         fuerWen: daten.fuerWen,
+        anfragen: daten.anfragen,
       };
       onGeaendert({ text: was, rueckgaengig: () => standZurueck(id, vorher) }, false);
     }
@@ -435,6 +436,7 @@ export function VeranstaltungSeite({
           gemeinde={gemeinde}
           einstellungen={e}
           bildUrl={daten.bildUrl}
+          anfragen={daten.anfragen}
           darf={darf}
           anmeldungen={daten.anmeldungen}
           heute={heute}
@@ -495,6 +497,7 @@ export function VeranstaltungSeite({
           // G3: nie die Sperrzahl einer vollen Veranstaltung.
           max: eigeneGrenze(daten.einstellungen, daten.anmeldung.maxPlaetze),
           warteliste: daten.anmeldung.warteliste,
+          anfragen: daten.anfragen,
         },
       });
       onGeaendert(
@@ -598,6 +601,7 @@ export function VeranstaltungSeite({
           name={daten.name}
           e={e}
           a={a}
+          anfragen={daten.anfragen}
           zeitzone={zeitzone}
           heute={heute}
           entwurf={entwurf}
@@ -683,7 +687,14 @@ export function VeranstaltungSeite({
           zeitzone={zeitzone}
           loeschDatum={ablauf !== null && ablauf !== 'fehler' ? ablauf.loeschDatum : null}
           bezahlung={b}
+          anfragen={daten.anfragen}
+          entwurf={entwurf}
           onClose={() => setFenster(null)}
+          onHalb={() => {
+            setFenster(null);
+            setDaten(null);
+            laden();
+          }}
           onGespeichert={gespeichert('Anmeldung gespeichert.')}
         />
       )}
@@ -805,6 +816,7 @@ export function VeranstaltungSeite({
           id={id}
           formularAdresse={formularAdresse}
           ohneWarteplatz={!!e.begrenzung}
+          anfragen={daten.anfragen.an}
           hinweis={
             <p className={f.hinweis}>
               Danach können sich Gäste anmelden – sobald der Anmeldezeitraum begonnen hat

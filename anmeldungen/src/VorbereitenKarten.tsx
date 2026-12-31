@@ -1,7 +1,7 @@
 import { VORLAGEN_HINWEIS } from '@shared/anmeldung/mailVorlage';
 import { zweiteWannText } from '@shared/anmeldung/ablaeufe';
 import type { FuerWenStammdaten, FuerWenWahl } from '@shared/anmeldung/fuerWen';
-import type { AblaufStand } from './ablaeufe';
+import { mailsFehlen, type AblaufStand } from './ablaeufe';
 import { Karte, Zeile } from './VeranstaltungKarte';
 import { datumText, schlussVorLoeschenText } from './anzeige';
 import v from './VeranstaltungSeite.module.scss';
@@ -94,16 +94,18 @@ export function DatenschutzKarte({
  * **Karte „Mails“** (A9-1, Entwurf `a9-ablaeufe-v1`) – was ChurchTools nach dem Anmelden verschickt. Eingerichtet wird
  * beim Freigeben; „Bearbeiten“ (A9-2a) öffnet das Fenster „Mails“, sobald beide Abläufe da sind. Fehlt einer (vor A9-1
  * freigegeben, oder aus), steht dort „Jetzt einrichten“ (A9-5, F1) – für alle sichtbar, der Knopf nur, wer Routinen
- * verwalten darf (`onEinrichten`, F3).
+ * verwalten darf (`onEinrichten`, F3). `anfragen` (H3): Die Leitung bestätigt jede Anmeldung – dann gehört „Anfrage eingegangen“ dazu.
  */
 export function MailsKarte({
   stand,
+  anfragen,
   kostet,
   heute,
   onBearbeiten,
   onEinrichten,
 }: {
   stand: AblaufStand | 'entwurf' | 'fehler' | null;
+  anfragen: boolean;
   kostet: boolean;
   heute: string;
   onBearbeiten?: () => void;
@@ -123,7 +125,7 @@ export function MailsKarte({
         </Zeile>
       </Karte>
     );
-  const einrichten = !stand.platz || !stand.warte;
+  const einrichten = mailsFehlen(stand, anfragen);
   const ohneRecht = einrichten && !onEinrichten && (
     <small className={v.klein}>Einrichten kann, wer in ChurchTools Routinen verwalten darf.</small>
   );
@@ -163,8 +165,12 @@ export function MailsKarte({
       knopf={einrichten ? 'Jetzt einrichten' : 'Bearbeiten'}
     >
       {/* H3: Bestätigt die Leitung jede Anmeldung, kommt die Bestätigung erst danach. */}
-      {stand.anfrage && <Zeile titel="Nach dem Anmelden">✓ „Anfrage eingegangen“ mit Link</Zeile>}
-      <Zeile titel={stand.anfrage ? 'Nach dem Bestätigen' : 'Nach dem Anmelden'}>
+      {anfragen && (
+        <Zeile titel="Nach dem Anmelden">
+          {stand.anfrage ? '✓ „Anfrage eingegangen“ mit Link' : fehlt}
+        </Zeile>
+      )}
+      <Zeile titel={anfragen ? 'Nach dem Bestätigen' : 'Nach dem Anmelden'}>
         {stand.platz ? `✓ Bestätigung${mitWas ? ` mit ${mitWas}` : ''} und Link` : fehlt}
         {ohneRecht}
       </Zeile>

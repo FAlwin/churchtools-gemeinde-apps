@@ -1,4 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
+import { ApiError } from '@ui/ct/fehler';
 import { useLaden } from '@ui/ct/useLaden';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
@@ -23,6 +24,7 @@ import {
 import { pflichtNachziehen } from './formularFelder';
 import { SofortLoeschenFrage } from './SofortLoeschenFrage';
 import { gemeindeVorgaben } from './gemeinde';
+import { FREIGEBEN_OHNE_ROUTINEN } from './anfrageSchalter';
 import { fehlerMeldung } from './zustand';
 import f from './Formular.module.scss';
 
@@ -41,6 +43,7 @@ export function FreigebenFenster({
   formularAdresse,
   hinweis,
   ohneWarteplatz = false,
+  anfragen,
   onClose,
   onFreigegeben,
 }: {
@@ -51,6 +54,8 @@ export function FreigebenFenster({
   hinweis: ReactNode;
   /** G3: Bei „höchstens … Anmeldungen“ nennt die Mail keinen Platz auf der Warteliste. */
   ohneWarteplatz?: boolean;
+  /** Bestätigt die Leitung jede Anmeldung (H3)? Dann geht es nicht ohne unsere Mails. */
+  anfragen: boolean;
   onClose: () => void;
   onFreigegeben: (text: string) => void;
 }) {
@@ -107,6 +112,7 @@ export function FreigebenFenster({
       const absender = absenderAus(gewaehlt, ich);
       if (mails)
         await ablaeufeEinrichten(id, absender, undefined, undefined, { loeschenBestaetigt });
+      else if (anfragen) throw new ApiError(403, FREIGEBEN_OHNE_ROUTINEN);
       // Ohne das Recht auf Abläufe: die Standard-Mail von ChurchTools an (seit 15.12.2026 beim Anlegen aus) – sonst bekäme
       // niemand eine Bestätigung. Vor dem Freigeben: Scheitert es, bleibt die Veranstaltung ein Entwurf.
       else await standardMailAn(id);
@@ -210,8 +216,10 @@ export function FreigebenFenster({
         </p>
       )}
       <p className={f.hinweis}>
-        Nach dem Anmelden schickt ChurchTools jeder Person eine Bestätigung – mit Betrag, Bankdaten
-        und dem Link zu „Deine Anmeldung“
+        {anfragen
+          ? 'Nach dem Anmelden schickt ChurchTools jeder Person „Anfrage eingegangen“. Bestätigt ihr sie, kommt die Bestätigung'
+          : 'Nach dem Anmelden schickt ChurchTools jeder Person eine Bestätigung'}{' '}
+        – mit Betrag, Bankdaten und dem Link zu „Deine Anmeldung“
         {ohneWarteplatz ? '' : ', auf der Warteliste mit ihrem Platz'}. Absender ist die Leitung.
       </p>
       {!formularAdresse && (

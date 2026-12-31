@@ -157,6 +157,17 @@
   line-height: 1.45;
 }
 
+// Was vor dem Speichern zu wissen ist (H3, „Leitung bestätigt jede Anmeldung“) – kein Fehler, aber nicht zu übersehen.
+.achtung {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-card);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 // Link zur Anmeldung: in voller Länge (umbrochen) und darunter „Link kopieren“ (A3-Abnahme).
 .linkZeile {
   display: flex;

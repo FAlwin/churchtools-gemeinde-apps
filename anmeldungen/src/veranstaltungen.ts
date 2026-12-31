@@ -248,7 +248,7 @@ export async function ladeUebersicht(
     PARALLEL,
     async (v) => {
       try {
-        if (!(await ablaeufeFehlen(v.id))) return;
+        if (!(await ablaeufeFehlen(v.id, anfrageRegelAus(details.get(v.id)?.settings).an))) return;
         if (v.phase === 'vorbei' && (await anmeldungenIn(v.id)) === 0) return;
         einrichten.set(v.id, await darfAblaeufeEinrichten(v.id));
       } catch (e) {

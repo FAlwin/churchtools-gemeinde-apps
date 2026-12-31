@@ -32,7 +32,11 @@ import { schlussPruefen } from './bezahlungSpeichern';
 import { VERLAUF_BLEIBT, datumText, schlussVorLoeschenText } from './anzeige';
 import { ablaeufeEinrichten, type AblaufStand } from './ablaeufe';
 import { anmeldeschlussAm, letzterAnmeldetag } from '@shared/anmeldung/ablaeufe';
+import type { AnfrageRegel } from '@shared/anmeldung/anfragen';
 import { loeschDatum } from '@shared/anmeldung/termin';
+import { AnfrageWahl } from './AnfrageWahl';
+import { gleicheRegel } from './anfrageRegel';
+import { anfrageRegelSpeichern } from './anfrageSchalter';
 import { useSpeichern } from './useSpeichern';
 import f from './Formular.module.scss';
 import { plusTage } from '@shared/ct/datum';
@@ -366,7 +370,10 @@ export function AnmeldungFenster({
   zeitzone,
   loeschDatum: geloeschtAm,
   bezahlung,
+  anfragen,
+  entwurf,
   onClose,
+  onHalb,
   onGespeichert,
 }: {
   id: number;
@@ -386,7 +393,12 @@ export function AnmeldungFenster({
   loeschDatum: string | null;
   /** Ein festes Zahlungsziel verlangt einen Anmeldeschluss, der nicht danach liegt (`zahlungsziel.ts`). */
   bezahlung: Bezahlung;
+  /** Bestätigt die Leitung jede Anmeldung (H3)? Steht nur in ChurchTools. */
+  anfragen: AnfrageRegel;
+  entwurf: boolean;
   onClose: () => void;
+  /** Geschlossen, obwohl „Leitung bestätigt jede Anmeldung“ schon umgestellt ist (oder sein kann): Die Seite liest neu. */
+  onHalb: () => void;
   onGespeichert: () => void;
 }) {
   const tagVon = (iso: string | null) => (iso ? ortszeitAus(iso, zeitzone).slice(0, 10) : '');
@@ -417,6 +429,10 @@ export function AnmeldungFenster({
   const [zeigen, setZeigen] = useState(zeigenStart.zeigen);
   const [knapp, setKnapp] = useState(String(zeigenStart.knappUnter));
   const [mail, setMail] = useState(kontakt);
+  const [regel, setRegel] = useState(anfragen);
+  // Der Schalter wird vor den Plätzen gespeichert. Scheitern die, bleibt das Fenster offen, und `anfragen` ist überholt.
+  const [inCt, setInCt] = useState({ regel: anfragen, sicher: true });
+  const halb = !inCt.sicher || !gleicheRegel(inCt.regel, anfragen);
   const { arbeitet, fehler, speichern } = useSpeichern(onGespeichert);
   const mailOk = !mail.trim() || mailGueltig(mail);
 
@@ -434,7 +450,7 @@ export function AnmeldungFenster({
   return (
     <Sheet
       title="Anmeldung"
-      onClose={onClose}
+      onClose={halb ? onHalb : onClose}
       beschaeftigt={arbeitet}
       knoepfe={
         <FensterKnopf
@@ -442,6 +458,14 @@ export function AnmeldungFenster({
           onClick={() =>
             speichern(async () => {
               await schlussPruefen(id, bis ? anmeldeschlussAm(bis, zeitzone) : null);
+              // Vor den Plätzen: „höchstens … Anmeldungen“ zählt danach, ob eine Anfrage ihren Platz hält.
+              await anfrageRegelSpeichern(
+                id,
+                inCt.sicher ? inCt.regel : null,
+                regel,
+                entwurf,
+                (r) => setInCt((x) => ({ regel: r ?? x.regel, sicher: r !== null })),
+              );
               await speichereAnmeldungMitGrenze(
                 id,
                 {
@@ -559,6 +583,17 @@ export function AnmeldungFenster({
           ]}
         />
       </div>
+      <AnfrageWahl
+        id={id}
+        entwurf={entwurf}
+        geladen={anfragen}
+        alt={inCt.regel}
+        neu={regel}
+        onAendern={setRegel}
+        nach={nach}
+        grenze={nach === 'anmeldungen' ? anmeldungenZahl || null : maxZahl}
+        warteliste={warteliste}
+      />
       {nach === 'anmeldungen' ? (
         <p className={f.hinweis}>
           Im Formular steht vorher keine Zahl. Ist es voll, steht dort „ausgebucht“.

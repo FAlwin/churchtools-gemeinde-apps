@@ -20,6 +20,7 @@ import { ibanText, verwendungszweck } from '@shared/anmeldung/bezahlung';
 import { fristAmProblem, fristText, schlussTag } from '@shared/anmeldung/zahlungsziel';
 import { zahlartenFuer } from '@shared/anmeldung/zahlung';
 import type { AblaufStand } from './ablaeufe';
+import type { AnfrageRegel } from '@shared/anmeldung/anfragen';
 import type { AnmeldeEinstellungen } from './einrichten';
 import { AnmeldeLinkKarte } from './AnmeldeLink';
 import { NachweiseKarte } from './NachweiseKarte';
@@ -68,6 +69,8 @@ export interface VorbereitenProps {
   name: string;
   e: OeffentlicheEinstellungen;
   a: AnmeldeEinstellungen;
+  /** Wie Anfragen behandelt werden (H3). */
+  anfragen: AnfrageRegel;
   zeitzone: string;
   heute: string;
   entwurf: boolean;
@@ -136,6 +139,7 @@ export function Vorbereiten(p: VorbereitenProps) {
     zeitzone: p.zeitzone,
     entwurf,
     ablauf: p.ablauf,
+    anfragen: p.anfragen.an,
     hinweise: p.hinweise,
   });
   // Entwurf: beim ersten offenen Schritt beginnen, danach bleibt die Wahl, wo sie ist. Freigegeben: alles zu.
@@ -188,6 +192,16 @@ export function Vorbereiten(p: VorbereitenProps) {
                 {e.begrenzung ? begrenzungText(e.begrenzung) : (a.maxPlaetze ?? 'unbegrenzt')}
                 {(e.begrenzung || a.maxPlaetze !== null) &&
                   (a.warteliste ? ' · danach Warteliste' : ' · ohne Warteliste')}
+              </Zeile>
+              <Zeile titel="Bestätigen">
+                {p.anfragen.an
+                  ? 'Die Leitung bestätigt jede Anmeldung'
+                  : 'Anmeldungen gelten sofort'}
+                {p.anfragen.an && (
+                  <small className={v.klein}>
+                    Eine Anfrage hält {p.anfragen.haelt ? 'den' : 'keinen'} Platz frei.
+                  </small>
+                )}
               </Zeile>
               <Zeile titel="Freie Plätze zeigen">
                 {e.begrenzung
@@ -276,6 +290,7 @@ export function Vorbereiten(p: VorbereitenProps) {
           <>
             <MailsKarte
               stand={entwurf ? 'entwurf' : p.ablauf}
+              anfragen={p.anfragen.an}
               kostet={kostet}
               heute={p.heute}
               onBearbeiten={bearbeiten('mails')}

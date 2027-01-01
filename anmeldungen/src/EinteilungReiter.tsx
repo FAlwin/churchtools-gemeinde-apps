@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SpeicherLeiste } from '@ui/bedienung/SpeicherLeiste';
 import { aenderungenText } from '@ui/bedienung/aenderungenText';
 import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
@@ -17,11 +17,17 @@ import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
 import { BindeFenster } from './EinteilungAuswahl';
 import { EinteilungFlaechen } from './EinteilungFlaechen';
 import type { GeladeneEinteilung } from './einteilungLaden';
+import type { EinteilungsFeld } from './einteilungsFeld';
 import { fehlerText } from './einteilungTexte';
 import { GruppenFenster } from './GruppenFenster';
 import { useEinteilung, type Ergebnis } from './useEinteilung';
 import { ZusammenstossFenster } from './ZusammenstossFenster';
 import styles from './EinteilungReiter.module.scss';
+
+/** Erst beim Drucken geladen: Die Vorschau bringt pdf.js mit. */
+const EinteilungDruck = lazy(() =>
+  import('./EinteilungDruck').then((m) => ({ default: m.EinteilungDruck })),
+);
 
 /** Damit die Ansicht vor dem Weggehen nachfragen kann. */
 export interface Verlassen {
@@ -34,7 +40,14 @@ export interface Verlassen {
 
 interface Props {
   veranstaltung: number;
+  /** Name der Veranstaltung und der Gemeinde – oben auf den Blättern. */
+  titel: string;
+  gemeinde: string | null;
   feld: number;
+  einteilungen: EinteilungsFeld[];
+  onWechsel: (feld: number) => void;
+  /** „Weitere Einteilung …“ – fehlt, wenn man keine anlegen darf. */
+  onWeitere?: () => void;
   e: OeffentlicheEinstellungen;
   /** Tag, an dem das Alter gilt. */
   stichtag: string;
@@ -47,7 +60,12 @@ interface Props {
 /** **Die Ansicht „Einteilung“** (H4): antippen, Gruppe antippen, speichern. */
 export function EinteilungReiter({
   veranstaltung,
+  titel,
+  gemeinde,
   feld,
+  einteilungen,
+  onWechsel,
+  onWeitere,
   e,
   stichtag,
   mitglieder,
@@ -57,9 +75,12 @@ export function EinteilungReiter({
   const [fenster, setFenster] = useState<'gruppen' | 'neu' | null>(null);
   const [verwerfenFrage, setVerwerfenFrage] = useState(false);
   const [binde, setBinde] = useState<number[] | null>(null);
-  const frage = !!verlassen?.frage;
+  const [druckt, setDruckt] = useState(false);
+  /** Was erst geht, wenn nichts mehr offen ist: drucken, zu einer anderen Einteilung, eine weitere anlegen. */
+  const [danach, setDanach] = useState<{ tun: () => void; hinweis?: string } | null>(null);
+  const frage = !!verlassen?.frage || danach !== null;
   const einteilung = useEinteilung(veranstaltung, feld, {
-    ruht: fenster !== null || binde !== null || verwerfenFrage || frage,
+    ruht: fenster !== null || binde !== null || verwerfenFrage || frage || druckt,
     onGespeichert,
   });
   const { zustand, speichert } = einteilung;
@@ -68,10 +89,21 @@ export function EinteilungReiter({
   useVerlassenWarnung(offen);
 
   const v = useRef(verlassen);
+  /** Wer gerade fragt: die Seite (weggehen) oder diese Ansicht (`danach`). */
+  const gefragt = useRef<Pick<Verlassen, 'onWeiter' | 'onBleiben'> | null>(null);
   const offenRef = useRef(offen);
   useEffect(() => {
     v.current = verlassen;
     offenRef.current = offen;
+    gefragt.current = verlassen?.frage
+      ? verlassen
+      : danach && {
+          onWeiter: () => {
+            setDanach(null);
+            danach.tun();
+          },
+          onBleiben: () => setDanach(null),
+        };
   });
   useEffect(() => {
     v.current?.onGeaendert(offen);
@@ -84,16 +116,25 @@ export function EinteilungReiter({
   );
   // Gefragt, obwohl nichts offen ist (oder noch geladen wird): gleich weiter, sonst hinge der Wechsel.
   useEffect(() => {
-    if (frage && !offenRef.current) v.current?.onWeiter();
+    if (frage && !offenRef.current) gefragt.current?.onWeiter();
   }, [frage]);
+  // Gespeichert, während gefragt ist – auch, wenn das Speichern schon vor der Frage lief.
+  const { ergebnis } = einteilung;
+  const lief = useRef(false);
+  useEffect(() => {
+    const eben = lief.current && !speichert;
+    lief.current = speichert;
+    if (eben) gefragt.current?.[ergebnis?.alles ? 'onWeiter' : 'onBleiben']();
+  }, [speichert, ergebnis]);
+  /** Gleich tun – oder, wenn etwas offen ist, erst fragen. */
+  const erst = (tun: () => void, hinweis?: string) => (offen ? setDanach({ tun, hinweis }) : tun());
 
   if (zustand.art === 'laedt') return <p role="status">Wird geladen …</p>;
   if (zustand.art === 'fehler')
     return <FehlerKasten fehler={zustand.fehler} onNochmal={einteilung.nochmal} />;
 
   const { daten, arbeit } = zustand;
-  const { ergebnis } = einteilung;
-  const meldung = !speichert && einteilung.ergebnis && <Meldung ergebnis={einteilung.ergebnis} />;
+  const meldung = !speichert && ergebnis && <Meldung ergebnis={ergebnis} />;
   return (
     <section className={styles.seite}>
       <EinteilungFlaechen
@@ -106,6 +147,10 @@ export function EinteilungReiter({
         onBindeFrage={setBinde}
         onStand={einteilung.aendern}
         onGruppen={setFenster}
+        einteilungen={einteilungen}
+        onWechsel={(f) => erst(() => onWechsel(f))}
+        onDrucken={() => erst(() => setDruckt(true), 'Gedruckt wird nur, was gespeichert ist.')}
+        onWeitere={onWeitere && (() => erst(onWeitere))}
       >
         {offen ? (
           <SpeicherLeiste
@@ -163,25 +208,34 @@ export function EinteilungReiter({
       {frage && offen && (
         <ConfirmDialog
           title="Änderungen speichern?"
-          message={`${aenderungenText(anzahl)}.`}
+          message={`${aenderungenText(anzahl)}.${danach?.hinweis ? ` ${danach.hinweis}` : ''}`}
           cancelLabel="Hier bleiben"
           confirmLabel={speichert ? 'Wird gespeichert …' : 'Speichern'}
           harmlos
           beschaeftigt={speichert}
-          onCancel={() => v.current?.onBleiben()}
+          onCancel={() => gefragt.current?.onBleiben()}
           zweit={{
             label: 'Verwerfen',
             onClick: () => {
               einteilung.verwerfen();
-              v.current?.onWeiter();
+              gefragt.current?.onWeiter();
             },
           }}
-          onConfirm={() =>
-            void einteilung
-              .speichern()
-              .then((alles) => (alles ? v.current?.onWeiter() : v.current?.onBleiben()))
-          }
+          // Weiter geht es, sobald gespeichert ist (oben) – sonst bleibt man hier.
+          onConfirm={() => void einteilung.speichern()}
         />
+      )}
+      {druckt && (
+        <Suspense fallback={null}>
+          <EinteilungDruck
+            name={daten.name}
+            veranstaltung={titel}
+            gemeinde={gemeinde}
+            stand={arbeit.basis}
+            personen={daten.personen}
+            onClose={() => setDruckt(false)}
+          />
+        </Suspense>
       )}
       {!speichert && !!ergebnis && ergebnis.stoesse.length + ergebnis.blockStoesse.length > 0 && (
         <ZusammenstossFenster

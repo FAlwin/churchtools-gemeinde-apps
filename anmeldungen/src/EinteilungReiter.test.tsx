@@ -44,7 +44,11 @@ async function zeigen(verlassen?: Verlassen) {
   const r = render(
     <EinteilungReiter
       veranstaltung={VERANSTALTUNG}
+      titel="Sommerlager"
+      gemeinde={null}
       feld={FELD}
+      einteilungen={[{ feld: FELD, name: 'Zimmer' }]}
+      onWechsel={() => {}}
       e={E}
       stichtag="2027-07-01"
       onGespeichert={onGespeichert}
@@ -59,7 +63,11 @@ async function zeigen(verlassen?: Verlassen) {
       r.rerender(
         <EinteilungReiter
           veranstaltung={VERANSTALTUNG}
+          titel="Sommerlager"
+          gemeinde={null}
           feld={FELD}
+          einteilungen={[{ feld: FELD, name: 'Zimmer' }]}
+          onWechsel={() => {}}
           e={E}
           stichtag="2027-07-01"
           onGespeichert={onGespeichert}

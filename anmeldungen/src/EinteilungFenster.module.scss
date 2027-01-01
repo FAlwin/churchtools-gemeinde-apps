@@ -104,3 +104,13 @@ p.leise {
     font-weight: 700;
   }
 }
+
+.druck {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  > p {
+    margin: 0;
+  }
+}

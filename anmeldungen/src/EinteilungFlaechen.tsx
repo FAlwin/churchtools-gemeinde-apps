@@ -3,6 +3,7 @@ import { KachelKnopf } from '@ui/bedienung/KachelKnopf';
 import { LeisesPlus } from '@ui/bedienung/LeisesPlus';
 import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { PersonBild } from '@ui/bedienung/PersonBild';
+import { TitelWahl } from '@ui/bedienung/TitelWahl';
 import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { WaehlZeile } from '@ui/bedienung/WaehlZeile';
 import { Icon } from '@ui/icons/icons';
@@ -39,6 +40,7 @@ import { EinteilungListe } from './EinteilungListe';
 import type { EinteilungsPerson, GeladeneEinteilung } from './einteilungLaden';
 import { EinteilungNichtDabei } from './EinteilungNichtDabei';
 import { EinteilungSuche, type Suche } from './EinteilungSuche';
+import type { EinteilungsFeld } from './einteilungsFeld';
 import { Ablage, ZiehBereich, ZiehZeile } from './EinteilungZiehen';
 import styles from './EinteilungReiter.module.scss';
 
@@ -62,6 +64,10 @@ export function EinteilungFlaechen({
   onStand,
   onGruppen,
   onBindeFrage,
+  einteilungen,
+  onWechsel,
+  onDrucken,
+  onWeitere,
   children,
 }: {
   daten: GeladeneEinteilung;
@@ -75,6 +81,12 @@ export function EinteilungFlaechen({
   onGruppen: (fenster: 'gruppen' | 'neu') => void;
   /** „Gehören zusammen“ über Gruppen hinweg: erst fragen, wohin. */
   onBindeFrage: (ids: number[]) => void;
+  /** Alle Einteilungen der Veranstaltung – ab der zweiten ist der Titel der Umschalter. */
+  einteilungen: EinteilungsFeld[];
+  onWechsel: (feld: number) => void;
+  onDrucken: () => void;
+  /** Fehlt, wenn man keine anlegen darf. */
+  onWeitere?: () => void;
   children: ReactNode;
 }) {
   const handy = useMedienAbfrage(HANDY_BREITE);
@@ -188,7 +200,18 @@ export function EinteilungFlaechen({
       }}
     >
       <header className={styles.kopf}>
-        <h2>{daten.name}</h2>
+        <TitelWahl
+          titel="Einteilung"
+          wert={String(daten.feld)}
+          // Während gespeichert wird, bleibt man, wo man ist.
+          optionen={[
+            { wert: String(daten.feld), text: daten.name },
+            ...(gesperrt ? [] : einteilungen)
+              .filter((x) => x.feld !== daten.feld)
+              .map((x) => ({ wert: String(x.feld), text: x.name })),
+          ]}
+          onWahl={(feld) => onWechsel(Number(feld))}
+        />
         <span>
           {zahlen.drin} von {zahlen.von} eingeteilt
         </span>
@@ -209,6 +232,22 @@ export function EinteilungFlaechen({
               gesperrt,
               onClick: () => onGruppen('gruppen'),
             },
+            {
+              label: 'Drucken …',
+              symbol: <Icon name="drucker" size={18} />,
+              gesperrt: gesperrt || !stand.gruppen.length,
+              onClick: onDrucken,
+            },
+            ...(onWeitere
+              ? [
+                  {
+                    label: 'Weitere Einteilung …',
+                    symbol: <Icon name="plus" size={18} />,
+                    gesperrt,
+                    onClick: onWeitere,
+                  },
+                ]
+              : []),
           ]}
         />
       </header>

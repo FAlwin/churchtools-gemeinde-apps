@@ -128,17 +128,17 @@ const ff = vi.mocked(FF);
 vi.mock('./mitglieder', () => ({ ladeMitglieder: vi.fn().mockResolvedValue(null) }));
 const mg = vi.mocked(MG);
 // H4: Hat die Veranstaltung eine Einteilung? Hier nachgestellt; Bereich und Fenster: `EinteilungBereich.test.tsx`.
-vi.mock('./einteilungsFeld', () => ({ einteilungsFeld: vi.fn() }));
+vi.mock('./einteilungsFeld', () => ({ einteilungsFelder: vi.fn() }));
 vi.mock('./EinteilungBereich', () => ({
   EinteilungBereich: ({
     lage,
     mitglieder,
   }: {
-    lage: { daten?: { feld: number | null } };
+    lage: { daten?: { feld: number }[] };
     mitglieder?: { mitglieder: unknown[] };
   }) => (
     <>
-      <p>Einteilung, Feld {String(lage.daten?.feld)}</p>
+      <p>Einteilung, Feld {String(lage.daten?.[0]?.feld)}</p>
       {mitglieder && <p>Stand ist da</p>}
     </>
   ),
@@ -333,7 +333,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', netz);
   vi.stubGlobal('window', Object.assign(window, { settings: { base_url: 'https://ct.test/' } }));
   // Freigeben (A6-2): Leitung, Vorgaben für neue Personen, Prüfung danach.
-  ef.einteilungsFeld.mockResolvedValue({ feld: null });
+  ef.einteilungsFelder.mockResolvedValue([]);
   m.leitungsKandidaten.mockResolvedValue([
     { personId: 1, name: 'Alwin Friesen', leitung: false },
     { personId: 2, name: 'Bea Team', leitung: false },
@@ -2772,13 +2772,14 @@ describe('Einteilung in Gruppen (H4)', () => {
     expect(reiter()).toBeNull();
     menue();
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Einteilen …' }));
+    ef.einteilungsFelder.mockResolvedValue([{ feld: 77, name: 'Zimmer' }]);
     fireEvent.click(screen.getByRole('button', { name: 'Einteilung angelegt' }));
     expect(onReiter).toHaveBeenCalledWith('einteilung');
-    expect(reiter()).toBeTruthy();
+    await waitFor(() => expect(reiter()).toBeTruthy());
   });
 
   it('es gibt eine: Reiter da, kein zweites „Einteilen …“', async () => {
-    ef.einteilungsFeld.mockResolvedValue({ feld: 50 });
+    ef.einteilungsFelder.mockResolvedValue([{ feld: 50, name: 'Zimmer' }]);
     mitListe();
     zeigen(undefined, 'anmeldungen');
     await screen.findByRole('button', { name: 'Mehr zur Liste' });
@@ -2788,7 +2789,7 @@ describe('Einteilung in Gruppen (H4)', () => {
   });
 
   it('lässt sie sich nicht lesen: Reiter da (dort steht die Meldung), aber kein „Einteilen …“', async () => {
-    ef.einteilungsFeld.mockRejectedValue(new ApiError(503, 'x'));
+    ef.einteilungsFelder.mockRejectedValue(new ApiError(503, 'x'));
     mitListe();
     zeigen(undefined, 'anmeldungen');
     await screen.findByRole('button', { name: 'Mehr zur Liste' });
@@ -2806,7 +2807,7 @@ describe('Einteilung in Gruppen (H4)', () => {
   });
 
   it('Bereich „Einteilung“: ohne Kennzahlen und ohne Schrittleiste', async () => {
-    ef.einteilungsFeld.mockResolvedValue({ feld: 50 });
+    ef.einteilungsFelder.mockResolvedValue([{ feld: 50, name: 'Zimmer' }]);
     mitListe();
     zeigen(undefined, 'einteilung');
     expect(await screen.findByText('Einteilung, Feld 50')).toBeTruthy();

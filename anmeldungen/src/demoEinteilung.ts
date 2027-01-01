@@ -3,8 +3,9 @@
  * der Leitung. `?demo=einteilung` (drei Gruppen, sieben eingeteilt), `einteilung-neu` (noch keine, dazu ein Textfeld
  * „Stamm“), `einteilung-stoss` (beim ersten Speichern einer Person hat jemand anderes sie inzwischen umgesetzt),
  * `einteilung-blockstoss` (beim ersten Speichern eines Blocks hat jemand anderes ihn anders zusammengelegt),
- * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt).
- * In `einteilung`, `-blockstoss` und `-viele` gehören drei zusammen, drei warten, zwei sind angefragt, eine Person hat
+ * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt),
+ * `einteilung-zwei` (dazu eine zweite Einteilung „Workshop“, alle eingeteilt).
+ * In `einteilung`, `-blockstoss`, `-viele` und `-zwei` gehören drei zusammen, drei warten, zwei sind angefragt, eine Person hat
  * abgesagt. Alles gilt bis zum Neuladen.
  */
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
@@ -15,6 +16,7 @@ import { einteilungArt, standAus, wertAus } from '@shared/anmeldung/einteilungAb
 const ID = 7700;
 const FELD = 9100;
 const TEXTFELD = 9101;
+const ZWEITES = 9102;
 const LEITUNG = 16;
 const TEILNEHMER = 15;
 
@@ -84,8 +86,8 @@ export function einteilungDemo(
   tag: (abHeute: number, uhr?: string) => string,
   utc: (lokal: string) => string,
 ) {
-  if (!/^einteilung(-(neu|stoss|blockstoss|nur|viele))?$/.test(fall)) return null;
-  const rand = /^einteilung(-(blockstoss|viele))?$/.test(fall);
+  if (!/^einteilung(-(neu|stoss|blockstoss|nur|viele|zwei))?$/.test(fall)) return null;
+  const rand = /^einteilung(-(blockstoss|viele|zwei))?$/.test(fall);
   const viele = fall === 'einteilung-viele';
   const teilnehmer = viele ? VIELE_NAMEN : TEILNEHMER_NAMEN;
   const gruppenNamen = viele
@@ -105,6 +107,16 @@ export function einteilungDemo(
           options: optionen(gruppenNamen),
         },
   ];
+  const zweites: Feld | null =
+    fall === 'einteilung-zwei'
+      ? {
+          id: ZWEITES,
+          name: 'Workshop',
+          fieldTypeCode: 'select',
+          options: optionen(['Gitarre', 'Kochen', 'Sport', 'Basteln']),
+        }
+      : null;
+  if (zweites) felder.push(zweites);
   const mitglieder = [...teilnehmer, ...LEITUNG_NAMEN].map(([vor, nach], i) => {
     const wert = neu
       ? { id: TEXTFELD, value: ['Adler', 'Biber', 'Füchse'][i % 3] }
@@ -115,7 +127,7 @@ export function einteilungDemo(
       groupTypeRoleId: i < teilnehmer.length ? TEILNEHMER : LEITUNG,
       groupMemberStatus: 'active',
       memberStartDate: tag(-3).slice(0, 10),
-      fields: [wert],
+      fields: [wert, ...(zweites ? [{ id: ZWEITES, value: zweites.options![i % 4].id }] : [])],
     };
   });
   if (rand)
@@ -315,6 +327,7 @@ export function einteilungDemo(
                 null,
                 FELD,
               ),
+              ...(zweites ? [wertAus(standAus(zweites.options!, null, {}), null, ZWEITES)] : []),
             ],
           },
         }),

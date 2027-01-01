@@ -214,7 +214,7 @@ export function AbsenceSheet({
           <div className={styles.loeschFrage}>
             <p>
               <b>Abwesenheit löschen?</b> {entwurf.absence.reason ?? 'Abwesend'}{' '}
-              {zeitraumKurz(entwurf.absence)} – der Eintrag verschwindet auch in ChurchTools.
+              {zeitraumKurz(entwurf.absence, heute)} – der Eintrag verschwindet auch in ChurchTools.
             </p>
             <div className={styles.zwei}>
               <button className={styles.behalten} onClick={() => setLoeschFrage(false)}>

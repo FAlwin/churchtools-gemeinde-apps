@@ -24,6 +24,7 @@ describe('ZeitraumFrage im ChurchTools-Aufbau', () => {
     render(
       <ZeitraumFrage
         tag="2026-11-04"
+        heute="2026-10-05"
         absence={URLAUB}
         onLoeschen={onLoeschen}
         onAnpassen={onAnpassen}
@@ -46,6 +47,7 @@ describe('ZeitraumFrage im ChurchTools-Aufbau', () => {
     render(
       <ZeitraumFrage
         tag="2026-11-04"
+        heute="2026-10-05"
         absence={{ ...URLAUB, endDate: '2026-11-04', startDate: '2026-11-04' }}
         weitereTermine={['Gebetsabend']}
         onLoeschen={vi.fn()}

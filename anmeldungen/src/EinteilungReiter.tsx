@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { SpeicherLeiste } from '@ui/bedienung/SpeicherLeiste';
 import { aenderungenText } from '@ui/bedienung/aenderungenText';
 import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
@@ -17,13 +17,17 @@ import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
 import { BindeFenster } from './EinteilungAuswahl';
 import { EinteilungFlaechen } from './EinteilungFlaechen';
 import type { GeladeneEinteilung } from './einteilungLaden';
-import { EinteilungDruck } from './EinteilungDruck';
 import type { EinteilungsFeld } from './einteilungsFeld';
 import { fehlerText } from './einteilungTexte';
 import { GruppenFenster } from './GruppenFenster';
 import { useEinteilung, type Ergebnis } from './useEinteilung';
 import { ZusammenstossFenster } from './ZusammenstossFenster';
 import styles from './EinteilungReiter.module.scss';
+
+/** Erst beim Drucken geladen: Die Vorschau bringt pdf.js mit. */
+const EinteilungDruck = lazy(() =>
+  import('./EinteilungDruck').then((m) => ({ default: m.EinteilungDruck })),
+);
 
 /** Damit die Ansicht vor dem Weggehen nachfragen kann. */
 export interface Verlassen {
@@ -222,14 +226,16 @@ export function EinteilungReiter({
         />
       )}
       {druckt && (
-        <EinteilungDruck
-          name={daten.name}
-          veranstaltung={titel}
-          gemeinde={gemeinde}
-          stand={arbeit.basis}
-          personen={daten.personen}
-          onClose={() => setDruckt(false)}
-        />
+        <Suspense fallback={null}>
+          <EinteilungDruck
+            name={daten.name}
+            veranstaltung={titel}
+            gemeinde={gemeinde}
+            stand={arbeit.basis}
+            personen={daten.personen}
+            onClose={() => setDruckt(false)}
+          />
+        </Suspense>
       )}
       {!speichert && !!ergebnis && ergebnis.stoesse.length + ergebnis.blockStoesse.length > 0 && (
         <ZusammenstossFenster

@@ -61,7 +61,11 @@ async function zeigen(mitglieder?: Mitgliederstand, e = E) {
   render(
     <EinteilungReiter
       veranstaltung={VERANSTALTUNG}
+      titel="Sommerlager"
+      gemeinde={null}
       feld={FELD}
+      einteilungen={[{ feld: FELD, name: 'Zimmer' }]}
+      onWechsel={() => {}}
       e={e}
       stichtag="2027-07-01"
       mitglieder={mitglieder}

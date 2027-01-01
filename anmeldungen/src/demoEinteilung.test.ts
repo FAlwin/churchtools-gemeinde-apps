@@ -30,6 +30,22 @@ describe('Demo der Einteilung', () => {
     expect(d.mitglieder.filter((m) => m.fields[0].value !== null)).toHaveLength(24);
   });
 
+  it('mitarbeiter: fünf mit Antwort dazu, die Küche nur für sie, ein Kind steht falsch darin', () => {
+    const d = demo('einteilung-mitarbeiter');
+    expect(d.mitglieder).toHaveLength(27);
+    const [gruppen, frage] = felder(d);
+    const wert = JSON.parse(d.eintrag!.value).inhalt.einteilungen[0];
+    const kueche = gruppen.options![3].id;
+    expect(wert.gruppen[kueche].fuer).toBe('ma');
+    const als = (m: (typeof d.mitglieder)[number]) => m.fields.find((f) => f.id === 9103)?.value;
+    const darin = d.mitglieder.filter((m) => m.fields[0].value === kueche);
+    expect(darin.map((m) => wert.personen.mitarbeiter.antworten.includes(als(m)))).toEqual([
+      false,
+      true,
+    ]);
+    expect(frage.options).toHaveLength(3);
+  });
+
   it('neu: nur das Textfeld „Stamm“', () => {
     expect(felder(demo('einteilung-neu')).map((f) => f.name)).toEqual(['Stamm']);
   });

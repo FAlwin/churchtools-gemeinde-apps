@@ -69,7 +69,7 @@ const einteilen = () => {
 };
 
 describe('„Drucken …“', () => {
-  it('Vorgabe: Übersicht, Nachnamen gekürzt, mit Leitung; sagt, wer fehlt', async () => {
+  it('Vorgabe: Übersicht, Nachnamen gekürzt, mit Mitarbeitern; sagt, wer fehlt', async () => {
     await zeigen();
     drucken();
     const f = await druckFenster();
@@ -80,32 +80,32 @@ describe('„Drucken …“', () => {
       untertitel: 'Zimmer',
       gemeinde: 'Testgemeinde',
       gruppen: [
-        { name: 'Rot', teilnehmer: ['Mia B.'], leitung: ['Anna L.'] },
-        { name: 'Blau', teilnehmer: [], leitung: [] },
+        { name: 'Rot', teilnehmer: ['Mia B.'], mitarbeiter: ['Anna L.'] },
+        { name: 'Blau', teilnehmer: [], mitarbeiter: [] },
       ],
     });
     expect(within(f).getByText(/^1 Teilnehmer hat noch keine Gruppe/)).toBeTruthy();
     expect(await within(f).findByText(/Sommerlager – Zimmer\.pdf/)).toBeTruthy();
   });
 
-  it('umschalten: je Gruppe ein Blatt, ganze Nachnamen, ohne Leitung', async () => {
+  it('umschalten: je Gruppe ein Blatt, ganze Nachnamen, ohne Mitarbeiter', async () => {
     await zeigen();
     drucken();
     const f = await druckFenster();
     expect(within(f).getByText('2 Blätter zum Aushängen')).toBeTruthy();
     fireEvent.click(within(f).getByRole('radio', { name: /Je Gruppe ein Blatt/ }));
     fireEvent.click(within(f).getByRole('button', { name: 'Nachnamen abkürzen' }));
-    fireEvent.click(within(f).getByRole('button', { name: 'Leitung mit drucken' }));
+    fireEvent.click(within(f).getByRole('button', { name: 'Mitarbeiter mit drucken' }));
     await waitFor(() => expect(blatt().art).toBe('je'));
-    expect(blatt().gruppen[0]).toMatchObject({ teilnehmer: ['Mia Berg'], leitung: [] });
+    expect(blatt().gruppen[0]).toMatchObject({ teilnehmer: ['Mia Berg'], mitarbeiter: [] });
   });
 
-  it('niemand von der Leitung eingeteilt: kein Schalter dafür', async () => {
+  it('kein Mitarbeiter eingeteilt: kein Schalter dafür', async () => {
     n.ct.mitglieder[2] = mitglied(9, {}, { vor: 'Anna', nach: 'Lang', groupTypeRoleId: 35 });
     await zeigen();
     drucken();
     const f = await druckFenster();
-    expect(within(f).queryByRole('button', { name: 'Leitung mit drucken' })).toBeNull();
+    expect(within(f).queryByRole('button', { name: 'Mitarbeiter mit drucken' })).toBeNull();
   });
 
   it('ohne Gruppen gibt es nichts zu drucken', async () => {

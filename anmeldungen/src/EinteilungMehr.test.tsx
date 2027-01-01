@@ -356,7 +356,7 @@ describe('Zeile „abgesagt, angefragt, Warteliste“', () => {
     await zeigen();
     expect(ohne(/Nele Ott/)).toBeNull();
     expect(ohne(/Finn Arnold/)).toBeNull();
-    expect(screen.getByText('0 von 3 eingeteilt')).toBeTruthy();
+    expect(screen.getByText('0 von 3 Teilnehmern eingeteilt')).toBeTruthy();
   });
 });
 
@@ -391,7 +391,7 @@ describe('Ziehen mit der Maus', () => {
     flaechen();
     await zeigen();
     await ziehe(person(/Mia Berg/), 550, 550);
-    expect(screen.getByText('1 von 3 eingeteilt')).toBeTruthy();
+    expect(screen.getByText('1 von 3 Teilnehmern eingeteilt')).toBeTruthy();
     expect(kachel('Blau').textContent).toContain('Mia');
     expect(gedrueckt()).toEqual([]);
   });
@@ -402,7 +402,7 @@ describe('Ziehen mit der Maus', () => {
     tippe(person(/Mia Berg/));
     tippe(person(/Ben Ernst/));
     await ziehe(person(/Mia Berg/), 550, 550);
-    expect(screen.getByText('2 von 3 eingeteilt')).toBeTruthy();
+    expect(screen.getByText('2 von 3 Teilnehmern eingeteilt')).toBeTruthy();
     expect(ohne('Auswahl aufheben')).toBeNull();
   });
 
@@ -418,7 +418,7 @@ describe('Ziehen mit der Maus', () => {
     flaechen();
     await zeigen();
     await ziehe(person(/Mia Berg/), 900, 900);
-    expect(screen.getByText('0 von 3 eingeteilt')).toBeTruthy();
+    expect(screen.getByText('0 von 3 Teilnehmern eingeteilt')).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Noch nicht gespeichert' })).toBeNull();
   });
 
@@ -427,6 +427,6 @@ describe('Ziehen mit der Maus', () => {
     flaechen();
     await zeigen();
     await ziehe(person(/Mia Berg/), 550, 550);
-    expect(screen.getByText('0 von 3 eingeteilt')).toBeTruthy();
+    expect(screen.getByText('0 von 3 Teilnehmern eingeteilt')).toBeTruthy();
   });
 });

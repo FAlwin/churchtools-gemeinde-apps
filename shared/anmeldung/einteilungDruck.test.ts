@@ -65,7 +65,7 @@ const stand = (zu: Record<number, string>) =>
   );
 
 describe('Was auf die Blätter kommt', () => {
-  it('Gruppen in ihrer Reihenfolge, auch leere; die Leitung für sich – und sonst keine Angabe', () => {
+  it('Gruppen in ihrer Reihenfolge, auch leere; die Mitarbeiter für sich – und sonst keine Angabe', () => {
     expect(
       druckGruppen(stand({ 1: 'a', 2: 'a', 9: 'a' }), PERSONEN, {
         kuerzen: true,
@@ -77,7 +77,24 @@ describe('Was auf die Blätter kommt', () => {
     ]);
   });
 
-  it('ohne Leitung', () => {
+  it('Gruppe „nur Mitarbeiter“: ohne Zusatz am Namen; ohne Mitarbeiter fällt sie weg, statt leer zu wirken', () => {
+    const s = stand({ 1: 'a', 9: 'b' });
+    s.gruppen[1].fuer = 'ma';
+    const drucken = (mitarbeiter: boolean) =>
+      druckGruppen(s, PERSONEN, { kuerzen: true, mitarbeiter });
+    expect(drucken(true)[1]).toEqual({
+      name: 'Blau',
+      farbe: 1,
+      teilnehmer: ['Anna F.'],
+      mitarbeiter: [],
+    });
+    expect(drucken(false).map((g) => g.name)).toEqual(['Rot']);
+    // Steht doch ein Teilnehmer darin, darf er nicht verschwinden.
+    s.zu[2] = 'b';
+    expect(drucken(false)[1].teilnehmer).toEqual(['Leon E.']);
+  });
+
+  it('ohne Mitarbeiter', () => {
     const [rot] = druckGruppen(stand({ 1: 'a', 9: 'a' }), PERSONEN, {
       kuerzen: false,
       mitarbeiter: false,

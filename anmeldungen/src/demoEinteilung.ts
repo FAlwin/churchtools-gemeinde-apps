@@ -4,12 +4,17 @@
  * „Stamm“), `einteilung-stoss` (beim ersten Speichern einer Person hat jemand anderes sie inzwischen umgesetzt),
  * `einteilung-blockstoss` (beim ersten Speichern eines Blocks hat jemand anderes ihn anders zusammengelegt),
  * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt),
- * `einteilung-zwei` (dazu eine zweite Einteilung „Workshop“, alle eingeteilt).
+ * `einteilung-zwei` (dazu eine zweite Einteilung „Workshop“, alle eingeteilt), `einteilung-mitarbeiter` (Frage „Ich komme
+ * als …“, fünf weitere Mitarbeiter, Gruppe „Küche“ nur für sie; ein Kind steht versehentlich darin).
  * In `einteilung`, `-blockstoss`, `-viele` und `-zwei` gehören drei zusammen, drei warten, zwei sind angefragt, eine Person hat
  * abgesagt. Alles gilt bis zum Neuladen.
  */
 import { EMPFOHLEN } from '@shared/anmeldung/baukasten';
-import { einstellungenAlsText, setzeGeburtsdatum } from '@shared/anmeldung/formular';
+import {
+  einstellungenAlsText,
+  setzeGeburtsdatum,
+  type Feld as FormularFeld,
+} from '@shared/anmeldung/formular';
 import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { einteilungArt, standAus, wertAus } from '@shared/anmeldung/einteilungAblage';
 
@@ -17,6 +22,7 @@ const ID = 7700;
 const FELD = 9100;
 const TEXTFELD = 9101;
 const ZWEITES = 9102;
+const FRAGE = 9103;
 const LEITUNG = 16;
 const TEILNEHMER = 15;
 
@@ -46,6 +52,14 @@ const LEITUNG_NAMEN = [
   ['David', 'Lang'],
   ['Anna', 'Fuchs'],
 ];
+/** Angemeldet über das Formular, mit ihrer Antwort auf „Ich komme als …“. */
+const MITARBEITER_NAMEN = [
+  ['Miriam', 'Kern', 'Mitarbeiter'],
+  ['Tobias', 'Mohr', 'Mitarbeiter'],
+  ['Svenja', 'Roth', 'Mitarbeiter'],
+  ['Heike', 'Stein', 'Küche'],
+  ['Markus', 'Thiel', 'Küche'],
+];
 /** Die zwanzig und dazu vierzig neue: dieselben Vornamen mit anderen Nachnamen. */
 const VIELE_NAMEN = [
   ...TEILNEHMER_NAMEN,
@@ -68,11 +82,21 @@ const ANGEFRAGT = [
 const ABGESAGT = { id: 7090, vor: 'Mara', nach: 'Keller' };
 /** Alle übrigen Vornamen sind Jungen und Männer. */
 const WEIBLICH = new Set(
-  'Mia Emma Lina Ida Lotte Clara Frieda Greta Marie Johanna-Sophie Anna Wiebke Nele Klara Mara'.split(
+  'Mia Emma Lina Ida Lotte Clara Frieda Greta Marie Johanna-Sophie Anna Wiebke Nele Klara Mara Miriam Svenja Heike'.split(
     ' ',
   ),
 );
 const personId = (i: number) => 7001 + i;
+
+const ICH_KOMME_ALS: FormularFeld = {
+  id: 'als',
+  art: 'eigen',
+  typ: 'radio',
+  frage: 'Ich komme als …',
+  hilfe: '',
+  zustand: 'pflicht',
+  antworten: ['Teilnehmer', 'Mitarbeiter', 'Küche'],
+};
 
 interface Feld {
   id: number;
@@ -86,13 +110,14 @@ export function einteilungDemo(
   tag: (abHeute: number, uhr?: string) => string,
   utc: (lokal: string) => string,
 ) {
-  if (!/^einteilung(-(neu|stoss|blockstoss|nur|viele|zwei))?$/.test(fall)) return null;
+  if (!/^einteilung(-(neu|stoss|blockstoss|nur|viele|zwei|mitarbeiter))?$/.test(fall)) return null;
   const rand = /^einteilung(-(blockstoss|viele|zwei))?$/.test(fall);
   const viele = fall === 'einteilung-viele';
+  const mitMa = fall === 'einteilung-mitarbeiter';
   const teilnehmer = viele ? VIELE_NAMEN : TEILNEHMER_NAMEN;
   const gruppenNamen = viele
     ? ['Adler', 'Biber', 'Füchse', 'Dachse', 'Eulen', 'Hirsche', 'Luchse', 'Otter']
-    : ['Adler', 'Biber', 'Füchse'];
+    : ['Adler', 'Biber', 'Füchse', ...(mitMa ? ['Küche'] : [])];
   const eingeteilt = viele ? 24 : 7;
   const neu = fall === 'einteilung-neu';
   let nummer = 9200;
@@ -117,6 +142,15 @@ export function einteilungDemo(
         }
       : null;
   if (zweites) felder.push(zweites);
+  const frage: Feld | null = mitMa
+    ? {
+        id: FRAGE,
+        name: 'Ich komme als …',
+        fieldTypeCode: 'radioselect',
+        options: optionen(['Teilnehmer', 'Mitarbeiter', 'Küche']),
+      }
+    : null;
+  if (frage) felder.push(frage);
   const mitglieder = [...teilnehmer, ...LEITUNG_NAMEN].map(([vor, nach], i) => {
     const wert = neu
       ? { id: TEXTFELD, value: ['Adler', 'Biber', 'Füchse'][i % 3] }
@@ -130,6 +164,26 @@ export function einteilungDemo(
       fields: [wert, ...(zweites ? [{ id: ZWEITES, value: zweites.options![i % 4].id }] : [])],
     };
   });
+  if (frage) {
+    const nr = (name: string) => frage.options!.find((o) => o.name === name)!.id;
+    for (const m of mitglieder)
+      if (m.groupTypeRoleId === TEILNEHMER) m.fields.push({ id: FRAGE, value: nr('Teilnehmer') });
+    const gruppen = felder[0].options!;
+    MITARBEITER_NAMEN.forEach(([vor, nach, als], i) =>
+      mitglieder.push({
+        personId: personId(mitglieder.length),
+        person: { domainAttributes: { firstName: vor, lastName: nach } },
+        groupTypeRoleId: TEILNEHMER,
+        groupMemberStatus: 'active',
+        memberStartDate: tag(-3).slice(0, 10),
+        // Miriam bei Adler, Tobias bei Biber, Heike in der Küche.
+        fields: [
+          { id: FELD, value: [gruppen[0].id, gruppen[1].id, null, gruppen[3].id, null][i] },
+          { id: FRAGE, value: nr(als) },
+        ],
+      }),
+    );
+  }
   if (rand)
     [...WARTEND, ...ANGEFRAGT].forEach(([vor, nach], i) => {
       const wartet = i < WARTEND.length;
@@ -149,7 +203,10 @@ export function einteilungDemo(
   /** Der Baustein „Anrede“ bei jeder Person – daraus „Mädchen“ und „Jungen“ beim Eingrenzen. */
   function mitAnrede(f: typeof e.formular): typeof e.formular {
     const anrede = EMPFOHLEN.find((x) => x.id === 'anrede')!.feld;
-    return { ...f, person: [f.person[0], anrede, ...f.person.slice(1)] };
+    return {
+      ...f,
+      person: [f.person[0], anrede, ...(mitMa ? [ICH_KOMME_ALS] : []), ...f.person.slice(1)],
+    };
   }
 
   const gruppe = {
@@ -158,6 +215,7 @@ export function einteilungDemo(
     status: 1,
     note: einstellungenAlsText({
       ...e,
+      ...(mitMa ? { ctFelder: { ...e.ctFelder, [ICH_KOMME_ALS.id]: FRAGE } } : {}),
       formular: mitAnrede(setzeGeburtsdatum(e.formular, true)),
       termin: {
         beginn: tag(60, '15:00'),
@@ -311,6 +369,14 @@ export function einteilungDemo(
   }
 
   const block = (viele ? [24, 25, 26] : [8, 9, 19]).map(personId);
+  const start = standAus(felder[0].options ?? [], null, {});
+  if (frage) {
+    start.gruppen[3].fuer = 'ma';
+    start.personen.mitarbeiter = {
+      feld: FRAGE,
+      antworten: frage.options!.slice(1).map((o) => o.id),
+    };
+  }
   /** Der gespeicherte Wert in der Ablage – daran erkennt die Erweiterung, dass es eine Einteilung gibt. */
   const eintrag = neu
     ? null
@@ -322,11 +388,7 @@ export function einteilungDemo(
           von: 1,
           inhalt: {
             einteilungen: [
-              wertAus(
-                { ...standAus(felder[0].options!, null, {}), zusammen: rand ? [block] : [] },
-                null,
-                FELD,
-              ),
+              wertAus({ ...start, zusammen: rand ? [block] : [] }, null, FELD),
               ...(zweites ? [wertAus(standAus(zweites.options!, null, {}), null, ZWEITES)] : []),
             ],
           },

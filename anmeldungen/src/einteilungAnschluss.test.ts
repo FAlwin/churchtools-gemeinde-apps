@@ -8,7 +8,10 @@ import { OHNE_WARTEN } from '@shared/ct/lauf';
 import { einteilungNeu } from './einteilungAnlegen';
 import { EinteilungFehlt, einteilungPort, einteilungenVon } from './einteilungAnschluss';
 import { ladeEinteilung } from './einteilungLaden';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { VERANSTALTUNG, mitglied, nachbau } from './einteilungCt.testutil';
+
+const WO = { id: VERANSTALTUNG, e: neueEinstellungen('einfach'), schon: [] };
 
 vi.mock('@ui/ct/verbindung', async (original) => ({
   ...(await original<typeof V>()),
@@ -187,7 +190,7 @@ describe('wertAendern', () => {
 });
 
 it('durchgehend: neu anlegen, zuordnen, speichern, danach ein Zusammenstoß', async () => {
-  const feld = await einteilungNeu(VERANSTALTUNG, 'Zelte', ['Eins', 'Zwei']);
+  const feld = await einteilungNeu(WO, 'Zelte', ['Eins', 'Zwei']);
   const p = einteilungPort(VERANSTALTUNG, feld);
   const [eins, zwei] = (await p.lesen()).optionen.map((o) => o.id);
   const beginnen = async () => {
@@ -241,7 +244,9 @@ describe('ladeEinteilung', () => {
         id: 2,
         vor: 'Ben',
         nach: 'Äpfel',
-        leitung: true,
+        inLeitung: true,
+        // Das Feld der Einteilung selbst ist auch eine Auswahl.
+        antworten: { 50: [] },
         geburtstag: null,
         sexId: null,
         bild: null,
@@ -250,7 +255,8 @@ describe('ladeEinteilung', () => {
         id: 1,
         vor: 'Anna',
         nach: 'Zimmer',
-        leitung: false,
+        inLeitung: false,
+        antworten: { 50: [] },
         geburtstag: '2015-03-02',
         sexId: 2,
         bild: '/bild',

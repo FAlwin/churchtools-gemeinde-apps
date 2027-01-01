@@ -1611,8 +1611,9 @@ jeder Antwort, eine ohne Antwort und eine aus der Leitung. Ein Handy und ein Kon
 8. „Drucken …“: „Mitarbeiter mit drucken“ ausschalten. Ihre Namen sind weg, die Küche auch, sobald kein Kind mehr darin steht.
 9. In ChurchTools die Antwort „Mitarbeiter“ umbenennen in „Helfer“, Seite neu laden: Dieselben Personen sind weiter Mitarbeiter.
 10. In ChurchTools das Feld „Ich komme als …“ löschen, Seite neu laden: Ein Hinweis sagt, dass es die Frage nicht mehr gibt.
-11. Mit dem Konto, das nur einteilen darf: „Personen“ lässt sich einstellen, unter „Gruppen“ gibt es nur die Liste.
-12. Am **Handy**: Das Fenster „Einstellungen“ und der Kopf ragen nicht über den Rand.
+11. Eine bestehende Einteilung ohne gewählte Frage öffnen: Niemand wechselt von selbst. Unter „Personen“ steht „Vorschlag: Ich komme als … „Mitarbeiter““ zum Anhaken, gültig erst nach „Speichern“.
+12. Mit dem Konto, das nur einteilen darf: „Personen“ lässt sich einstellen, unter „Gruppen“ gibt es nur die Liste.
+13. Am **Handy**: Das Fenster „Einstellungen“ und der Kopf ragen nicht über den Rand.
 
 <details><summary>Technisches</summary>
 

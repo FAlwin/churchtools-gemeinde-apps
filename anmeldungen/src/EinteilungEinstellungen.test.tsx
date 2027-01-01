@@ -181,6 +181,25 @@ describe('Einstellungen: Personen', () => {
     expect(onUebernehmen.mock.lastCall![0].mitarbeiter).toEqual({ feld: 60, antworten: ['12'] });
   });
 
+  it('bestehende Einteilung ohne Wahl: ein Vorschlag zum Anhaken, von selbst ändert sich nichts', () => {
+    const { onUebernehmen } = zeigen();
+    tippe('Personen');
+    expect(haken('Vorschlag: Ich komme als … „Mitarbeiter“').checked).toBe(false);
+    tippe('Übernehmen');
+    expect(onUebernehmen.mock.lastCall![0].mitarbeiter).toBeNull();
+    fireEvent.click(haken('Vorschlag: Ich komme als … „Mitarbeiter“'));
+    expect(screen.queryByText(/^Vorschlag/)).toBeNull();
+    expect(haken('Mitarbeiter').checked).toBe(true);
+    tippe('Übernehmen');
+    expect(onUebernehmen.mock.lastCall![0].mitarbeiter).toEqual({ feld: 60, antworten: ['11'] });
+  });
+
+  it('passen zwei Fragen, schlägt das Fenster keine vor', () => {
+    zeigen({ fragen: [FRAGE, { ...FRAGE, feld: 61, frage: 'Ich helfe als …' }] });
+    tippe('Personen');
+    expect(screen.queryByText(/^Vorschlag/)).toBeNull();
+  });
+
   it('keine Antwort angehakt oder „Keine Frage“: nur die Leitung', () => {
     const { onUebernehmen } = zeigen({ mitarbeiter: { feld: 60, antworten: ['11'] } });
     tippe('Personen');
@@ -188,7 +207,8 @@ describe('Einstellungen: Personen', () => {
     tippe('Übernehmen');
     expect(onUebernehmen.mock.lastCall![0].mitarbeiter).toBeNull();
     frageWaehlen('');
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(1);
+    expect(screen.getByText(/^Vorschlag/)).toBeTruthy();
     tippe('Übernehmen');
     expect(onUebernehmen.mock.lastCall![0].mitarbeiter).toBeNull();
   });

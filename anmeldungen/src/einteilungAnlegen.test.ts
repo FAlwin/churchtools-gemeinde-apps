@@ -52,6 +52,32 @@ describe('einteilungNeu', () => {
     });
   });
 
+  it('passen zwei Fragen, entscheidet das Team: nur die Leitung', async () => {
+    ct().feld(60, 'Ich komme als …', 'select', ['Teilnehmer', 'Mitarbeiter']);
+    ct().feld(61, 'Ich esse mit als …', 'select', ['Mitarbeiter', 'Gast']);
+    await einteilungNeu(WO, 'Zimmer');
+    expect(ct().wert()[0]).toMatchObject({ personen: { mitarbeiter: null } });
+  });
+
+  it.each(['auswahl', 'text'] as const)(
+    'übernommenes Feld (%s): derselbe Vorschlag wie bei einem neuen',
+    async (art) => {
+      ct().mitglieder = [mitglied(1, { 50: 'Rot' })];
+      ct().feld(50, 'Stamm', art === 'text' ? 'text' : 'select', art === 'text' ? [] : ['Rot']);
+      ct().feld(60, 'Ich komme als …', 'select', ['Teilnehmer', 'Mitarbeiter']);
+      await feldUebernehmen(
+        WO,
+        { id: 50, name: 'Stamm', art, gruppen: [], personen: 1 },
+        OHNE_WARTEN,
+      );
+      expect(ct().wert()[0]).toMatchObject({
+        personen: {
+          mitarbeiter: { feld: 60, antworten: [ct().felder.get(60)!.options![1].id] },
+        },
+      });
+    },
+  );
+
   it('eine andere Einteilung mit einer Gruppe „Mitarbeiter“ ist keine Frage', async () => {
     const zelte = await einteilungNeu(WO, 'Zelte', ['Mitarbeiter']);
     await einteilungNeu({ ...WO, schon: [zelte] }, 'Zimmer', ['Mitarbeiter']);

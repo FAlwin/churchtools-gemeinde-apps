@@ -140,12 +140,15 @@ describe('Vorgeschlagene Antwort', () => {
     expect(k('Ich esse mit')).toEqual([]);
   });
 
-  it('die erste passende Frage; ohne eine nur die Leitung', () => {
+  it('nur wenn genau eine Frage passt; bei keiner und bei mehreren nur die Leitung', () => {
     expect(mitarbeiterVorgabe([mit('A'), { ...mit('Mitarbeiter'), feld: 2 }])).toEqual({
       feld: 2,
       antworten: ['Mitarbeiter'],
     });
     expect(mitarbeiterVorgabe([mit('A')])).toBeNull();
+    expect(
+      mitarbeiterVorgabe([mit('Mitarbeiter'), { ...mit('Mitarbeiterin'), feld: 2 }]),
+    ).toBeNull();
   });
 });
 

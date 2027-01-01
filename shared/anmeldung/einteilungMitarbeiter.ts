@@ -74,15 +74,17 @@ export function vorgeschlagen(f: MitarbeiterFrage): string[] {
     .map((a) => a.id);
 }
 
-/** Womit eine neue Einteilung beginnt: die erste Frage mit einer passenden Antwort, sonst nur die Leitung. */
+/**
+ * Womit eine neue Einteilung beginnt, und was die Einstellungen einer bestehenden vorschlagen. Nur wenn **genau eine**
+ * Frage eine passende Antwort hat: Bei mehreren wäre jede Wahl geraten, dann zählt nur die Leitung.
+ */
 export function mitarbeiterVorgabe(
   fragen: readonly MitarbeiterFrage[],
 ): PersonenWahl['mitarbeiter'] {
-  for (const f of fragen) {
-    const antworten = vorgeschlagen(f);
-    if (antworten.length) return { feld: f.feld, antworten };
-  }
-  return null;
+  const passend = fragen
+    .map((f) => ({ feld: f.feld, antworten: vorgeschlagen(f) }))
+    .filter((f) => f.antworten.length > 0);
+  return passend.length === 1 ? passend[0] : null;
 }
 
 /** Was jemand in einem Feld mit festen Antworten gewählt hat – Nummern, leer ohne Antwort. */

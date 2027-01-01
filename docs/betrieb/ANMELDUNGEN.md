@@ -955,7 +955,7 @@ höchstens 7. Mehr geht auch, die Zahl fällt dann auf. Mitarbeiter zählen nich
 
 **Mitarbeiter:** Die Leitung der Veranstaltung zählt immer als Mitarbeiter. Sollen andere dazukommen, fragt im Formular danach, zum Beispiel „Ich komme
 als …“ mit den Antworten „Teilnehmer“ und „Mitarbeiter“. Unter ⋯ → **„Einstellungen …“** → **„Personen“** wählt ihr die Frage und hakt die Antworten an. Steht beim Anfangen der Einteilung schon
-eine Antwort mit dem Wort „Mitarbeiter“ im Formular, ist sie gleich gewählt. Wer nichts geantwortet hat, ist Teilnehmer. Fragen, die nur einmal je Anmeldung
+eine Antwort mit dem Wort „Mitarbeiter“ im Formular, ist sie gleich gewählt, außer mehrere Fragen passen. Kommt die Frage erst später dazu, steht sie dort als Vorschlag zum Anhaken. Wer nichts geantwortet hat, ist Teilnehmer. Fragen, die nur einmal je Anmeldung
 gestellt werden, stehen bei Familien nicht zur Wahl, weil die Antwort dann nicht für jede Person gilt.
 
 Gibt es Mitarbeiter, schaltet ihr oben zwischen **„Alle“**, **„Teilnehmer“** und **„Mitarbeiter“** um. Das ändert nur die Ansicht, nicht die Einteilung, und jedes Gerät merkt es sich.

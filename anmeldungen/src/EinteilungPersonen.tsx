@@ -1,9 +1,11 @@
 import type { PersonenWahl } from '@shared/anmeldung/einteilung';
 import {
   istMitarbeiter,
+  mitarbeiterVorgabe,
   vorgeschlagen,
   type MitarbeiterFrage,
 } from '@shared/anmeldung/einteilungMitarbeiter';
+import { aufzaehlung } from '@shared/anmeldung/einteilungSicht';
 import type { GeladenePerson } from './einteilungLaden';
 import { FRAGE_FEHLT } from './einteilungTexte';
 import styles from './EinteilungFenster.module.scss';
@@ -21,6 +23,9 @@ export function MitarbeiterWaehlen({
   onWahl: (wahl: PersonenWahl['mitarbeiter']) => void;
 }) {
   const frage = fragen.find((f) => f.feld === wahl?.feld) ?? null;
+  // Nur ein Angebot: An einer bestehenden Einteilung ändert sich nichts von selbst.
+  const vorschlag = wahl ? null : mitarbeiterVorgabe(fragen);
+  const zumVorschlag = fragen.find((f) => f.feld === vorschlag?.feld);
   const n = personen.filter((p) => istMitarbeiter(p, wahl)).length;
   const leitung = personen.filter((p) => p.inLeitung).length;
   return (
@@ -52,6 +57,19 @@ export function MitarbeiterWaehlen({
               ))}
             </select>
           </label>
+          {zumVorschlag && (
+            <label className={styles.wahl}>
+              <input type="checkbox" checked={false} onChange={() => onWahl(vorschlag)} />
+              <span>
+                Vorschlag: {zumVorschlag.frage}{' '}
+                {aufzaehlung(
+                  zumVorschlag.antworten
+                    .filter((a) => vorschlag!.antworten.includes(a.id))
+                    .map((a) => `„${a.name}“`),
+                )}
+              </span>
+            </label>
+          )}
           {wahl && !frage && <p role="alert">{FRAGE_FEHLT}</p>}
           {frage?.antworten.map((a) => {
             const an = wahl!.antworten.includes(a.id);

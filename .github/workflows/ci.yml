@@ -36,10 +36,11 @@ jobs:
 
       # Typbewusstes ESLint über das ganze Repo braucht mehr als Nodes Standard-Heap: seit 23.11.2026 (#1133)
       # brach der Schritt mit „JavaScript heap out of memory“ (Exit 134) ab – bei jedem PR. Der Runner hat 16 GB.
+      # Am 01.01.2027 reichten auch 6 GB nicht mehr (#1582, Abbruch bei 6007 MB), seitdem 8 GB.
       - name: Lint
         run: npm run lint
         env:
-          NODE_OPTIONS: --max-old-space-size=6144
+          NODE_OPTIONS: --max-old-space-size=8192
       - name: Verwaiste Doc-Kommentare
         run: npm run doc-check
 

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Sheet } from '@ui/fenster/Sheet';
 import { FensterKnopf } from '@ui/fenster/FensterKnopf';
 import { useLaden } from '@ui/ct/useLaden';
+import { entzogenText } from '@shared/ct/gruppenart';
 import { HILFSGRUPPEN_TYP } from '@shared/dienstplan/abfrageAutomatik';
 import {
   einrichten,
@@ -17,6 +18,7 @@ import {
   EINRICHTEN_GRUPPE,
   EINRICHTEN_RECHTE,
   EINRICHTEN_ROUTINE,
+  EINRICHTEN_TYP,
   EINRICHTEN_WARUM,
 } from './abfragenTexte';
 import styles from './EinrichtenFenster.module.scss';
@@ -153,10 +155,20 @@ function Vorher({ lage }: { lage: Lage }) {
     !lage.plan.routineAnlegen &&
     !lage.ablage?.anlegen;
   const bekommen = lage.rechteNachtragen.map((r) => r.person);
+  const typFehlt = lage.typRechte.fehlt;
   return (
     <>
       <p className={styles.text}>{EINRICHTEN_WARUM}</p>
       <ol className={styles.schritte}>
+        {(!lage.typ || typFehlt.length > 0) && (
+          <li>
+            <b>Gruppentyp „{HILFSGRUPPEN_TYP}“</b> –{' '}
+            {lage.typ
+              ? `gibt es schon. Der Rolle „Teilnehmer“ ${typFehlt.length === 1 ? 'fehlt' : 'fehlen'} aber noch: ${namen(typFehlt)}. Das wird ergänzt.`
+              : 'wird angelegt.'}
+            <span className={styles.leise}>{EINRICHTEN_TYP}</span>
+          </li>
+        )}
         <li>
           <b>Gruppe „{lage.gruppeName}“</b> (Gruppentyp „{HILFSGRUPPEN_TYP}“, ohne Obergruppe) –{' '}
           {lage.plan.gruppeAnlegen
@@ -213,8 +225,15 @@ function Vorher({ lage }: { lage: Lage }) {
 }
 
 function Hinweise({ lage }: { lage: Lage }) {
+  const { entzogen } = lage.typRechte;
   return (
     <>
+      {entzogen.length > 0 && (
+        <p className={styles.hinweis} role="status">
+          Gruppentyp „{HILFSGRUPPEN_TYP}“, Rolle „Teilnehmer“:{' '}
+          {entzogenText(entzogen.map((r) => `„${r.name}“`).join(', '), entzogen.length)}
+        </p>
+      )}
       {lage.verschwunden && (
         <p className={styles.hinweis} role="status">
           Die bisherige Gruppe gibt es in ChurchTools nicht mehr – es wird eine neue angelegt.

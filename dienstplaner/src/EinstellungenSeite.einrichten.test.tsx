@@ -58,8 +58,8 @@ const person = (id: number, name: string) => ({ id, name });
 const lage = (teil: Partial<Lage> = {}): Lage => ({
   art: 'bereit',
   stand: stand(),
-  typId: 13,
-  rollen: { teilnehmer: 52 },
+  typ: { id: 13, teilnehmer: 52 },
+  typRechte: { fehlt: [], entzogen: [] },
   gruppenRechtIds: { sehen: 1104, bearbeiten: 1112 },
   gruppeName: GNAME,
   routineName: 'Dienstplaner: Erinnerungen Musik',
@@ -403,15 +403,51 @@ describe('Fenster „Erinnerungen für Musik einrichten“', () => {
     expect(within(f).queryByRole('button', { name: 'Rechte nachtragen' })).toBeNull();
   });
 
-  it('Gruppentyp fehlt: der Grund steht da, kein „Einrichten“', async () => {
+  it('gestoppt: der Grund steht da, kein „Einrichten“', async () => {
     vi.mocked(schreiben.lageLesen).mockResolvedValue({
       art: 'gestoppt',
-      text: 'Der Gruppentyp „Dienstplaner“ fehlt in ChurchTools – siehe Anleitung. Es wurde nichts angelegt.',
+      text: 'Bitte in ChurchTools ansehen.',
       nochmal: false,
     });
     zeige();
     const f = await oeffnen();
-    await within(f).findByText(/siehe Anleitung/);
+    await within(f).findByText('Bitte in ChurchTools ansehen.');
     expect(within(f).queryByRole('button', { name: 'Einrichten' })).toBeNull();
+  });
+
+  const AUSTRETEN = { authId: 10136, name: 'Aus Gruppe austreten', dataId: null };
+  const punkte = async () => {
+    zeige();
+    const f = await oeffnen();
+    await within(f).findAllByText(/Gruppe „/);
+    return within(f)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
+  };
+
+  it('Gruppentyp fehlt: Er steht als Erstes im Plan', async () => {
+    vi.mocked(schreiben.lageLesen).mockResolvedValue(
+      lage({ typ: null, typRechte: { fehlt: [AUSTRETEN], entzogen: [] } }),
+    );
+    expect((await punkte())[0]).toMatch(/^Gruppentyp „Dienstplaner“ – wird angelegt\./);
+  });
+
+  it('Gruppentyp da, ein Recht fehlt: genannt; ist alles da, steht er nicht im Plan', async () => {
+    vi.mocked(schreiben.lageLesen).mockResolvedValue(
+      lage({ typRechte: { fehlt: [AUSTRETEN], entzogen: [] } }),
+    );
+    expect((await punkte())[0]).toContain('fehlt aber noch: Aus Gruppe austreten.');
+    cleanup();
+    vi.mocked(schreiben.lageLesen).mockResolvedValue(lage());
+    expect((await punkte())[0]).toMatch(/^Gruppe „/);
+  });
+
+  it('ein bewusst entzogenes Recht wird gemeldet, auch wenn sonst alles eingerichtet ist', async () => {
+    vi.mocked(schreiben.lageLesen).mockResolvedValue(
+      lage({ fertig: true, typRechte: { fehlt: [], entzogen: [AUSTRETEN] } }),
+    );
+    zeige();
+    const f = await oeffnen();
+    expect(await within(f).findByText(/steht „Aus Gruppe austreten“ als entzogen/)).toBeTruthy();
   });
 });

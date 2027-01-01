@@ -254,6 +254,15 @@ describe('useEinteilung', () => {
       expect(gespeichert()).toEqual([[1, 3]]);
     });
 
+    it('solange gefragt wird, wird nicht neu gelesen', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      await stoss();
+      const gelesen = vi.mocked(V.ctAlleSeiten).mock.calls.length;
+      vi.setSystemTime(Date.now() + NEU_LESEN_ABSTAND_MS);
+      await sichtbar();
+      expect(vi.mocked(V.ctAlleSeiten).mock.calls.length).toBe(gelesen);
+    });
+
     it('„Meine“ setzt sich durch', async () => {
       const { result } = await stoss();
       await act(async () => {

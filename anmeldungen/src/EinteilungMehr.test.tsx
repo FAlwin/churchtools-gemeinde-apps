@@ -57,12 +57,12 @@ const E = {
   formular: { ...basis.formular, person: [...basis.formular.person, anrede] },
 };
 
-async function zeigen(mitglieder?: Mitgliederstand) {
+async function zeigen(mitglieder?: Mitgliederstand, e = E) {
   render(
     <EinteilungReiter
       veranstaltung={VERANSTALTUNG}
       feld={FELD}
-      e={E}
+      e={e}
       stichtag="2027-07-01"
       mitglieder={mitglieder}
       onGespeichert={() => {}}
@@ -164,6 +164,8 @@ describe('Gehören zusammen', () => {
     gespeichertGetrennt();
     await zeigen();
     expect(person(/Ben Ernst/).textContent).toContain('nicht bei Mia');
+    // Die Zahl im Kopf: alle Teilnehmer, auch im Rahmen, aber ohne die Leitung darin.
+    expect(screen.getByRole('heading', { name: 'Ohne Gruppe' }).nextSibling!.textContent).toBe('2');
     tippe(person(/Ben Ernst/));
     // Ab vier Personen nennt die Leiste nur noch die Anzahl.
     expect(screen.getByText('4 gehören zusammen')).toBeTruthy();
@@ -187,6 +189,23 @@ describe('Gehören zusammen', () => {
     expect(gedrueckt()).toEqual([]);
     tippe(person(/Mia Berg/));
     expect(gedrueckt()).toHaveLength(1);
+  });
+
+  it('hat jemand anderes sie anders zusammengelegt, fragt das Fenster', async () => {
+    gespeichertGetrennt();
+    await zeigen();
+    tippe(person(/Ben Ernst/));
+    tippe(knopf('Lösen'));
+    const w = JSON.parse(n.ct.werte[0].value) as {
+      inhalt: { einteilungen: { zusammen: number[][] }[] };
+    };
+    w.inhalt.einteilungen[0].zusammen = [[1, 2, 3]];
+    n.ct.werte[0].value = JSON.stringify(w);
+    tippe(knopf('Speichern'));
+    const fenster = await screen.findByRole('dialog', { name: 'Inzwischen anders eingeteilt' });
+    expect(
+      within(fenster).getByRole('radio', { name: 'Meine (gehören nicht zusammen)' }),
+    ).toBeTruthy();
   });
 
   it('am Handy: kurzer Text, der volle bleibt zum Vorlesen', async () => {
@@ -221,6 +240,13 @@ describe('Suchen und eingrenzen', () => {
     expect(knopf('Jungen 2').getAttribute('aria-pressed')).toBe('true');
     tippe(knopf('Jungen 2'));
     expect(ohne(/Ben Ernst/)).toBeNull();
+  });
+
+  it('fragt das Formular nicht nach der Anrede, gibt es die Knöpfe nicht', async () => {
+    await zeigen(undefined, basis);
+    oeffnen();
+    expect(ohne(/^(Jungen|Mädchen)/)).toBeNull();
+    expect(screen.queryByText(/Die Knöpfe zeigen/)).toBeNull();
   });
 
   it('findet auch Eingeteilte und Leitung; Gruppe an der Zeile; zuordnen lässt die Suche offen', async () => {
@@ -373,6 +399,15 @@ describe('Ziehen mit der Maus', () => {
     tippe(person(/Ben Ernst/));
     await ziehe(person(/Mia Berg/), 550, 550);
     expect(screen.getByText('2 von 3 eingeteilt')).toBeTruthy();
+    expect(ohne('Auswahl aufheben')).toBeNull();
+  });
+
+  it('mit der Tastatur wird ausgewählt, nicht gezogen', async () => {
+    await zeigen();
+    await act(async () => {
+      fireEvent.keyDown(person(/Mia Berg/), { key: ' ', code: 'Space' });
+    });
+    expect(screen.getAllByText('Mia Berg')).toHaveLength(1);
   });
 
   it('ins Leere: nichts', async () => {

@@ -155,6 +155,11 @@ describe('Gehören zusammen', () => {
     expect(s.zu).toEqual({});
   });
 
+  it('binden: wer schon dazugehörte, kommt mit in die Gruppe', () => {
+    const s = binden(stand({ zusammen: [[1, 2]], zu: { 3: '1' } }), [1, 3]);
+    expect(s.zu).toEqual({ 1: '1', 2: '1', 3: '1' });
+  });
+
   it('binden: die einzige Gruppe gilt für alle; eine verschwundene zählt als keine', () => {
     const s = binden(stand({ zu: { 1: '2', 3: 'weg' } }), [1, 3, 4]);
     expect(s.zu).toEqual({ 1: '2', 3: '2', 4: '2' });

@@ -4,6 +4,7 @@
  * ist es eben nicht gemerkt.
  */
 import { offene, type Arbeit, type EinteilungsStand } from '@shared/anmeldung/einteilung';
+import type { Anzeige } from '@shared/anmeldung/einteilungSicht';
 
 export interface Merkstelle {
   ich: number;
@@ -93,6 +94,26 @@ export function wahlLesen(veranstaltung: number): number | null {
 export function wahlMerken(veranstaltung: number, feld: number): void {
   try {
     sessionStorage.setItem(wahlSchluessel(veranstaltung), String(feld));
+  } catch {
+    // Dann eben nicht.
+  }
+}
+
+/** **Wen man ansieht** (PR 5a) – je Gerät, für alle Veranstaltungen. */
+const ANZEIGE = 'anmeldungen:einteilung-anzeige';
+
+export function anzeigeLesen(): Anzeige {
+  try {
+    const a = localStorage.getItem(ANZEIGE);
+    return a === 'tn' || a === 'ma' ? a : 'alle';
+  } catch {
+    return 'alle';
+  }
+}
+
+export function anzeigeMerken(a: Anzeige): void {
+  try {
+    localStorage.setItem(ANZEIGE, a);
   } catch {
     // Dann eben nicht.
   }

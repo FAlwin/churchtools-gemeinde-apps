@@ -71,15 +71,13 @@ function alsFrage(f: CtGruppenfeld): Feld {
  *   sieht aus wie angelegt (Stufe `STUFE_ANTWORTEN`, im Anmeldeformular) und niemand hat darin einen Wert. Steht einer
  *   darin, ist sie zu sehen – dann ist es eine Angabe, die sonst niemand findet.
  */
-function eigeneFelderAus(
+export function eigeneFelderAus(
   e: OeffentlicheEinstellungen,
   felder: ReadonlyMap<number, CtGruppenfeld>,
-  stand: Mitgliederstand,
+  /** Felder, in denen bei jemandem etwas steht. */
+  benutzt: ReadonlySet<number>,
 ): Feld[] {
   const unsere = new Set(Object.values(e.ctFelder));
-  const benutzt = new Set(
-    [...stand.mitglieder, ...stand.absagen].flatMap((m) => Object.keys(m.werte).map(Number)),
-  );
   return [...felder.values()]
     .filter(
       (f) =>
@@ -99,7 +97,11 @@ export function mitEigenenFeldern(
   e: OeffentlicheEinstellungen,
   stand: (Mitgliederstand & { felder?: ReadonlyMap<number, CtGruppenfeld> }) | null,
 ): OeffentlicheEinstellungen {
-  const eigeneFelder = stand?.felder ? eigeneFelderAus(e, stand.felder, stand) : [];
+  if (!stand?.felder) return e;
+  const benutzt = new Set(
+    [...stand.mitglieder, ...stand.absagen].flatMap((m) => Object.keys(m.werte).map(Number)),
+  );
+  const eigeneFelder = eigeneFelderAus(e, stand.felder, benutzt);
   return eigeneFelder.length > 0 ? { ...e, eigeneFelder } : e;
 }
 

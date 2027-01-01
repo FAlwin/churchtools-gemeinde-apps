@@ -10,7 +10,7 @@ export interface DruckGruppe {
   /** Nummer der Gruppenfarbe. */
   farbe: number;
   teilnehmer: string[];
-  leitung: string[];
+  mitarbeiter: string[];
 }
 
 const klein = (s: string) => s.trim().toLowerCase();
@@ -42,23 +42,27 @@ export function druckNamen(personen: readonly SichtPerson[], kuerzen: boolean) {
   return new Map(personen.map((p) => [p.id, name(p)]));
 }
 
-/** Die Gruppen in ihrer Reihenfolge mit den Namen in der Reihenfolge von `personen`. */
+/**
+ * Die Gruppen in ihrer Reihenfolge mit den Namen in der Reihenfolge von `personen`. In einer Gruppe „nur Mitarbeiter“
+ * stehen sie ohne Zusatz – dort sind es alle. Ohne Mitarbeiter fällt so eine Gruppe weg, statt „Noch niemand“ zu
+ * behaupten; steht doch ein Teilnehmer darin, bleibt sie.
+ */
 export function druckGruppen(
   stand: EinteilungsStand,
   personen: readonly SichtPerson[],
-  wahl: { kuerzen: boolean; leitung: boolean },
+  wahl: { kuerzen: boolean; mitarbeiter: boolean },
 ): DruckGruppe[] {
   const namen = druckNamen(personen, wahl.kuerzen);
   const { je } = listen(stand, personen);
   const nur = (l: readonly SichtPerson[]) => l.map((p) => namen.get(p.id)!);
-  return stand.gruppen.map((g) => {
+  return stand.gruppen.flatMap((g): DruckGruppe[] => {
     const l = je.get(g.key)!;
-    return {
-      name: g.name,
-      farbe: g.farbe,
-      teilnehmer: nur(l.teilnehmer),
-      leitung: wahl.leitung ? nur(l.leitung) : [],
-    };
+    const teilnehmer = nur(l.teilnehmer);
+    const mitarbeiter = wahl.mitarbeiter ? nur(l.mitarbeiter) : [];
+    const kopf = { name: g.name, farbe: g.farbe };
+    if (g.fuer !== 'ma') return [{ ...kopf, teilnehmer, mitarbeiter }];
+    if (!wahl.mitarbeiter && !teilnehmer.length) return [];
+    return [{ ...kopf, teilnehmer: [...teilnehmer, ...mitarbeiter], mitarbeiter: [] }];
   });
 }
 

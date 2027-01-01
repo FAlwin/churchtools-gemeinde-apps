@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { standAus } from './einteilungAblage';
 import { druckGruppen, druckNamen, fehltAufDemBlatt } from './einteilungDruck';
 
-const p = (id: number, vor: string, nach: string, leitung = false) => ({ id, vor, nach, leitung });
+const p = (id: number, vor: string, nach: string, mitarbeiter = false) => ({
+  id,
+  vor,
+  nach,
+  mitarbeiter,
+});
 const namen = (personen: ReturnType<typeof p>[], kuerzen = true) => [
   ...druckNamen(personen, kuerzen).values(),
 ];
@@ -62,19 +67,22 @@ const stand = (zu: Record<number, string>) =>
 describe('Was auf die Blätter kommt', () => {
   it('Gruppen in ihrer Reihenfolge, auch leere; die Leitung für sich – und sonst keine Angabe', () => {
     expect(
-      druckGruppen(stand({ 1: 'a', 2: 'a', 9: 'a' }), PERSONEN, { kuerzen: true, leitung: true }),
+      druckGruppen(stand({ 1: 'a', 2: 'a', 9: 'a' }), PERSONEN, {
+        kuerzen: true,
+        mitarbeiter: true,
+      }),
     ).toEqual([
-      { name: 'Rot', farbe: 0, teilnehmer: ['Mia B.', 'Leon E.'], leitung: ['Anna F.'] },
-      { name: 'Blau', farbe: 1, teilnehmer: [], leitung: [] },
+      { name: 'Rot', farbe: 0, teilnehmer: ['Mia B.', 'Leon E.'], mitarbeiter: ['Anna F.'] },
+      { name: 'Blau', farbe: 1, teilnehmer: [], mitarbeiter: [] },
     ]);
   });
 
   it('ohne Leitung', () => {
     const [rot] = druckGruppen(stand({ 1: 'a', 9: 'a' }), PERSONEN, {
       kuerzen: false,
-      leitung: false,
+      mitarbeiter: false,
     });
-    expect(rot).toEqual({ name: 'Rot', farbe: 0, teilnehmer: ['Mia Berg'], leitung: [] });
+    expect(rot).toEqual({ name: 'Rot', farbe: 0, teilnehmer: ['Mia Berg'], mitarbeiter: [] });
   });
 
   it('wer fehlt: nur Teilnehmer, in der Einzahl und Mehrzahl', () => {

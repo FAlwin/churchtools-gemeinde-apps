@@ -6,8 +6,8 @@ import styles from './EinteilungReiter.module.scss';
 
 export interface Suche {
   begriff: string;
-  /** Gewählter Zahlknopf (`sexId`). */
-  knopf: number | null;
+  /** Gewählter Zahlknopf. */
+  knopf: string | null;
 }
 
 /** „Suchen und eingrenzen“ statt Listenkopf und Liste. */
@@ -22,11 +22,11 @@ export function EinteilungSuche({
   onSchliessen,
 }: Suche & {
   /** Nur die mit mindestens einer Person. */
-  knoepfe: { sexId: number; name: string; anzahl: number }[];
+  knoepfe: { wert: string; name: string; anzahl: number }[];
   treffer: EinteilungsPerson[];
   zeile: (p: EinteilungsPerson) => ReactNode;
   onBegriff: (begriff: string) => void;
-  onKnopf: (sexId: number | null) => void;
+  onKnopf: (wert: string | null) => void;
   onSchliessen: () => void;
 }) {
   const sucht = begriff.trim() !== '';
@@ -47,12 +47,12 @@ export function EinteilungSuche({
         <Segment
           className={styles.zahlen}
           ariaLabel="Eingrenzen"
-          value={knopf === null ? '' : String(knopf)}
+          value={knopf ?? ''}
           options={knoepfe.map((k) => ({
-            value: String(k.sexId),
+            value: k.wert,
             label: `${k.name} ${k.anzahl}`,
           }))}
-          onChange={(v) => onKnopf(Number(v) === knopf ? null : Number(v))}
+          onChange={(v) => onKnopf(v === knopf ? null : v)}
         />
       )}
       {treffer.map(zeile)}

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { einteilungPdf, type EinteilungsBlatt } from './einteilungPdf';
 
-const gruppe = (name: string, n: number, leitung: string[] = [], ab = 1) => ({
+const gruppe = (name: string, n: number, mitarbeiter: string[] = [], ab = 1) => ({
   name,
   farbe: 1,
   teilnehmer: Array.from({ length: n }, (_, i) => `${name}${ab + i}`),
-  leitung,
+  mitarbeiter,
 });
 const bauen = (art: EinteilungsBlatt['art'], gruppen: EinteilungsBlatt['gruppen']) =>
   einteilungPdf(

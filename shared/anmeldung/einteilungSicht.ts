@@ -15,45 +15,64 @@ export interface SichtPerson {
   id: number;
   vor: string;
   nach: string;
-  leitung: boolean;
+  /** Leitung oder passende Antwort (`istMitarbeiter`). */
+  mitarbeiter: boolean;
 }
+
+/** Wen man ansieht. Ändert nur die Anzeige, nie die Einteilung. */
+export type Anzeige = 'alle' | 'tn' | 'ma';
+
+export const zeigt = (anzeige: Anzeige, p: Pick<SichtPerson, 'mitarbeiter'>): boolean =>
+  anzeige === 'alle' || (anzeige === 'ma') === p.mitarbeiter;
 
 export interface GruppenListe<P> {
   teilnehmer: P[];
-  leitung: P[];
+  mitarbeiter: P[];
 }
 
 const gruppeDa = (stand: EinteilungsStand) => new Set(stand.gruppen.map((g) => g.key));
 
 /**
- * Die Planzahl je Gruppe: Teilnehmer durch die Gruppen, aufgerundet. Die Leitung zählt nicht mit, reine
- * Mitarbeiter-Gruppen nehmen keine Teilnehmer auf. Ohne Gruppe gibt es keine Zahl.
+ * Die Planzahl je Gruppe, für Teilnehmer und Mitarbeiter getrennt: alle dieser Art durch die Gruppen, aufgerundet. Reine
+ * Mitarbeiter-Gruppen (Küche) zählen nicht mit, auch nicht die Personen darin. Ohne Gruppe oder Personen: keine Zahl.
  */
 export function platzJeGruppe(
   stand: EinteilungsStand,
   personen: readonly SichtPerson[],
+  mitarbeiter = false,
 ): number | null {
-  const gruppen = stand.gruppen.filter((g) => g.fuer !== 'ma').length;
-  return gruppen ? Math.ceil(personen.filter((p) => !p.leitung).length / gruppen) : null;
+  const nurMa = new Set(stand.gruppen.filter((g) => g.fuer === 'ma').map((g) => g.key));
+  const gruppen = stand.gruppen.length - nurMa.size;
+  const n = personen.filter((p) => p.mitarbeiter === mitarbeiter && !nurMa.has(stand.zu[p.id]));
+  return gruppen && n.length ? Math.ceil(n.length / gruppen) : null;
 }
 
-/** Je Gruppe und „ohne Gruppe“, Teilnehmer und Leitung getrennt. Eine verschwundene Gruppe zählt als keine. */
+/** Steht jemand in einer Gruppe, die nicht für ihn gedacht ist? Nur ein Hinweis, von Hand geht jede Gruppe. */
+export function passtNicht(g: EinteilungsGruppe | undefined, p: SichtPerson): boolean {
+  return g?.fuer === 'ma' && !p.mitarbeiter;
+}
+
+/** Je Gruppe und „ohne Gruppe“, Teilnehmer und Mitarbeiter getrennt. Eine verschwundene Gruppe zählt als keine. */
 export function listen<P extends SichtPerson>(stand: EinteilungsStand, personen: readonly P[]) {
-  const leer = (): GruppenListe<P> => ({ teilnehmer: [], leitung: [] });
+  const leer = (): GruppenListe<P> => ({ teilnehmer: [], mitarbeiter: [] });
   const ohne = leer();
   const je = new Map(stand.gruppen.map((g) => [g.key, leer()]));
   for (const p of personen) {
     const liste = je.get(stand.zu[p.id]) ?? ohne;
-    (p.leitung ? liste.leitung : liste.teilnehmer).push(p);
+    (p.mitarbeiter ? liste.mitarbeiter : liste.teilnehmer).push(p);
   }
   return { ohne, je };
 }
 
-/** „7 von 20 eingeteilt“ – nur Teilnehmer. */
-export function eingeteilt(stand: EinteilungsStand, personen: readonly SichtPerson[]) {
+/** „7 von 20 Teilnehmern eingeteilt“ – eine Art für sich. */
+export function eingeteilt(
+  stand: EinteilungsStand,
+  personen: readonly SichtPerson[],
+  mitarbeiter = false,
+) {
   const da = gruppeDa(stand);
-  const teilnehmer = personen.filter((p) => !p.leitung);
-  return { drin: teilnehmer.filter((p) => da.has(stand.zu[p.id])).length, von: teilnehmer.length };
+  const art = personen.filter((p) => p.mitarbeiter === mitarbeiter);
+  return { drin: art.filter((p) => da.has(stand.zu[p.id])).length, von: art.length };
 }
 
 /** Wer „zusammengehört“, wird zusammen gewählt und bewegt. */
@@ -131,14 +150,14 @@ export function nichtBei(stand: EinteilungsStand, id: number): number[] {
 }
 
 /**
- * Teilt eine gezeigte Liste in die Rahmen „gehören zusammen“ (mindestens zwei aus demselben Block, auch Leitung) und
+ * Teilt eine gezeigte Liste in die Rahmen „gehören zusammen“ (mindestens zwei aus demselben Block, auch Mitarbeiter) und
  * die übrigen.
  */
 export function mitRahmen<P extends SichtPerson>(
   stand: EinteilungsStand,
   liste: GruppenListe<P>,
 ): GruppenListe<P> & { rahmen: P[][] } {
-  const alle = [...liste.teilnehmer, ...liste.leitung];
+  const alle = [...liste.teilnehmer, ...liste.mitarbeiter];
   const rahmen: P[][] = [];
   const drin = new Set<number>();
   for (const p of alle) {
@@ -150,7 +169,7 @@ export function mitRahmen<P extends SichtPerson>(
     for (const x of da) drin.add(x.id);
   }
   const rest = (l: P[]) => l.filter((p) => !drin.has(p.id));
-  return { rahmen, teilnehmer: rest(liste.teilnehmer), leitung: rest(liste.leitung) };
+  return { rahmen, teilnehmer: rest(liste.teilnehmer), mitarbeiter: rest(liste.mitarbeiter) };
 }
 
 /** „Mia, Ben und Leon“. */
@@ -173,13 +192,14 @@ export function sucheIn<P extends SichtPerson>(personen: readonly P[], begriff: 
   });
 }
 
-/** Die Teilnehmer ohne Gruppe mit dieser Anrede (`sexId`: 1 Junge, 2 Mädchen). */
-export function eingrenzen<P extends SichtPerson & { sexId: number | null }>(
+/** Wer noch keine Gruppe hat und passt – hinter den Knöpfen „Mädchen 12“, „Küche 2“. */
+export function eingrenzen<P extends SichtPerson>(
   stand: EinteilungsStand,
   personen: readonly P[],
-  sexId: number,
+  passt: (p: P) => boolean,
 ): P[] {
-  return listen(stand, personen).ohne.teilnehmer.filter((p) => p.sexId === sexId);
+  const { teilnehmer, mitarbeiter } = listen(stand, personen).ohne;
+  return [...teilnehmer, ...mitarbeiter].filter(passt);
 }
 
 /**

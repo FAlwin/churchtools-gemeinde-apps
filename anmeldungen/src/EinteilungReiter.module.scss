@@ -73,7 +73,7 @@
   }
 }
 
-.leitung {
+.mitarbeiter {
   @include m.group-header;
   margin: 0;
   padding: 12px 16px 4px;
@@ -207,7 +207,7 @@
   }
 }
 
-.nichtBei {
+.hinweisKlein {
   display: block;
   color: var(--amber);
   font-size: 13px;

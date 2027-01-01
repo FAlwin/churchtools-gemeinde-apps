@@ -107,7 +107,7 @@ export function EinteilenStart({
   if (stand.art === 'fertig')
     return (
       <EinteilenFenster
-        veranstaltung={id}
+        wo={{ id, e, schon }}
         kandidaten={stand.daten}
         weitere={schon.length > 0}
         onClose={onClose}

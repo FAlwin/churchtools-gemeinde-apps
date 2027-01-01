@@ -74,3 +74,26 @@ export function gemerktSchreiben(m: Merkstelle, a: Arbeit): void {
     }
   }
 }
+
+/**
+ * **Welche von mehreren Einteilungen offen ist** (PR 4b) – auch im Tab gemerkt: Lädt das iPad den Tab neu, steht man
+ * wieder vor der, in der die offenen Änderungen liegen.
+ */
+const wahlSchluessel = (veranstaltung: number) => `anmeldungen:einteilung-offen:${veranstaltung}`;
+
+export function wahlLesen(veranstaltung: number): number | null {
+  try {
+    const feld = Number(sessionStorage.getItem(wahlSchluessel(veranstaltung)));
+    return zahl(feld) && feld > 0 ? feld : null;
+  } catch {
+    return null;
+  }
+}
+
+export function wahlMerken(veranstaltung: number, feld: number): void {
+  try {
+    sessionStorage.setItem(wahlSchluessel(veranstaltung), String(feld));
+  } catch {
+    // Dann eben nicht.
+  }
+}

@@ -15,11 +15,14 @@ import styles from './EinteilungFenster.module.scss';
 export function EinteilenFenster({
   veranstaltung,
   kandidaten,
+  weitere = false,
   onClose,
   onFertig,
 }: {
   veranstaltung: number;
   kandidaten: FeldKandidat[];
+  /** Es gibt schon eine. */
+  weitere?: boolean;
   onClose: () => void;
   onFertig: (feld: number) => void;
 }) {
@@ -76,7 +79,7 @@ export function EinteilenFenster({
 
   return (
     <Sheet
-      title="Einteilen"
+      title={weitere ? 'Weitere Einteilung' : 'Einteilen'}
       onClose={onClose}
       beschaeftigt={arbeitet}
       knoepfe={

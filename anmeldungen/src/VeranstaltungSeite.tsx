@@ -60,7 +60,7 @@ import { RechteHinweis } from './ReiterHinweise';
 import { anfrageMailAn, useBestaetigung } from './useBestaetigung';
 import { useLaden } from '@ui/ct/useLaden';
 import { EinteilenStart, EinteilungBereich } from './EinteilungBereich';
-import { einteilungsFeld } from './einteilungsFeld';
+import { einteilungsFelder } from './einteilungsFeld';
 import type { Verlassen } from './EinteilungReiter';
 import { fehlerMeldung, type Fehlermeldung } from './zustand';
 import { alsVorlageSpeichern } from './vorlagenAblage';
@@ -168,7 +168,7 @@ export function VeranstaltungSeite({
   // A9-1: Stand der Bestätigungsmails – nebenher geladen, die Seite wartet nicht darauf. `null` = lädt noch.
   const [ablauf, setAblauf] = useState<AblaufStand | 'fehler' | null>(null);
   const mitBestaetigung = useBestaetigung(id, ablauf);
-  const einteilung = useLaden(() => einteilungsFeld(id), [id]);
+  const einteilung = useLaden(() => einteilungsFelder(id), [id]);
   // A9-5 (F3): Darf man fehlende Abläufe einrichten? Nur gefragt, wenn welche fehlen – sonst braucht es niemand.
   const [darfMails, setDarfMails] = useState(false);
   // U1: Eine Kennzahl-Kachel springt in eine Ansicht der Liste – `n` zählt hoch, damit derselbe Sprung neu beginnt.
@@ -432,7 +432,7 @@ export function VeranstaltungSeite({
   // Welcher Bereich offen ist: aus der Adresse, sonst je nach Stand (U1).
   const offen: Reiter = reiter ?? (entwurf ? 'vorbereiten' : 'anmeldungen');
   const bereich: Bereich = offen === 'formular' ? 'vorbereiten' : offen;
-  const hatEinteilung = einteilung.stand.art === 'fertig' && einteilung.stand.daten.feld !== null;
+  const hatEinteilung = einteilung.stand.art === 'fertig' && einteilung.stand.daten.length > 0;
 
   // Im Formular-Baukasten steht NUR der Baukasten (A1, E85): ohne Kennzahlen, Nachprüfung und die Reiter der
   // Veranstaltung – seine Kopfzeile bringt den Weg zurück und den Namen mit.
@@ -688,8 +688,10 @@ export function VeranstaltungSeite({
           lage={einteilung.stand}
           darf={darf}
           onEinteilen={() => setFenster('einteilen')}
-          onNochmal={einteilung.neu}
+          onNeu={einteilung.neu}
           veranstaltung={id}
+          titel={daten.name}
+          gemeinde={gemeinde}
           e={e}
           stichtag={stichtagVon(e)}
           mitglieder={mitglieder?.art === 'fertig' ? mitglieder.stand : undefined}
@@ -703,9 +705,9 @@ export function VeranstaltungSeite({
           id={id}
           e={e}
           onClose={() => setFenster(null)}
-          onFertig={(feld) => {
+          onFertig={() => {
             setFenster(null);
-            einteilung.setze({ feld });
+            einteilung.neu();
             mitgliederLaden(e, a.maxPlaetze, true);
             onReiter('einteilung');
           }}

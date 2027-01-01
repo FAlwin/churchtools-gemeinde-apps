@@ -1518,7 +1518,7 @@ Mitarbeiter im Team. Ein iPad und ein Handy.
 6. Eine Gruppe umbenennen, eine löschen, in der jemand ist: Das Fenster sagt, wie viele danach keine Gruppe haben. Nach dem Speichern sind alle anderen Zuordnungen noch da.
 7. Zwei Geräte: Auf dem ersten eine Person einteilen, noch nicht speichern. Auf dem zweiten dieselbe Person anders einteilen und speichern. Dann auf dem ersten speichern: „Inzwischen
    anders eingeteilt“. Einmal „So lassen“, einmal „Meine“ ausprobieren und in ChurchTools nachsehen.
-8. Als **Mitarbeiter**: Personen einteilen und speichern geht. „+ Gruppe“ gibt es nicht, und „Gruppen bearbeiten …“ sagt, wer das darf.
+8. Als **Mitarbeiter**: Personen einteilen und speichern geht. „+ Gruppe“ gibt es nicht, und „Einstellungen …“ → „Gruppen“ sagt, wer das darf.
 9. Zweite Veranstaltung mit einem Textfeld „Zimmer“ in ChurchTools, bei einigen ausgefüllt: „Einteilen …“ → „Feld übernehmen“. Die Gruppen und Zuordnungen stimmen, das Textfeld ist unverändert.
 10. Am **Handy** und am **iPad**, auch dunkel: Beim Scrollen bleiben Gruppen und Leiste sichtbar, nichts verdeckt „Speichern“.
 11. Am **Handy** mit offenen Änderungen jemanden wählen: Unten steht nur „1 gewählt …“. Auswahl aufheben oder zuordnen: Die Leiste mit „Speichern“ ist wieder da, mit allen Änderungen. Die
@@ -1527,8 +1527,8 @@ Mitarbeiter im Team. Ein iPad und ein Handy.
 <details><summary>Technisches</summary>
 
 - **Priorität:** hoch
-- **Betrifft:** `anmeldungen/src/EinteilungReiter.tsx`, `anmeldungen/src/EinteilungBereich.tsx`, `anmeldungen/src/useEinteilung.ts`, `anmeldungen/src/GruppenFenster.tsx`, `anmeldungen/src/EinteilenFenster.tsx`, `anmeldungen/src/ZusammenstossFenster.tsx`, `anmeldungen/src/useAdressWaechter.ts`, `shared/anmeldung/einteilungSicht.ts`, `shared/anmeldung/einteilungSpeichern.ts`
-- **Automatisiert:** ja – `anmeldungen/src/EinteilungReiter.test.tsx`, `anmeldungen/src/useEinteilung.test.ts`, `anmeldungen/src/GruppenFenster.test.tsx`, `anmeldungen/src/EinteilungBereich.test.tsx`, `anmeldungen/src/useAdressWaechter.test.ts`, `shared/anmeldung/einteilungSicht.test.ts`; in der Demo durchgeklickt. Von Hand bleibt der Weg gegen echtes ChurchTools und auf echten Geräten
+- **Betrifft:** `anmeldungen/src/EinteilungReiter.tsx`, `anmeldungen/src/EinteilungBereich.tsx`, `anmeldungen/src/useEinteilung.ts`, `anmeldungen/src/EinteilungEinstellungen.tsx`, `anmeldungen/src/EinteilenFenster.tsx`, `anmeldungen/src/ZusammenstossFenster.tsx`, `anmeldungen/src/useAdressWaechter.ts`, `shared/anmeldung/einteilungSicht.ts`, `shared/anmeldung/einteilungSpeichern.ts`
+- **Automatisiert:** ja – `anmeldungen/src/EinteilungReiter.test.tsx`, `anmeldungen/src/useEinteilung.test.ts`, `anmeldungen/src/EinteilungEinstellungen.test.tsx`, `anmeldungen/src/EinteilungBereich.test.tsx`, `anmeldungen/src/useAdressWaechter.test.ts`, `shared/anmeldung/einteilungSicht.test.ts`; in der Demo durchgeklickt. Von Hand bleibt der Weg gegen echtes ChurchTools und auf echten Geräten
 - **Demo:** `?demo=einteilung#/v/7700/einteilung`
 - **Historie:** neu am 31.12.2026 (H4, PR 3b)
 
@@ -1574,7 +1574,7 @@ Konto, das nur einteilen darf.
 
 1. ⋯ → „Drucken …“: „Übersicht“ ist gewählt, die Vorschau zeigt alle Gruppen auf einem Blatt, Nachnamen sind abgekürzt. Darüber steht, wie viele noch keine Gruppe haben.
 2. Zwei Kinder mit gleichem Vornamen und gleichem Anfangsbuchstaben sind unterscheidbar („Mia Me.“, „Mia Mü.“).
-3. „Je Gruppe ein Blatt“: so viele Seiten wie Gruppen, der Name der Gruppe steht groß darüber. „Leitung mit drucken“ und „Nachnamen abkürzen“ aus- und einschalten, die Vorschau folgt.
+3. „Je Gruppe ein Blatt“: so viele Seiten wie Gruppen, der Name der Gruppe steht groß darüber. „Mitarbeiter mit drucken“ und „Nachnamen abkürzen“ aus- und einschalten, die Vorschau folgt.
 4. Herunterladen und ausdrucken: Alles ist lesbar, nichts abgeschnitten, Umlaute stimmen. Kein Alter, keine Telefonnummer, keine Antworten auf dem Blatt.
 5. Am **iPad** „Teilen“ antippen: Das Teilen-Menü geht auf, darin „Drucken“.
 6. Jemanden umsetzen, nicht speichern, „Drucken …“: Die Frage „Änderungen speichern?“ kommt. „Hier bleiben“ druckt nicht, „Speichern“ druckt den neuen Stand, „Verwerfen“ den alten.
@@ -1591,5 +1591,35 @@ Konto, das nur einteilen darf.
 - **Automatisiert:** ja – `anmeldungen/src/EinteilungDruck.test.tsx`, `anmeldungen/src/einteilungPdf.test.ts`, `anmeldungen/src/EinteilungBereich.test.tsx`, `shared/anmeldung/einteilungDruck.test.ts`; in der Demo durchgeklickt, PDFs angesehen. Von Hand bleiben Papier, iPad und echtes ChurchTools
 - **Demo:** `?demo=einteilung-zwei#/v/7700/einteilung`
 - **Historie:** neu am 01.01.2027 (H4, PR 4b)
+
+</details>
+
+### TF-ANM-53 · Gruppen: Mitarbeiter
+
+**Das brauchst du:** Test-Instanz (**nie live**), eine Veranstaltung, deren Formular jede Person fragt „Ich komme als …“ (Teilnehmer, Mitarbeiter, Küche). Dazu je zwei angemeldete Personen mit
+jeder Antwort, eine ohne Antwort und eine aus der Leitung. Ein Handy und ein Konto, das nur einteilen darf.
+
+**Das muss passieren:** Mitarbeiter und Teilnehmer werden getrennt gezählt, und niemand verschwindet still aus der Einteilung oder vom Blatt.
+
+1. ⋯ → „Einteilen …“ → neu anfangen: „Mitarbeiter“ ist schon als Antwort gewählt. Die beiden mit dieser Antwort und die Person aus der Leitung stehen unter „Mitarbeiter“, alle anderen sind Teilnehmer, auch die ohne Antwort.
+2. ⋯ → „Einstellungen …“ → „Personen“: „Küche“ dazu anhaken. Die Zahl darunter steigt um zwei. „Übernehmen“, dann steht unten „1 Änderung nicht gespeichert“. „Rückgängig“ nimmt es zurück.
+3. Noch einmal anhaken, speichern, Seite neu laden: Die Wahl ist noch da.
+4. Unter „Gruppen“ drei Gruppen anlegen, die dritte „Küche“ mit „nur Mitarbeiter“. An der Küche steht „0 Mitarbeiter“ statt „0 von …“, bei den anderen ändert sich die Größe durch sie nicht.
+5. Ein Kind in die Küche setzen: An der Gruppe steht „1 passt nicht“, in der geöffneten Gruppe am Kind „nicht „nur Mitarbeiter““. Gesperrt ist nichts.
+6. Oben „Alle“ → „Mitarbeiter“: Liste, Zahlen und Gruppen zeigen nur sie. Seite neu laden: Die Ansicht ist noch dieselbe. Eine Veranstaltung ohne Mitarbeiter zeigt trotzdem alle.
+7. ⋯ → „Suchen und eingrenzen“: „Mitarbeiter“ und „Küche“ zeigen, wer von ihnen noch keine Gruppe hat.
+8. „Drucken …“: „Mitarbeiter mit drucken“ ausschalten. Ihre Namen sind weg, die Küche auch, sobald kein Kind mehr darin steht.
+9. In ChurchTools die Antwort „Mitarbeiter“ umbenennen in „Helfer“, Seite neu laden: Dieselben Personen sind weiter Mitarbeiter.
+10. In ChurchTools das Feld „Ich komme als …“ löschen, Seite neu laden: Ein Hinweis sagt, dass es die Frage nicht mehr gibt.
+11. Mit dem Konto, das nur einteilen darf: „Personen“ lässt sich einstellen, unter „Gruppen“ gibt es nur die Liste.
+12. Am **Handy**: Das Fenster „Einstellungen“ und der Kopf ragen nicht über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** normal
+- **Betrifft:** `shared/anmeldung/einteilungMitarbeiter.ts`, `shared/anmeldung/einteilungSicht.ts`, `shared/anmeldung/einteilungDruck.ts`, `anmeldungen/src/EinteilungEinstellungen.tsx`, `anmeldungen/src/EinteilungPersonen.tsx`, `anmeldungen/src/EinteilungGruppen.tsx`, `anmeldungen/src/EinteilungFlaechen.tsx`, `anmeldungen/src/EinteilungKachel.tsx`, `anmeldungen/src/einteilungLaden.ts`, `anmeldungen/src/einteilungAnlegen.ts`
+- **Automatisiert:** ja – `shared/anmeldung/einteilungMitarbeiter.test.ts`, `shared/anmeldung/einteilungSicht.test.ts`, `shared/anmeldung/einteilungDruck.test.ts`, `anmeldungen/src/EinteilungMitarbeiter.test.tsx`, `anmeldungen/src/EinteilungEinstellungen.test.tsx`, `anmeldungen/src/einteilungAnlegen.test.ts`; in der Demo durchgeklickt. Von Hand bleiben echtes ChurchTools und echte Geräte
+- **Demo:** `?demo=einteilung-mitarbeiter#/v/7700/einteilung`
+- **Historie:** neu am 01.01.2027 (H4, PR 5a)
 
 </details>

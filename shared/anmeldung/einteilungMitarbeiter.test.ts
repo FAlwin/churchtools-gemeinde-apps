@@ -55,7 +55,7 @@ describe('Welche Fragen zur Wahl stehen', () => {
       [frage('a', 'radio'), frage('b', 'text'), frage('c', 'check'), frage('d', 'multi')],
       [
         ct(1, 'radioselect', 'Ja', 'Nein'),
-        ct(2, 'text'),
+        ct(2, 'text', 'übriggeblieben'),
         ct(3, 'checkbox'),
         ct(4, 'multiselect', 'X'),
       ],

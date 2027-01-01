@@ -170,6 +170,8 @@ describe('Wer Mitarbeiter ist', () => {
 
 describe('Anzeigen: Alle, Teilnehmer, Mitarbeiter', () => {
   it('ändert Liste, Zahlen und Kacheln – nie die Einteilung; das Gerät merkt es sich', async () => {
+    // Ein Mitarbeiter mehr als Teilnehmer, sonst sähe man nicht, welche Art gezählt wird.
+    n.ct.mitglieder.push(mitglied(10, { [FRAGE]: als.Mitarbeiter }, { vor: 'Nora', nach: 'Pohl' }));
     await gespeichert(mitWahl);
     await zeigen();
     tippe(knopf(/Mia Berg/));
@@ -179,11 +181,11 @@ describe('Anzeigen: Alle, Teilnehmer, Mitarbeiter', () => {
     expect(kachel('Rot').textContent).toContain('Mitarbeiter: Miriam');
 
     anzeigen('Mitarbeiter');
-    expect(screen.getByText('1 von 3 Mitarbeitern eingeteilt')).toBeTruthy();
+    expect(screen.getByText('1 von 4 Mitarbeitern eingeteilt')).toBeTruthy();
     expect(da(/Ben Ernst/)).toBe(false);
     expect(da(/Tobias Mohr/)).toBe(true);
     expect(screen.queryByRole('heading', { name: 'Mitarbeiter' })).toBeNull();
-    expect(kachel('Rot').textContent).toBe('Rot1 von 1Miriam');
+    expect(kachel('Rot').textContent).toBe('Rot1 von 2Miriam');
 
     anzeigen('Teilnehmer');
     expect(screen.getByText('1 von 3 Teilnehmern eingeteilt')).toBeTruthy();
@@ -227,6 +229,8 @@ describe('Gruppe „nur Mitarbeiter“', () => {
     await gespeichert(mitKueche);
     await zeigen();
     expect(kachel('Küche').textContent).toBe('Küche0 Mitarbeiter');
+    const balken = (name: string) => kachel(name).querySelector('[aria-hidden="true"]');
+    expect([balken('Küche'), !!balken('Rot')]).toEqual([null, true]);
     tippe(knopf(/Tobias Mohr/));
     tippe(kachel('Küche'));
     expect(kachel('Küche').textContent).toBe('Küche1 MitarbeiterTobias');

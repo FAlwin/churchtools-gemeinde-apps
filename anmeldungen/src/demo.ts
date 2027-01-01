@@ -903,7 +903,7 @@ export function demoStarten(fall: string): void {
     });
   }
   const gruppen = demoGruppen();
-  // H4: `?demo=einteilung`, `-neu`, `-stoss`, `-blockstoss`, `-nur`, `-viele`, `-zwei`.
+  // H4: `?demo=einteilung`, `-neu`, `-stoss`, `-blockstoss`, `-nur`, `-viele`, `-zwei`, `-mitarbeiter`.
   const einteilung = einteilungDemo(fall, tag, utc);
   if (einteilung) {
     gruppen.set(einteilung.id, einteilung.gruppe);

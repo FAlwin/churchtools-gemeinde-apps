@@ -99,9 +99,9 @@ describe('Übersicht', () => {
   it('wenig Namen: groß; viele: kleiner', async () => {
     const groesste = async (n: number) =>
       seiten(await bauen('uebersicht', [gruppe('Rot', n), gruppe('Blau', n)]))[0];
-    expect(Math.max(...namenPt(await groesste(5)))).toBe(12);
+    expect(Math.max(...namenPt(await groesste(5)))).toBe(16);
     // Die Gruppennamen sind 2 pt größer als die Personen.
-    expect(Math.max(...namenPt(await groesste(32)))).toBeLessThan(12);
+    expect(Math.max(...namenPt(await groesste(32)))).toBeLessThan(16);
   });
 
   it('passt nicht auf ein Blatt: geht mit „(weiter)“ weiter, niemand fehlt', async () => {
@@ -128,7 +128,7 @@ describe('Je Gruppe ein Blatt', () => {
     expect(rot).not.toContain('Gold');
     expect(blau).toContain('Noch niemand');
     expect(gold).toContain('Gold2');
-    expect(groessen(seiten(d)[0])).toEqual(expect.arrayContaining([30, 18]));
+    expect(groessen(seiten(d)[0])).toEqual(expect.arrayContaining([30, 24]));
   });
 
   it('viele Namen: mehrere Spalten auf demselben Blatt', async () => {

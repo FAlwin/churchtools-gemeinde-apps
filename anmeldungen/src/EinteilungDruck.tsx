@@ -80,11 +80,11 @@ export function EinteilungDruck({
         />
       }
     >
-      <div role="radiogroup" aria-label="Was drucken?">
-        {wahl('uebersicht', 'Übersicht', 'Alle Gruppen auf einem Blatt')}
-        {wahl('je', 'Je Gruppe ein Blatt', `${n} ${n === 1 ? 'Blatt' : 'Blätter'} zum Aushängen`)}
-      </div>
-      <div className={styles.schalter}>
+      <div className={styles.druck}>
+        <div role="radiogroup" aria-label="Was drucken?">
+          {wahl('uebersicht', 'Übersicht', 'Alle Gruppen auf einem Blatt')}
+          {wahl('je', 'Je Gruppe ein Blatt', `${n} ${n === 1 ? 'Blatt' : 'Blätter'} zum Aushängen`)}
+        </div>
         {mitLeitung && (
           <SchalterKnopf an={leitung} onClick={() => setLeitung(!leitung)}>
             Leitung mit drucken
@@ -93,9 +93,9 @@ export function EinteilungDruck({
         <SchalterKnopf an={kuerzen} onClick={() => setKuerzen(!kuerzen)}>
           Nachnamen abkürzen
         </SchalterKnopf>
+        {fehlt && <p className={styles.leise}>{fehlt}</p>}
+        <PdfStandUndVorschau pdf={pdf} dateiname={datei} geladen={geladen} />
       </div>
-      {fehlt && <p className={styles.leise}>{fehlt}</p>}
-      <PdfStandUndVorschau pdf={pdf} dateiname={datei} geladen={geladen} />
     </Sheet>
   );
 }

@@ -38,11 +38,14 @@ const REIHE = 7;
 const UNTER_TITEL = 1.8;
 /** So viele Namen stehen mindestens noch unter einem Gruppennamen, sonst beginnt er auf der nächsten Seite. */
 const MINDESTENS = 3;
-const UEBERSICHT_PT = [12, 11, 10, 9, 8];
+/** Drei bis vier Gruppen nebeneinander, so groß es geht … */
+const UEBERSICHT_PT = [16, 14, 12, 11, 10];
+/** … und erst wenn das nicht passt, mehr nebeneinander und kleiner. */
+const UEBERSICHT_ENG_PT = [11, 10, 9, 8];
 const UEBERSICHT_MAX_SPALTEN = 8;
 /** Zum Aushängen: lieber groß in einer Spalte als klein in mehreren. */
 const AUSHANG: Raster[] = [
-  ...[18, 16, 14].map((pt) => ({ spalten: 1, pt })),
+  ...[24, 21, 18, 16, 14].map((pt) => ({ spalten: 1, pt })),
   ...[14, 12].map((pt) => ({ spalten: 2, pt })),
   ...[12, 11].map((pt) => ({ spalten: 3, pt })),
 ];
@@ -96,12 +99,14 @@ class EinteilungsZeichner extends PdfSatz {
 
   private uebersicht() {
     const n = this.b.gruppen.length;
-    // Drei bis vier Gruppen nebeneinander; passt es so nicht, mehr.
     const start = Math.min(4, Math.max(3, n));
     const bis = Math.max(start, Math.min(UEBERSICHT_MAX_SPALTEN, n));
-    const raster = UEBERSICHT_PT.flatMap((pt) =>
-      Array.from({ length: bis - start + 1 }, (_, i) => ({ spalten: start + i, pt })),
-    );
+    const raster = [
+      ...UEBERSICHT_PT.map((pt) => ({ spalten: start, pt })),
+      ...UEBERSICHT_ENG_PT.flatMap((pt) =>
+        Array.from({ length: bis - start + 1 }, (_, i) => ({ spalten: start + i, pt })),
+      ),
+    ];
     const passt = raster.find((r) => this.uebersichtHoehe(r) <= this.unten - INHALT_OBEN);
     const r = passt ?? { spalten: start, pt: 9 };
     this.reihen(r).forEach((reihe, i) => {

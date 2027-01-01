@@ -4,7 +4,7 @@
  * „Stamm“), `einteilung-stoss` (beim ersten Speichern einer Person hat jemand anderes sie inzwischen umgesetzt),
  * `einteilung-blockstoss` (beim ersten Speichern eines Blocks hat jemand anderes ihn anders zusammengelegt),
  * `einteilung-nur` (darf nur einteilen), `einteilung-viele` (60 Teilnehmer, acht Gruppen, 24 eingeteilt),
- * `einteilung-zwei` (dazu eine zweite Einteilung „Workshop“).
+ * `einteilung-zwei` (dazu eine zweite Einteilung „Workshop“, alle eingeteilt).
  * In `einteilung`, `-blockstoss`, `-viele` und `-zwei` gehören drei zusammen, drei warten, zwei sind angefragt, eine Person hat
  * abgesagt. Alles gilt bis zum Neuladen.
  */
@@ -113,7 +113,7 @@ export function einteilungDemo(
           id: ZWEITES,
           name: 'Workshop',
           fieldTypeCode: 'select',
-          options: optionen(['Gitarre', 'Kochen']),
+          options: optionen(['Gitarre', 'Kochen', 'Sport', 'Basteln']),
         }
       : null;
   if (zweites) felder.push(zweites);
@@ -127,10 +127,7 @@ export function einteilungDemo(
       groupTypeRoleId: i < teilnehmer.length ? TEILNEHMER : LEITUNG,
       groupMemberStatus: 'active',
       memberStartDate: tag(-3).slice(0, 10),
-      fields: [
-        wert,
-        ...(zweites && i < 9 ? [{ id: ZWEITES, value: zweites.options![i % 2].id }] : []),
-      ],
+      fields: [wert, ...(zweites ? [{ id: ZWEITES, value: zweites.options![i % 4].id }] : [])],
     };
   });
   if (rand)

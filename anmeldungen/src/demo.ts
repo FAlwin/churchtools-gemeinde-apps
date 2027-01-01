@@ -903,7 +903,7 @@ export function demoStarten(fall: string): void {
     });
   }
   const gruppen = demoGruppen();
-  // H4: `?demo=einteilung`, `einteilung-neu`, `einteilung-stoss`, `einteilung-nur`.
+  // H4: `?demo=einteilung`, `-neu`, `-stoss`, `-blockstoss`, `-nur`, `-viele`.
   const einteilung = einteilungDemo(fall, tag, utc);
   if (einteilung) {
     gruppen.set(einteilung.id, einteilung.gruppe);
@@ -911,12 +911,14 @@ export function demoStarten(fall: string): void {
       data: einteilung.mitglieder,
       meta: { pagination: { lastPage: 1 } },
     };
-    if (einteilung.wert)
-      DATEN.werte.push({
-        id: 300 + DATEN.werte.length,
-        dataCategoryId: 55,
-        value: einteilung.wert,
-      });
+    // Dasselbe Objekt, kein Abbild: `einteilung-blockstoss` tauscht darin den Wert.
+    if (einteilung.eintrag)
+      DATEN.werte.push(
+        Object.assign(einteilung.eintrag, {
+          id: 300 + DATEN.werte.length,
+          dataCategoryId: 55,
+        }),
+      );
   }
   // Die Mails brauchen eine Leitung als Absender.
   if (fall === 'mails' || fall === 'anfragen')

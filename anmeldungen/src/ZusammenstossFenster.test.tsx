@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { ZusammenstossFenster } from './ZusammenstossFenster';
 
 const gruppen = [
@@ -8,7 +8,7 @@ const gruppen = [
   { key: '2', name: 'Blau' },
 ];
 function zeigen() {
-  const onFertig = vi.fn<(meine: Set<number>) => void>();
+  const onFertig = vi.fn<(meine: { personen: Set<number>; bloecke: Set<number> }) => void>();
   render(
     <ZusammenstossFenster
       stoesse={[
@@ -38,13 +38,36 @@ describe('Inzwischen anders eingeteilt', () => {
     const onFertig = zeigen();
     fireEvent.click(screen.getByRole('radio', { name: 'Meine (Blau)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
-    expect([...onFertig.mock.calls[0][0]]).toEqual([1]);
+    expect([...onFertig.mock.calls[0][0].personen]).toEqual([1]);
   });
 
   it('Schließen heißt alle „So lassen“', () => {
     const onFertig = zeigen();
     fireEvent.click(screen.getByRole('radio', { name: 'Meine (Blau)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Fenster schließen' }));
-    expect([...onFertig.mock.calls[0][0]]).toEqual([]);
+    expect([...onFertig.mock.calls[0][0].personen]).toEqual([]);
+  });
+});
+
+describe('Inzwischen anders eingeteilt: Blöcke', () => {
+  it('je Block „So lassen“ (vorgewählt) oder „Meine“, mit dem jeweiligen Stand', () => {
+    cleanup();
+    const onFertig = vi.fn<(meine: { personen: Set<number>; bloecke: Set<number> }) => void>();
+    render(
+      <ZusammenstossFenster
+        stoesse={[]}
+        blockStoesse={[{ personen: [1, 2], ihre: [], meine: [[1, 2]] }]}
+        gruppen={gruppen}
+        nameVon={(id) => (id === 1 ? 'Mia' : 'Ben')}
+        onFertig={onFertig}
+      />,
+    );
+    const lassen = screen.getByRole<HTMLInputElement>('radio', {
+      name: 'So lassen (gehören nicht zusammen)',
+    });
+    expect(lassen.checked).toBe(true);
+    fireEvent.click(screen.getByRole('radio', { name: 'Meine (Mia und Ben gehören zusammen)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    expect([...onFertig.mock.calls[0][0].bloecke]).toEqual([0]);
   });
 });

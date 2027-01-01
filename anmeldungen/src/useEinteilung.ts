@@ -11,6 +11,7 @@ import {
   rueckgaengig as rueckgaengigKern,
   verwerfen as verwerfenKern,
   type Arbeit,
+  type BlockStoss,
   type EinteilungsStand,
   type PersonenStoss,
 } from '@shared/anmeldung/einteilung';
@@ -41,6 +42,7 @@ export interface Ergebnis {
   nichtGeloescht: string[];
   fehler: unknown;
   stoesse: PersonenStoss[];
+  blockStoesse: BlockStoss[];
 }
 
 const standVon = (d: GeladeneEinteilung): EinteilungsStand =>
@@ -68,7 +70,7 @@ export function useEinteilung(
   const lesenNr = useRef(0);
   const zuletzt = useRef(0);
   useEffect(() => {
-    ruhtRef.current = ruht || !!ergebnis?.stoesse.length;
+    ruhtRef.current = ruht || !!ergebnis?.stoesse.length || !!ergebnis?.blockStoesse.length;
     gespeichertRef.current = onGespeichert;
   });
 
@@ -160,7 +162,10 @@ export function useEinteilung(
     try {
       const a = await einteilungSpeichern(s.arbeit, einteilungPort(veranstaltung, feld), starten());
       const alles =
-        a.fehler === null && a.personenStoesse.length === 0 && offene(a.arbeit).anzahl === 0;
+        a.fehler === null &&
+        a.personenStoesse.length === 0 &&
+        a.blockStoesse.length === 0 &&
+        offene(a.arbeit).anzahl === 0;
       setzen(s.daten, a.arbeit);
       await neuLesen(true);
       if (a.gespeichert > 0) gespeichertRef.current?.();
@@ -171,6 +176,7 @@ export function useEinteilung(
         nichtGeloescht: a.nichtGeloescht,
         fehler: a.fehler,
         stoesse: a.personenStoesse,
+        blockStoesse: a.blockStoesse,
       });
       return alles;
     } catch (e) {
@@ -181,6 +187,7 @@ export function useEinteilung(
         nichtGeloescht: [],
         fehler: e,
         stoesse: [],
+        blockStoesse: [],
       });
       return false;
     } finally {
@@ -191,15 +198,21 @@ export function useEinteilung(
 
   /** Die Antwort aus dem Fenster „Inzwischen anders eingeteilt“; ist danach etwas offen, wird gleich gespeichert. */
   const entscheiden = useCallback(
-    async (meine: ReadonlySet<number>): Promise<boolean> => {
+    async (meine: {
+      personen: ReadonlySet<number>;
+      /** Stellen in `blockStoesse`. */
+      bloecke: ReadonlySet<number>;
+    }): Promise<boolean> => {
       const s = stand.current;
       if (!s || !ergebnis) return false;
-      const arbeit = stoesseEntscheiden(s.arbeit, ergebnis.stoesse, [], {
-        personen: meine,
-        bloecke: new Set(),
-      });
+      const arbeit = stoesseEntscheiden(s.arbeit, ergebnis.stoesse, ergebnis.blockStoesse, meine);
       const rest = offene(arbeit).anzahl;
-      setErgebnis({ ...ergebnis, stoesse: [], alles: !rest && ergebnis.fehler === null });
+      setErgebnis({
+        ...ergebnis,
+        stoesse: [],
+        blockStoesse: [],
+        alles: !rest && ergebnis.fehler === null,
+      });
       setzen(s.daten, arbeit);
       return rest ? speichern() : ergebnis.fehler === null;
     },

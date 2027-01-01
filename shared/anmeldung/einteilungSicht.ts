@@ -2,7 +2,14 @@
  * **Was die Ansicht „Einteilung“ rechnet** (H4): Zahlen, Listen und die Handgriffe. Reine Funktionen, sie verändern nie
  * die Eingabe. Gespeichert wird in `einteilungSpeichern.ts`.
  */
-import { blockVon, mitGruppeJe, type EinteilungsGruppe, type EinteilungsStand } from './einteilung';
+import { enthaelt, suchText } from '../organigramm/ansichten';
+import {
+  bloeckeOrdnen,
+  blockVon,
+  mitGruppeJe,
+  type EinteilungsGruppe,
+  type EinteilungsStand,
+} from './einteilung';
 
 export interface SichtPerson {
   id: number;
@@ -66,6 +73,130 @@ export function auswahlUmschalten(
     else neu.delete(p);
   }
   return neu;
+}
+
+/** Die Auswahl ist genau ein Block. */
+export function istBlock(stand: EinteilungsStand, auswahl: ReadonlySet<number>): boolean {
+  const [erste] = auswahl;
+  const block = erste === undefined ? null : blockVon(stand, erste);
+  return !!block && block.length === auswahl.size && block.every((p) => auswahl.has(p));
+}
+
+/** Die verschiedenen Gruppen der Personen samt ihren Blöcken – eine verschwundene zählt als keine. */
+export function bindeGruppen(stand: EinteilungsStand, ids: Iterable<number>): string[] {
+  const da = gruppeDa(stand);
+  return [...new Set(mitBlock(stand, ids).map((id) => stand.zu[id]))].filter((key) => da.has(key));
+}
+
+/**
+ * Alle (samt ihren bisherigen Blöcken) werden EIN Block und kommen in dieselbe Gruppe: in die einzige, die einer von
+ * ihnen hat. Stehen sie in mehreren, sagt `key`, wohin – ohne `key` ändert sich nichts.
+ */
+export function binden(
+  stand: EinteilungsStand,
+  ids: Iterable<number>,
+  key?: string,
+): EinteilungsStand {
+  const alle = mitBlock(stand, ids);
+  const gruppen = bindeGruppen(stand, alle);
+  if (gruppen.length > 1 && key === undefined) return stand;
+  const ziel = key ?? gruppen[0];
+  const neu = { ...stand, zusammen: bloeckeOrdnen([...stand.zusammen, alle]) };
+  return ziel === undefined
+    ? neu
+    : mitGruppeJe(
+        neu,
+        alle.map((id) => [id, ziel]),
+      );
+}
+
+/** Den Block der Person auflösen; die Gruppen bleiben. */
+export function loesen(stand: EinteilungsStand, id: number): EinteilungsStand {
+  return { ...stand, zusammen: stand.zusammen.filter((b) => !b.includes(id)) };
+}
+
+/** Nur diese Person aus ihrem Block; bleibt eine einzige übrig, gibt es ihn nicht mehr. */
+export function herausnehmen(stand: EinteilungsStand, id: number): EinteilungsStand {
+  return {
+    ...stand,
+    zusammen: bloeckeOrdnen(stand.zusammen.map((b) => b.filter((p) => p !== id))),
+  };
+}
+
+/** Wer zur Person gehört, aber woanders steht („ohne Gruppe“ zählt als eigener Ort). */
+export function nichtBei(stand: EinteilungsStand, id: number): number[] {
+  const da = gruppeDa(stand);
+  const wo = (p: number) => (da.has(stand.zu[p]) ? stand.zu[p] : null);
+  return (blockVon(stand, id) ?? []).filter((p) => wo(p) !== wo(id));
+}
+
+/**
+ * Teilt eine gezeigte Liste in die Rahmen „gehören zusammen“ (mindestens zwei aus demselben Block, auch Leitung) und
+ * die übrigen.
+ */
+export function mitRahmen<P extends SichtPerson>(
+  stand: EinteilungsStand,
+  liste: GruppenListe<P>,
+): GruppenListe<P> & { rahmen: P[][] } {
+  const alle = [...liste.teilnehmer, ...liste.leitung];
+  const rahmen: P[][] = [];
+  const drin = new Set<number>();
+  for (const p of alle) {
+    if (drin.has(p.id)) continue;
+    const block = blockVon(stand, p.id);
+    const da = block ? alle.filter((x) => block.includes(x.id)) : [];
+    if (da.length < 2) continue;
+    rahmen.push(da);
+    for (const x of da) drin.add(x.id);
+  }
+  const rest = (l: P[]) => l.filter((p) => !drin.has(p.id));
+  return { rahmen, teilnehmer: rest(liste.teilnehmer), leitung: rest(liste.leitung) };
+}
+
+/** „Mia, Ben und Leon“. */
+export function aufzaehlung(namen: readonly string[]): string {
+  return namen.length < 2
+    ? (namen[0] ?? '')
+    : `${namen.slice(0, -1).join(', ')} und ${namen.at(-1)}`;
+}
+
+/** Suche nach Namen: Der Begriff steht am Anfang eines Worts (auch nach Bindestrich) oder des ganzen Namens. */
+export function sucheIn<P extends SichtPerson>(personen: readonly P[], begriff: string): P[] {
+  const such = suchText(begriff);
+  if (!such) return [];
+  return personen.filter((p) => {
+    const name = `${p.vor} ${p.nach}`.trim();
+    return (
+      suchText(name).startsWith(such) ||
+      name.split(/[\s-]+/).some((wort) => enthaelt(wort.slice(0, such.length), such))
+    );
+  });
+}
+
+/** Die Teilnehmer ohne Gruppe mit dieser Anrede (`sexId`: 1 Junge, 2 Mädchen). */
+export function eingrenzen<P extends SichtPerson & { sexId: number | null }>(
+  stand: EinteilungsStand,
+  personen: readonly P[],
+  sexId: number,
+): P[] {
+  return listen(stand, personen).ohne.teilnehmer.filter((p) => p.sexId === sexId);
+}
+
+/**
+ * Loslassen beim Ziehen (`ziel`: Gruppe, `null` = „Ohne Gruppe“, `undefined` = nichts darunter). `null` heißt: nichts
+ * tun – auch, wenn alle schon dort sind.
+ */
+export function ablegen(
+  stand: EinteilungsStand,
+  ids: Iterable<number>,
+  ziel: string | null | undefined,
+): EinteilungsStand | null {
+  if (ziel === undefined) return null;
+  const da = gruppeDa(stand);
+  const alle = mitBlock(stand, ids);
+  return alle.every((id) => (da.has(stand.zu[id]) ? stand.zu[id] : null) === ziel)
+    ? null
+    : zuordnen(stand, alle, ziel);
 }
 
 /** Mehrere Personen in eine Gruppe oder heraus (`null`) – ein Schritt. */

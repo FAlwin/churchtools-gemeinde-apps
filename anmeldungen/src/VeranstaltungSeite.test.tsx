@@ -130,8 +130,17 @@ const mg = vi.mocked(MG);
 // H4: Hat die Veranstaltung eine Einteilung? Hier nachgestellt; Bereich und Fenster: `EinteilungBereich.test.tsx`.
 vi.mock('./einteilungsFeld', () => ({ einteilungsFeld: vi.fn() }));
 vi.mock('./EinteilungBereich', () => ({
-  EinteilungBereich: ({ lage }: { lage: { daten?: { feld: number | null } } }) => (
-    <p>Einteilung, Feld {String(lage.daten?.feld)}</p>
+  EinteilungBereich: ({
+    lage,
+    mitglieder,
+  }: {
+    lage: { daten?: { feld: number | null } };
+    mitglieder?: { mitglieder: unknown[] };
+  }) => (
+    <>
+      <p>Einteilung, Feld {String(lage.daten?.feld)}</p>
+      {mitglieder && <p>Stand ist da</p>}
+    </>
   ),
   EinteilenStart: ({ onFertig }: { onFertig: (feld: number) => void }) => (
     <button onClick={() => onFertig(77)}>Einteilung angelegt</button>
@@ -2801,6 +2810,8 @@ describe('Einteilung in Gruppen (H4)', () => {
     mitListe();
     zeigen(undefined, 'einteilung');
     expect(await screen.findByText('Einteilung, Feld 50')).toBeTruthy();
+    // Für die Zeile „abgesagt, Warteliste“: derselbe Stand, keine zweite Abfrage.
+    expect(await screen.findByText('Stand ist da')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Kennzahlen' })).toBeNull();
     cleanup();
     // Entwurf, in dem nur noch das Freigeben fehlt.

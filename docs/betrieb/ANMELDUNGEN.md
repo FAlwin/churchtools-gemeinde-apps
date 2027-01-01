@@ -953,9 +953,23 @@ Danach gibt es neben „Anmeldungen“ den Bereich **„Einteilung“**.
 darin ist; von dort nehmt ihr jemanden heraus oder setzt ihn um. „3 von 7“ heißt: 3 sind darin, bei gleich großen Gruppen wären es
 höchstens 7. Mehr geht auch, die Zahl fällt dann auf. Die Leitung zählt nicht mit und steht unter der eigenen Überschrift.
 
+**Ziehen:** Am Rechner und am iPad lassen sich Personen auch auf eine Gruppe ziehen, am iPad nach kurzem Halten. Sind mehrere ausgewählt,
+gehen alle mit. Am Handy wird nur angetippt.
+
+**Gehören zusammen:** Geschwister oder Freunde, die zusammenbleiben sollen, gemeinsam auswählen und unten **„Gehören zusammen“** antippen. Sie
+stehen dann in einem blauen Rahmen, und wer eine davon antippt, hat alle ausgewählt. Stehen sie schon in verschiedenen Gruppen, fragt die App, in
+welche alle kommen. „Lösen“ hebt es wieder auf, „Nur Ben herausnehmen“ nimmt eine Person heraus. Steht doch jemand woanders, heißt es
+an der Person „nicht bei Mia“.
+
+**Suchen und eingrenzen** (⋯): Der Name findet alle, auch wer schon eine Gruppe hat; rechts steht, in welcher. Fragt euer Formular nach der
+Anrede, zeigen „Mädchen“ und „Jungen“, wer von ihnen noch keine Gruppe hat.
+
+**Wer nicht dabei ist**, steht als Zahl unter der Liste: „1 abgesagt, 2 angefragt, 3 auf der Warteliste“. Ein Tipp darauf zeigt die Namen der Abgesagten
+und der Warteliste. Einteilen lassen sie sich erst, wenn sie einen Platz haben. Absagen sieht nur, wer in ChurchTools den Verlauf der Gruppe sehen darf.
+
 **Gespeichert wird erst mit „Speichern“.** Bis dahin geht alles mit „Rückgängig“ oder „Verwerfen“ zurück. Wer die Seite verlässt, wird gefragt.
 Am Handy steht die Leiste mit „Speichern“ erst wieder da, wenn niemand mehr ausgewählt ist.
-Hat inzwischen jemand anderes dieselbe Person woanders eingeteilt, fragt die App, was gelten soll.
+Hat inzwischen jemand anderes dieselbe Person woanders eingeteilt oder anders zusammengelegt, fragt die App, was gelten soll.
 
 **Wer darf was?**
 

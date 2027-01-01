@@ -1,34 +1,22 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { KachelKnopf } from '@ui/bedienung/KachelKnopf';
-import { LeisesPlus } from '@ui/bedienung/LeisesPlus';
-import { MehrMenue } from '@ui/bedienung/MehrMenue';
-import { PersonBild } from '@ui/bedienung/PersonBild';
+import { useEffect, useRef, useState } from 'react';
 import { SpeicherLeiste } from '@ui/bedienung/SpeicherLeiste';
 import { aenderungenText } from '@ui/bedienung/aenderungenText';
-import { HANDY_BREITE, useMedienAbfrage } from '@ui/bedienung/useMedienAbfrage';
 import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
-import { WaehlZeile } from '@ui/bedienung/WaehlZeile';
-import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
-import { FensterKnopf } from '@ui/fenster/FensterKnopf';
-import { Icon } from '@ui/icons/icons';
-import { alterAm } from '@shared/ct/datum';
-import { initialenAus } from '@shared/ct/mitglieder';
 import { offene, type Arbeit } from '@shared/anmeldung/einteilung';
 import {
-  auswahlUmschalten,
-  eingeteilt,
+  bindeGruppen,
+  binden,
   gruppenUebernehmen,
   kurznamen,
   listen,
-  platzJeGruppe,
-  zuordnen,
 } from '@shared/anmeldung/einteilungSicht';
-import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
-import { KEINE_GRUPPEN } from './einteilungAnschluss';
-import { gruppenFarbeAus } from './einteilungFarben';
-import type { EinteilungsPerson, GeladeneEinteilung } from './einteilungLaden';
+import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
+import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
+import { BindeFenster } from './EinteilungAuswahl';
+import { EinteilungFlaechen } from './EinteilungFlaechen';
+import type { GeladeneEinteilung } from './einteilungLaden';
 import { fehlerText } from './einteilungTexte';
 import { GruppenFenster } from './GruppenFenster';
 import { useEinteilung, type Ergebnis } from './useEinteilung';
@@ -50,6 +38,8 @@ interface Props {
   e: OeffentlicheEinstellungen;
   /** Tag, an dem das Alter gilt. */
   stichtag: string;
+  /** Der Stand der Veranstaltung, wenn er geladen ist – für „abgesagt, Warteliste“. */
+  mitglieder?: Mitgliederstand & { ohneVerlauf?: true };
   onGespeichert: () => void;
   verlassen?: Verlassen;
 }
@@ -60,14 +50,16 @@ export function EinteilungReiter({
   feld,
   e,
   stichtag,
+  mitglieder,
   onGespeichert,
   verlassen,
 }: Props) {
   const [fenster, setFenster] = useState<'gruppen' | 'neu' | null>(null);
   const [verwerfenFrage, setVerwerfenFrage] = useState(false);
+  const [binde, setBinde] = useState<number[] | null>(null);
   const frage = !!verlassen?.frage;
   const einteilung = useEinteilung(veranstaltung, feld, {
-    ruht: fenster !== null || verwerfenFrage || frage,
+    ruht: fenster !== null || binde !== null || verwerfenFrage || frage,
     onGespeichert,
   });
   const { zustand, speichert } = einteilung;
@@ -100,15 +92,18 @@ export function EinteilungReiter({
     return <FehlerKasten fehler={zustand.fehler} onNochmal={einteilung.nochmal} />;
 
   const { daten, arbeit } = zustand;
+  const { ergebnis } = einteilung;
   const meldung = !speichert && einteilung.ergebnis && <Meldung ergebnis={einteilung.ergebnis} />;
   return (
     <section className={styles.seite}>
-      <Flaechen
+      <EinteilungFlaechen
         daten={daten}
         arbeit={arbeit}
         e={e}
         stichtag={stichtag}
+        mitglieder={mitglieder}
         gesperrt={speichert}
+        onBindeFrage={setBinde}
         onStand={einteilung.aendern}
         onGruppen={setFenster}
       >
@@ -125,7 +120,7 @@ export function EinteilungReiter({
         ) : (
           meldung
         )}
-      </Flaechen>
+      </EinteilungFlaechen>
 
       {fenster && (
         <GruppenFenster
@@ -137,6 +132,19 @@ export function EinteilungReiter({
           onUebernehmen={(gruppen) => {
             setFenster(null);
             einteilung.aendern(gruppenUebernehmen(arbeit.jetzt, gruppen));
+          }}
+        />
+      )}
+      {binde && (
+        <BindeFenster
+          namen={binde.map((id) => kurznamen(daten.personen).get(id) ?? 'Jemand')}
+          gruppen={arbeit.jetzt.gruppen.filter((g) =>
+            bindeGruppen(arbeit.jetzt, binde).includes(g.key),
+          )}
+          onClose={() => setBinde(null)}
+          onWahl={(key) => {
+            setBinde(null);
+            einteilung.aendern(binden(arbeit.jetzt, binde, key));
           }}
         />
       )}
@@ -175,9 +183,10 @@ export function EinteilungReiter({
           }
         />
       )}
-      {!speichert && !!einteilung.ergebnis?.stoesse.length && (
+      {!speichert && !!ergebnis && ergebnis.stoesse.length + ergebnis.blockStoesse.length > 0 && (
         <ZusammenstossFenster
-          stoesse={einteilung.ergebnis.stoesse}
+          stoesse={ergebnis.stoesse}
+          blockStoesse={ergebnis.blockStoesse}
           gruppen={arbeit.jetzt.gruppen}
           nameVon={einteilung.nameVon}
           onFertig={(meine) => void einteilung.entscheiden(meine)}
@@ -205,186 +214,5 @@ function Meldung({ ergebnis }: { ergebnis: Ergebnis }) {
         <p key={name}>Die Gruppe „{name}“ bleibt stehen, weil inzwischen jemand darin ist.</p>
       ))}
     </div>
-  );
-}
-
-/**
- * Kopf, Liste links, Gruppen daneben; unten kleben „n gewählt“ und darunter `children` (die Speichern-Leiste). Am Handy
- * immer nur eine von beiden (Alwin, 31.12.2026): Solange jemand gewählt ist, ruht die Speichern-Leiste.
- */
-function Flaechen({
-  daten,
-  arbeit,
-  e,
-  stichtag,
-  gesperrt,
-  onStand,
-  onGruppen,
-  children,
-}: {
-  daten: GeladeneEinteilung;
-  arbeit: Arbeit;
-  e: OeffentlicheEinstellungen;
-  stichtag: string;
-  gesperrt: boolean;
-  onStand: (stand: Arbeit['jetzt']) => void;
-  onGruppen: (fenster: 'gruppen' | 'neu') => void;
-  children: ReactNode;
-}) {
-  const handy = useMedienAbfrage(HANDY_BREITE);
-  const [gewaehlt, setGewaehlt] = useState<ReadonlySet<number>>(new Set());
-  const [geoeffnet, setGeoeffnet] = useState<string | null>(null);
-  // Speichern aus der Rückfrage beim Weggehen: Fortschritt und Fehler stehen in der Leiste, sie muss zu sehen sein.
-  if (handy && gesperrt && gewaehlt.size) setGewaehlt(new Set());
-  const stand = arbeit.jetzt;
-  const { personen, rechte } = daten;
-  // Wer nicht mehr da ist, ist auch nicht mehr gewählt.
-  const auswahl = new Set(personen.filter((p) => gewaehlt.has(p.id)).map((p) => p.id));
-  const gruppe = stand.gruppen.find((g) => g.key === geoeffnet) ?? null;
-  const { ohne, je } = listen(stand, personen);
-  const liste = gruppe ? je.get(gruppe.key)! : ohne;
-  const platz = platzJeGruppe(stand, personen);
-  const zahlen = eingeteilt(stand, personen);
-  const kurz = kurznamen(personen);
-  const ungespeichert = new Set(offene(arbeit).personen);
-  const mitAlter = geburtsdatumAn(e.formular);
-
-  const setzen = (key: string | null) => {
-    onStand(zuordnen(stand, auswahl, key));
-    setGewaehlt(new Set());
-  };
-
-  const zeile = (p: EinteilungsPerson) => {
-    const name = `${p.vor} ${p.nach}`.trim();
-    const alter = mitAlter && p.geburtstag ? alterAm(p.geburtstag, stichtag) : null;
-    return (
-      <WaehlZeile
-        key={p.id}
-        gewaehlt={auswahl.has(p.id)}
-        disabled={gesperrt}
-        onClick={() => setGewaehlt((alt) => auswahlUmschalten(stand, alt, p.id))}
-        bild={<PersonBild name={name} bild={p.bild} initialen={initialenAus(name)} groesse={36} />}
-        rechts={alter === null ? null : `${alter} J.`}
-        markiert={ungespeichert.has(p.id) ? 'noch nicht gespeichert' : undefined}
-      >
-        {name}
-      </WaehlZeile>
-    );
-  };
-
-  return (
-    <>
-      <header className={styles.kopf}>
-        <h2>{daten.name}</h2>
-        <span>
-          {zahlen.drin} von {zahlen.von} eingeteilt
-        </span>
-        <MehrMenue
-          handy={handy}
-          optionen={[
-            {
-              label: 'Gruppen bearbeiten …',
-              symbol: <Icon name="people" size={18} />,
-              gesperrt,
-              onClick: () => onGruppen('gruppen'),
-            },
-          ]}
-        />
-      </header>
-      {!stand.gruppen.length && (
-        <p className={styles.hinweis}>
-          {rechte.gruppen
-            ? 'Jetzt fehlen noch die Gruppen. Tippt auf „+ Gruppe“ und gebt jeder einen Namen.'
-            : KEINE_GRUPPEN}
-        </p>
-      )}
-      <div className={styles.flaechen}>
-        <div className={styles.liste}>
-          <div className={styles.listenkopf}>
-            {gruppe && (
-              <ZeilenKnopf label="Zurück zu „Ohne Gruppe“" onClick={() => setGeoeffnet(null)}>
-                <Icon name="chev-left" size={18} />
-              </ZeilenKnopf>
-            )}
-            <h3>{gruppe ? gruppe.name : 'Ohne Gruppe'}</h3>
-            <span>{liste.teilnehmer.length}</span>
-          </div>
-          {liste.teilnehmer.map(zeile)}
-          {liste.leitung.length > 0 && <h4 className={styles.leitung}>Leitung</h4>}
-          {liste.leitung.map(zeile)}
-          {!liste.teilnehmer.length && !liste.leitung.length && (
-            <p className={styles.leer}>
-              {gruppe
-                ? 'Noch niemand in dieser Gruppe.'
-                : personen.length
-                  ? 'Alle haben eine Gruppe.'
-                  : 'Noch ist niemand angemeldet.'}
-            </p>
-          )}
-        </div>
-        <div className={styles.gruppen}>
-          {stand.gruppen.map((g) => {
-            const l = je.get(g.key)!;
-            const n = l.teilnehmer.length;
-            const soll = g.fuer === 'ma' ? null : platz;
-            const farbe = gruppenFarbeAus(g.farbe).wert;
-            const namen = (p: EinteilungsPerson[]) => p.map((x) => kurz.get(x.id)).join(', ');
-            return (
-              <KachelKnopf
-                key={g.key}
-                offen={g.key === gruppe?.key}
-                disabled={gesperrt}
-                onClick={() => (auswahl.size ? setzen(g.key) : setGeoeffnet(g.key))}
-              >
-                <span className={styles.titel}>
-                  <span className={styles.punkt} style={{ background: farbe }} />
-                  <span className={styles.name}>{g.name}</span>
-                  <span className={styles.stand}>
-                    <b className={soll !== null && n > soll ? styles.zuViel : undefined}>{n}</b>
-                    {soll !== null && ` von ${soll}`}
-                  </span>
-                </span>
-                {soll !== null && (
-                  <span className={styles.balken} aria-hidden="true">
-                    <span
-                      className={n > soll ? styles.viel : undefined}
-                      style={{
-                        width: `${soll ? Math.min(100, (n / soll) * 100) : 0}%`,
-                        ...(n > soll ? {} : { background: farbe }),
-                      }}
-                    />
-                  </span>
-                )}
-                {n > 0 && <span className={styles.namen}>{namen(l.teilnehmer)}</span>}
-                {l.leitung.length > 0 && (
-                  <span className={styles.namen}>Leitung: {namen(l.leitung)}</span>
-                )}
-              </KachelKnopf>
-            );
-          })}
-          {rechte.gruppen && (
-            <LeisesPlus label="Gruppe" disabled={gesperrt} onClick={() => onGruppen('neu')} />
-          )}
-        </div>
-      </div>
-      <div className={styles.unten}>
-        {auswahl.size > 0 && (
-          <div className={styles.auswahl}>
-            <span role="status">
-              {auswahl.size} gewählt{stand.gruppen.length > 0 && ' – jetzt eine Gruppe antippen'}
-            </span>
-            {gruppe && (
-              <FensterKnopf art="zweit" disabled={gesperrt} onClick={() => setzen(null)}>
-                Aus der Gruppe nehmen
-              </FensterKnopf>
-            )}
-            <ZeilenKnopf label="Auswahl aufheben" onClick={() => setGewaehlt(new Set())}>
-              <Icon name="x" size={16} />
-            </ZeilenKnopf>
-          </div>
-        )}
-        {(!handy || !auswahl.size) && children}
-      </div>
-    </>
   );
 }

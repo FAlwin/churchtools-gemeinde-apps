@@ -748,7 +748,7 @@ export function AbwesenheitenSeite({
       <div
         className={styles.antwort}
         role="group"
-        aria-label={`Antwort – ${ev.name}, ${tagKurz(ev.date)}`}
+        aria-label={`Antwort – ${ev.name}, ${tagKurz(ev.date, heute)}`}
       >
         {wahlen.map((w) => {
           const an = jetzt === w.wert;
@@ -762,7 +762,7 @@ export function AbwesenheitenSeite({
               type="button"
               className={`${w.klasse}${an ? ' ' + styles.antwortAn : ''}${an && vorgemerkt ? ' ' + styles.antwortVorgemerkt : ''}`}
               aria-pressed={an}
-              aria-label={`${w.text} – ${ev.name}, ${tagKurz(ev.date)}`}
+              aria-label={`${w.text} – ${ev.name}, ${tagKurz(ev.date, heute)}`}
               disabled={gesperrt || laeuft === 'sichern'}
               onClick={() => waehle(ev, w.wert)}
             >
@@ -790,7 +790,7 @@ export function AbwesenheitenSeite({
       <button
         type="button"
         className={`${styles.notizLink}${text ? ' ' + styles.notizLinkMit : ''}`}
-        aria-label={`Notiz – ${ev.name}, ${tagKurz(ev.date)}${text ? `: ${text}` : ''}`}
+        aria-label={`Notiz – ${ev.name}, ${tagKurz(ev.date, heute)}${text ? `: ${text}` : ''}`}
         disabled={(nein ? !online : !zusagen.bereit) || laeuft === 'sichern'}
         onClick={() => setNotizFuer(ev)}
       >
@@ -814,7 +814,7 @@ export function AbwesenheitenSeite({
           <span className={styles.sub}>
             {wochentagLang(ev.date)}
             {a && k.soll
-              ? ` · ${a.reason ?? 'Abwesend'}${teil ? ` · ${zeitraumKurz(a)}` : ''}${
+              ? ` · ${a.reason ?? 'Abwesend'}${teil ? ` · ${zeitraumKurz(a, heute)}` : ''}${
                   zeitfensterKurz(a) ? ` · ${zeitfensterKurz(a)}` : ''
                 }`
               : ''}
@@ -835,7 +835,7 @@ export function AbwesenheitenSeite({
           <button
             className={`${styles.kasten}${k.soll ? ' ' + styles.kastenAn : ''}${k.vorgemerkt ? ' ' + styles.vorgemerkt : ''}`}
             aria-pressed={k.soll}
-            aria-label={`Abwesend – ${ev.name}, ${tagKurz(ev.date)}`}
+            aria-label={`Abwesend – ${ev.name}, ${tagKurz(ev.date, heute)}`}
             disabled={!online || laeuft === 'sichern'}
             onClick={() => haken(ev)}
           >
@@ -855,7 +855,7 @@ export function AbwesenheitenSeite({
         className={`${styles.zeile} ${styles.zeileTip}${vergangen ? ' ' + styles.vergangen : ''}`}
         disabled={!online && !vergangen}
         onClick={() => setEntwurf({ art: 'aendern', absence: a })}
-        aria-label={`Abwesenheit ${zeitraumKurz(a)} ${vergangen ? 'ansehen' : 'ändern'}`}
+        aria-label={`Abwesenheit ${zeitraumKurz(a, heute)} ${vergangen ? 'ansehen' : 'ändern'}`}
       >
         {/*
           Die dritte Zeile der Kachel zeigt die Uhrzeit, sobald der Eintrag ein Zeitfenster hat –
@@ -865,19 +865,19 @@ export function AbwesenheitenSeite({
         */}
         {datumKachel(
           a.startDate,
-          zeitfensterKurz(a) ? uhrzeit(a.startTime ?? '') : tagKurz(a.startDate).slice(0, 2),
+          zeitfensterKurz(a) ? uhrzeit(a.startTime ?? '') : tagKurz(a.startDate, heute).slice(0, 2),
           'rot',
         )}
         <div className={styles.text}>
           <span className={styles.titel}>
             {a.reason ?? 'Abwesend'}
-            {a.startDate !== a.endDate ? ` · ${zeitraumKurz(a)}` : ''}
+            {a.startDate !== a.endDate ? ` · ${zeitraumKurz(a, heute)}` : ''}
             {zeitfensterKurz(a) ? ` · ${zeitfensterKurz(a)}` : ''}
           </span>
           <span className={styles.sub}>
             {[
               trifft.length
-                ? `trifft ${trifft.map((e) => tagKurz(e.date)).join(', ')}`
+                ? `trifft ${trifft.map((e) => tagKurz(e.date, heute)).join(', ')}`
                 : vergangen
                   ? ''
                   : 'trifft keinen Termin',
@@ -1077,7 +1077,7 @@ export function AbwesenheitenSeite({
               {a.reason ?? 'Abwesend'}
             </Etikett>
             <span className={styles.zeitraumText}>
-              {zeitraumKurz(a)}
+              {zeitraumKurz(a, heute)}
               {a.startDate === a.endDate ? ' · ganztägig' : ''}
             </span>
           </KlickZeile>
@@ -1236,6 +1236,7 @@ export function AbwesenheitenSeite({
       {notizFuer && zusagen && (
         <NotizFenster
           termin={notizFuer}
+          heute={heute}
           art={antwortFuer(notizFuer) === 'nein' ? 'nein' : 'zusage'}
           notiz={
             antwortFuer(notizFuer) === 'nein'
@@ -1262,6 +1263,7 @@ export function AbwesenheitenSeite({
       {frage && (
         <ZeitraumFrage
           tag={frage.tag}
+          heute={heute}
           absence={frage.absence}
           weitereTermine={frage.weitere}
           onLoeschen={() => {

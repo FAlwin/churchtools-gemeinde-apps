@@ -871,3 +871,34 @@ describe('Abwesenheiten – ganztägiger Eintrag bei zwei Terminen am Tag', () =
     expect(kasten(/Abwesend – Jugendtreff/).getAttribute('aria-pressed')).toBe('true');
   });
 });
+
+/**
+ * Das Jahr steht nur da, wenn es nicht das laufende ist – „laufend“ nach dem `heute`, das die Seite bekommt, nicht nach
+ * der Geräte-Uhr (Jahreswechsel 2026/27). Die Uhr steht hier weit weg, sonst fiele der Fehler erst im nächsten Jahr auf.
+ */
+describe('Abwesenheiten – das laufende Jahr ist das des hereingereichten „heute“', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2040-06-15T12:00:00Z'));
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('Termine und die Rückfrage zum Zeitraum stehen ohne Jahr', () => {
+    zeige();
+    expect(kasten(/Abwesend – Gottesdienst, So, 04\.10\.$/)).not.toBeNull();
+    fireEvent.click(kasten(/Fr, 16\.10\./));
+    const frage = screen.getByText(/gehört zu/).textContent;
+    expect(frage).toContain('Fr, 16.10. gehört zu');
+    expect(frage).toContain('Urlaub, Mi, 14.10. – Di, 20.10.');
+    expect(frage).not.toContain('2026');
+  });
+
+  it('„Einträge“ und die Lösch-Rückfrage stehen ohne Jahr', () => {
+    zeige();
+    fireEvent.click(screen.getByRole('button', { name: /Einträge/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Abwesenheit So, 11\.10\. ändern$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+    const frage = screen.getByText('Abwesenheit löschen?').parentElement?.textContent;
+    expect(frage).toContain('So, 11.10. – der Eintrag');
+  });
+});

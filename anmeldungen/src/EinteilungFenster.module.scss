@@ -1,4 +1,4 @@
-// Die drei Fenster der Einteilung: Gruppen bearbeiten, Einteilen beginnen, Zusammenstoß.
+// Die Fenster der Einteilung: Einstellungen, Einteilen beginnen, Zusammenstoß, Drucken.
 @use '@ui/design/mixins' as m;
 
 .gruppe {
@@ -16,6 +16,45 @@
   min-width: 120px;
   min-height: var(--knopf-hoehe);
   padding: 8px 10px;
+  font-size: 16px;
+}
+
+.gruppe > .feld {
+  // Schmal: erst Farbe und Name, darunter „für wen“ und die Knöpfe.
+  @media (max-width: 560px) {
+    flex-basis: calc(100% - 60px);
+  }
+}
+
+.auswahl {
+  @include m.eingabefeld;
+  @include m.auswahlpfeil;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--knopf-hoehe);
+  padding: 8px 26px 8px 10px;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
+.fuer {
+  @extend .auswahl;
+  flex: 1 1 116px;
+  width: auto;
+  min-width: 0;
+  max-width: 170px;
+  font-size: 14px;
+}
+
+.zeilenKnoepfe {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ueberschrift {
+  margin: 0 0 8px;
   font-size: 16px;
 }
 

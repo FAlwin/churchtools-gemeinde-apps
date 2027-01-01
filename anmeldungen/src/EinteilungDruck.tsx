@@ -28,27 +28,27 @@ export function EinteilungDruck({
   onClose: () => void;
 }) {
   const [art, setArt] = useState<EinteilungsBlatt['art']>('uebersicht');
-  const [leitung, setLeitung] = useState(true);
+  const [mitarbeiter, setMitarbeiter] = useState(true);
   const [kuerzen, setKuerzen] = useState(true);
   const zeit = useStand();
-  const n = stand.gruppen.length;
-  const mitLeitung = personen.some(
-    (p) => p.leitung && stand.gruppen.some((g) => g.key === stand.zu[p.id]),
+  const gibtEs = personen.some(
+    (p) => p.mitarbeiter && stand.gruppen.some((g) => g.key === stand.zu[p.id]),
   );
   const fehlt = fehltAufDemBlatt(stand, personen);
 
   const blatt = useMemo<EinteilungsBlatt>(
     () => ({
       art,
-      gruppen: druckGruppen(stand, personen, { kuerzen, leitung }),
+      gruppen: druckGruppen(stand, personen, { kuerzen, mitarbeiter }),
       titel: veranstaltung,
       untertitel: name,
       gemeinde,
       app: 'Anmeldungen',
       stand: zeit,
     }),
-    [art, stand, personen, kuerzen, leitung, veranstaltung, name, gemeinde, zeit],
+    [art, stand, personen, kuerzen, mitarbeiter, veranstaltung, name, gemeinde, zeit],
   );
+  const n = blatt.gruppen.length;
   const { stand: pdf, geladen, setGeladen } = useGebautesPdf(blatt, einteilungPdf);
   const datei = druckDateiname(veranstaltung, name);
 
@@ -85,9 +85,9 @@ export function EinteilungDruck({
           {wahl('uebersicht', 'Übersicht', 'Alle Gruppen auf einem Blatt')}
           {wahl('je', 'Je Gruppe ein Blatt', `${n} ${n === 1 ? 'Blatt' : 'Blätter'} zum Aushängen`)}
         </div>
-        {mitLeitung && (
-          <SchalterKnopf an={leitung} onClick={() => setLeitung(!leitung)}>
-            Leitung mit drucken
+        {gibtEs && (
+          <SchalterKnopf an={mitarbeiter} onClick={() => setMitarbeiter(!mitarbeiter)}>
+            Mitarbeiter mit drucken
           </SchalterKnopf>
         )}
         <SchalterKnopf an={kuerzen} onClick={() => setKuerzen(!kuerzen)}>

@@ -86,11 +86,11 @@ const leiste = () => screen.queryByRole('group', { name: 'Noch nicht gespeichert
 const tippe = (e: Element) => fireEvent.click(e);
 
 describe('Ansicht „Einteilung“', () => {
-  it('Kopf, Liste mit Alter und Leitung', async () => {
+  it('Kopf, Liste mit Alter und Mitarbeitern', async () => {
     await zeigen();
-    expect(screen.getByText('0 von 3 eingeteilt')).toBeTruthy();
+    expect(screen.getByText('0 von 3 Teilnehmern eingeteilt')).toBeTruthy();
     expect(person(/Mia Berg/).textContent).toContain('9 J.');
-    expect(screen.getByRole('heading', { name: 'Leitung' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Mitarbeiter' })).toBeTruthy();
     expect(leiste()).toBeNull();
   });
 
@@ -102,12 +102,12 @@ describe('Ansicht „Einteilung“', () => {
     expect(screen.getByText('2 gewählt – jetzt eine Gruppe antippen')).toBeTruthy();
     tippe(kachel('Rot'));
     expect(screen.queryByText(/^2 gewählt/)).toBeNull();
-    expect(screen.getByText('1 von 3 eingeteilt')).toBeTruthy();
-    // Planzahl 2 (3 Teilnehmer, 2 Gruppen); gleiche Vornamen mit Nachname-Anfang, Leitung extra.
+    expect(screen.getByText('1 von 3 Teilnehmern eingeteilt')).toBeTruthy();
+    // Planzahl 2 (3 Teilnehmer, 2 Gruppen); gleiche Vornamen mit Nachname-Anfang, Mitarbeiter extra.
     expect(kachel('Rot').textContent).toContain('1 von 2');
     expect(kachel('Rot').querySelector('b')!.className).toBe('');
     expect(kachel('Rot').textContent).toContain('Leon E.');
-    expect(kachel('Rot').textContent).toContain('Leitung: David');
+    expect(kachel('Rot').textContent).toContain('Mitarbeiter: David');
     expect(leiste()!.textContent).toContain('2 Änderungen nicht gespeichert');
     tippe(screen.getByRole('button', { name: 'Speichern' }));
     await screen.findByText('Gespeichert.');

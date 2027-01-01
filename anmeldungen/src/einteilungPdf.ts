@@ -54,11 +54,11 @@ const AUSHANG_TITEL = 30;
 const farbeVon = (nr: number) =>
   [1, 3, 5].map((i) => parseInt(gruppenFarbeAus(nr).wert.slice(i, i + 2), 16)) as Farbe;
 
-/** Die Namen einer Gruppe – die Leitung danach, in Grau und beim Wort genannt. */
+/** Die Namen einer Gruppe – die Mitarbeiter danach, in Grau und beim Wort genannt. */
 const eintraege = (g: DruckGruppe): Lauf[] => {
   const alle: Lauf[] = [
     ...g.teilnehmer.map((text) => ({ text })),
-    ...g.leitung.map((name) => ({ text: `Leitung: ${name}`, stil: 'grau' as const })),
+    ...g.mitarbeiter.map((name) => ({ text: `Mitarbeiter: ${name}`, stil: 'grau' as const })),
   ];
   return alle.length ? alle : [{ text: 'Noch niemand', stil: 'grau' }];
 };

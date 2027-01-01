@@ -12,6 +12,8 @@ import { EinteilenStart, EinteilungBereich } from './EinteilungBereich';
 import { ladeMitglieder } from './mitglieder';
 import { einteilungsFelder, type EinteilungsFeld } from './einteilungsFeld';
 
+const WO = { id: VERANSTALTUNG, e: neueEinstellungen('einfach'), schon: [] };
+
 vi.mock('@ui/ct/verbindung', async (original) => ({
   ...(await original<typeof V>()),
   ctAnfrage: vi.fn(),
@@ -41,8 +43,8 @@ beforeEach(() => {
 describe('Welche Einteilungen es gibt', () => {
   it('keine, zwei in der Reihenfolge des Anlegens, in ChurchTools gelöscht → fehlt', async () => {
     expect(await einteilungsFelder(VERANSTALTUNG)).toEqual([]);
-    const zimmer = await einteilungNeu(VERANSTALTUNG, 'Zimmer');
-    const ag = await einteilungNeu(VERANSTALTUNG, 'Arbeitsgruppe');
+    const zimmer = await einteilungNeu(WO, 'Zimmer');
+    const ag = await einteilungNeu(WO, 'Arbeitsgruppe');
     expect(await einteilungsFelder(VERANSTALTUNG)).toEqual([
       { feld: zimmer, name: 'Zimmer' },
       { feld: ag, name: 'Arbeitsgruppe' },
@@ -52,7 +54,7 @@ describe('Welche Einteilungen es gibt', () => {
   });
 
   it('nicht mehr lesbar → Fehler, nie „keine“ (sonst finge jemand neu an)', async () => {
-    await einteilungNeu(VERANSTALTUNG, 'Zimmer');
+    await einteilungNeu(WO, 'Zimmer');
     const wert = JSON.parse(n.ct.werte[0].value) as Record<string, unknown>;
     n.ct.werte[0].value = JSON.stringify({ ...wert, inhalt: 'kaputt' });
     await expect(einteilungsFelder(VERANSTALTUNG)).rejects.toThrow();

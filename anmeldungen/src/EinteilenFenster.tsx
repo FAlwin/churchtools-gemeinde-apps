@@ -7,19 +7,19 @@ import { Sheet } from '@ui/fenster/Sheet';
 import { offene } from '@shared/anmeldung/einteilung';
 import type { FeldKandidat } from '@shared/anmeldung/einteilungLesen';
 import { CT_FELDNAME_MAX } from '@shared/anmeldung/formular';
-import { einteilungNeu, feldUebernehmen } from './einteilungAnlegen';
+import { einteilungNeu, feldUebernehmen, type Wo } from './einteilungAnlegen';
 import { fehlerText, personenText } from './einteilungTexte';
 import styles from './EinteilungFenster.module.scss';
 
 /** **Eine Einteilung beginnen** (H4): neu anfangen oder ein Feld der Gemeinde übernehmen. */
 export function EinteilenFenster({
-  veranstaltung,
+  wo,
   kandidaten,
   weitere = false,
   onClose,
   onFertig,
 }: {
-  veranstaltung: number;
+  wo: Wo;
   kandidaten: FeldKandidat[];
   /** Es gibt schon eine. */
   weitere?: boolean;
@@ -42,8 +42,8 @@ export function EinteilenFenster({
     setArbeitet(true);
     setFehler(null);
     try {
-      if (weg === 'neu') return onFertig(await einteilungNeu(veranstaltung, name));
-      const { feld, ausgang } = await feldUebernehmen(veranstaltung, k!, starten());
+      if (weg === 'neu') return onFertig(await einteilungNeu(wo, name));
+      const { feld, ausgang } = await feldUebernehmen(wo, k!, starten());
       if (!ausgang || (ausgang.fehler === null && offene(ausgang.arbeit).anzahl === 0))
         return onFertig(feld);
       setTeil({

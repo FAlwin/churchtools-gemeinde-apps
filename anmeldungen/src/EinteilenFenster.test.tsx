@@ -4,6 +4,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ApiError } from '@ui/ct/fehler';
 import { arbeitBeginnen, type EinteilungsStand } from '@shared/anmeldung/einteilung';
 import * as A from './einteilungAnlegen';
+import { neueEinstellungen } from '@shared/anmeldung/vorlagen';
 import { EinteilenFenster } from './EinteilenFenster';
 
 vi.mock('./einteilungAnlegen', () => ({ einteilungNeu: vi.fn(), feldUebernehmen: vi.fn() }));
@@ -18,6 +19,7 @@ const stand: EinteilungsStand = {
   regeln: { wer: 'tn', gross: 'stehen' },
   personen: { mitarbeiter: null, wunschFelder: [], angaben: [] },
 };
+const WO = { id: 165, e: neueEinstellungen('einfach'), schon: [] };
 const KANDIDATEN = [
   { id: 7, name: 'Stamm', art: 'text' as const, gruppen: ['Rot', 'Blau'], personen: 12 },
   { id: 8, name: 'Zimmer', art: 'auswahl' as const, gruppen: ['A'], personen: 1 },
@@ -31,12 +33,7 @@ beforeEach(() => {
 function zeigen(kandidaten = KANDIDATEN) {
   const onFertig = vi.fn();
   render(
-    <EinteilenFenster
-      veranstaltung={165}
-      kandidaten={kandidaten}
-      onClose={vi.fn()}
-      onFertig={onFertig}
-    />,
+    <EinteilenFenster wo={WO} kandidaten={kandidaten} onClose={vi.fn()} onFertig={onFertig} />,
   );
   return { onFertig };
 }
@@ -54,7 +51,7 @@ describe('Einteilen beginnen', () => {
     });
     tippe('Anlegen');
     await waitFor(() => expect(onFertig).toHaveBeenCalledWith(55));
-    expect(m.einteilungNeu).toHaveBeenCalledWith(165, 'Zimmer');
+    expect(m.einteilungNeu).toHaveBeenCalledWith(WO, 'Zimmer');
   });
 
   it('der Fehler steht im Fenster', async () => {

@@ -12,6 +12,7 @@ import {
   loesen,
   mitRahmen,
   nichtBei,
+  passtNicht,
   sucheIn,
   eingeteilt,
   freieFarbe,
@@ -22,7 +23,9 @@ import {
   neuerSchluessel,
   platzJeGruppe,
   verschoben,
+  zeigt,
   zuordnen,
+  type Anzeige,
   type SichtPerson,
 } from './einteilungSicht';
 
@@ -42,35 +45,60 @@ const stand = (teil: Partial<EinteilungsStand> = {}): EinteilungsStand => ({
   personen: { mitarbeiter: null, wunschFelder: [], angaben: [] },
   ...teil,
 });
-const person = (id: number, vor = `P${id}`, nach = 'X', leitung = false): SichtPerson => ({
+const person = (id: number, vor = `P${id}`, nach = 'X', mitarbeiter = false): SichtPerson => ({
   id,
   vor,
   nach,
-  leitung,
+  mitarbeiter,
 });
 const fuenf = [1, 2, 3, 4, 5].map((i) => person(i));
-const leitung = person(9, 'David', 'L', true);
+const mitarbeiter = person(9, 'David', 'L', true);
 
 describe('Zahlen', () => {
-  it('Planzahl: Teilnehmer ohne Leitung, Gruppen ohne reine Mitarbeiter-Gruppen, aufgerundet', () => {
-    expect(platzJeGruppe(stand(), [...fuenf, leitung])).toBe(3);
+  it('Planzahl der Mitarbeiter für sich; wer in der Küche steht, zählt nirgends mit', () => {
+    const ma = [7, 8, 9].map((i) => person(i, 'M', 'X', true));
+    expect(platzJeGruppe(stand(), [...fuenf, ...ma], true)).toBe(2);
+    const inKueche = stand({ zu: { 9: '3', 1: '3' } });
+    expect(platzJeGruppe(inKueche, [...fuenf, ...ma], true)).toBe(1);
+    expect(platzJeGruppe(inKueche, [...fuenf, ...ma])).toBe(2);
+    // Niemand mehr übrig: keine Zahl statt „0 von 0“.
+    expect(platzJeGruppe(stand({ zu: { 9: '3' } }), [ma[2]], true)).toBeNull();
+  });
+
+  it('„passt nicht“: nur Teilnehmer in einer Gruppe „nur Mitarbeiter“', () => {
+    expect(passtNicht(gruppe('3', 'ma'), fuenf[0])).toBe(true);
+    expect(passtNicht(gruppe('3', 'ma'), mitarbeiter)).toBe(false);
+    expect(passtNicht(gruppe('1'), fuenf[0])).toBe(false);
+    expect(passtNicht(undefined, fuenf[0])).toBe(false);
+  });
+
+  it('Anzeige: alle, nur Teilnehmer, nur Mitarbeiter; „eingeteilt“ je Art', () => {
+    const alle = [fuenf[0], mitarbeiter];
+    const ids = (a: Anzeige) => alle.filter((p) => zeigt(a, p)).map((p) => p.id);
+    expect([ids('alle'), ids('tn'), ids('ma')]).toEqual([[1, 9], [1], [9]]);
+    expect(eingeteilt(stand({ zu: { 9: '1' } }), alle)).toEqual({ drin: 0, von: 1 });
+    expect(eingeteilt(stand({ zu: { 9: '1' } }), alle, true)).toEqual({ drin: 1, von: 1 });
+  });
+
+  it('Planzahl: Teilnehmer ohne Mitarbeiter, Gruppen ohne reine Mitarbeiter-Gruppen, aufgerundet', () => {
+    expect(platzJeGruppe(stand(), [...fuenf, mitarbeiter])).toBe(3);
     // Mit Leitung wären es drei.
-    expect(platzJeGruppe(stand(), [...fuenf.slice(0, 4), leitung])).toBe(2);
+    expect(platzJeGruppe(stand(), [...fuenf.slice(0, 4), mitarbeiter])).toBe(2);
     expect(platzJeGruppe(stand({ gruppen: [] }), fuenf)).toBeNull();
     expect(platzJeGruppe(stand({ gruppen: [gruppe('3', 'ma')] }), fuenf)).toBeNull();
   });
 
   it('die Leitung zählt nicht beim „eingeteilt“; eine verschwundene Gruppe zählt nicht', () => {
     const s = stand({ zu: { 1: '1', 2: 'weg', 9: '1' } });
-    expect(eingeteilt(s, [...fuenf, leitung])).toEqual({ drin: 1, von: 5 });
+    expect(eingeteilt(s, [...fuenf, mitarbeiter])).toEqual({ drin: 1, von: 5 });
   });
 });
 
 describe('Listen', () => {
   it('Teilnehmer und Leitung getrennt; verschwundene Gruppe liegt unter „ohne Gruppe“', () => {
-    const l = listen(stand({ zu: { 1: '1', 2: 'weg', 9: '1' } }), [...fuenf, leitung]);
+    const l = listen(stand({ zu: { 1: '1', 2: 'weg', 9: '1' } }), [...fuenf, mitarbeiter]);
     expect(l.je.get('1')!.teilnehmer.map((p) => p.id)).toEqual([1]);
-    expect(l.je.get('1')!.leitung.map((p) => p.id)).toEqual([9]);
+    expect(l.je.get('1')!.mitarbeiter.map((p) => p.id)).toEqual([9]);
     expect(l.ohne.teilnehmer.map((p) => p.id)).toEqual([2, 3, 4, 5]);
   });
 });
@@ -205,7 +233,7 @@ describe('Gehören zusammen', () => {
   it('mitRahmen: ab zwei aus demselben Block, auch Leitung; sie stehen nicht noch einmal darunter', () => {
     const liste = {
       teilnehmer: [person(1), person(2), person(4)],
-      leitung: [person(3, 'L', 'X', true), person(5, 'M', 'X', true)],
+      mitarbeiter: [person(3, 'L', 'X', true), person(5, 'M', 'X', true)],
     };
     const r = mitRahmen(
       stand({
@@ -218,7 +246,7 @@ describe('Gehören zusammen', () => {
     );
     expect(r.rahmen.map((b) => b.map((p) => p.id))).toEqual([[1, 3]]);
     expect(r.teilnehmer.map((p) => p.id)).toEqual([2, 4]);
-    expect(r.leitung.map((p) => p.id)).toEqual([5]);
+    expect(r.mitarbeiter.map((p) => p.id)).toEqual([5]);
   });
 
   it('aufzaehlung', () => {
@@ -263,9 +291,10 @@ describe('Suchen und eingrenzen', () => {
     expect(ids(' ')).toEqual([]);
   });
 
-  it('eingrenzen: nur Teilnehmer ohne Gruppe mit dieser Anrede', () => {
-    const p = [1, 2, 3, 4].map((id) => ({ ...person(id), sexId: id === 4 ? 1 : 2 }));
-    p[2].leitung = true;
-    expect(eingrenzen(stand({ zu: { 1: '1' } }), p, 2).map((x) => x.id)).toEqual([2]);
+  it('eingrenzen: nur ohne Gruppe und nur, wer passt', () => {
+    const p = [1, 2, 3, 4].map((id) => person(id));
+    p[1].mitarbeiter = true;
+    const wer = eingrenzen(stand({ zu: { 1: '1' } }), p, (x) => x.id < 4);
+    expect(wer.map((x) => x.id)).toEqual([3, 2]);
   });
 });

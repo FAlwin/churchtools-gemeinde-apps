@@ -951,7 +951,17 @@ Danach gibt es neben „Anmeldungen“ den Bereich **„Einteilung“**.
 
 **Einteilen:** links eine oder mehrere Personen antippen, dann die Gruppe. Ohne Auswahl öffnet ein Tipp auf die Gruppe, wer
 darin ist; von dort nehmt ihr jemanden heraus oder setzt ihn um. „3 von 7“ heißt: 3 sind darin, bei gleich großen Gruppen wären es
-höchstens 7. Mehr geht auch, die Zahl fällt dann auf. Die Leitung zählt nicht mit und steht unter der eigenen Überschrift.
+höchstens 7. Mehr geht auch, die Zahl fällt dann auf. Mitarbeiter zählen nicht mit und stehen unter der eigenen Überschrift.
+
+**Mitarbeiter:** Die Leitung der Veranstaltung zählt immer als Mitarbeiter. Sollen andere dazukommen, fragt im Formular danach, zum Beispiel „Ich komme
+als …“ mit den Antworten „Teilnehmer“ und „Mitarbeiter“. Unter ⋯ → **„Einstellungen …“** → **„Personen“** wählt ihr die Frage und hakt die Antworten an. Steht beim Anfangen der Einteilung schon
+eine Antwort mit dem Wort „Mitarbeiter“ im Formular, ist sie gleich gewählt, außer mehrere Fragen passen. Kommt die Frage erst später dazu, steht sie dort als Vorschlag zum Anhaken. Wer nichts geantwortet hat, ist Teilnehmer. Fragen, die nur einmal je Anmeldung
+gestellt werden, stehen bei Familien nicht zur Wahl, weil die Antwort dann nicht für jede Person gilt.
+
+Gibt es Mitarbeiter, schaltet ihr oben zwischen **„Alle“**, **„Teilnehmer“** und **„Mitarbeiter“** um. Das ändert nur die Ansicht, nicht die Einteilung, und jedes Gerät merkt es sich.
+
+**Gruppen nur für Mitarbeiter**, zum Beispiel Küche oder Technik: ⋯ → „Einstellungen …“ → „Gruppen“, dort neben dem Namen „nur Mitarbeiter“ wählen. Sie zählen
+bei der Größe der übrigen Gruppen nicht mit. Steht doch ein Teilnehmer darin, heißt es an der Gruppe „1 passt nicht“. Das ist nur ein Hinweis, gesperrt wird nichts.
 
 **Ziehen:** Am Rechner und am iPad lassen sich Personen auch auf eine Gruppe ziehen, am iPad nach kurzem Halten. Sind mehrere ausgewählt,
 gehen alle mit. Am Handy wird nur angetippt.
@@ -962,13 +972,13 @@ welche alle kommen. „Lösen“ hebt es wieder auf, „Nur Ben herausnehmen“ 
 an der Person „nicht bei Mia“.
 
 **Suchen und eingrenzen** (⋯): Der Name findet alle, auch wer schon eine Gruppe hat; rechts steht, in welcher. Fragt euer Formular nach der
-Anrede, zeigen „Mädchen“ und „Jungen“, wer von ihnen noch keine Gruppe hat.
+Anrede, zeigen „Mädchen“ und „Jungen“, wer von den Teilnehmern noch keine Gruppe hat. Für die angehakten Antworten der Mitarbeiter gibt es ebenfalls je einen Knopf.
 
 **Wer nicht dabei ist**, steht als Zahl unter der Liste: „1 abgesagt, 2 angefragt, 3 auf der Warteliste“. Ein Tipp darauf zeigt die Namen der Abgesagten
 und der Warteliste. Einteilen lassen sie sich erst, wenn sie einen Platz haben. Absagen sieht nur, wer in ChurchTools den Verlauf der Gruppe sehen darf.
 
 **Drucken** (⋯ → „Drucken …“): entweder alle Gruppen auf einem Blatt oder je Gruppe ein Blatt zum Aushängen. Auf den Blättern stehen nur Veranstaltung,
-Gruppen und Namen, kein Alter und keine Antworten. Nachnamen sind abgekürzt („Mia M.“), das lässt sich abschalten, ebenso die Leitung. Gedruckt wird immer der
+Gruppen und Namen, kein Alter und keine Antworten. Nachnamen sind abgekürzt („Mia M.“), das lässt sich abschalten, ebenso die Mitarbeiter. Gruppen „nur Mitarbeiter“ fallen dann weg. Gedruckt wird immer der
 gespeicherte Stand. Das Fenster macht daraus ein PDF: herunterladen oder teilen und von dort drucken. Wer noch keine Gruppe hat, fehlt auf dem Blatt; das Fenster sagt, wie viele das sind.
 
 **Mehrere Einteilungen**, zum Beispiel Zimmer und Workshops: ⋯ → **„Weitere Einteilung …“** (Leitung). Ab der zweiten ist der Name oben ein Umschalter.
@@ -983,6 +993,7 @@ Hat inzwischen jemand anderes dieselbe Person woanders eingeteilt oder anders zu
 | Aufgabe                                         | Wer                                                                                    |
 | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Personen einteilen                              | Team mit „Gruppenmitgliedsfelder bearbeiten“, wie bei den Anmeldungen                  |
+| Einstellen, wer Mitarbeiter ist                 | wer einteilen darf                                                                     |
 | Einteilung anfangen, Gruppen anlegen und ändern | Leitung – dafür braucht es „Gruppenmitgliedsfelder verwalten“ (Schritt 3, Organisator) |
 
 **Keine heiklen Gruppennamen:** Bei einer öffentlichen Veranstaltung lassen sich die Namen der Gruppen von außen abrufen, auch ohne
@@ -1207,7 +1218,7 @@ Friesen.
   dieselben wie beim Dienstplaner.
 - Ansehen ohne ChurchTools: `npm run dev -w anmeldungen`, dann
   `http://localhost:5176/ccm/anmeldungen/?demo` (`?demo=leer`, `?demo=fehler` für die Sonderfälle).
-  Einteilung: `?demo=einteilung#/v/7700/einteilung` (`einteilung-neu`, `einteilung-stoss`, `einteilung-nur`, `einteilung-viele`).
+  Einteilung: `?demo=einteilung#/v/7700/einteilung` (`einteilung-neu`, `einteilung-stoss`, `einteilung-nur`, `einteilung-viele`, `einteilung-zwei`, `einteilung-mitarbeiter`).
   Die Seite „Anmelden“: `npm run dev -w anmelden`, dann `http://localhost:5195/ccm/anmelden/?demo` – mit erfundenen Fragen und
   Preisen, abgeschickt wird ohne Netz.
 - Release: Tag `anmeldung-vX.Y.Z` (Workflow `anmeldungen-release.yml`, **nie „latest"** – sonst sähen

@@ -22,6 +22,17 @@
   > span {
     flex: 1;
     color: var(--text2);
+
+    // Handy: eine eigene Zeile unter Titel und „Alle“, statt daneben auf drei umzubrechen.
+    @media (max-width: 759px) {
+      order: 1;
+      flex-basis: 100%;
+    }
+  }
+
+  // … und ⋯ bleibt trotzdem rechts.
+  > :last-child {
+    margin-left: auto;
   }
 }
 
@@ -73,7 +84,7 @@
   }
 }
 
-.leitung {
+.mitarbeiter {
   @include m.group-header;
   margin: 0;
   padding: 12px 16px 4px;
@@ -207,7 +218,7 @@
   }
 }
 
-.nichtBei {
+.hinweisKlein {
   display: block;
   color: var(--amber);
   font-size: 13px;
@@ -373,6 +384,13 @@
 
   .zuViel {
     color: var(--amber);
+  }
+
+  // Am Handy bliebe neben dem Wort vom Namen nur „K…“.
+  .wort {
+    @media (max-width: 759px) {
+      display: none;
+    }
   }
 }
 

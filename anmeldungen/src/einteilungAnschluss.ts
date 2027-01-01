@@ -21,7 +21,7 @@ import type { EinteilungPort, FrischerStand } from '@shared/anmeldung/einteilung
 import type { MitgliedRoh } from '@shared/anmeldung/mitgliederstand';
 import { eigenesModul, speicherAnschluss } from './ansichtenAblage';
 import { einteilungsRechte } from './einrichten';
-import { ctFelderLesen, optionenVon } from './formularFelder';
+import { ctFelderLesen, optionenVon, type CtFeld } from './formularFelder';
 import { meineNummer } from './vorlagenAblage';
 
 const KEIN_EINTEILEN =
@@ -74,6 +74,8 @@ export async function leseAlles(
 ): Promise<{
   frisch: FrischerStand;
   mitglieder: MitgliedRoh[];
+  /** Alle Felder der Veranstaltung, auch die übrigen Fragen. */
+  felder: ReadonlyMap<number, CtFeld>;
   name: string;
   rechte: EinteilungsRechte;
 }> {
@@ -98,6 +100,7 @@ export async function leseAlles(
       version: da?.version ?? null,
     },
     mitglieder,
+    felder,
     name: f.name,
     rechte,
   };

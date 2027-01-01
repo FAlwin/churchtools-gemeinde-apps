@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { einteilungPdf, type EinteilungsBlatt } from './einteilungPdf';
 
-const gruppe = (name: string, n: number, leitung: string[] = [], ab = 1) => ({
+const gruppe = (name: string, n: number, mitarbeiter: string[] = [], ab = 1) => ({
   name,
   farbe: 1,
   teilnehmer: Array.from({ length: n }, (_, i) => `${name}${ab + i}`),
-  leitung,
+  mitarbeiter,
 });
 const bauen = (art: EinteilungsBlatt['art'], gruppen: EinteilungsBlatt['gruppen']) =>
   einteilungPdf(
@@ -63,12 +63,17 @@ function imBlatt(d: Doc) {
 }
 
 describe('Übersicht', () => {
-  it('quer, ein Blatt: Kopf, Gruppen, Namen, Leitung, leere Gruppe', async () => {
+  it('quer, ein Blatt: Kopf, Gruppen, Namen, Mitarbeiter, leere Gruppe', async () => {
     const d = await bauen('uebersicht', [gruppe('Rot', 3, ['Anna']), gruppe('Blau', 0)]);
     expect(d.internal.pageSize.getWidth()).toBeGreaterThan(d.internal.pageSize.getHeight());
     expect(d.getNumberOfPages()).toBe(1);
     const t = text(seiten(d)[0]);
-    for (const x of ['Sommerlager', 'Zimmer', 'Testgemeinde', 'Rot Rot1 Rot2 Rot3 Leitung: Anna'])
+    for (const x of [
+      'Sommerlager',
+      'Zimmer',
+      'Testgemeinde',
+      'Rot Rot1 Rot2 Rot3 Mitarbeiter: Anna',
+    ])
       expect(t).toContain(x);
     expect(t).toContain('Blau Noch niemand');
     expect(t).toContain('Stand 01.01.2027, 10:00');
@@ -147,7 +152,7 @@ describe('Je Gruppe ein Blatt', () => {
     expect(d.getNumberOfPages()).toBe(3);
     const [rot, blau, gold] = seiten(d).map(text);
     expect(rot).toContain('Rot7');
-    expect(rot).toContain('Leitung: Anna');
+    expect(rot).toContain('Mitarbeiter: Anna');
     expect(rot).not.toContain('Gold');
     expect(blau).toContain('Noch niemand');
     expect(gold).toContain('Gold2');

@@ -2,9 +2,15 @@ import type { ReactNode } from 'react';
 import { ZeilenKnopf } from '@ui/bedienung/ZeilenKnopf';
 import { Icon } from '@ui/icons/icons';
 import type { EinteilungsGruppe } from '@shared/anmeldung/einteilung';
-import type { GruppenListe } from '@shared/anmeldung/einteilungSicht';
+import type { Anzeige, GruppenListe } from '@shared/anmeldung/einteilungSicht';
 import type { EinteilungsPerson } from './einteilungLaden';
 import styles from './EinteilungReiter.module.scss';
+
+const ALLE_HABEN: Record<Anzeige, string> = {
+  alle: 'Alle haben eine Gruppe.',
+  tn: 'Alle Teilnehmer haben eine Gruppe.',
+  ma: 'Alle Mitarbeiter haben eine Gruppe.',
+};
 
 /** Die Liste links: „Ohne Gruppe“ oder die geöffnete Gruppe. Wer zusammengehört, steht oben im Rahmen. */
 export function EinteilungListe({
@@ -12,17 +18,22 @@ export function EinteilungListe({
   liste,
   zeile,
   anzahlPersonen,
+  anzeige,
   onZurueck,
 }: {
   gruppe: EinteilungsGruppe | null;
   liste: GruppenListe<EinteilungsPerson> & { rahmen: EinteilungsPerson[][] };
   zeile: (p: EinteilungsPerson) => ReactNode;
   anzahlPersonen: number;
+  anzeige: Anzeige;
   onZurueck: () => void;
 }) {
-  const { rahmen, teilnehmer, leitung } = liste;
-  // Die Zahl zählt alle Teilnehmer, auch die im Rahmen.
-  const zahl = teilnehmer.length + rahmen.flat().filter((p) => !p.leitung).length;
+  const { rahmen, teilnehmer, mitarbeiter } = liste;
+  const nurMa = anzeige === 'ma';
+  // Die Zahl zählt alle Teilnehmer (in der Anzeige „Mitarbeiter“ sie), auch die im Rahmen.
+  const zahl =
+    (nurMa ? mitarbeiter : teilnehmer).length +
+    rahmen.flat().filter((p) => p.mitarbeiter === nurMa).length;
   return (
     <>
       <div className={styles.listenkopf}>
@@ -41,14 +52,14 @@ export function EinteilungListe({
         </div>
       ))}
       {teilnehmer.map(zeile)}
-      {leitung.length > 0 && <h4 className={styles.leitung}>Leitung</h4>}
-      {leitung.map(zeile)}
-      {!rahmen.length && !teilnehmer.length && !leitung.length && (
+      {mitarbeiter.length > 0 && !nurMa && <h4 className={styles.mitarbeiter}>Mitarbeiter</h4>}
+      {mitarbeiter.map(zeile)}
+      {!rahmen.length && !teilnehmer.length && !mitarbeiter.length && (
         <p className={styles.leer}>
           {gruppe
             ? 'Noch niemand in dieser Gruppe.'
             : anzahlPersonen
-              ? 'Alle haben eine Gruppe.'
+              ? ALLE_HABEN[anzeige]
               : 'Noch ist niemand angemeldet.'}
         </p>
       )}

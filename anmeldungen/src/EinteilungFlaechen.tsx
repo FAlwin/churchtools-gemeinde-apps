@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { KachelKnopf } from '@ui/bedienung/KachelKnopf';
+import { AnsichtWahl } from '@ui/bedienung/AnsichtWahl';
 import { LeisesPlus } from '@ui/bedienung/LeisesPlus';
 import { MehrMenue } from '@ui/bedienung/MehrMenue';
 import { PersonBild } from '@ui/bedienung/PersonBild';
@@ -26,21 +26,28 @@ import {
   mitBlock,
   mitRahmen,
   nichtBei,
+  passtNicht,
   platzJeGruppe,
   sucheIn,
+  zeigt,
   zuordnen,
+  type Anzeige,
 } from '@shared/anmeldung/einteilungSicht';
+import type { MitarbeiterFrage } from '@shared/anmeldung/einteilungMitarbeiter';
 import { geburtsdatumAn, type OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
 import { nichtDabei } from '@shared/anmeldung/nichtDabei';
 import { EinteilungAuswahl } from './EinteilungAuswahl';
 import { KEINE_GRUPPEN } from './einteilungAnschluss';
 import { gruppenFarbeAus } from './einteilungFarben';
-import { EinteilungListe } from './EinteilungListe';
+import { anzeigeLesen, anzeigeMerken } from './einteilungGemerkt';
+import { EinteilungKachel } from './EinteilungKachel';
 import type { EinteilungsPerson, GeladeneEinteilung } from './einteilungLaden';
+import { EinteilungListe } from './EinteilungListe';
 import { EinteilungNichtDabei } from './EinteilungNichtDabei';
 import { EinteilungSuche, type Suche } from './EinteilungSuche';
 import type { EinteilungsFeld } from './einteilungsFeld';
+import { FRAGE_FEHLT } from './einteilungTexte';
 import { Ablage, ZiehBereich, ZiehZeile } from './EinteilungZiehen';
 import styles from './EinteilungReiter.module.scss';
 
@@ -50,19 +57,27 @@ const ANREDEN = [
   { sexId: 1, name: 'Jungen' },
 ];
 
+const ANZEIGEN: { value: Anzeige; label: string }[] = [
+  { value: 'alle', label: 'Alle' },
+  { value: 'tn', label: 'Teilnehmer' },
+  { value: 'ma', label: 'Mitarbeiter' },
+];
+
 /**
  * Kopf, Liste links, Gruppen daneben; unten kleben „n gewählt“ und darunter `children` (die Speichern-Leiste). Am Handy
  * immer nur eine von beiden (Alwin, 31.12.2026): Solange jemand gewählt ist, ruht die Speichern-Leiste.
  */
 export function EinteilungFlaechen({
   daten,
+  personen,
+  fragen,
   arbeit,
   e,
   stichtag,
   mitglieder,
   gesperrt,
   onStand,
-  onGruppen,
+  onEinstellungen,
   onBindeFrage,
   einteilungen,
   onWechsel,
@@ -71,6 +86,9 @@ export function EinteilungFlaechen({
   children,
 }: {
   daten: GeladeneEinteilung;
+  /** Die Personen daraus, nach Teilnehmern und Mitarbeitern unterschieden. */
+  personen: EinteilungsPerson[];
+  fragen: MitarbeiterFrage[];
   arbeit: Arbeit;
   e: OeffentlicheEinstellungen;
   stichtag: string;
@@ -78,7 +96,8 @@ export function EinteilungFlaechen({
   mitglieder?: Mitgliederstand & { ohneVerlauf?: true };
   gesperrt: boolean;
   onStand: (stand: Arbeit['jetzt']) => void;
-  onGruppen: (fenster: 'gruppen' | 'neu') => void;
+  /** Das Fenster „Einstellungen“ – mit `neu` gleich mit einer leeren Gruppe. */
+  onEinstellungen: (neu: boolean) => void;
   /** „Gehören zusammen“ über Gruppen hinweg: erst fragen, wohin. */
   onBindeFrage: (ids: number[]) => void;
   /** Alle Einteilungen der Veranstaltung – ab der zweiten ist der Titel der Umschalter. */
@@ -94,37 +113,56 @@ export function EinteilungFlaechen({
   const [zuletzt, setZuletzt] = useState<number | null>(null);
   const [geoeffnet, setGeoeffnet] = useState<string | null>(null);
   const [suche, setSuche] = useState<Suche | null>(null);
+  const [gemerkt, setGemerkt] = useState(anzeigeLesen);
   // Speichern aus der Rückfrage beim Weggehen: Fortschritt und Fehler stehen in der Leiste, sie muss zu sehen sein.
   if (handy && gesperrt && gewaehlt.size) setGewaehlt(new Set());
   const stand = arbeit.jetzt;
-  const { personen, rechte } = daten;
+  const { rechte } = daten;
+  // Ohne Mitarbeiter gibt es nichts umzuschalten – „nur Mitarbeiter“ vom letzten Mal zeigte sonst niemanden.
+  const mitMa = personen.some((p) => p.mitarbeiter);
+  const anzeige = mitMa ? gemerkt : 'alle';
+  const nurMa = anzeige === 'ma';
+  const gezeigt = personen.filter((p) => zeigt(anzeige, p));
   // Wer nicht mehr da ist, ist auch nicht mehr gewählt – und hält keinen Block zusammen.
   const auswahl = new Set(personen.filter((p) => gewaehlt.has(p.id)).map((p) => p.id));
   const sicht = ohneFehlende(stand, new Set(personen.map((p) => p.id)));
   const gruppe = stand.gruppen.find((g) => g.key === geoeffnet) ?? null;
-  const { ohne, je } = listen(stand, personen);
-  const liste = mitRahmen(sicht, gruppe ? je.get(gruppe.key)! : ohne);
-  const platz = platzJeGruppe(stand, personen);
-  const zahlen = eingeteilt(stand, personen);
+  const { je } = listen(stand, personen);
+  const links = listen(stand, gezeigt);
+  const liste = mitRahmen(sicht, gruppe ? links.je.get(gruppe.key)! : links.ohne);
+  const platz = platzJeGruppe(stand, personen, nurMa);
+  const zahlen = eingeteilt(stand, personen, nurMa);
   const kurz = kurznamen(personen);
   const ungespeichert = new Set(offene(arbeit).personen);
   const mitAlter = geburtsdatumAn(e.formular);
   const block = istBlock(sicht, auswahl);
-  const knoepfe = anredeFeld(e.formular)
-    ? ANREDEN.map((a) => ({
-        ...a,
-        anzahl: eingrenzen(sicht, personen, a.sexId).length,
-      })).filter((k) => k.anzahl > 0)
-    : [];
-  // Ist die letzte eingeteilt, fällt der Knopf weg – dann gilt er auch nicht mehr.
-  const knopf = knoepfe.some((k) => k.sexId === suche?.knopf) ? suche!.knopf : null;
+  const wahl = stand.personen.mitarbeiter;
+  const frage = fragen.find((f) => f.feld === wahl?.feld);
+  const knoepfe = [
+    ...(anredeFeld(e.formular) ? ANREDEN : []).map(({ sexId, name }) => ({
+      wert: `sex:${sexId}`,
+      name,
+      passt: (p: EinteilungsPerson) => !p.mitarbeiter && p.sexId === sexId,
+    })),
+    ...(frage?.antworten ?? [])
+      .filter((a) => wahl!.antworten.includes(a.id))
+      .map(({ id, name }) => ({
+        wert: `antwort:${id}`,
+        // Ein Kästchen hat nur „angekreuzt“, da sagt die Frage mehr.
+        name: frage!.antworten.length === 1 ? frage!.frage : name,
+        passt: (p: EinteilungsPerson) => !!p.antworten[frage!.feld]?.includes(id),
+      })),
+  ]
+    .map((k) => ({ ...k, leute: eingrenzen(sicht, gezeigt, k.passt) }))
+    .map((k) => ({ ...k, anzahl: k.leute.length }))
+    // Ist die letzte eingeteilt, fällt der Knopf weg – dann gilt er auch nicht mehr.
+    .filter((k) => k.anzahl > 0);
+  const knopf = knoepfe.find((k) => k.wert === suche?.knopf);
   const treffer = !suche
     ? []
     : suche.begriff.trim()
       ? sucheIn(personen, suche.begriff)
-      : knopf === null
-        ? []
-        : eingrenzen(sicht, personen, knopf);
+      : (knopf?.leute ?? []);
 
   const leeren = () => setGewaehlt(new Set());
   const setzen = (key: string | null) => {
@@ -140,7 +178,8 @@ export function EinteilungFlaechen({
 
   const zeile = (p: EinteilungsPerson) => {
     const name = nameVon(p);
-    const alter = mitAlter && p.geburtstag ? alterAm(p.geburtstag, stichtag) : null;
+    const alter =
+      mitAlter && !p.mitarbeiter && p.geburtstag ? alterAm(p.geburtstag, stichtag) : null;
     const seine = stand.gruppen.find((g) => g.key === stand.zu[p.id]);
     const fehlen = nichtBei(sicht, p.id).map((id) => kurz.get(id));
     return (
@@ -176,8 +215,11 @@ export function EinteilungFlaechen({
           markiert={ungespeichert.has(p.id) ? 'noch nicht gespeichert' : undefined}
         >
           {name}
+          {passtNicht(seine, p) && (
+            <span className={styles.hinweisKlein}>nicht „nur Mitarbeiter“</span>
+          )}
           {fehlen.length > 0 && (
-            <span className={styles.nichtBei}>nicht bei {fehlen.join(', ')}</span>
+            <span className={styles.hinweisKlein}>nicht bei {fehlen.join(', ')}</span>
           )}
         </WaehlZeile>
       </ZiehZeile>
@@ -212,12 +254,33 @@ export function EinteilungFlaechen({
           ]}
           onWahl={(feld) => onWechsel(Number(feld))}
         />
+        {mitMa && (
+          <AnsichtWahl
+            handy={handy}
+            alsKnopf
+            ariaLabel="Anzeigen"
+            value={anzeige}
+            options={ANZEIGEN}
+            onChange={(a) => {
+              anzeigeMerken(a);
+              setGemerkt(a);
+              // Wer gewählt ist, soll auch zu sehen sein.
+              leeren();
+            }}
+          />
+        )}
         <span>
-          {zahlen.drin} von {zahlen.von} eingeteilt
+          {zahlen.drin} von {zahlen.von} {nurMa ? 'Mitarbeitern' : 'Teilnehmern'} eingeteilt
         </span>
         <MehrMenue
           handy={handy}
           optionen={[
+            {
+              label: 'Einstellungen …',
+              symbol: <Icon name="zahnrad" size={18} />,
+              gesperrt,
+              onClick: () => onEinstellungen(false),
+            },
             {
               label: 'Suchen und eingrenzen',
               symbol: <Icon name="search" size={18} />,
@@ -225,12 +288,6 @@ export function EinteilungFlaechen({
                 setGeoeffnet(null);
                 suchen({ begriff: '', knopf: null });
               },
-            },
-            {
-              label: 'Gruppen bearbeiten …',
-              symbol: <Icon name="people" size={18} />,
-              gesperrt,
-              onClick: () => onGruppen('gruppen'),
             },
             {
               label: 'Drucken …',
@@ -258,12 +315,13 @@ export function EinteilungFlaechen({
             : KEINE_GRUPPEN}
         </p>
       )}
+      {wahl && !frage && <p className={styles.hinweis}>{FRAGE_FEHLT}</p>}
       <div className={styles.flaechen}>
         <Ablage id="liste" ziel={gruppe?.key ?? null} aus={!!suche} className={styles.liste}>
           {suche ? (
             <EinteilungSuche
               begriff={suche.begriff}
-              knopf={knopf}
+              knopf={knopf?.wert ?? null}
               knoepfe={knoepfe}
               treffer={treffer}
               zeile={zeile}
@@ -277,10 +335,11 @@ export function EinteilungFlaechen({
                 gruppe={gruppe}
                 liste={liste}
                 zeile={zeile}
-                anzahlPersonen={personen.length}
+                anzahlPersonen={gezeigt.length}
+                anzeige={anzeige}
                 onZurueck={() => setGeoeffnet(null)}
               />
-              {!gruppe && !auswahl.size && mitglieder && (
+              {!gruppe && !nurMa && !auswahl.size && mitglieder && (
                 <EinteilungNichtDabei wer={nichtDabei(mitglieder, daten.feld)} />
               )}
             </>
@@ -289,52 +348,30 @@ export function EinteilungFlaechen({
         {/* Am Handy stehen die Gruppen über der Suche – dort erst, wenn jemand gewählt ist. */}
         {!(handy && suche && !auswahl.size) && (
           <div className={styles.gruppen}>
-            {stand.gruppen.map((g) => {
-              const l = je.get(g.key)!;
-              const n = l.teilnehmer.length;
-              const soll = g.fuer === 'ma' ? null : platz;
-              const farbe = gruppenFarbeAus(g.farbe).wert;
-              const namen = (p: EinteilungsPerson[]) => p.map((x) => kurz.get(x.id)).join(', ');
-              return (
-                <Ablage key={g.key} id={`ziel:${g.key}`} ziel={g.key}>
-                  <KachelKnopf
-                    offen={g.key === gruppe?.key}
-                    disabled={gesperrt}
-                    onClick={() => {
-                      if (auswahl.size) return setzen(g.key);
-                      setGeoeffnet(g.key);
-                      setSuche(null);
-                    }}
-                  >
-                    <span className={styles.titel}>
-                      <span className={styles.punkt} style={{ background: farbe }} />
-                      <span className={styles.name}>{g.name}</span>
-                      <span className={styles.stand}>
-                        <b className={soll !== null && n > soll ? styles.zuViel : undefined}>{n}</b>
-                        {soll !== null && ` von ${soll}`}
-                      </span>
-                    </span>
-                    {soll !== null && (
-                      <span className={styles.balken} aria-hidden="true">
-                        <span
-                          className={n > soll ? styles.viel : undefined}
-                          style={{
-                            width: `${soll ? Math.min(100, (n / soll) * 100) : 0}%`,
-                            ...(n > soll ? {} : { background: farbe }),
-                          }}
-                        />
-                      </span>
-                    )}
-                    {n > 0 && <span className={styles.namen}>{namen(l.teilnehmer)}</span>}
-                    {l.leitung.length > 0 && (
-                      <span className={styles.namen}>Leitung: {namen(l.leitung)}</span>
-                    )}
-                  </KachelKnopf>
-                </Ablage>
-              );
-            })}
+            {stand.gruppen.map((g) => (
+              <Ablage key={g.key} id={`ziel:${g.key}`} ziel={g.key}>
+                <EinteilungKachel
+                  gruppe={g}
+                  liste={je.get(g.key)!}
+                  platz={platz}
+                  anzeige={anzeige}
+                  kurz={kurz}
+                  offen={g.key === gruppe?.key}
+                  gesperrt={gesperrt}
+                  onClick={() => {
+                    if (auswahl.size) return setzen(g.key);
+                    setGeoeffnet(g.key);
+                    setSuche(null);
+                  }}
+                />
+              </Ablage>
+            ))}
             {rechte.gruppen && (
-              <LeisesPlus label="Gruppe" disabled={gesperrt} onClick={() => onGruppen('neu')} />
+              <LeisesPlus
+                label="Gruppe"
+                disabled={gesperrt}
+                onClick={() => onEinstellungen(true)}
+              />
             )}
           </div>
         )}

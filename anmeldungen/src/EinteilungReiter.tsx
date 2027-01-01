@@ -1,25 +1,25 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { SpeicherLeiste } from '@ui/bedienung/SpeicherLeiste';
 import { aenderungenText } from '@ui/bedienung/aenderungenText';
 import { useVerlassenWarnung } from '@ui/bedienung/useVerlassenWarnung';
 import { FehlerKasten } from '@ui/erweiterung/ErweiterungsSeite';
 import { ConfirmDialog } from '@ui/fenster/ConfirmDialog';
-import { offene, type Arbeit } from '@shared/anmeldung/einteilung';
+import { offene } from '@shared/anmeldung/einteilung';
 import {
   bindeGruppen,
   binden,
   gruppenUebernehmen,
   kurznamen,
-  listen,
 } from '@shared/anmeldung/einteilungSicht';
+import { mitarbeiterFragen } from '@shared/anmeldung/einteilungMitarbeiter';
 import type { OeffentlicheEinstellungen } from '@shared/anmeldung/formular';
 import type { Mitgliederstand } from '@shared/anmeldung/mitgliederstand';
 import { BindeFenster } from './EinteilungAuswahl';
 import { EinteilungFlaechen } from './EinteilungFlaechen';
-import type { GeladeneEinteilung } from './einteilungLaden';
+import { EinteilungEinstellungen } from './EinteilungEinstellungen';
+import { mitArt } from './einteilungLaden';
 import type { EinteilungsFeld } from './einteilungsFeld';
 import { fehlerText } from './einteilungTexte';
-import { GruppenFenster } from './GruppenFenster';
 import { useEinteilung, type Ergebnis } from './useEinteilung';
 import { ZusammenstossFenster } from './ZusammenstossFenster';
 import styles from './EinteilungReiter.module.scss';
@@ -72,7 +72,7 @@ export function EinteilungReiter({
   onGespeichert,
   verlassen,
 }: Props) {
-  const [fenster, setFenster] = useState<'gruppen' | 'neu' | null>(null);
+  const [fenster, setFenster] = useState<'auf' | 'neu' | null>(null);
   const [verwerfenFrage, setVerwerfenFrage] = useState(false);
   const [binde, setBinde] = useState<number[] | null>(null);
   const [druckt, setDruckt] = useState(false);
@@ -126,6 +126,20 @@ export function EinteilungReiter({
     lief.current = speichert;
     if (eben) gefragt.current?.[ergebnis?.alles ? 'onWeiter' : 'onBleiben']();
   }, [speichert, ergebnis]);
+  const daten = zustand.art === 'fertig' ? zustand.daten : null;
+  const wahl = zustand.art === 'fertig' ? zustand.arbeit.jetzt.personen.mitarbeiter : null;
+  const personen = useMemo(() => (daten ? mitArt(daten.personen, wahl) : []), [daten, wahl]);
+  const fragen = useMemo(() => {
+    if (!daten) return [];
+    const benutzt = daten.personen.flatMap((p) =>
+      Object.keys(p.antworten)
+        .map(Number)
+        .filter((f) => p.antworten[f].length),
+    );
+    const ohne = [feld, ...einteilungen.map((x) => x.feld)];
+    return mitarbeiterFragen(e, daten.felder, new Set(benutzt), ohne, wahl?.feld);
+  }, [daten, e, einteilungen, feld, wahl]);
+
   /** Gleich tun – oder, wenn etwas offen ist, erst fragen. */
   const erst = (tun: () => void, hinweis?: string) => (offen ? setDanach({ tun, hinweis }) : tun());
 
@@ -133,12 +147,14 @@ export function EinteilungReiter({
   if (zustand.art === 'fehler')
     return <FehlerKasten fehler={zustand.fehler} onNochmal={einteilung.nochmal} />;
 
-  const { daten, arbeit } = zustand;
+  const { arbeit } = zustand;
   const meldung = !speichert && ergebnis && <Meldung ergebnis={ergebnis} />;
   return (
     <section className={styles.seite}>
       <EinteilungFlaechen
-        daten={daten}
+        daten={zustand.daten}
+        personen={personen}
+        fragen={fragen}
         arbeit={arbeit}
         e={e}
         stichtag={stichtag}
@@ -146,7 +162,7 @@ export function EinteilungReiter({
         gesperrt={speichert}
         onBindeFrage={setBinde}
         onStand={einteilung.aendern}
-        onGruppen={setFenster}
+        onEinstellungen={(neu) => setFenster(neu ? 'neu' : 'auf')}
         einteilungen={einteilungen}
         onWechsel={(f) => erst(() => onWechsel(f))}
         onDrucken={() => erst(() => setDruckt(true), 'Gedruckt wird nur, was gespeichert ist.')}
@@ -168,21 +184,23 @@ export function EinteilungReiter({
       </EinteilungFlaechen>
 
       {fenster && (
-        <GruppenFenster
+        <EinteilungEinstellungen
           arbeit={arbeit}
-          anzahl={anzahlJeGruppe(daten, arbeit)}
-          darf={daten.rechte.gruppen}
+          personen={zustand.daten.personen}
+          fragen={fragen}
+          darf={zustand.daten.rechte.gruppen}
           mitNeuer={fenster === 'neu'}
           onClose={() => setFenster(null)}
-          onUebernehmen={(gruppen) => {
+          onUebernehmen={({ gruppen, mitarbeiter }) => {
             setFenster(null);
-            einteilung.aendern(gruppenUebernehmen(arbeit.jetzt, gruppen));
+            const neu = gruppenUebernehmen(arbeit.jetzt, gruppen);
+            einteilung.aendern({ ...neu, personen: { ...neu.personen, mitarbeiter } });
           }}
         />
       )}
       {binde && (
         <BindeFenster
-          namen={binde.map((id) => kurznamen(daten.personen).get(id) ?? 'Jemand')}
+          namen={binde.map((id) => kurznamen(personen).get(id) ?? 'Jemand')}
           gruppen={arbeit.jetzt.gruppen.filter((g) =>
             bindeGruppen(arbeit.jetzt, binde).includes(g.key),
           )}
@@ -228,11 +246,11 @@ export function EinteilungReiter({
       {druckt && (
         <Suspense fallback={null}>
           <EinteilungDruck
-            name={daten.name}
+            name={zustand.daten.name}
             veranstaltung={titel}
             gemeinde={gemeinde}
             stand={arbeit.basis}
-            personen={daten.personen}
+            personen={personen}
             onClose={() => setDruckt(false)}
           />
         </Suspense>
@@ -248,11 +266,6 @@ export function EinteilungReiter({
       )}
     </section>
   );
-}
-
-function anzahlJeGruppe(daten: GeladeneEinteilung, arbeit: Arbeit): Map<string, number> {
-  const { je } = listen(arbeit.jetzt, daten.personen);
-  return new Map([...je].map(([key, l]) => [key, l.teilnehmer.length + l.leitung.length]));
 }
 
 function Meldung({ ergebnis }: { ergebnis: Ergebnis }) {

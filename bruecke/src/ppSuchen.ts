@@ -40,7 +40,10 @@ export async function ppAntwortet(
   holen: typeof fetch = fetch,
 ): Promise<PpFund | null> {
   try {
-    const res = await holen(`${adresse}/version`, { signal: AbortSignal.timeout(SUCH_ZEIT_MS) });
+    const res = await holen(`${adresse}/version`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(SUCH_ZEIT_MS),
+    });
     if (!res.ok) return null;
     const v = (await res.json().catch(() => null)) as { name?: unknown } | null;
     if (!v || typeof v !== 'object') return null;

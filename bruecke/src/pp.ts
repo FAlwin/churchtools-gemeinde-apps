@@ -7,6 +7,8 @@
  * gemerkt hat, typisch nach dem Ruhezustand). Beim Neuaufbau meldet ProPresenter den Stand einmal als Startwert –
  * `verbunden` geht an `beiVerbindung`, damit der Aufrufer ihn nicht als Wechsel liest. Alles aus dem Prototyp
  * (Messung A17-0, §11/§12).
+ *
+ * Weiterleitungen folgt die Brücke nie (`redirect: 'manual'`) – ProPresenter schickt keine.
  */
 import { StromLeser } from './stromLeser';
 
@@ -43,7 +45,11 @@ export function ppVerbindung(u: PpUmgebung) {
   async function anfrage<T>(pfad: string, init: RequestInit = {}): Promise<T | null> {
     let res: Response;
     try {
-      res = await holen(u.basis + pfad, { ...init, signal: AbortSignal.timeout(PP_ZEIT_MS) });
+      res = await holen(u.basis + pfad, {
+        ...init,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(PP_ZEIT_MS),
+      });
     } catch {
       throw new PpFehler(
         null,
@@ -82,6 +88,7 @@ export function ppVerbindung(u: PpUmgebung) {
       try {
         const res = await holen(u.basis + '/v1/status/updates', {
           method: 'POST',
+          redirect: 'manual',
           signal: ab.signal,
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(o.themen),

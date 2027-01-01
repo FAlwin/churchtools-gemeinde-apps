@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BetriebStand } from '../betrieb';
 import type { Anmeldedaten, EinrichtenErgebnis } from '../einrichten';
-import { ERLAUBTE_INSTANZ } from '../einstellungen';
 import type { Antwort, SeitenServer } from './server';
 import { wege, type WegeUmgebung } from './wege';
+
+const TEST_INSTANZ = 'https://test-ecg-donrath.church.tools';
 
 let ordner: string;
 beforeEach(() => {
@@ -15,12 +16,12 @@ beforeEach(() => {
 afterEach(() => rmSync(ordner, { recursive: true, force: true }));
 
 const GRUND = {
-  churchtools: ERLAUBTE_INSTANZ,
+  churchtools: TEST_INSTANZ,
   propresenter: 'http://127.0.0.1:64375',
   kennung: 'b-0123456789abcdef',
 };
 const FORMULAR = {
-  churchtools: ERLAUBTE_INSTANZ,
+  churchtools: TEST_INSTANZ,
   benutzer: 'pbrucke',
   passwort: 'geheim',
   propresenter: 'http://127.0.0.1:64375',
@@ -41,7 +42,7 @@ function server(port: number) {
 
 function stand(abgelehnt = false): BetriebStand {
   return {
-    ct: { adresse: ERLAUBTE_INSTANZ, person: 421, abgelehnt },
+    ct: { adresse: TEST_INSTANZ, person: 421, abgelehnt },
     pp: { adresse: 'http://127.0.0.1:64375', verbunden: true },
     runde: {
       name: 'Mac',
@@ -59,6 +60,7 @@ function stand(abgelehnt = false): BetriebStand {
 function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
   const log: string[] = [];
   const angemeldet: Anmeldedaten[] = [];
+  const geprueft: string[] = [];
   const geoeffnet: ReturnType<typeof server>[] = [];
   const getauscht: number[] = [];
   let aktuell = server(47817);
@@ -67,6 +69,7 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
   const z = {
     log,
     angemeldet,
+    geprueft,
     geoeffnet,
     getauscht,
     gestartet: 0,
@@ -86,6 +89,15 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
     zone: () => 'Europe/Berlin',
     hinweis: () => null,
     anmeldung: {
+      pruefen(churchtools) {
+        geprueft.push(churchtools);
+        return Promise.resolve({
+          art: 'frage',
+          name: 'Gemeinde Musterstadt',
+          adresse: churchtools,
+          bestaetigung: 'k1',
+        });
+      },
       async anmelden(d) {
         angemeldet.push(d);
         if (warten) await warten;
@@ -132,6 +144,29 @@ function aufbau(o: { ergebnis?: EinrichtenErgebnis; belegt?: number[] } = {}) {
     (await rufe(pfad, rumpf)) as { status?: number; json: Record<string, unknown> };
   return { z, rufe, json };
 }
+
+describe('Rückfrage vor dem Passwort', () => {
+  it('/pruefen nennt Gemeinde, Adresse und Kennung; /einrichten reicht die Kennung weiter', async () => {
+    const { z, json } = aufbau();
+    expect((await json('/pruefen', { churchtools: TEST_INSTANZ })).json).toEqual({
+      art: 'frage',
+      name: 'Gemeinde Musterstadt',
+      adresse: TEST_INSTANZ,
+      bestaetigung: 'k1',
+    });
+    expect(z.angemeldet).toEqual([]);
+    await json('/einrichten', { ...FORMULAR, bestaetigung: 'k1' });
+    expect(z.angemeldet[0].bestaetigung).toBe('k1');
+  });
+
+  it('ohne Adresse oder bei laufendem Betrieb → 400, nichts gefragt', async () => {
+    const { z, json } = aufbau();
+    expect((await json('/pruefen', {})).status).toBe(400);
+    z.setzeBetrieb(stand(false));
+    expect((await json('/pruefen', { churchtools: TEST_INSTANZ })).status).toBe(400);
+    expect(z.geprueft).toEqual([]);
+  });
+});
 
 describe('Anmelden über die Seite', () => {
   it('gelungen → Betrieb (neu) starten; der unveränderte Port wird NICHT festgeschrieben', async () => {
@@ -209,11 +244,11 @@ describe('Zustand', () => {
     expect((await json('/zustand')).json).toMatchObject({
       phase: 'neu',
       port: 47817,
-      vorschlag: { churchtools: ERLAUBTE_INSTANZ, propresenter: null },
+      vorschlag: { churchtools: '', propresenter: null },
     });
     writeFileSync(join(ordner, 'einstellungen.json'), JSON.stringify(GRUND));
     expect((await json('/zustand')).json.vorschlag).toEqual({
-      churchtools: ERLAUBTE_INSTANZ,
+      churchtools: TEST_INSTANZ,
       propresenter: GRUND.propresenter,
     });
     z.wartetAufCode = true;

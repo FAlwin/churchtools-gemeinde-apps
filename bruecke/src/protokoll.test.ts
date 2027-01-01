@@ -30,6 +30,14 @@ describe('protokoll', () => {
     expect(p.zeilen()[0]).not.toContain('ghIJ');
   });
 
+  it('auch so, wie JSON es schreibt – mit und ohne die Schreibweise von ChurchTools', () => {
+    const { p } = neu();
+    p.geheim('Merk"wort/ä');
+    p.log(JSON.stringify({ a: 'Merk"wort/ä' }));
+    p.log(String.raw`{"a":"Merk\"wort\/\u00e4"}`);
+    expect(p.zeilen()).toEqual(['09:00  {"a":"***"}', '09:00  {"a":"***"}']);
+  });
+
   it('ein abgemeldetes Geheimnis (Passwort nach der Anmeldung) wird nicht mehr geschwärzt', () => {
     const { p } = neu();
     const weg = p.geheim('Sommer2026');

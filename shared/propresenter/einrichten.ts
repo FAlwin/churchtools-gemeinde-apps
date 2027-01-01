@@ -12,23 +12,35 @@
 import { kategorieSicherstellen, kategorieSuchen, type ModulPort } from '../ct/modulDaten';
 import { PP_KATEGORIE } from './ablage';
 
-/**
- * Bis zur Probe mit Alwin (A17-2d) darf die Brücke nur mit der Test-Instanz sprechen. Paket 6f öffnet sie für alle –
- * diese Konstante ist die Stelle dafür: Brücke (`instanzPruefen`) und Dienstplaner (`brueckeOffenFuer`) lesen sie.
- */
-export const ERLAUBTE_INSTANZ = 'https://test-ecg-donrath.church.tools';
+/** So sieht eine Adresse aus, die die Brücke annimmt – Platzhalter im Formular und Beispiel in der Meldung. */
+export const INSTANZ_BEISPIEL = 'https://eure-gemeinde.church.tools';
+
+/** Die Meldung bei jeder anderen Adresse. Nennt die Eingabe nie – darin könnten Zugangsdaten stehen. */
+export const INSTANZ_MELDUNG = `Diese Adresse nimmt die Brücke nicht an. Bitte genau so eintragen: ${INSTANZ_BEISPIEL} – ohne etwas dahinter. Eine eigene Domain geht noch nicht.`;
+
+const INSTANZ = /^https:\/\/(?!xn--)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.church\.tools$/i;
 
 /**
- * **Zeigt der Dienstplaner bei dieser Instanz, wie man die Brücke einrichtet?** (23.12.2026) Nur, wo die Brücke auch
- * arbeitet – sonst führten die Schritte ins Leere. Verglichen wird die Herkunft (Groß-/Kleinschreibung und Schrägstrich
- * egal); unbekannt oder unlesbar heißt nein.
+ * **Mit welchen ChurchTools-Adressen darf die Brücke sprechen?** Die EINE Regel für Brücke (`instanzPruefen`, bevor ein
+ * Passwort irgendwohin geht) und Dienstplaner (`brueckeOffenFuer`): `https`, genau ein Name vor `.church.tools`, sonst nichts –
+ * kein Pfad, kein Port, keine Zugangsdaten, kein Punkt am Ende, keine Umlaut-Namen. Eigene Domains sind nicht gemessen.
+ *
+ * Geprüft wird der **getippte Text**, nicht das Ergebnis von `new URL`: Das repariert Zeilenumbrüche, Rückstriche und fremde
+ * Schriftzeichen, und dann wäre etwas anderes geprüft als getippt. Leerraum außen und Schrägstriche am Ende sind egal.
+ *
+ * @returns die Adresse klein geschrieben und ohne Schrägstrich – oder `null`
+ */
+export function instanzAus(adresse: string): string | null {
+  const a = adresse.trim().replace(/\/+$/, '');
+  return INSTANZ.test(a) ? a.toLowerCase() : null;
+}
+
+/**
+ * **Zeigt der Dienstplaner bei dieser Instanz, wie man die Brücke einrichtet?** Nur, wo die Brücke auch arbeitet – sonst
+ * führten die Schritte ins Leere (eigene Domain, unbekannt).
  */
 export function brueckeOffenFuer(adresse: string): boolean {
-  try {
-    return new URL(adresse).origin === new URL(ERLAUBTE_INSTANZ).origin;
-  } catch {
-    return false;
-  }
+  return instanzAus(adresse) !== null;
 }
 
 /** Die Version der Brücke, die die Zeile einrichtet. Beim Release der Brücke hier UND in beiden Skripten nachziehen. */

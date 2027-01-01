@@ -7,8 +7,8 @@
 #   curl -fsSL https://raw.githubusercontent.com/FAlwin/churchtools-gemeinde-apps/main/bruecke/einrichten.sh | bash -s -- entfernen
 #
 # Weitere Angaben (hinter `bash -s --`):
-#   --version X.Y.Z[-rcN]  andere Version als die hier eingetragene (Vorabversionen für die Test-Instanz)
-#   --quelle <url|ordner>  woher Archiv und SHA256SUMS kommen (Standard: der GitHub-Release; auch BRUECKE_QUELLE)
+#   --version X.Y.Z[-rcN]  andere Version als die hier eingetragene (Vorabversionen zum Testen)
+#   --quelle <https-adresse|ordner>  woher Archiv und SHA256SUMS kommen (Standard: der GitHub-Release; auch BRUECKE_QUELLE)
 #   --nicht-oeffnen        die Seite der Brücke danach nicht im Browser öffnen
 #   --wartezeit <s>        so lange auf die neue Brücke warten (Standard 60)
 #   entfernen --ja | --behalten   Einstellungen und Anmelde-Schlüssel ohne Rückfrage löschen bzw. behalten
@@ -94,7 +94,7 @@ unsere_beenden() {
 
 holen() { # holen <name> <ziel>
   case "$QUELLE" in
-    http://* | https://*) curl -fsSL --retry 3 -o "$2" "$QUELLE/$1" || stirb "$1 ließ sich nicht laden ($QUELLE/$1)." ;;
+    https://*) curl -fsSL --proto '=https' --retry 3 -o "$2" "$QUELLE/$1" || stirb "$1 ließ sich nicht laden ($QUELLE/$1)." ;;
     *) cp "$QUELLE/$1" "$2" 2>/dev/null || stirb "$1 fehlt in $QUELLE." ;;
   esac
 }
@@ -186,7 +186,16 @@ system_pruefen() {
   fi
 }
 
+# Geladen wird nur über https oder aus einem Ordner – geprüft, bevor irgendetwas angelegt wird.
+quelle_pruefen() {
+  case "$QUELLE" in
+    https://*) ;;
+    *://*) stirb "Als Quelle geht nur eine Adresse mit https:// oder ein Ordner – nichts geändert." ;;
+  esac
+}
+
 einrichten() {
+  quelle_pruefen
   system_pruefen
   sag "ProPresenter-Brücke $VERSION einrichten"
   sag "  Ordner: $ORDNER"
@@ -281,8 +290,15 @@ entfernen() {
   rm -f "$PLIST"
   if [ -d "$ORDNER" ]; then
     rm -rf "$PROGRAMM" "$ORDNER/programm.alt" "$ORDNER/programm.kaputt" "$ORDNER"/.neu-* "$ORDNER/start-fehler.txt"
-    # laeuft.json nur, wenn die Brücke dazu nicht mehr lebt (eine von woanders gestartete bleibt unberührt).
-    prozess_lebt "$(lauf_feld pid)" || rm -f "$ORDNER/laeuft.json"
+    # laeuft.json und liegen gebliebene Hilfsdateien des Schlüssels (TOKEN_REST in einstellungen.ts) nur, wenn die Brücke
+    # dazu nicht mehr lebt (eine von woanders gestartete bleibt unberührt).
+    if ! prozess_lebt "$(lauf_feld pid)"; then
+      rm -f "$ORDNER/laeuft.json"
+      local h='[0-9a-f]' rest
+      for rest in "$ORDNER"/token.neu-$h$h$h$h$h$h$h$h; do
+        if [ -f "$rest" ]; then rm -f "$rest"; fi
+      done
+    fi
   fi
   sag "  Programm und Autostart sind entfernt."
 

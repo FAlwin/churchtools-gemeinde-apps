@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
-import { ERLAUBTE_INSTANZ } from '@shared/propresenter/einrichten';
 import { App } from './App';
 import { ladeStart } from './start';
 import { startFuer } from './start.testutil';
@@ -56,13 +55,16 @@ afterEach(() => {
 });
 
 describe('App – ProPresenter einrichten je Instanz', () => {
-  it('Test-Instanz (mit Schrägstrich, wie ChurchTools sie meldet): die Schritte', async () => {
-    await oeffne(`${ERLAUBTE_INSTANZ}/`);
-    expect(await screen.findByRole('button', { name: 'Ablage anlegen' })).toBeTruthy();
-  });
+  it.each(['https://test-ecg-donrath.church.tools/', 'https://eure-gemeinde.church.tools/'])(
+    '%s (mit Schrägstrich, wie ChurchTools sie meldet): die Schritte',
+    async (adresse) => {
+      await oeffne(adresse);
+      expect(await screen.findByRole('button', { name: 'Ablage anlegen' })).toBeTruthy();
+    },
+  );
 
-  it('eine andere Instanz: nichts zum Einrichten', async () => {
-    await oeffne('https://ecg-donrath.church.tools/');
+  it('eigene Domain – die nimmt die Brücke nicht an: nichts zum Einrichten', async () => {
+    await oeffne('https://churchtools.eure-gemeinde.example/');
     expect(await screen.findByText(GESPERRT)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Ablage anlegen' })).toBeNull();
   });

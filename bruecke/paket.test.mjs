@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -123,5 +125,39 @@ describe('Skripte und Paket nennen dasselbe (Wächter A17-6c)', () => {
     const label = feld(sh, /^LABEL="([^"]+)"/m);
     expect(probe).toContain(`'${label}'`);
     expect(probe).toContain(`'${feld(ps1, /^\$RUN_NAME = '([^']+)'/m)}'`);
+  });
+});
+
+describe('Quelle der Einrichtungs-Skripte', () => {
+  it.skipIf(process.platform === 'win32').each([
+    ['http://127.0.0.1:9', true],
+    ['HTTP://127.0.0.1:9', true],
+    ['ftp://beispiel.example', true],
+    ['/gibt/es/nicht', false],
+  ])(
+    'einrichten.sh --quelle %s: abgelehnt = %s, bevor etwas angelegt wird',
+    (quelle, abgelehnt) => {
+      const heim = mkdtempSync(join(tmpdir(), 'bruecke-quelle-'));
+      try {
+        const skript = [join(HIER, 'einrichten.sh'), '--nicht-oeffnen', '--quelle', quelle];
+        // Ein eigenes HOME: Der echte Ordner der Brücke bleibt außen vor.
+        const r = spawnSync('/bin/bash', skript, {
+          encoding: 'utf8',
+          env: { ...process.env, HOME: heim },
+        });
+        expect(r.status).toBe(1);
+        expect(/nur eine Adresse mit https/.test(r.stderr)).toBe(abgelehnt);
+        if (abgelehnt) expect(existsSync(join(heim, 'Library'))).toBe(false);
+      } finally {
+        rmSync(heim, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('einrichten.ps1 hat dieselbe Prüfung und lädt nur über https', () => {
+    const ps = lies('einrichten.ps1');
+    expect(ps).toContain("if ($Quelle -match '://' -and $Quelle -notmatch '^https://') {");
+    expect(ps).toMatch(/function Einrichten \{\s+Quelle-Pruefen/);
+    expect(ps).not.toContain('^https?://');
   });
 });

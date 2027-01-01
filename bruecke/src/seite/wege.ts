@@ -2,6 +2,8 @@
  * **Die Wege der Einrichtungsseite** (Dienstplaner A17-5c) – was hinter `GET /zustand` und den schreibenden `POST`-Wegen steht.
  * Aus `start.ts` herausgezogen, damit die Regeln dazwischen geprüft werden können; `start.ts` verdrahtet nur.
  *
+ * - **Rückfrage** (`/pruefen`): bekommt nur die Adresse und nennt die Gemeinde dazu. Erst mit der Kennung daraus nimmt
+ *   `/einrichten` ein Passwort an – die Regel selbst steht in `einrichten.ts`.
  * - **Anmelden** (`/einrichten`, `/code`) nur ohne Betrieb oder wenn ChurchTools den Schlüssel abgelehnt hat; nie zwei
  *   Vorgänge gleichzeitig (`beschaeftigt`). Ein **anderer** Port im Formular wird vor dem Passwort geöffnet (ist er belegt,
  *   geht nichts ins Netz) und erst nach gelungener Anmeldung übernommen. Ein unveränderter Port wird **nicht** festgeschrieben –
@@ -13,7 +15,6 @@ import { z } from 'zod';
 import type { BetriebStand } from '../betrieb';
 import type { Einrichten, EinrichtenErgebnis } from '../einrichten';
 import {
-  ERLAUBTE_INSTANZ,
   einstellungenText,
   Fehlt,
   PORT_MAX,
@@ -35,7 +36,7 @@ export interface WegeUmgebung {
   zone: () => string;
   /** Ein Problem, das die Seite oben zeigt (z. B. kaputte einstellungen.json). */
   hinweis: () => string | null;
-  anmeldung: Pick<Einrichten, 'anmelden' | 'code' | 'wartetAufCode' | 'abbrechen'>;
+  anmeldung: Pick<Einrichten, 'pruefen' | 'anmelden' | 'code' | 'wartetAufCode' | 'abbrechen'>;
   betrieb: {
     /** Stand des laufenden Betriebs – `null`: keiner. */
     stand(): BetriebStand | null;
@@ -60,7 +61,9 @@ const einrichtenSchema = z.object({
   passwort: z.string().min(1).max(1000),
   propresenter: z.string().min(1).max(300),
   port: portSchema.optional(),
+  bestaetigung: z.string().max(100).optional(),
 });
+const pruefenSchema = einrichtenSchema.pick({ churchtools: true });
 const codeSchema = z.object({ code: z.string().regex(/^\d{6}$/) });
 
 const ungueltig = (text: string): Antwort => ({ status: 400, json: { art: 'fehler', text } });
@@ -81,6 +84,7 @@ export function wege(u: WegeUmgebung): Route[] {
     }
   }
 
+  const SCHON_EINGERICHTET = 'Die Brücke ist schon eingerichtet – zum Wechseln erst abmelden.';
   const darfAnmelden = (): boolean => {
     const s = u.betrieb.stand();
     return !s || s.ct.abgelehnt;
@@ -105,11 +109,11 @@ export function wege(u: WegeUmgebung): Route[] {
     try {
       const roh = JSON.parse(einstellungenText(u.ordner) ?? '') as Record<string, unknown>;
       return {
-        churchtools: typeof roh.churchtools === 'string' ? roh.churchtools : ERLAUBTE_INSTANZ,
+        churchtools: typeof roh.churchtools === 'string' ? roh.churchtools : '',
         propresenter: typeof roh.propresenter === 'string' ? roh.propresenter : null,
       };
     } catch {
-      return { churchtools: ERLAUBTE_INSTANZ, propresenter: null };
+      return { churchtools: '', propresenter: null };
     }
   }
 
@@ -141,12 +145,21 @@ export function wege(u: WegeUmgebung): Route[] {
     { methode: 'GET', pfad: '/zustand', tu: () => ({ json: zustand() }) },
     {
       methode: 'POST',
+      pfad: '/pruefen',
+      tu(rumpf) {
+        const d = pruefenSchema.safeParse(rumpf);
+        if (!d.success) return ungueltig('Bitte die Adresse eurer ChurchTools eintragen.');
+        if (!darfAnmelden()) return ungueltig(SCHON_EINGERICHTET);
+        return exklusiv(async () => ({ json: await u.anmeldung.pruefen(d.data.churchtools) }));
+      },
+    },
+    {
+      methode: 'POST',
       pfad: '/einrichten',
       tu(rumpf) {
         const d = einrichtenSchema.safeParse(rumpf);
         if (!d.success) return ungueltig('Bitte alle Felder ausfüllen.');
-        if (!darfAnmelden())
-          return ungueltig('Die Brücke ist schon eingerichtet – zum Wechseln erst abmelden.');
+        if (!darfAnmelden()) return ungueltig(SCHON_EINGERICHTET);
         return exklusiv(async () => {
           const jetzt = u.seite.aktuell()?.port();
           const anderer = d.data.port !== undefined && d.data.port !== jetzt;

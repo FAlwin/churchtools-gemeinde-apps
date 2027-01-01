@@ -9,6 +9,8 @@ import styles from './Abwesenheiten.module.scss';
 export interface NotizFensterProps {
   /** Der Termin – steht als Untertitel im Fenster. */
   termin: AbsenceEvent;
+  /** Der Tag in der Gemeinde (`YYYY-MM-DD`), wie ihn die Seite bekommt. */
+  heute: string;
   /**
    * `zusage` = bei Ja/Vielleicht: Kommentar + „Nur bestimmte Dienste“. `nein` = nur der Kommentar, er wird der Kommentar der
    * ChurchTools-Abwesenheit.
@@ -31,6 +33,7 @@ export interface NotizFensterProps {
  */
 export function NotizFenster({
   termin,
+  heute,
   art,
   notiz: notizVorher,
   dienste: diensteVorher,
@@ -75,7 +78,7 @@ export function NotizFenster({
       }
     >
       <p className={styles.frageText}>
-        <b>{tagKurz(termin.date)}</b> · {termin.name}
+        <b>{tagKurz(termin.date, heute)}</b> · {termin.name}
       </p>
       <div className={styles.feld}>
         <label htmlFor={`${id}-notiz`}>Kommentar</label>

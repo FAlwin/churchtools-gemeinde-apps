@@ -2,7 +2,7 @@ import type { Absence, AbsenceEvent } from '@shared/types/index';
 import { decktTermin } from '@shared/absences/index';
 import { wochentagKurz } from '@shared/ct/wochen';
 import { tagMonat, wochentagName } from '@shared/ct/datum';
-import { heuteImKalender, uhrText } from '@shared/ct/zeit';
+import { uhrText } from '@shared/ct/zeit';
 
 /**
  * Datums-Helfer für die Verfügbarkeit (#177). Alles rein und ohne Zeitzone: Die Tage kommen als
@@ -29,13 +29,17 @@ export function abwesenheitFuerTermin(alle: Absence[], ev: AbsenceEvent): Absenc
 /**
  * `2026-10-04` → „So, 04.10." – ohne Jahr, wenn es das laufende ist.
  *
+ * „Laufend“ ist das Jahr von `heute`, dem Tag in der Gemeinde (`YYYY-MM-DD`), den die Seite hereingereicht bekommt.
+ * **Pflicht-Angabe mit Absicht:** Mit der Geräte-Uhr als Vorgabe rechnete die Seite mit zwei verschiedenen „heute“ –
+ * nach dem Jahreswechsel 2026/27 fielen dadurch 51 Tests.
+ *
  * Den Wochentag rechnet `wochentagKurz` aus `./wochen` – dort steht das eine UTC-Parsen von
  * `YYYY-MM-DD`. Hier stand bis zum 18.09.2026 eine zweite Fassung samt eigener Wochentagsliste
  * (gefunden bei der Dopplungs-Suche im `/festhalten`). Tag, Monat und Jahr kommen als Text direkt
  * aus dem ISO-String – zweistellig sind sie dort schon.
  */
-export function tagKurz(iso: string, heute = new Date()): string {
-  const jahr = iso.slice(0, 4) === heuteImKalender(heute).slice(0, 4) ? '' : iso.slice(0, 4);
+export function tagKurz(iso: string, heute: string): string {
+  const jahr = iso.slice(0, 4) === heute.slice(0, 4) ? '' : iso.slice(0, 4);
   return `${wochentagKurz(iso)}, ${tagMonat(iso)}${jahr}`;
 }
 
@@ -45,10 +49,7 @@ export function wochentagLang(iso: string): string {
 }
 
 /** Zeitraum lesbar: ein Tag → „So, 04.10."; mehrere → „Sa, 03.10. – So, 11.10.". */
-export function zeitraumKurz(
-  a: Pick<Absence, 'startDate' | 'endDate'>,
-  heute = new Date(),
-): string {
+export function zeitraumKurz(a: Pick<Absence, 'startDate' | 'endDate'>, heute: string): string {
   return a.startDate === a.endDate
     ? tagKurz(a.startDate, heute)
     : `${tagKurz(a.startDate, heute)} – ${tagKurz(a.endDate, heute)}`;

@@ -117,6 +117,29 @@ describe('Übersicht', () => {
   });
 });
 
+describe('Übersicht, Grenzfälle', () => {
+  it('sehr langer Gruppenname: umbrochen, niemand fehlt', async () => {
+    const g = [{ ...gruppe('Rot', 3), name: 'Gruppe '.repeat(35) }];
+    for (const art of ['uebersicht', 'je'] as const) {
+      const d = await bauen(art, g);
+      expect(gedruckt(d)).toEqual(alleNamen(g));
+      imBlatt(d);
+    }
+  });
+
+  it('ein Name, der das ganze Blatt füllt, hält den Bau nicht an', async () => {
+    const d = await bauen('uebersicht', [{ ...gruppe('Rot', 3), name: 'Gruppe '.repeat(400) }]);
+    expect(d.getNumberOfPages()).toBeLessThan(10);
+  });
+
+  it('bei keiner Anzahl bleibt ein einzelner Name für ein zweites Blatt übrig', async () => {
+    for (let n = 1; n <= 40; n++)
+      expect(
+        (await bauen('uebersicht', [gruppe('Rot', n), gruppe('Blau', 1)])).getNumberOfPages(),
+      ).toBe(1);
+  });
+});
+
 describe('Je Gruppe ein Blatt', () => {
   it('hoch, ein Blatt je Gruppe, groß geschrieben', async () => {
     const d = await bauen('je', [gruppe('Rot', 7, ['Anna']), gruppe('Blau', 0), gruppe('Gold', 2)]);

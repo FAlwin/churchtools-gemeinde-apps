@@ -84,7 +84,7 @@ class EinteilungsZeichner extends PdfSatz {
 
   private spaltenBreite = (n: number) => (this.innen - LUECKE * (n - 1)) / n;
 
-  /** Name der Gruppe, darunter die Linie in ihrer Farbe. Gibt die Höhe zurück. */
+  /** Name der Gruppe, darunter die Linie in ihrer Farbe. */
   private titel(zeilen: readonly Wort[][], g: DruckGruppe, x: number, breite: number, pt: number) {
     let y = this.y;
     for (const z of zeilen) {
@@ -153,11 +153,14 @@ class EinteilungsZeichner extends PdfSatz {
     for (let ab = 0; ab < laengste; ) {
       const titel = gruppen.map((x) => this.titelZeilen(x.g, breite, pt + 2, ab > 0));
       const oben = this.titelHoehe(Math.max(...titel.map((t) => t.length)), pt + 2);
-      const platz = Math.floor((this.unten - this.y - oben) / h);
-      if (platz < Math.min(MINDESTENS, laengste - ab) && this.y > INHALT_OBEN) {
+      // Mit etwas Spiel: Was `uebersichtHoehe` für passend hält, darf hier nicht an der Rundung scheitern.
+      const frei = Math.floor((this.unten - this.y - oben) / h + 1e-6);
+      if (frei < Math.min(MINDESTENS, laengste - ab) && this.y > INHALT_OBEN) {
         this.neueSeite();
         continue;
       }
+      // Füllt ein endloser Gruppenname das Blatt, geht es trotzdem voran.
+      const platz = Math.max(1, frei);
       gruppen.forEach((x, i) => {
         const teil = x.zeilen.slice(ab, ab + platz);
         if (!teil.length) return;

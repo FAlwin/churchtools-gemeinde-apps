@@ -1586,7 +1586,7 @@ Konto, das nur einteilen darf.
 
 <details><summary>Technisches</summary>
 
-- **Priorität:** mittel
+- **Priorität:** normal
 - **Betrifft:** `anmeldungen/src/EinteilungDruck.tsx`, `anmeldungen/src/einteilungPdf.ts`, `anmeldungen/src/EinteilungBereich.tsx`, `anmeldungen/src/EinteilungReiter.tsx`, `anmeldungen/src/einteilungsFeld.ts`, `anmeldungen/src/einteilungGemerkt.ts`, `shared/anmeldung/einteilungDruck.ts`
 - **Automatisiert:** ja – `anmeldungen/src/EinteilungDruck.test.tsx`, `anmeldungen/src/einteilungPdf.test.ts`, `anmeldungen/src/EinteilungBereich.test.tsx`, `shared/anmeldung/einteilungDruck.test.ts`; in der Demo durchgeklickt, PDFs angesehen. Von Hand bleiben Papier, iPad und echtes ChurchTools
 - **Demo:** `?demo=einteilung-zwei#/v/7700/einteilung`

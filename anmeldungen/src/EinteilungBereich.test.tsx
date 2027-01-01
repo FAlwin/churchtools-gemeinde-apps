@@ -176,7 +176,7 @@ describe('Bereich „Einteilung“', () => {
         absagen: [],
         verlaufGekuerzt: false,
         felder: n.ct.felder,
-      } as never);
+      });
       const { onNochmal } = zeigen(ZWEI);
       await screen.findByRole('button', { name: /^Rot/ });
       fireEvent.click(screen.getByRole('button', { name: 'Mehr' }));

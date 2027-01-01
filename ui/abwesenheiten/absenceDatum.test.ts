@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect } from 'vitest';
 import type { Absence, AbsenceEvent } from '@shared/types/index';
-import { _vergissGemeindeZeitzone, merkeGemeindeZeitzone } from '@shared/ct/zeit';
+import { _vergissGemeindeZeitzone, heuteImKalender, merkeGemeindeZeitzone } from '@shared/ct/zeit';
 import { abwesenheitFuerTermin, tagKurz, uhrzeit, zeitraumKurz } from './absenceDatum';
 
 const ab = (p: Partial<Absence>): Absence => ({
@@ -130,13 +130,13 @@ describe('absenceDatum', () => {
   });
 
   it('tagKurz zeigt Wochentag und Tag, das Jahr nur wenn es nicht das laufende ist', () => {
-    const heute = new Date(2026, 8, 5);
+    const heute = '2026-09-05';
     expect(tagKurz('2026-10-04', heute)).toBe('So, 04.10.');
     expect(tagKurz('2027-01-03', heute)).toBe('So, 03.01.2027');
   });
 
   it('zeitraumKurz fasst einen Tag kurz und einen Zeitraum mit Strich', () => {
-    const heute = new Date(2026, 8, 5);
+    const heute = '2026-09-05';
     expect(zeitraumKurz({ startDate: '2026-10-04', endDate: '2026-10-04' }, heute)).toBe(
       'So, 04.10.',
     );
@@ -158,6 +158,7 @@ describe('in der Uhr der Gemeinde (#847)', () => {
   it('tagKurz: das laufende Jahr ist das der Gemeinde', () => {
     merkeGemeindeZeitzone({ timezone: 'Pacific/Kiritimati' });
     // Silvester 12 Uhr UTC: in UTC+14 schon 2027 – ein Tag 2027 steht dann ohne Jahr da.
-    expect(tagKurz('2027-01-03', new Date('2026-12-31T12:00:00Z'))).toBe('So, 03.01.');
+    const heute = heuteImKalender(new Date('2026-12-31T12:00:00Z'));
+    expect(tagKurz('2027-01-03', heute)).toBe('So, 03.01.');
   });
 });

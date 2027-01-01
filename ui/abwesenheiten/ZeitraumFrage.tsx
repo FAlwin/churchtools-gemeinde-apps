@@ -7,6 +7,8 @@ import styles from './Abwesenheiten.module.scss';
 interface ZeitraumFrageProps {
   /** Der Termintag, dessen Haken entfernt werden soll. */
   tag: string;
+  /** Der Tag in der Gemeinde (`YYYY-MM-DD`), wie ihn die Seite bekommt. */
+  heute: string;
   /** Der Zeitraum, in dem er liegt. */
   absence: Absence;
   /**
@@ -35,6 +37,7 @@ interface ZeitraumFrageProps {
  */
 export function ZeitraumFrage({
   tag,
+  heute,
   absence,
   weitereTermine = [],
   onLoeschen,
@@ -57,9 +60,9 @@ export function ZeitraumFrage({
       }
     >
       <p className={styles.frageText}>
-        <b>{tagKurz(tag)}</b> gehört zu{' '}
+        <b>{tagKurz(tag, heute)}</b> gehört zu{' '}
         <b>
-          {absence.reason ?? 'Abwesend'}, {zeitraumKurz(absence)}
+          {absence.reason ?? 'Abwesend'}, {zeitraumKurz(absence, heute)}
         </b>
         {absence.comment ? ` (${absence.comment})` : ''}.{' '}
         {ganzerTag ? (

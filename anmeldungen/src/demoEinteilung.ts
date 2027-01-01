@@ -64,6 +64,12 @@ const ANGEFRAGT = [
   ['Klara', 'Pohl'],
 ];
 const ABGESAGT = { id: 7090, vor: 'Mara', nach: 'Keller' };
+/** Alle übrigen Vornamen sind Jungen und Männer. */
+const WEIBLICH = new Set(
+  'Mia Emma Lina Ida Lotte Clara Frieda Greta Marie Johanna-Sophie Anna Wiebke Nele Klara Mara'.split(
+    ' ',
+  ),
+);
 const personId = (i: number) => 7001 + i;
 
 interface Feld {
@@ -166,6 +172,11 @@ export function einteilungDemo(
     })),
   });
 
+  const vornameVon = (id: number): string =>
+    id === ABGESAGT.id
+      ? ABGESAGT.vor
+      : (mitglieder.find((m) => m.personId === id)?.person.domainAttributes.firstName ?? '');
+
   /** `null`: nicht unsere Anfrage – dann antwortet `demo.ts`. */
   function antworten(
     pfad: string,
@@ -181,7 +192,7 @@ export function einteilungDemo(
             id,
             // Kinder von 8 bis 13 Jahren, die Leitung erwachsen.
             birthday: `${Number(tag(0).slice(0, 4)) - (id < personId(teilnehmer.length) ? 8 + (id % 6) : 30)}-0${1 + (id % 9)}-15`,
-            sexId: 1 + (id % 2),
+            sexId: WEIBLICH.has(vornameVon(id)) ? 2 : 1,
             imageUrl: null,
             ...(id === ABGESAGT.id ? { firstName: ABGESAGT.vor, lastName: ABGESAGT.nach } : {}),
           })),

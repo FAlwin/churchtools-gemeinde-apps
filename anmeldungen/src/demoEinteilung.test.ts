@@ -45,6 +45,22 @@ describe('Demo der Einteilung', () => {
     expect(d.mitglieder[9].fields[0].value).toBe(a);
   });
 
+  it.each(['einteilung', 'einteilung-viele'])('%s: die Anrede passt zum Vornamen', (fall) => {
+    const d = demo(fall);
+    const sexId = (vor: string) => {
+      const ids = d.mitglieder
+        .filter((m) => m.person.domainAttributes.firstName === vor)
+        .map((m) => m.personId);
+      const frage = new URL(`http://demo/api/persons?${ids.map((i) => `ids[]=${i}`).join('&')}`);
+      const { data } = d.antworten('/persons', 'GET', {}, frage)!.daten as {
+        data: { sexId: number }[];
+      };
+      return [...new Set(data.map((p) => p.sexId))];
+    };
+    for (const vor of ['Mia', 'Johanna-Sophie', 'Anna']) expect(sexId(vor)).toEqual([2]);
+    for (const vor of ['Ben', 'Theo', 'Maximilian']) expect(sexId(vor)).toEqual([1]);
+  });
+
   it('drei gehören zusammen (mit Maximilian), drei warten, zwei sind angefragt, eine hat abgesagt', () => {
     const d = demo('einteilung');
     const wert = JSON.parse(d.eintrag!.value) as {

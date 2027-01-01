@@ -37,7 +37,8 @@ export function EinteilungKachel({
   const zuViel = soll !== null && n > soll;
   const farbe = gruppenFarbeAus(g.farbe).wert;
   const namen = (p: EinteilungsPerson[]) => p.map((x) => kurz.get(x.id)).join(', ');
-  const falsch = nurMa ? teilnehmer.length : 0;
+  // Nur, wenn die geöffnete Gruppe sie auch zeigt – sonst sähe es aus, als passe einer der Mitarbeiter nicht.
+  const falsch = nurMa && anzeige !== 'ma' ? teilnehmer.length : 0;
   return (
     <KachelKnopf offen={offen} disabled={gesperrt} onClick={onClick}>
       <span className={styles.titel}>
@@ -45,7 +46,11 @@ export function EinteilungKachel({
         <span className={styles.name}>{g.name}</span>
         <span className={styles.stand}>
           <b className={zuViel ? styles.zuViel : undefined}>{n}</b>
-          {nurMa ? ' Mitarbeiter' : soll !== null && ` von ${soll}`}
+          {nurMa ? (
+            <span className={styles.wort}> Mitarbeiter</span>
+          ) : (
+            soll !== null && ` von ${soll}`
+          )}
         </span>
       </span>
       {soll !== null && (

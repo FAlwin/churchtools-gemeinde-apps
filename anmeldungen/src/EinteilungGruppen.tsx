@@ -69,26 +69,6 @@ export function GruppenBearbeiten({
                 aendern(g.key, { name: e.target.value });
               }}
             />
-            <ZeilenKnopf
-              label={`${name} nach oben`}
-              disabled={i === 0}
-              onClick={() => onGruppen(verschoben(gruppen, i, -1))}
-            >
-              <Icon name="chev-up" size={16} />
-            </ZeilenKnopf>
-            <ZeilenKnopf
-              label={`${name} nach unten`}
-              disabled={i === gruppen.length - 1}
-              onClick={() => onGruppen(verschoben(gruppen, i, 1))}
-            >
-              <Icon name="chev-down" size={16} />
-            </ZeilenKnopf>
-            <ZeilenKnopf
-              label={`${name} löschen`}
-              onClick={() => onGruppen(gruppen.filter((x) => x.key !== g.key))}
-            >
-              <Icon name="trash" size={16} />
-            </ZeilenKnopf>
             <select
               className={styles.fuer}
               aria-label={`Für wen ist ${name}?`}
@@ -101,6 +81,28 @@ export function GruppenBearbeiten({
                 </option>
               ))}
             </select>
+            <span className={styles.zeilenKnoepfe}>
+              <ZeilenKnopf
+                label={`${name} nach oben`}
+                disabled={i === 0}
+                onClick={() => onGruppen(verschoben(gruppen, i, -1))}
+              >
+                <Icon name="chev-up" size={16} />
+              </ZeilenKnopf>
+              <ZeilenKnopf
+                label={`${name} nach unten`}
+                disabled={i === gruppen.length - 1}
+                onClick={() => onGruppen(verschoben(gruppen, i, 1))}
+              >
+                <Icon name="chev-down" size={16} />
+              </ZeilenKnopf>
+              <ZeilenKnopf
+                label={`${name} löschen`}
+                onClick={() => onGruppen(gruppen.filter((x) => x.key !== g.key))}
+              >
+                <Icon name="trash" size={16} />
+              </ZeilenKnopf>
+            </span>
             {f && (
               <small id={`gruppe-${g.key}-fehler`} className={styles.fehler}>
                 {FEHLER[f]}

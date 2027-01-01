@@ -240,6 +240,9 @@ describe('Gruppe „nur Mitarbeiter“', () => {
     tippe(kachel('Küche'));
     expect(knopf(/Mia Berg/).textContent).toContain('nicht „nur Mitarbeiter“');
     expect(knopf(/Tobias Mohr/).textContent).not.toContain('nicht „nur');
+    // Ausgeblendete Teilnehmer: Der Hinweis sähe sonst aus, als meinte er Tobias.
+    anzeigen('Mitarbeiter');
+    expect(kachel('Küche').textContent).toBe('Küche1 MitarbeiterTobias');
   });
 });
 

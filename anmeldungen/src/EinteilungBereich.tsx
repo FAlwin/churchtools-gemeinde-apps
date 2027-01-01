@@ -49,8 +49,6 @@ export function EinteilungBereich({
       <>
         <EinteilungReiter
           {...rest}
-          // Jede Einteilung mit eigenem Zustand: Auswahl, Suche und Meldungen gehören zu ihr.
-          key={feld}
           feld={feld}
           einteilungen={alle}
           onWechsel={waehlen}

@@ -967,6 +967,13 @@ Anrede, zeigen „Mädchen“ und „Jungen“, wer von ihnen noch keine Gruppe 
 **Wer nicht dabei ist**, steht als Zahl unter der Liste: „1 abgesagt, 2 angefragt, 3 auf der Warteliste“. Ein Tipp darauf zeigt die Namen der Abgesagten
 und der Warteliste. Einteilen lassen sie sich erst, wenn sie einen Platz haben. Absagen sieht nur, wer in ChurchTools den Verlauf der Gruppe sehen darf.
 
+**Drucken** (⋯ → „Drucken …“): entweder alle Gruppen auf einem Blatt oder je Gruppe ein Blatt zum Aushängen. Auf den Blättern stehen nur Veranstaltung,
+Gruppen und Namen, kein Alter und keine Antworten. Nachnamen sind abgekürzt („Mia M.“), das lässt sich abschalten, ebenso die Leitung. Gedruckt wird immer der
+gespeicherte Stand. Das Fenster macht daraus ein PDF: herunterladen oder teilen und von dort drucken. Wer noch keine Gruppe hat, fehlt auf dem Blatt; das Fenster sagt, wie viele das sind.
+
+**Mehrere Einteilungen**, zum Beispiel Zimmer und Workshops: ⋯ → **„Weitere Einteilung …“** (Leitung). Ab der zweiten ist der Name oben ein Umschalter.
+Jede Einteilung hat eigene Gruppen und weiß nichts von der anderen.
+
 **Gespeichert wird erst mit „Speichern“.** Bis dahin geht alles mit „Rückgängig“ oder „Verwerfen“ zurück. Wer die Seite verlässt, wird gefragt.
 Am Handy steht die Leiste mit „Speichern“ erst wieder da, wenn niemand mehr ausgewählt ist.
 Hat inzwischen jemand anderes dieselbe Person woanders eingeteilt oder anders zusammengelegt, fragt die App, was gelten soll.

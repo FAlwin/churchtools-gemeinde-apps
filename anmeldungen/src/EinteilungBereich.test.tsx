@@ -157,6 +157,18 @@ describe('Bereich „Einteilung“', () => {
       expect(n.ct.mitglieder[0].fields).toEqual([]);
     });
 
+    it('während gespeichert wird, lässt sich nicht umschalten', async () => {
+      zeigen(ZWEI);
+      fireEvent.click(await screen.findByRole('button', { name: /Mia Berg/ }));
+      fireEvent.click(screen.getByRole('button', { name: /^Rot/ }));
+      const umschalter = () => screen.queryByRole('button', { name: /^Einteilung wählen/ });
+      expect(umschalter()).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+      expect(umschalter()).toBeNull();
+      await screen.findByText('Gespeichert.');
+      expect(umschalter()).toBeTruthy();
+    });
+
     it('„Weitere Einteilung …“: bietet nur freie Felder an, danach steht man in der neuen', async () => {
       n.ct.feld(52, 'Essen', 'select', ['Früh', 'Spät']);
       vi.mocked(ladeMitglieder).mockResolvedValueOnce({

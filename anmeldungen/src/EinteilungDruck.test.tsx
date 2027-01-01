@@ -168,19 +168,29 @@ describe('Drucken mit offenen Änderungen', () => {
   });
 });
 
-it('Weggehen, während schon gespeichert wird: geht weiter, sobald es fertig ist', async () => {
+describe('Weggehen', () => {
   const verlassen = (frage: boolean) => ({
     frage,
     onGeaendert: vi.fn(),
     onWeiter: vi.fn(),
     onBleiben: vi.fn(),
   });
-  const { rerender } = await zeigen(verlassen(false));
-  einteilen();
-  fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
-  const v = verlassen(true);
-  rerender(element(v));
-  await waitFor(() => expect(v.onWeiter).toHaveBeenCalledTimes(1));
-  expect(v.onBleiben).not.toHaveBeenCalled();
-  await act(async () => {});
+
+  it('während schon gespeichert wird: geht weiter, sobald es fertig ist', async () => {
+    const { rerender } = await zeigen(verlassen(false));
+    einteilen();
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }));
+    const v = verlassen(true);
+    rerender(element(v));
+    await waitFor(() => expect(v.onWeiter).toHaveBeenCalledTimes(1));
+    expect(v.onBleiben).not.toHaveBeenCalled();
+    await act(async () => {});
+  });
+
+  it('schon beim Öffnen gefragt, nichts offen: nur weiter, nie „bleiben“', async () => {
+    const v = verlassen(true);
+    await zeigen(v);
+    expect(v.onWeiter).toHaveBeenCalled();
+    expect(v.onBleiben).not.toHaveBeenCalled();
+  });
 });

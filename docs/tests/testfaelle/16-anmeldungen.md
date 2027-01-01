@@ -1564,3 +1564,32 @@ eine, die abgesagt hat. Das Formular fragt nach der Anrede. Ein iPad, ein Handy 
 - **Historie:** neu am 01.01.2027 (H4, PR 4a)
 
 </details>
+
+### TF-ANM-52 · Gruppen: Drucken und mehrere Einteilungen
+
+**Das brauchst du:** Test-Instanz (**nie live**), die Veranstaltung aus TF-ANM-50 mit eingeteilten Personen, eine davon aus der Leitung, und mindestens einer Person ohne Gruppe. Ein Drucker, ein iPad und ein
+Konto, das nur einteilen darf.
+
+**Das muss passieren:** Auf den Blättern steht genau, was gespeichert ist, und nichts Persönliches außer den Namen. Zwei Einteilungen kommen sich nicht in die Quere.
+
+1. ⋯ → „Drucken …“: „Übersicht“ ist gewählt, die Vorschau zeigt alle Gruppen auf einem Blatt, Nachnamen sind abgekürzt. Darüber steht, wie viele noch keine Gruppe haben.
+2. Zwei Kinder mit gleichem Vornamen und gleichem Anfangsbuchstaben sind unterscheidbar („Mia Me.“, „Mia Mü.“).
+3. „Je Gruppe ein Blatt“: so viele Seiten wie Gruppen, der Name der Gruppe steht groß darüber. „Leitung mit drucken“ und „Nachnamen abkürzen“ aus- und einschalten, die Vorschau folgt.
+4. Herunterladen und ausdrucken: Alles ist lesbar, nichts abgeschnitten, Umlaute stimmen. Kein Alter, keine Telefonnummer, keine Antworten auf dem Blatt.
+5. Am **iPad** „Teilen“ antippen: Das Teilen-Menü geht auf, darin „Drucken“.
+6. Jemanden umsetzen, nicht speichern, „Drucken …“: Die Frage „Änderungen speichern?“ kommt. „Hier bleiben“ druckt nicht, „Speichern“ druckt den neuen Stand, „Verwerfen“ den alten.
+7. ⋯ → „Weitere Einteilung …“: einen Namen eingeben, anlegen, zwei Gruppen dazu, jemanden einteilen, speichern. Der Name oben ist jetzt ein Umschalter.
+8. Zur ersten Einteilung wechseln: Dort ist alles wie vorher. In ChurchTools stehen bei der Person beide Felder.
+9. In der zweiten etwas ändern, nicht speichern, oben umschalten: Die Frage kommt. Danach ändern und die Seite neu laden: Man steht wieder in der zweiten, die Änderung ist noch offen.
+10. „Feld übernehmen“ in „Weitere Einteilung“ bietet keine Felder an, an denen schon eine Einteilung hängt.
+11. Mit dem Konto, das nur einteilen darf: „Drucken …“ geht, „Weitere Einteilung …“ steht nicht im Menü.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** mittel
+- **Betrifft:** `anmeldungen/src/EinteilungDruck.tsx`, `anmeldungen/src/einteilungPdf.ts`, `anmeldungen/src/EinteilungBereich.tsx`, `anmeldungen/src/EinteilungReiter.tsx`, `anmeldungen/src/einteilungsFeld.ts`, `anmeldungen/src/einteilungGemerkt.ts`, `shared/anmeldung/einteilungDruck.ts`
+- **Automatisiert:** ja – `anmeldungen/src/EinteilungDruck.test.tsx`, `anmeldungen/src/einteilungPdf.test.ts`, `anmeldungen/src/EinteilungBereich.test.tsx`, `shared/anmeldung/einteilungDruck.test.ts`; in der Demo durchgeklickt, PDFs angesehen. Von Hand bleiben Papier, iPad und echtes ChurchTools
+- **Demo:** `?demo=einteilung-zwei#/v/7700/einteilung`
+- **Historie:** neu am 01.01.2027 (H4, PR 4b)
+
+</details>

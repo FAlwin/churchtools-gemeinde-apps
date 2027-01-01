@@ -15,6 +15,10 @@ const GRUPPEN_IDS = [21];
 const TYP = 13;
 const R_TEILNEHMER = 52;
 const R_LEITER = 55;
+const TYP_RECHTE = [
+  { authId: 10102, dataId: 1 },
+  { authId: 10136, dataId: null },
+];
 const AUTH_SEHEN = 1104;
 const AUTH_BEARBEITEN = 1112;
 const R_CT_LEITER = 16;
@@ -47,7 +51,7 @@ interface Mitglied {
 interface Stoerung {
   /** Dieser Aufruf (`METHODE pfad`) wirft. */
   wirft?: { auf: string; fehler: unknown };
-  /** ChurchTools sagt 200 und übernimmt nichts: `'routine'`, `'autoAccept'`, `'rechte'`, `'note'`. */
+  /** ChurchTools sagt 200 und übernimmt nichts: `'typ'`, `'typRechte'`, `'routine'`, `'autoAccept'`, `'rechte'`, `'note'`. */
   schluckt?: Set<string>;
   /** Ein `PUT` auf ein Recht ERSETZT die bisherigen `dataId`s dieses Rechts (statt eine hinzuzufügen) – ungemessen, deshalb geprüft. */
   ersetzt?: boolean;
@@ -56,6 +60,8 @@ interface Stoerung {
 function welt(
   o: {
     typen?: { id: number; name: string }[];
+    /** Rechte der Teilnehmer-Rolle des Gruppentyps. */
+    typRechte?: { authId: number; dataId: number | null; type?: string }[];
     gruppen?: Gruppe[];
     routinen?: Routine[];
     mitglieder?: Mitglied[];
@@ -69,6 +75,8 @@ function welt(
 ) {
   const w = {
     typen: o.typen ?? [{ id: TYP, name: 'Dienstplaner' }],
+    // Ein neuer Gruppentyp hat in ChurchTools noch keine Rechte.
+    typRechte: [...(o.typRechte ?? (o.typen ? [] : TYP_RECHTE))],
     gruppen: o.gruppen ?? [],
     routinen: o.routinen ?? [],
     mitglieder: o.mitglieder ?? [],
@@ -140,6 +148,20 @@ function welt(
             },
           ],
         } as T);
+      if (pfad === '/permissions/definitions?scope=internal')
+        return Promise.resolve({
+          modules: [
+            {
+              key: 'churchdb',
+              permissions: [
+                { key: '+see group', authId: 10102 },
+                { key: '+exit group', authId: 10136 },
+              ],
+            },
+          ],
+        } as T);
+      if (pfad === `/permissions/group_type_role/${R_TEILNEHMER}`)
+        return Promise.resolve([...w.typRechte] as T);
       if ((m = /^\/permissions\/person\/(\d+)$/.exec(pfad)))
         return Promise.resolve((w.rechte[Number(m[1])] ?? []) as T);
       if (pfad === '/permissions/global/auths/305/persons?data_id=4')
@@ -188,6 +210,18 @@ function welt(
             zeile,
           ];
         }
+        return Promise.resolve({});
+      }
+      if (methode === 'POST' && pfad === '/group/grouptypes') {
+        if (!schluckt('typ')) w.typen.push({ id: TYP, name: String(rumpf.name) });
+        return Promise.resolve({ id: TYP });
+      }
+      if (methode === 'PUT' && pfad === `/permissions/group_type_role/${R_TEILNEHMER}`) {
+        if (!schluckt('typRechte'))
+          w.typRechte.push({
+            authId: Number(rumpf.authId),
+            dataId: (rumpf.dataId as number[] | undefined)?.[0] ?? null,
+          });
         return Promise.resolve({});
       }
       if (methode === 'POST' && pfad === '/groups') {
@@ -379,12 +413,62 @@ describe('lageLesen – nur lesen, nichts schreiben', () => {
     expect(w.log).toEqual([]);
   });
 
-  it('Gruppentyp „Dienstplaner“ fehlt → klarer Grund, nichts angelegt', async () => {
+  it('Gruppentyp „Dienstplaner“ fehlt → er steht im Plan, mit beiden Rechten; gelesen, nichts angelegt', async () => {
     const { w, a } = welt({ typen: [{ id: 1, name: 'Kleingruppe' }] });
     const l = await lageLesen(MUSIK, GRUPPEN_IDS, a);
-    expect(l).toMatchObject({ art: 'gestoppt', nochmal: false });
-    expect((l as { text: string }).text).toContain('Gruppentyp „Dienstplaner“ fehlt');
-    expect((l as { text: string }).text).toContain('siehe Anleitung');
+    if (l.art !== 'bereit') throw new Error('bereit erwartet');
+    expect(l).toMatchObject({ typ: null, gruppeId: null, fertig: false });
+    expect(l.typRechte.fehlt.map((r) => r.name)).toEqual([
+      'Gruppeninfos sehen',
+      'Aus Gruppe austreten',
+    ]);
+    expect(schreibend(w.log)).toEqual([]);
+  });
+
+  it('Gruppentyp umbenannt, die eingerichtete Gruppe lebt → Stopp statt eines zweiten Typs', async () => {
+    const { w, a } = fertigeWelt({ typen: [{ id: TYP, name: 'Umbenannt' }] });
+    expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({
+      art: 'gestoppt',
+      nochmal: false,
+    });
+    expect(schreibend(w.log)).toEqual([]);
+  });
+
+  it('den Teilnehmern fehlt „austreten“ → nicht fertig, nur das wird ergänzt', async () => {
+    const { w, a } = fertigeWelt({ typRechte: [TYP_RECHTE[0]] });
+    const l = await lageLesen(MUSIK, GRUPPEN_IDS, a);
+    expect(l).toMatchObject({ fertig: false, typRechte: { fehlt: [{ authId: 10136 }] } });
+    expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({
+      ok: true,
+      angelegt: ['Rechte der Rolle „Teilnehmer“: Aus Gruppe austreten'],
+    });
+    expect(schreibend(w.log)).toEqual([`PUT /permissions/group_type_role/${R_TEILNEHMER}`]);
+    expect(w.typRechte).toEqual(TYP_RECHTE);
+  });
+
+  it('„austreten“ bewusst entzogen → bleibt so, hält nichts auf, wird gemeldet', async () => {
+    const { w, a } = fertigeWelt({
+      typRechte: [TYP_RECHTE[0], { ...TYP_RECHTE[1], type: 'revoke' }],
+    });
+    expect(await lageLesen(MUSIK, GRUPPEN_IDS, a)).toMatchObject({
+      fertig: true,
+      typRechte: { fehlt: [], entzogen: [{ authId: 10136 }] },
+    });
+    await einrichten(MUSIK, GRUPPEN_IDS, a);
+    expect(schreibend(w.log)).toEqual([]);
+  });
+
+  it.each([
+    '/group/grouptypes',
+    '/permissions/definitions?scope=internal',
+    `/permissions/group_type_role/${R_TEILNEHMER}`,
+  ])('Lesefehler bei %s → Stopp, nie „fehlt“', async (pfad) => {
+    const { w, a } = fertigeWelt();
+    w.stoerung.wirft = { auf: `GET ${pfad}`, fehler: new ApiError(502, 'weg') };
+    expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({
+      art: 'gestoppt',
+      nochmal: true,
+    });
     expect(schreibend(w.log)).toEqual([]);
   });
 
@@ -623,11 +707,67 @@ describe('einrichten', () => {
     expect(w.routinen).toHaveLength(1);
   });
 
-  it('Gruppentyp fehlt → nichts geschrieben', async () => {
-    const { w, a } = welt({ typen: [] });
-    expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({ art: 'gestoppt' });
-    expect(schreibend(w.log)).toEqual([]);
-    expect(w.gespeichert).toEqual([]);
+  describe('Gruppentyp fehlt', () => {
+    it('wird zuerst angelegt, dann seine Rechte, dann alles Übrige – ein zweiter Lauf schreibt nichts', async () => {
+      const { w, a } = welt({ typen: [] });
+      const r = await einrichten(MUSIK, GRUPPEN_IDS, a);
+      expect(r).toMatchObject({ art: 'gelaufen', ok: true });
+      expect((r as { angelegt: string[] }).angelegt.slice(0, 2)).toEqual([
+        'Gruppentyp „Dienstplaner“ angelegt',
+        'Rechte der Rolle „Teilnehmer“: Gruppeninfos sehen, Aus Gruppe austreten',
+      ]);
+      const rollenRechte = `PUT /permissions/group_type_role/${R_TEILNEHMER}`;
+      expect(schreibend(w.log).slice(0, 4)).toEqual([
+        'POST /group/grouptypes',
+        rollenRechte,
+        rollenRechte,
+        'POST /groups',
+      ]);
+      expect(w.typRechte).toEqual(TYP_RECHTE);
+      expect(w.gruppen[0].typ).toBe(TYP);
+      const bisher = w.log.length;
+      expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({ ok: true, angelegt: [] });
+      expect(w.log).toHaveLength(bisher);
+    });
+
+    it('nicht erlaubt (403) → klarer Satz, kein „Nochmal“, nichts weiter', async () => {
+      const { w, a } = welt({ typen: [] });
+      w.stoerung.wirft = { auf: 'POST /group/grouptypes', fehler: new ApiError(403, 'nein') };
+      const r = await einrichten(MUSIK, GRUPPEN_IDS, a);
+      expect(r).toMatchObject({ ok: false, angelegt: [], fehler: { nochmal: false } });
+      expect((r as { fehler: { text: string } }).fehler.text).toContain('Gruppentypen anzulegen');
+      expect(schreibend(w.log)).toEqual(['POST /group/grouptypes']);
+    });
+
+    it('angelegt, aber nicht nachlesbar → das steht da; der nächste Versuch legt keinen zweiten an', async () => {
+      const { w, a } = welt({ typen: [] });
+      const echt = a.port.holen.bind(a.port);
+      let weg = true;
+      vi.spyOn(a.port, 'holen').mockImplementation((pfad: string) =>
+        weg && pfad === '/group/grouptypes' && w.log.includes('POST /group/grouptypes')
+          ? Promise.reject(new ApiError(502, 'weg'))
+          : echt(pfad),
+      );
+      expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({
+        ok: false,
+        angelegt: ['Gruppentyp „Dienstplaner“ (noch nicht nachgelesen)'],
+        fehler: { nochmal: true },
+      });
+      weg = false;
+      expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({ ok: true });
+      expect(zahl(w.log, 'POST /group/grouptypes')).toBe(1);
+    });
+
+    it.each(['typ', 'typRechte'])(
+      'ChurchTools übernimmt nichts (%s) → keine Gruppe',
+      async (was) => {
+        const { w, a } = welt({ typen: [] });
+        w.stoerung.schluckt = new Set([was]);
+        expect(await einrichten(MUSIK, GRUPPEN_IDS, a)).toMatchObject({ ok: false });
+        expect(zahl(w.log, 'POST /groups')).toBe(0);
+        expect(w.gespeichert).toEqual([]);
+      },
+    );
   });
 
   describe('Nachlesen – ohne Beleg kein „eingerichtet“', () => {

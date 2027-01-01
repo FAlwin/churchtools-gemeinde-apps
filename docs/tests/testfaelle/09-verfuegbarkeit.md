@@ -651,8 +651,7 @@ drückt, hat den Dienst**, ohne dass ein Planer etwas tut. Übernimmt niemand, s
 
 ### TF-VERF-20 · Erinnerungen in ChurchTools einrichten: Hilfsgruppe, Routine, zwei Rechte je Planer
 
-**Das brauchst du:** Die **Test-Instanz** mit dem Gruppentyp **„Dienstplaner“** (Rollen Teilnehmer und Leiter, Anleitung
-`docs/betrieb/DIENSTPLANER.md`, Schritt 12), den Dienstplaner mit dem aktuellen Paket, ein Konto mit **„Berechtigungen verwalten“**
+**Das brauchst du:** Die **Test-Instanz**, den Dienstplaner mit dem aktuellen Paket, ein Konto mit **„Berechtigungen verwalten“**
 (Admin) und ein Planer-Konto ohne dieses Recht. Eine Dienstgruppe, deren Planer du kennst (Recht „Dienste einzelner
 Dienstkategorien bearbeiten“ und/oder Leitung der Team-Gruppe). Nach dem Test die Hilfsgruppe in ChurchTools wieder löschen.
 
@@ -676,8 +675,10 @@ angelegt wird. Danach stehen in ChurchTools Gruppe, Routine und je Planer die zw
 6. **Wiederholen:** „Planer prüfen …“ → das Fenster sagt „Alles ist eingerichtet“. Einen neuen Planer anlegen (Recht für die
    Dienstgruppe) → „Planer prüfen …“ → Knopf **„Rechte nachtragen“** → nur er bekommt die zwei Rechte, es entsteht keine zweite Gruppe und keine zweite Routine.
 7. **Nichts wird weggenommen:** Einem Planer von Hand ein Recht der Hilfsgruppe lassen, obwohl er kein Planer mehr ist, und einen Leiter aus einer früheren Einrichtung in der Gruppe stehen lassen → beide bleiben unangetastet.
-8. **Fehlender Gruppentyp:** In einer Instanz ohne Typ „Dienstplaner“ sagt das Fenster „Gruppentyp ‚Dienstplaner‘ fehlt – siehe
-   Anleitung“, es wird nichts angelegt.
+8. **Fehlender Gruppentyp:** In einer Instanz ohne Typ „Dienstplaner“ steht er als erster Punkt im Fenster („wird angelegt“). Nach
+   **Einrichten** gibt es ihn in ChurchTools einmal, ohne Beiträge; seine Rolle Teilnehmer hat „Gruppeninfos sehen“ (Stufe 1) und „Aus
+   Gruppe austreten“. Bei der nächsten Dienstgruppe steht der Punkt nicht mehr da. Nimmst du der Rolle „Aus Gruppe austreten“ weg, nennt
+   „Planer prüfen …“ das fehlende Recht und ergänzt es.
 9. **Verschwundene Gruppe:** Die Hilfsgruppe in ChurchTools löschen → „Planer prüfen …“ meldet, dass es sie nicht mehr gibt, und legt eine neue an.
 
 <details><summary>Technisches</summary>
@@ -685,7 +686,7 @@ angelegt wird. Danach stehen in ChurchTools Gruppe, Routine und je Planer die zw
 - **Priorität:** normal
 - **Betrifft:** `shared/dienstplan/abfrageAutomatik.ts`, `dienstplaner/src/einrichtenAbfragen.ts`, `dienstplaner/src/EinrichtenFenster.tsx`, `dienstplaner/src/ErinnerungsplanAbschnitt.tsx`, `dienstplaner/src/useErinnerungsplan.ts`, `dienstplaner/src/abfragenTexte.ts`, `shared/dienstplan/abfragen.ts`, `shared/ct/gruppenart.ts`
 - **Automatisiert:** weitgehend – `shared/dienstplan/abfrageAutomatik.test.ts` (Planer-Liste aus beiden Quellen, Soll gegen Ist mit den zwei Rechten), `dienstplaner/src/einrichtenAbfragen.test.ts` (Reihenfolge, Rechte vor und nach dem Schreiben gelesen, ersetzendes `PUT` erkannt, Fehlerzweige einzeln, Wiederholen ohne Doppel), `dienstplaner/src/EinstellungenSeite.einrichten.test.tsx` (Kasten für Admin und Nicht-Admin, Fenster nennt die Planer und die zwei Rechte); **nur von Hand:** dass ChurchTools die Gruppe wirklich so anlegt (Typ, „automatisch annehmen“, Beschreibung, Routine), dass `PUT /permissions/person/{id}` die Rechte **hinzufügt** statt zu ersetzen, und die Form der Antwort von `GET /permissions/person/{id}`
-- **Historie:** Dienstplaner R-5a (25.11.2026), umgestellt auf „Planer wie alle“ mit R-5b, Bauplan „Abfragen mit Frist + Erinnerungsplan“; Messung `messung-runden.md`
+- **Historie:** Dienstplaner R-5a (25.11.2026), Gruppentyp selbst anlegen mit ER-4 (01.01.2027), umgestellt auf „Planer wie alle“ mit R-5b, Bauplan „Abfragen mit Frist + Erinnerungsplan“; Messung `messung-runden.md`
 
 </details>
 

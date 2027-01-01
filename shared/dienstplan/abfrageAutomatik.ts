@@ -17,6 +17,7 @@
  * - **Die Routine-Schritte** (`abfrageRoutinenSchritte`): aus `erinnerungsTage` – dieselbe Regel wie Vorschau und Zeitleiste.
  */
 import { ctId } from '../ct/ctId';
+import type { GruppenartVorgabe } from '../ct/gruppenart';
 import type { RoutinenSchritt } from '../ct/routinen';
 import {
   erinnerungsTage,
@@ -26,8 +27,26 @@ import {
 } from './abfragen';
 import { mailFuer } from './abfrageMail';
 
-/** Der Gruppentyp der Hilfsgruppen – legt ein Admin einmal in ChurchTools an (Anleitung `docs/betrieb/DIENSTPLANER.md`). */
+/** Der Gruppentyp der Hilfsgruppen – das erste „Einrichten …“ legt ihn an, einmal für alle Dienstgruppen. */
 export const HILFSGRUPPEN_TYP = 'Dienstplaner';
+
+export const HILFSGRUPPEN_ART: GruppenartVorgabe = {
+  name: HILFSGRUPPEN_TYP,
+  namePlural: HILFSGRUPPEN_TYP,
+  shorty: 'DP',
+  color: 'gray',
+  description:
+    'Hilfsgruppen des Dienstplaners: Wer hier Mitglied ist, bekommt Erinnerungen zu einer laufenden Abfrage. Die Erweiterung trägt ein und aus.',
+};
+
+/**
+ * Was die Rolle „Teilnehmer“ dieses Typs braucht: Ohne „austreten“ kann sich niemand beim Antworten selbst austragen, und
+ * ChurchTools erinnert weiter. Beide stehen in `/permissions/definitions?scope=internal` (gelesen 01.01.2027).
+ */
+export const TEILNEHMER_RECHTE = [
+  { modul: 'churchdb', recht: '+see group', name: 'Gruppeninfos sehen', dataId: 1, stufe: true },
+  { modul: 'churchdb', recht: '+exit group', name: 'Aus Gruppe austreten', dataId: null },
+] as const;
 
 /** Passt der Name eines Gruppentyps? (Ohne Rücksicht auf Leerzeichen am Rand, sonst genau.) */
 export const istHilfsgruppenTyp = (name: unknown): boolean =>

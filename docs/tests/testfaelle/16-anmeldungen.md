@@ -1533,3 +1533,34 @@ Mitarbeiter im Team. Ein iPad und ein Handy.
 - **Historie:** neu am 31.12.2026 (H4, PR 3b)
 
 </details>
+
+### TF-ANM-51 · Gruppen: Ziehen, Zusammenbleiben, Suchen
+
+**Das brauchst du:** Test-Instanz (**nie live**), die Veranstaltung aus TF-ANM-50 mit mindestens zwei Gruppen, dazu eine Person auf der Warteliste, eine angefragte und
+eine, die abgesagt hat. Das Formular fragt nach der Anrede. Ein iPad, ein Handy und ein zweites Gerät.
+
+**Das muss passieren:** Wer zusammengehört, bleibt zusammen. Ziehen tut dasselbe wie Antippen, und niemand wird aus Versehen verschoben.
+
+1. Am **Rechner** eine Person mit der Maus auf eine Gruppe ziehen: Die Gruppe ist umrandet, nach dem Loslassen ist die Person drin und niemand mehr ausgewählt. Daneben losgelassen ändert sich nichts.
+2. Am **iPad** kurz halten, dann ziehen. Wer gleich wischt, scrollt nur. Kein Text wird markiert, kein Menü geht auf.
+3. Zwei Personen auswählen und eine davon ziehen: Beide gehen mit, unter dem Finger steht „2 Personen“. Eine Gruppe öffnen und jemanden in eine andere ziehen.
+4. Am **Handy** lässt sich nichts ziehen, Antippen geht wie bisher.
+5. Drei Personen auswählen, „Gehören zusammen“, speichern, Seite neu laden: Sie stehen im blauen Rahmen. Ein Tipp auf eine wählt alle drei.
+6. „Nur … herausnehmen“ nimmt die zuletzt angetippte heraus, „Lösen“ hebt alles auf. Die Gruppen bleiben dabei, wie sie sind.
+7. Zwei Personen aus verschiedenen Gruppen über die Suche auswählen, „Gehören zusammen“: Die Frage „In welche Gruppe?“ kommt. Schließen ändert nichts, eine Wahl bringt beide dorthin.
+8. In ChurchTools eine der drei in eine andere Gruppe setzen, Seite neu laden: An den Personen steht „nicht bei …“.
+9. ⋯ → „Suchen und eingrenzen“: Der Anfang von Vor- oder Nachname findet alle, rechts steht die Gruppe. „Mädchen“ und „Jungen“ zeigen nur, wer noch keine hat. ✕ bringt die Liste zurück.
+10. Unter der Liste steht „1 abgesagt, 1 angefragt, 1 auf der Warteliste“. Ein Tipp zeigt Namen für „Abgesagt“ und „Auf der Warteliste“, nicht für Angefragte.
+11. Zwei Geräte: Auf dem ersten „Lösen“, noch nicht speichern. Auf dem zweiten bei denselben jemanden herausnehmen und speichern. Dann auf dem ersten speichern: „Inzwischen anders
+    eingeteilt“. Einmal „So lassen“, einmal „Meine“ ausprobieren.
+12. Am **Handy** mit langen Vornamen: Die Leiste unten braucht höchstens zwei Zeilen und ragt nicht über den Rand.
+
+<details><summary>Technisches</summary>
+
+- **Priorität:** hoch
+- **Betrifft:** `anmeldungen/src/EinteilungFlaechen.tsx`, `anmeldungen/src/EinteilungZiehen.tsx`, `anmeldungen/src/EinteilungAuswahl.tsx`, `anmeldungen/src/EinteilungSuche.tsx`, `anmeldungen/src/EinteilungNichtDabei.tsx`, `anmeldungen/src/useEinteilung.ts`, `anmeldungen/src/ZusammenstossFenster.tsx`, `shared/anmeldung/einteilungSicht.ts`, `shared/anmeldung/nichtDabei.ts`
+- **Automatisiert:** ja – `anmeldungen/src/EinteilungMehr.test.tsx`, `anmeldungen/src/useEinteilung.test.ts`, `anmeldungen/src/ZusammenstossFenster.test.tsx`, `shared/anmeldung/einteilungSicht.test.ts`, `shared/anmeldung/nichtDabei.test.ts`; in der Demo durchgeklickt, Ziehen dort mit Maus und nachgestelltem Finger. Von Hand bleiben echte Geräte und echtes ChurchTools
+- **Demo:** `?demo=einteilung#/v/7700/einteilung`, Schritt 11: `?demo=einteilung-blockstoss#/v/7700/einteilung`
+- **Historie:** neu am 01.01.2027 (H4, PR 4a)
+
+</details>

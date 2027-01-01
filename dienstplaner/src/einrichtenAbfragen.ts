@@ -1,5 +1,6 @@
 /**
- * **Erinnerungen in ChurchTools einrichten – lesen und schreiben** (Bauplan R-5a, 25.11.2026). Je Dienstgruppe: Hilfsgruppe
+ * **Erinnerungen in ChurchTools einrichten – lesen und schreiben** (Bauplan R-5a, 25.11.2026). Fehlt der Gruppentyp
+ * „Dienstplaner“, kommt er zuerst (ER-4, einmal für alle Dienstgruppen). Dann je Dienstgruppe: Hilfsgruppe
  * (Gruppentyp „Dienstplaner“) + Routine daran + je Planer zwei globale Rechte nur für diese Gruppe („Planer wie alle“, Alwin 25.11.2026: kein Leiter, sondern
  * normaler Teilnehmer), danach die Nummern im Abfragen-Dokument. Die Regeln
  * (Namen, Planer-Liste, Soll/Ist) stehen in `shared/dienstplan/abfrageAutomatik.ts`.
@@ -9,7 +10,7 @@
  * - `einrichten` liest zuerst frisch (dieselbe Lage) und schreibt dann, Schritt für Schritt, jeden Schritt **mit Nachlesen**:
  *   ein 200/201 ist kein Beleg (Lehre vom 11.08.2026). Erfolg heißt: Gruppe, Routine und die Rechte aller Planer stehen nachgelesen da.
  *
- * **Reihenfolge:** Gruppe → (Beschreibung, „Anfragen automatisch annehmen“, Status) → Routine → **Dokument speichern** →
+ * **Reihenfolge:** Gruppentyp und die Rechte seiner Teilnehmer → Gruppe → (Beschreibung, „Anfragen automatisch annehmen“, Status) → Routine → **Dokument speichern** →
  * Rechte. Das Dokument kommt erst nach nachgelesener Gruppe und Routine, die Rechte danach: Scheitert etwas dazwischen,
  * steht „eingerichtet“ nicht fälschlich da.
  *
@@ -41,11 +42,17 @@ import { ctAlleSeiten } from '@ui/ct/verbindung';
 import { ctId, idAusAntwort } from '@shared/ct/ctId';
 import {
   GruppenartFehler,
+  gruppenartAnlegen,
   gruppenartRollen,
   gruppenartSuchen,
   listeHolen,
   modulRechtHolen,
+  modulRechtVerlangen,
+  rechteErgaenzen,
+  rechteLage,
   type CtPort,
+  type RechtRoh,
+  type SollRecht,
 } from '@shared/ct/gruppenart';
 import { istRoutineDerRolle, routineNeu, routinenPfad, type RoutineRoh } from '@shared/ct/routinen';
 import type { Einrichtung } from '@shared/dienstplan/abfragen';
@@ -62,6 +69,7 @@ import {
   type GruppenRecht,
   hilfsgruppenBeschreibung,
   hilfsgruppenName,
+  HILFSGRUPPEN_ART,
   HILFSGRUPPEN_TYP,
   istHilfsgruppenTyp,
   istUnsereRoutine,
@@ -70,6 +78,7 @@ import {
   PLANER_RECHT,
   planerRechtPfad,
   routinenName,
+  TEILNEHMER_RECHTE,
   type EinrichtenPlan,
 } from '@shared/dienstplan/abfrageAutomatik';
 import {
@@ -183,12 +192,19 @@ interface Person {
   name: string;
 }
 
+interface Typ {
+  id: number;
+  teilnehmer: number;
+}
+
 /** Was die Fenster vor dem Klick brauchen – und was `einrichten` danach braucht. */
 export interface Lage {
   art: 'bereit';
   stand: AbfragenStand;
-  typId: number;
-  rollen: { teilnehmer: number };
+  /** Der Gruppentyp mit seiner Teilnehmer-Rolle – `null`: Es gibt ihn noch nicht, er wird angelegt. */
+  typ: Typ | null;
+  /** Rechte der Teilnehmer-Rolle: `fehlt` wird ergänzt; `entzogen` hat jemand bewusst weggenommen, das bleibt so. */
+  typRechte: { fehlt: SollRecht[]; entzogen: SollRecht[] };
   /** Die Nummern der zwei Rechte in dieser Instanz (aus den Definitionen, nie feste Zahlen). */
   gruppenRechtIds: Record<GruppenRecht, number>;
   gruppeName: string;
@@ -234,6 +250,34 @@ async function rechtIdsHolen(p: EinrichtenPort): Promise<Record<GruppenRecht, nu
   return aus;
 }
 
+async function teilnehmerRechteHolen(p: EinrichtenPort): Promise<SollRecht[]> {
+  const roh = await p.holen<unknown>('/permissions/definitions?scope=internal');
+  return TEILNEHMER_RECHTE.map((r) => ({
+    ...modulRechtVerlangen(roh, r.modul, r.recht, r.name),
+    dataId: r.dataId,
+    stufe: 'stufe' in r,
+  }));
+}
+
+/** Der Gruppentyp, wie er dasteht, und was seinen Teilnehmern fehlt. */
+async function typLesen(p: EinrichtenPort): Promise<Pick<Lage, 'typ' | 'typRechte'>> {
+  const { id } = await gruppenartSuchen(p, istHilfsgruppenTyp);
+  const soll = await teilnehmerRechteHolen(p);
+  if (id === null) return { typ: null, typRechte: { fehlt: soll, entzogen: [] } };
+  const { teilnehmer } = await gruppenartRollen(p, id);
+  if (teilnehmer === null)
+    throw new Stopp(
+      `Der Gruppentyp „${HILFSGRUPPEN_TYP}“ hat keine Rolle „Teilnehmer“ – bitte in ChurchTools ansehen.`,
+      false,
+    );
+  const da = await listeHolen<RechtRoh>(
+    p,
+    `/permissions/group_type_role/${teilnehmer}`,
+    'Die Rechte der Rolle „Teilnehmer“',
+  );
+  return { typ: { id, teilnehmer }, typRechte: rechteLage(da, soll) };
+}
+
 /** Die Rechte einer Person lesen – **streng:** eine Antwort in unbekannter Gestalt ist ein Stopp, nie „hat nichts“. */
 async function personenRechteLesen(
   p: EinrichtenPort,
@@ -250,8 +294,7 @@ async function personenRechteLesen(
 }
 
 /**
- * **Nur lesen.** Stoppt (ohne zu schreiben), wenn etwas nicht eindeutig ist: Abfragen-Dokument nicht lesbar, Gruppentyp
- * fehlt, Planer nicht vollständig lesbar, Gruppe nicht lesbar, mehrere gleiche Gruppen, fremde Routine.
+ * **Nur lesen.** Stoppt (ohne zu schreiben), wenn etwas nicht eindeutig ist: Abfragen-Dokument nicht lesbar, Planer nicht vollständig lesbar, Gruppe nicht lesbar, mehrere gleiche Gruppen, fremde Routine.
  */
 export async function lageLesen(
   dienstgruppe: { id: number; name: string },
@@ -281,21 +324,8 @@ async function lageLesenOhneFangen(
       'Die Abfragen dieser Dienstgruppe wurden mit einer neueren Version des Dienstplaners gespeichert – bitte neu laden.',
       false,
     );
-  // 2. Gruppentyp und seine Rollen.
-  const typ = await gruppenartSuchen(p, istHilfsgruppenTyp);
-  if (typ.id === null)
-    throw new Stopp(
-      `Der Gruppentyp „${HILFSGRUPPEN_TYP}“ fehlt in ChurchTools – siehe Anleitung. Es wurde nichts angelegt.`,
-      false,
-    );
-  const typId = typ.id;
-  const r = await gruppenartRollen(p, typId);
-  if (r.teilnehmer === null)
-    throw new Stopp(
-      `Der Gruppentyp „${HILFSGRUPPEN_TYP}“ hat keine Rolle „Teilnehmer“ – bitte in ChurchTools ansehen.`,
-      false,
-    );
-  const rollen = { teilnehmer: r.teilnehmer };
+  // 2. Gruppentyp, seine Teilnehmer-Rolle und deren Rechte.
+  const { typ, typRechte } = await typLesen(p);
   const gruppenRechtIds = await rechtIdsHolen(p);
   // 3. Die Planer – beide Quellen müssen vollständig lesbar sein.
   const namen = new Map<number, string>();
@@ -327,7 +357,8 @@ async function lageLesenOhneFangen(
   if (einr) {
     try {
       const g = await p.holen<GruppeRoh | null>(gruppenPfad(einr.gruppeId));
-      if (ctId(g?.information?.groupTypeId) !== typId)
+      // Auch ohne den Typ: Dann hat ihn jemand umbenannt. Ein zweiter daneben würde die laufende Gruppe verwaisen lassen.
+      if (typ === null || ctId(g?.information?.groupTypeId) !== typ.id)
         throw new Stopp(
           `Die Gruppe ${einr.gruppeId} ist in ChurchTools nicht mehr vom Typ „${HILFSGRUPPEN_TYP}“. Es wurde nichts verändert – bitte in ChurchTools ansehen.`,
           false,
@@ -338,9 +369,9 @@ async function lageLesenOhneFangen(
       verschwunden = true;
     }
   }
-  if (gruppeId === null) {
+  if (gruppeId === null && typ) {
     const waisen = (
-      await p.liste<{ id?: unknown; name?: unknown }>(`/groups?group_type_ids[]=${typId}`)
+      await p.liste<{ id?: unknown; name?: unknown }>(`/groups?group_type_ids[]=${typ.id}`)
     )
       .filter((g) => g.name === gName)
       .map((g) => ctId(g.id))
@@ -359,9 +390,9 @@ async function lageLesenOhneFangen(
   const rName = routinenName(dienstgruppe.name);
   let routineId: number | null = null;
   let routineAus = false;
-  if (gruppeId !== null) {
+  if (gruppeId !== null && typ) {
     const zeilen = (await listeHolen<RoutineRoh>(p, routinenPfad(gruppeId), 'Die Routinen')).filter(
-      (z) => istRoutineDerRolle(z, rollen.teilnehmer),
+      (z) => istRoutineDerRolle(z, typ.teilnehmer),
     );
     const fremd = zeilen.find((z) => !istUnsereRoutine(z.routine?.name));
     if (fremd)
@@ -416,8 +447,8 @@ async function lageLesenOhneFangen(
   return {
     art: 'bereit',
     stand,
-    typId,
-    rollen,
+    typ,
+    typRechte,
     gruppenRechtIds,
     gruppeName: gName,
     routineName: rName,
@@ -433,7 +464,7 @@ async function lageLesenOhneFangen(
     })),
     plan,
     ablage,
-    fertig: plan.nichtsZuTun && !routineAus && !ablage?.anlegen,
+    fertig: plan.nichtsZuTun && !routineAus && !ablage?.anlegen && typRechte.fehlt.length === 0,
   };
 }
 
@@ -453,17 +484,53 @@ export type Lauf =
       fehler: { text: string; nochmal: boolean } | null;
     };
 
+/** Den Gruppentyp anlegen, falls er fehlt, und seinen Teilnehmern die fehlenden Rechte geben – beides nachgelesen. */
+async function typPflegen(p: EinrichtenPort, l: Lage, angelegt: string[]): Promise<Typ> {
+  let typ = l.typ;
+  if (!typ) {
+    const name = `Gruppentyp „${HILFSGRUPPEN_TYP}“`;
+    const stelle = angelegt.length;
+    const mitMerken: CtPort = {
+      holen: (pfad) => p.holen(pfad),
+      schicken: async (...a) => {
+        const antwort = await p.schicken(...a);
+        // Scheitert danach das Nachlesen, darf nicht „Es wurde noch nichts angelegt“ dastehen.
+        angelegt[stelle] = `${name} (noch nicht nachgelesen)`;
+        return antwort;
+      },
+    };
+    try {
+      const neu = await gruppenartAnlegen(mitMerken, HILFSGRUPPEN_ART, istHilfsgruppenTyp);
+      typ = { id: neu.typId, teilnehmer: neu.teilnehmer };
+    } catch (e) {
+      if (!(e instanceof ApiError && e.status === 403)) throw e;
+      throw new Stopp(
+        `ChurchTools erlaubt dir nicht, Gruppentypen anzulegen. Bitte jemanden mit allen Rechten, hier einzurichten, oder legt den ${name} nach der Anleitung von Hand an.`,
+        false,
+      );
+    }
+    angelegt[stelle] = `${name} angelegt`;
+  }
+  const { fehlt } = l.typRechte;
+  if (fehlt.length > 0) {
+    await rechteErgaenzen(p, typ.teilnehmer, fehlt, 'Teilnehmer');
+    angelegt.push(`Rechte der Rolle „Teilnehmer“: ${fehlt.map((r) => r.name).join(', ')}`);
+  }
+  return typ;
+}
+
 /** Die Hilfsgruppe nachlesen und prüfen: Typ, Name, Status; `note` und „Anfragen automatisch annehmen“ ergänzen. */
 async function gruppePflegen(
   p: EinrichtenPort,
   id: number,
+  typId: number,
   l: Lage,
   beschreibung: string,
   angelegt: string[],
 ): Promise<void> {
   const lesen = () => p.holen<GruppeRoh | null>(gruppenPfad(id));
   let g = await lesen();
-  if (!g || g.name !== l.gruppeName || ctId(g.information?.groupTypeId) !== l.typId)
+  if (!g || g.name !== l.gruppeName || ctId(g.information?.groupTypeId) !== typId)
     throw new NichtUebernommen(`die Gruppe „${l.gruppeName}“ mit dem Typ „${HILFSGRUPPEN_TYP}“`);
   const status = ctId(g.information?.groupStatusId);
   if (status !== null && status !== 1)
@@ -506,6 +573,7 @@ export async function einrichten(
   const hinweise: string[] = [];
   if (l.fertig) return { art: 'gelaufen', ok: true, angelegt, hinweise, fehler: null };
   try {
+    const typ = await typPflegen(p, l, angelegt);
     let gruppeId = l.gruppeId;
     if (l.verschwunden)
       hinweise.push(
@@ -514,7 +582,7 @@ export async function einrichten(
     if (l.plan.gruppeAnlegen) {
       const antwort = await p.schicken('/groups', 'POST', {
         name: l.gruppeName,
-        groupTypeId: l.typId,
+        groupTypeId: typ.id,
         groupStatusId: 1,
       });
       gruppeId = idAusAntwort(antwort);
@@ -528,15 +596,22 @@ export async function einrichten(
       angelegt.push(`Schon vorhandene Gruppe „${l.gruppeName}“ übernommen`);
     }
     if (gruppeId === null) throw new Stopp('Die Hilfsgruppe fehlt.', true);
-    await gruppePflegen(p, gruppeId, l, hilfsgruppenBeschreibung(dienstgruppe.name), angelegt);
+    await gruppePflegen(
+      p,
+      gruppeId,
+      typ.id,
+      l,
+      hilfsgruppenBeschreibung(dienstgruppe.name),
+      angelegt,
+    );
 
     let routineId = l.routineId;
     const routinen = async () =>
       (await listeHolen<RoutineRoh>(p, routinenPfad(gruppeId), 'Die Routinen')).filter((z) =>
-        istRoutineDerRolle(z, l.rollen.teilnehmer),
+        istRoutineDerRolle(z, typ.teilnehmer),
       );
     if (l.plan.routineAnlegen) {
-      const neu = routineNeu(l.routineName, gruppeId, l.rollen.teilnehmer);
+      const neu = routineNeu(l.routineName, gruppeId, typ.teilnehmer);
       routineId = idAusAntwort(await p.schicken('/routines', 'POST', neu));
       if (routineId === null)
         throw new Stopp(

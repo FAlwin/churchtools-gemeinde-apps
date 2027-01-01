@@ -100,6 +100,10 @@ export const PLAN_GILT_AB_NAECHSTER =
 export const EINRICHTEN_WARUM =
   'Damit Erinnerungen auch dann rausgehen, wenn niemand den Dienstplaner öffnet, legt der Dienstplaner in ChurchTools eine Hilfsgruppe mit einer Routine an.';
 
+/** Der Gruppentyp – nur zu lesen, wenn er fehlt oder seinen Teilnehmern etwas fehlt. */
+export const EINRICHTEN_TYP =
+  'Einmal für alle Dienstgruppen, nur für die Hilfsgruppen der Erinnerungen. Wer darin steht, darf seine Gruppe sehen und selbst austreten.';
+
 /** Die Hilfsgruppe in einem Satz: was drinsteht und was Mitarbeitende davon sehen. */
 export const EINRICHTEN_GRUPPE =
   'Darin steht nur, wem in einer laufenden Abfrage noch Antworten fehlen. Der Dienstplaner trägt Personen ein und wieder aus. Mitarbeitende sehen die Gruppe in ChurchTools unter „Meine Gruppen“ und können dort austreten – dann bekommen sie keine Erinnerungen mehr.';
